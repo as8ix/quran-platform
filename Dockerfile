@@ -50,10 +50,19 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@serwist ./node_modules/@serwist
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/serwist ./node_modules/serwist
 
+# Copy entire node_modules to ensure WhatsApp dependencies are available
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
+COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
+COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
+
+# Create storage directory for whatsapp auth
+RUN mkdir -p /app/storage/baileys_auth && chown -R nextjs:nodejs /app/storage
+
 USER nextjs
 
 EXPOSE 3000
+EXPOSE 3001
 
 ENV PORT=3000
 
-CMD ["node", "server.js"]
+CMD ["sh", "-c", "node scripts/whatsapp-server.mjs & node server.js"]
