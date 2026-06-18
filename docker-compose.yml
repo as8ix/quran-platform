@@ -3,6 +3,8 @@ services:
     build: .
     ports:
       - "3000:3000"
+    environment:
+      - WA_SERVER_URL=http://whatsapp:3001
     env_file:
       - .env
     restart: always
@@ -11,3 +13,14 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+    depends_on:
+      - whatsapp
+
+  whatsapp:
+    build:
+      context: .
+      dockerfile: Dockerfile.whatsapp
+    restart: always
+    volumes:
+      - ./storage/baileys_auth:/app/storage/baileys_auth
+

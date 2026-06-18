@@ -1,0 +1,20 @@
+# Use official Node.js image
+FROM node:20-slim
+
+WORKDIR /app
+
+# Copy package info
+COPY package.json package-lock.json ./
+
+# Install dependencies (only production)
+RUN npm ci --only=production
+
+# Copy the whatsapp script
+COPY scripts/whatsapp-server.mjs ./scripts/
+
+# Create storage directory for sessions
+RUN mkdir -p /app/storage/baileys_auth
+
+EXPOSE 3001
+
+CMD ["node", "scripts/whatsapp-server.mjs"]

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
-const WA_SERVER = 'http://localhost:3001';
+const WA_SERVER = process.env.WA_SERVER_URL || 'http://localhost:3001';
 
 async function processMessages(students, messageTemplate, delayMode = 'normal', recipientType) {
     const delays = {

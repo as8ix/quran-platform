@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-const WA_SERVER = 'http://localhost:3001';
+const WA_SERVER = process.env.WA_SERVER_URL || 'http://localhost:3001';
 
 export async function GET() {
     try {
