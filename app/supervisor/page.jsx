@@ -663,8 +663,8 @@ export default function SupervisorDashboard() {
                 .custom-scrollbar::-webkit-scrollbar { width: 6px; }
                 .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
                 .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #1e293b; }
-                .reveal { opacity: 0; transform: translateY(30px); transition: all 0.8s cubic-bezier(0.2, 1, 0.3, 1); }
-                .reveal.active { opacity: 1; transform: translateY(0); }
+                .reveal { opacity: 0; transform: translateY(30px); transition: all 0.8s cubic-bezier(0.2, 1, 0.3, 1); pointer-events: none; }
+                .reveal.active { opacity: 1; transform: translateY(0); pointer-events: auto; }
                 .premium-glass { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(20px); }
                 .dark .premium-glass { background: rgba(15, 23, 42, 0.6); }
                 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
