@@ -31,6 +31,7 @@ const StudentsModal = dynamic(() => import('./components/StudentsModal'), { ssr:
 const ReportTypeModal = dynamic(() => import('./components/ReportTypeModal'), { ssr: false });
 const HalaqaSettingsModal = dynamic(() => import('./components/HalaqaSettingsModal'), { ssr: false });
 const SyncModal = dynamic(() => import('./components/SyncModal'), { ssr: false });
+const HalaqaDashboardModal = dynamic(() => import('./components/HalaqaDashboardModal'), { ssr: false });
 
 import { useTheme } from '../components/ThemeProvider';
 
@@ -114,6 +115,8 @@ export default function SupervisorDashboard() {
     const [selectedHalaqaForReport, setSelectedHalaqaForReport] = useState(null);
     const [showHalaqaSettingsModal, setShowHalaqaSettingsModal] = useState(false);
     const [selectedHalaqaForSettings, setSelectedHalaqaForSettings] = useState(null);
+    const [showHalaqaDashboardModal, setShowHalaqaDashboardModal] = useState(false);
+    const [selectedHalaqaForDashboard, setSelectedHalaqaForDashboard] = useState(null);
     const [showHolidayModal, setShowHolidayModal] = useState(false);
     const [showSyncModal, setShowSyncModal] = useState(false);
     const [syncOptions, setSyncOptions] = useState({
@@ -556,6 +559,7 @@ export default function SupervisorDashboard() {
                                 onViewStudents={handleViewStudents}
                                 onOpenSettings={(h) => { setSelectedHalaqaForSettings(h); setShowHalaqaSettingsModal(true); }}
                                 onOpenReport={(h) => { setSelectedHalaqaForReport(h); setShowReportTypeModal(true); }}
+                                onOpenDashboard={(h) => { setSelectedHalaqaForDashboard(h); setShowHalaqaDashboardModal(true); }}
                             />
                         </div>
 
@@ -571,6 +575,12 @@ export default function SupervisorDashboard() {
                 targetId={resetModalConfig.targetId}
                 targetName={resetModalConfig.targetName}
                 role={resetModalConfig.role}
+            />
+
+            <HalaqaDashboardModal
+                isOpen={showHalaqaDashboardModal}
+                onClose={() => setShowHalaqaDashboardModal(false)}
+                halaqa={selectedHalaqaForDashboard}
             />
 
             <TeacherModal

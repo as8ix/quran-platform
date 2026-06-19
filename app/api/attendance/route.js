@@ -20,7 +20,13 @@ export async function GET(request) {
         }
 
         if (date) {
-            whereClause.date = new Date(date);
+            const searchDate = new Date(date);
+            const startOfDay = new Date(searchDate.setUTCHours(0, 0, 0, 0));
+            const endOfDay = new Date(searchDate.setUTCHours(23, 59, 59, 999));
+            whereClause.date = {
+                gte: startOfDay,
+                lte: endOfDay
+            };
         } else if (startDate && endDate) {
             whereClause.date = {
                 gte: new Date(startDate),
@@ -50,14 +56,19 @@ export async function POST(request) {
             return NextResponse.json([]);
         }
 
-        // Get common date (assuming all records in the payload share the same date for attendance)
         const commonDate = new Date(attendanceData[0].date);
+        const startOfDay = new Date(commonDate.setUTCHours(0, 0, 0, 0));
+        const endOfDay = new Date(commonDate.setUTCHours(23, 59, 59, 999));
+        
         const studentIds = attendanceData.map(item => item.studentId);
 
         // 1. Fetch all existing attendance records for these students on this date in ONE query
         const existingRecords = await prisma.attendance.findMany({
             where: {
-                date: commonDate,
+                date: {
+                    gte: startOfDay,
+                    lte: endOfDay
+                },
                 studentId: { in: studentIds }
             }
         });
@@ -81,7 +92,7 @@ export async function POST(request) {
                     data: {
                         studentId: item.studentId,
                         status: item.status,
-                        date: commonDate
+                        date: startOfDay // Store as midnight UTC
                     }
                 });
             }
