@@ -33,6 +33,8 @@ model Halaqa {
   createdAt     DateTime  @default(now())
   pointsEnabled Boolean   @default(true)
   logo          String?
+  meetingLink   String?
+  meetingIsActive Boolean @default(false)
   teacher       User?     @relation("TeacherHalaqas", fields: [teacherId], references: [id])
   holidays      Holiday[]
   students      Student[]

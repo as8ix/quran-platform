@@ -625,6 +625,28 @@ export default function StudentDashboard() {
                     </div>
                 </div>
 
+                {/* Virtual Halaqa Link Banner */}
+                {student.halaqa?.meetingLink && student.halaqa?.meetingIsActive && (
+                    <div className="mb-10 reveal">
+                        <a 
+                            href={student.halaqa.meetingLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="bg-sky-600 hover:bg-sky-500 text-white p-5 rounded-[2.5rem] shadow-xl shadow-sky-500/20 flex flex-col sm:flex-row items-center justify-center gap-4 transition-all hover:scale-[1.02] active:scale-95 border border-sky-400/50 group"
+                        >
+                            <div className="w-14 h-14 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center text-3xl shrink-0 group-hover:rotate-12 transition-transform shadow-inner">
+                                📹
+                            </div>
+                            <div className="text-center sm:text-right">
+                                <h3 className="font-black text-xl md:text-2xl">الدخول للحلقة الافتراضية 🔗</h3>
+                                <p className="text-sky-100 text-sm md:text-base font-bold mt-1">
+                                    انقر هنا للانضمام إلى لقاء الحلقة عن بعد
+                                </p>
+                            </div>
+                        </a>
+                    </div>
+                )}
+
                 {/* Next Assignment Card (الورد القادم) - Improved Design */}
                 <div className="mb-10 reveal reveal-delay-1">
                     <div className="bg-[#0f172a] rounded-[3rem] p-1 shadow-2xl shadow-red-500/10 border border-red-500/20 relative group overflow-hidden">

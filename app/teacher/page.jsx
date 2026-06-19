@@ -12,6 +12,122 @@ import LoadingScreen from '../components/LoadingScreen';
 import ResetPasswordModal from '../components/ResetPasswordModal';
 import { getPendingEligibleBranches, getAlmostEligibleBranch } from '../utils/khayrukumBranches';
 
+// --- Meeting Link Modal Component ---
+const MeetingLinkModal = ({ isOpen, onClose, halaqa, onSuccess }) => {
+    const [link, setLink] = useState('');
+    const [isActive, setIsActive] = useState(false);
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        if (isOpen && halaqa) {
+            setLink(halaqa.meetingLink || '');
+            setIsActive(halaqa.meetingIsActive || false);
+        }
+    }, [isOpen, halaqa]);
+
+    if (!isOpen) return null;
+
+    const handleSave = async () => {
+        setSaving(true);
+        try {
+            const res = await fetch(`/api/halaqas/${halaqa.id}/meeting`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ meetingLink: link, meetingIsActive: isActive })
+            });
+
+            if (res.ok) {
+                toast.success('تم حفظ رابط الحلقة الافتراضية بنجاح!');
+                onSuccess();
+            } else {
+                const data = await res.json();
+                toast.error(data.error || 'فشل في حفظ الرابط');
+            }
+        } catch (err) {
+            toast.error('حدث خطأ أثناء الاتصال بالخادم');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose}></div>
+            <div className="relative bg-white dark:bg-slate-900 rounded-[2rem] w-full max-w-md p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-slate-800 animate-scale-in">
+                <div className="flex items-center gap-4 mb-6">
+                    <div className="w-12 h-12 bg-sky-100 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400 rounded-2xl flex items-center justify-center text-2xl">
+                        📹
+                    </div>
+                    <div>
+                        <h3 className="text-xl font-black text-slate-800 dark:text-white">رابط الحلقة الافتراضية</h3>
+                        <p className="text-xs font-bold text-slate-500">لـ {halaqa?.name}</p>
+                    </div>
+                </div>
+
+                <div className="space-y-4">
+                    <div>
+                        <label className="block text-sm font-black text-slate-700 dark:text-slate-300 mb-2">رابط الدخول (Zoom, Google Meet، إلخ)</label>
+                        <input
+                            type="url"
+                            value={link}
+                            onChange={(e) => setLink(e.target.value)}
+                            placeholder="https://zoom.us/j/..."
+                            className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-all font-sans text-left"
+                            dir="ltr"
+                        />
+                    </div>
+                    
+                    <div className="bg-sky-50 dark:bg-sky-900/20 text-sky-700 dark:text-sky-300 p-3 rounded-xl text-[11px] font-bold border border-sky-100 dark:border-sky-900/30 flex items-start gap-2">
+                        <span className="text-lg">💡</span>
+                        <p>لن يظهر زر الدخول للطلاب إلا عندما تقوم بتفعيل الحلقة من الزر أدناه.</p>
+                    </div>
+
+                    <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl">
+                        <div>
+                            <span className="block text-sm font-black text-slate-800 dark:text-white">تفعيل الحلقة الآن</span>
+                            <span className="block text-xs font-bold text-slate-500">إظهار الزر في حسابات الطلاب</span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setIsActive(!isActive)}
+                            className={`relative inline-flex h-7 w-14 items-center rounded-full transition-colors ${
+                                isActive ? 'bg-sky-500' : 'bg-slate-300 dark:bg-slate-700'
+                            }`}
+                        >
+                            <span
+                                className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+                                    isActive ? '-translate-x-1' : '-translate-x-8'
+                                }`}
+                            />
+                        </button>
+                    </div>
+
+                    <div className="flex gap-3 pt-4">
+                        <button
+                            onClick={onClose}
+                            className="flex-1 py-3 px-4 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
+                        >
+                            إلغاء
+                        </button>
+                        <button
+                            onClick={handleSave}
+                            disabled={saving}
+                            className="flex-[2] py-3 px-4 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl transition-all shadow-sm shadow-sky-500/20 disabled:opacity-50 flex justify-center items-center gap-2"
+                        >
+                            {saving ? (
+                                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                            ) : (
+                                'حفظ وتفعيل'
+                            )}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+// ----------------------------------------
+
 const formatStudentName = (studentName, allStudents) => {
     if (!studentName) return '';
     const words = studentName.trim().split(/\s+/);
@@ -156,6 +272,7 @@ export default function TeacherDashboard() {
     const [loading, setLoading] = useState(true);
     const [students, setStudents] = useState([]);
     const [resetModalConfig, setResetModalConfig] = useState({ isOpen: false, targetId: null, targetName: '', role: '' });
+    const [showMeetingModal, setShowMeetingModal] = useState(false);
 
     const [user, setUser] = useState(null);
     const [teacherHalaqas, setTeacherHalaqas] = useState([]);
@@ -213,6 +330,20 @@ export default function TeacherDashboard() {
         init();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    const fetchHalaqas = async () => {
+        if (!user) return;
+        try {
+            const res = await fetch(`/api/halaqas?teacherId=${user.id}`);
+            if (res.ok) {
+                const myHalaqas = await res.json();
+                setTeacherHalaqas(myHalaqas);
+                setPointsEnabled(myHalaqas.some(h => h.pointsEnabled));
+            }
+        } catch (error) {
+            console.error(error);
+        }
+    };
 
     const fetchStudents = async () => {
         if (!user) return;
@@ -299,6 +430,19 @@ export default function TeacherDashboard() {
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
                             </svg>
                             تحضير الطلاب
+                        </button>
+                        <button
+                            onClick={() => {
+                                if (teacherHalaqas.length === 0) {
+                                    toast.error('لم يتم العثور على حلقة مرتبطة بحسابك.');
+                                    return;
+                                }
+                                setShowMeetingModal(true);
+                            }}
+                            className="flex items-center gap-2 px-6 py-3 bg-sky-50 dark:bg-sky-900/30 border-2 border-sky-100 dark:border-sky-800 rounded-2xl font-bold text-sky-600 dark:text-sky-400 hover:border-sky-400 hover:text-sky-700 transition-all shadow-sm active:scale-95"
+                        >
+                            <span className="text-xl">📹</span>
+                            الحلقة الافتراضية
                         </button>
                         <button
                             onClick={() => router.push('/teacher/certificates')}
@@ -485,6 +629,16 @@ export default function TeacherDashboard() {
                 onClose={() => setShowReportModal(false)}
                 teacher={user}
                 teacherNames={user?.name}
+            />
+
+            <MeetingLinkModal
+                isOpen={showMeetingModal}
+                onClose={() => setShowMeetingModal(false)}
+                halaqa={teacherHalaqas[0]}
+                onSuccess={() => {
+                    setShowMeetingModal(false);
+                    fetchHalaqas(); // Refresh to get the latest link
+                }}
             />
         </div>
     );

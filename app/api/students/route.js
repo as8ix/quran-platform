@@ -196,6 +196,8 @@ export async function GET(request) {
                     name: true,
                     logo: true,
                     pointsEnabled: true,
+                    meetingLink: true,
+                    meetingIsActive: true,
                     teacherId: true,
                     assistants: { select: { id: true } }
                 }
