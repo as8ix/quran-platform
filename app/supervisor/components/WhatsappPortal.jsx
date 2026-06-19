@@ -118,6 +118,12 @@ export default function WhatsappPortal({ onClose }) {
         formData.append('delayMode', delayMode);
         formData.append('recipientType', recipientType);
         if (attachment) {
+            // Check file size (16MB limit)
+            const MAX_SIZE = 16 * 1024 * 1024; // 16MB
+            if (attachment.size > MAX_SIZE) {
+                toast.error("حجم الملف يجب أن لا يتجاوز 16 ميجابايت");
+                return;
+            }
             formData.append('attachment', attachment);
         }
 

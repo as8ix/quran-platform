@@ -84,6 +84,11 @@ export async function POST(req) {
         // Handle attachment
         let mediaInfo = null;
         if (attachment && attachment.size > 0) {
+            const MAX_SIZE = 16 * 1024 * 1024; // 16MB
+            if (attachment.size > MAX_SIZE) {
+                return NextResponse.json({ error: 'حجم الملف يتجاوز 16 ميجابايت' }, { status: 400 });
+            }
+
             const bytes = await attachment.arrayBuffer();
             const buffer = Buffer.from(bytes);
             
