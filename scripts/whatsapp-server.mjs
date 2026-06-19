@@ -70,7 +70,7 @@ async function connectWhatsApp() {
     });
 }
 
-async function sendMessage(phone, message) {
+async function sendMessage(phone, message, mediaInfo = null) {
     if (status !== 'CONNECTED' || !sock) throw new Error('Not connected');
 
     let formatted = phone.replace(/\D/g, '');
@@ -85,6 +85,25 @@ async function sendMessage(phone, message) {
         await new Promise(r => setTimeout(r, 1500 + Math.random() * 1000));
         await sock.sendPresenceUpdate('paused', jid);
     } catch (e) {}
+
+    if (mediaInfo) {
+        try {
+            const buffer = fs.readFileSync(mediaInfo.path);
+            const mime = mediaInfo.mimetype;
+            
+            if (mime.startsWith('image/')) {
+                return await sock.sendMessage(jid, { image: buffer, caption: message });
+            } else if (mime.startsWith('video/')) {
+                return await sock.sendMessage(jid, { video: buffer, caption: message, mimetype: mime });
+            } else {
+                return await sock.sendMessage(jid, { document: buffer, caption: message, mimetype: mime, fileName: mediaInfo.fileName });
+            }
+        } catch (e) {
+            console.error(`[WA] Failed to attach media: ${e.message}`);
+            // Fallback to text if media fails
+            return await sock.sendMessage(jid, { text: message });
+        }
+    }
 
     return await sock.sendMessage(jid, { text: message });
 }
@@ -143,8 +162,8 @@ const server = createServer(async (req, res) => {
         req.on('data', chunk => body += chunk);
         req.on('end', async () => {
             try {
-                const { phone, message } = JSON.parse(body);
-                await sendMessage(phone, message);
+                const { phone, message, mediaInfo } = JSON.parse(body);
+                await sendMessage(phone, message, mediaInfo);
                 res.writeHead(200);
                 res.end(JSON.stringify({ success: true }));
             } catch (e) {

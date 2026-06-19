@@ -19,6 +19,7 @@ export default function WhatsappPortal({ onClose }) {
     const [sending, setSending] = useState(false);
     const [delayMode, setDelayMode] = useState('normal');
     const [recipientType, setRecipientType] = useState('student'); // 'student' or 'parent'
+    const [attachment, setAttachment] = useState(null);
 
     useEffect(() => {
         checkStatus();
@@ -110,12 +111,21 @@ export default function WhatsappPortal({ onClose }) {
             return;
         }
 
+        const formData = new FormData();
+        formData.append('targetGroup', targetGroup);
+        formData.append('messageTemplate', messageTemplate);
+        formData.append('testPhone', testPhone.trim());
+        formData.append('delayMode', delayMode);
+        formData.append('recipientType', recipientType);
+        if (attachment) {
+            formData.append('attachment', attachment);
+        }
+
         setSending(true);
         try {
             const res = await fetch('/api/whatsapp/send', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ targetGroup, messageTemplate, testPhone: testPhone.trim(), delayMode, recipientType })
+                body: formData
             });
             const data = await res.json();
             
@@ -362,6 +372,31 @@ export default function WhatsappPortal({ onClose }) {
                             <p className="text-xs text-slate-400 mt-1">
                                 💡 حدّد نصاً ثم اضغط على أحد أزرار التنسيق لتطبيقه عليه مباشرةً
                             </p>
+                        </div>
+
+                        {/* File Attachment */}
+                        <div className="mb-6">
+                            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">إرفاق ملف (اختياري)</label>
+                            <div className="flex items-center gap-3">
+                                <label className="flex-1 cursor-pointer flex items-center justify-center gap-2 px-4 py-3 bg-slate-50 dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-600 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                                    <svg className="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                                    <span className="text-sm text-slate-600 dark:text-slate-400">
+                                        {attachment ? attachment.name : 'اختر صورة، فيديو، أو ملف PDF'}
+                                    </span>
+                                    <input 
+                                        type="file" 
+                                        className="hidden" 
+                                        accept="image/*,video/mp4,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" 
+                                        onChange={(e) => setAttachment(e.target.files[0])} 
+                                    />
+                                </label>
+                                {attachment && (
+                                    <button onClick={() => setAttachment(null)} className="p-3 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors border border-red-100 dark:border-red-900">
+                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                    </button>
+                                )}
+                            </div>
+                            <p className="text-xs text-slate-400 mt-2">يفضل ألا يتجاوز حجم الفيديو 16 ميجابايت.</p>
                         </div>
 
                         {/* Speed selector - only for bulk sends */}

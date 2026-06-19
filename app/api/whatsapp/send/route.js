@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import fs from 'fs';
+import path from 'path';
 
 const prisma = new PrismaClient();
 const WA_SERVER = process.env.WA_SERVER_URL || 'http://localhost:3001';
 
-async function processMessages(students, messageTemplate, delayMode = 'normal', recipientType) {
+async function processMessages(students, messageTemplate, delayMode = 'normal', recipientType, mediaInfo = null) {
     const delays = {
         fast:   [5000,  10000],
         normal: [10000, 20000],
@@ -29,7 +31,7 @@ async function processMessages(students, messageTemplate, delayMode = 'normal', 
             await fetch(`${WA_SERVER}/send`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone, message })
+                body: JSON.stringify({ phone, message, mediaInfo })
             });
             console.log(`[WA] Sent to ${student.name}`);
         } catch (e) {
@@ -41,6 +43,17 @@ async function processMessages(students, messageTemplate, delayMode = 'normal', 
             await new Promise(r => setTimeout(r, delay));
         }
     }
+    
+    // Clean up temporary file after sending
+    if (mediaInfo && mediaInfo.path) {
+        try {
+            fs.unlinkSync(mediaInfo.path);
+            console.log(`[WA] Cleaned up temporary file: ${mediaInfo.path}`);
+        } catch (e) {
+            console.error(`[WA] Failed to clean up file:`, e.message);
+        }
+    }
+    
     console.log('[WA] Done sending all messages');
 }
 
@@ -56,22 +69,59 @@ export async function POST(req) {
             return NextResponse.json({ error: 'الواتساب غير متصل' }, { status: 400 });
         }
 
-        const { targetGroup, messageTemplate, testPhone, delayMode, recipientType } = await req.json();
+        const formData = await req.formData();
+        const targetGroup = formData.get('targetGroup');
+        const messageTemplate = formData.get('messageTemplate');
+        const testPhone = formData.get('testPhone');
+        const delayMode = formData.get('delayMode');
+        const recipientType = formData.get('recipientType');
+        const attachment = formData.get('attachment');
+
         if (!messageTemplate?.trim()) {
             return NextResponse.json({ error: 'الرسالة فارغة' }, { status: 400 });
+        }
+
+        // Handle attachment
+        let mediaInfo = null;
+        if (attachment && attachment.size > 0) {
+            const bytes = await attachment.arrayBuffer();
+            const buffer = Buffer.from(bytes);
+            
+            // Generate a safe unique filename in /tmp directory
+            const tempDir = '/tmp';
+            if (!fs.existsSync(tempDir)) {
+                fs.mkdirSync(tempDir, { recursive: true });
+            }
+            const safeName = attachment.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+            const filepath = path.join(tempDir, `${Date.now()}_${safeName}`);
+            
+            fs.writeFileSync(filepath, buffer);
+            
+            mediaInfo = {
+                path: filepath,
+                mimetype: attachment.type,
+                fileName: attachment.name
+            };
         }
 
         // TEST MODE - send to single number directly
         if (targetGroup === 'TEST') {
             if (!testPhone) {
+                if (mediaInfo) fs.unlinkSync(mediaInfo.path);
                 return NextResponse.json({ error: 'رقم الاختبار مفقود' }, { status: 400 });
             }
             const testMessage = messageTemplate.replace(/\[اسم_الطالب\]/g, 'طالب تجريبي');
             const sendRes = await fetch(`${WA_SERVER}/send`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone: testPhone, message: testMessage })
+                body: JSON.stringify({ phone: testPhone, message: testMessage, mediaInfo })
             });
+            
+            // Clean up test file immediately
+            if (mediaInfo) {
+                try { fs.unlinkSync(mediaInfo.path); } catch (e) {}
+            }
+            
             if (sendRes.ok) {
                 return NextResponse.json({ success: true, message: `✅ تم إرسال رسالة اختبار لـ ${testPhone}` });
             } else {
@@ -96,11 +146,12 @@ export async function POST(req) {
 
         students = students.filter(s => s.parentPhone || s.phone);
         if (students.length === 0) {
+            if (mediaInfo) fs.unlinkSync(mediaInfo.path);
             return NextResponse.json({ error: 'لم يتم العثور على أرقام هواتف للفئة المحددة' }, { status: 404 });
         }
 
         // Fire and forget
-        processMessages(students, messageTemplate);
+        processMessages(students, messageTemplate, delayMode, recipientType, mediaInfo);
 
         return NextResponse.json({
             success: true,
@@ -111,3 +162,4 @@ export async function POST(req) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 }
+
