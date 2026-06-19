@@ -115,7 +115,32 @@ export async function POST(req) {
                 if (mediaInfo) fs.unlinkSync(mediaInfo.path);
                 return NextResponse.json({ error: 'رقم الاختبار مفقود' }, { status: 400 });
             }
-            const testMessage = messageTemplate.replace(/\[اسم_الطالب\]/g, 'طالب تجريبي');
+            
+            // Try to find if this phone belongs to a registered student to use their real name
+            let testMessage = messageTemplate;
+            const existingStudent = await prisma.student.findFirst({
+                where: {
+                    OR: [
+                        { phone: testPhone },
+                        { parentPhone: testPhone }
+                    ]
+                }
+            });
+
+            if (existingStudent) {
+                testMessage = messageTemplate
+                    .replace(/\[اسم_الطالب\]/g, existingStudent.name)
+                    .replace(/\[حالة_الرسوم_صيفي\]/g, existingStudent.feeStatusSummer || '')
+                    .replace(/\[حالة_الرسوم_ترم١\]/g, existingStudent.feeStatusTerm1 || '')
+                    .replace(/\[حالة_الرسوم_ترم٢\]/g, existingStudent.feeStatusTerm2 || '');
+            } else {
+                testMessage = messageTemplate
+                    .replace(/\[اسم_الطالب\]/g, 'طالب تجريبي')
+                    .replace(/\[حالة_الرسوم_صيفي\]/g, 'غير مسدد')
+                    .replace(/\[حالة_الرسوم_ترم١\]/g, 'مسدد')
+                    .replace(/\[حالة_الرسوم_ترم٢\]/g, 'معفى');
+            }
+
             const sendRes = await fetch(`${WA_SERVER}/send`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
