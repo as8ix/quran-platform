@@ -279,6 +279,7 @@ export default function TeacherDashboard() {
     const [pointsEnabled, setPointsEnabled] = useState(false);
     const [recentSessions, setRecentSessions] = useState([]);
     const [loadingSessions, setLoadingSessions] = useState(true);
+    const [isSessionsExpanded, setIsSessionsExpanded] = useState(true);
 
     const getFirstName = (fullName) => {
         if (!fullName) return '';
@@ -590,7 +591,10 @@ export default function TeacherDashboard() {
 
                 {/* Recent recordings section */}
                 <div className="premium-glass p-6 sm:p-8 rounded-[3rem] shadow-xl border border-white/20 dark:border-slate-800/50 mb-10 transition-all relative overflow-hidden group">
-                    <div className="flex items-center justify-between mb-6">
+                    <div 
+                        onClick={() => setIsSessionsExpanded(!isSessionsExpanded)}
+                        className="flex items-center justify-between cursor-pointer select-none mb-2"
+                    >
                         <div className="flex items-center gap-3">
                             <span className="flex h-3.5 w-3.5 relative">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -598,90 +602,104 @@ export default function TeacherDashboard() {
                             </span>
                             <h2 className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white">آخر عمليات الرصد لطلابك</h2>
                         </div>
-                        <span className="text-[10px] font-black text-slate-400 dark:text-slate-500 bg-slate-100/50 dark:bg-slate-900/50 px-3 py-1 rounded-full border border-white/10 dark:border-slate-800 animate-pulse-slow">
-                            تحديث مباشر
-                        </span>
+                        <div className="flex items-center gap-3">
+                            <span className="text-[10px] font-black text-slate-400 dark:text-slate-500 bg-slate-100/50 dark:bg-slate-900/50 px-3 py-1 rounded-full border border-white/10 dark:border-slate-800 animate-pulse-slow">
+                                تحديث مباشر
+                            </span>
+                            <svg 
+                                className={`w-6 h-6 text-slate-400 dark:text-slate-500 transform transition-transform duration-500 ${isSessionsExpanded ? 'rotate-180' : 'rotate-0'}`} 
+                                fill="none" 
+                                stroke="currentColor" 
+                                viewBox="0 0 24 24"
+                            >
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </div>
                     </div>
 
-                    {loadingSessions ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {[1, 2, 3].map(i => (
-                                <div key={i} className="animate-pulse bg-slate-100/50 dark:bg-slate-900/50 h-24 rounded-2xl border border-white/10 dark:border-slate-800"></div>
-                            ))}
-                        </div>
-                    ) : recentSessions.length > 0 ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {recentSessions.map(session => {
-                                const isHifz = session.hifzSurah;
-                                const isMajor = session.murajaahFromSurah;
-                                const isMinor = session.minorMurajaahFromSurah;
-                                
-                                return (
-                                    <div 
-                                        key={session.id} 
-                                        onClick={() => router.push(`/teacher/student/${session.studentId}`)}
-                                        className="p-4 sm:p-5 rounded-2xl bg-white/40 dark:bg-slate-950/40 border border-white/20 dark:border-slate-800/50 shadow-sm hover:scale-[1.01] hover:bg-white/60 dark:hover:bg-slate-950/60 transition-all cursor-pointer flex flex-col justify-between"
-                                    >
-                                        <div>
-                                            <div className="flex justify-between items-start gap-2 mb-2">
-                                                <span className="font-black text-slate-800 dark:text-white text-sm sm:text-base line-clamp-1">
-                                                    {formatStudentName(session.student?.name, students)}
-                                                </span>
-                                                <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 whitespace-nowrap">
-                                                    {getRelativeTimeArabic(session.date)}
-                                                </span>
-                                            </div>
-                                            
-                                            <div className="space-y-1.5 mb-3 text-xs text-slate-600 dark:text-slate-400 font-bold">
-                                                {isHifz && (
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                                        <span className="text-emerald-700 dark:text-emerald-400">حفظ جديد:</span>
-                                                        <span className="text-slate-700 dark:text-slate-300 font-medium">
-                                                            سورة {session.hifzSurah} (صفحة {session.hifzFromPage} - {session.hifzToPage})
+                    <div className={`grid transition-all duration-500 ease-in-out ${isSessionsExpanded ? 'grid-rows-[1fr] opacity-100 mt-6' : 'grid-rows-[0fr] opacity-0 mt-0'}`}>
+                        <div className="overflow-hidden">
+                            {loadingSessions ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {[1, 2, 3].map(i => (
+                                        <div key={i} className="animate-pulse bg-slate-100/50 dark:bg-slate-900/50 h-24 rounded-2xl border border-white/10 dark:border-slate-800"></div>
+                                    ))}
+                                </div>
+                            ) : recentSessions.length > 0 ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {recentSessions.map(session => {
+                                        const isHifz = session.hifzSurah;
+                                        const isMajor = session.murajaahFromSurah;
+                                        const isMinor = session.minorMurajaahFromSurah;
+                                        
+                                        return (
+                                            <div 
+                                                key={session.id} 
+                                                onClick={() => router.push(`/teacher/student/${session.studentId}`)}
+                                                className="p-4 sm:p-5 rounded-2xl bg-white/40 dark:bg-slate-950/40 border border-white/20 dark:border-slate-800/50 shadow-sm hover:scale-[1.01] hover:bg-white/60 dark:hover:bg-slate-950/60 transition-all cursor-pointer flex flex-col justify-between"
+                                            >
+                                                <div>
+                                                    <div className="flex justify-between items-start gap-2 mb-2">
+                                                        <span className="font-black text-slate-800 dark:text-white text-sm sm:text-base line-clamp-1">
+                                                            {formatStudentName(session.student?.name, students)}
+                                                        </span>
+                                                        <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                                                            {getRelativeTimeArabic(session.date)}
                                                         </span>
                                                     </div>
-                                                )}
-                                                {isMajor && (
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-                                                        <span className="text-indigo-700 dark:text-indigo-400">مراجعة كبرى:</span>
-                                                        <span className="text-slate-700 dark:text-slate-300 font-medium">
-                                                            سورة {session.murajaahFromSurah} (من آية {session.murajaahFromAyah} إلى {session.murajaahToSurah} آية {session.murajaahToAyah})
-                                                        </span>
+                                                    
+                                                    <div className="space-y-1.5 mb-3 text-xs text-slate-600 dark:text-slate-400 font-bold">
+                                                        {isHifz && (
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                                <span className="text-emerald-700 dark:text-emerald-400">حفظ جديد:</span>
+                                                                <span className="text-slate-700 dark:text-slate-300 font-medium">
+                                                                    سورة {session.hifzSurah} (صفحة {session.hifzFromPage} - {session.hifzToPage})
+                                                                </span>
+                                                            </div>
+                                                        )}
+                                                        {isMajor && (
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                                                                <span className="text-indigo-700 dark:text-indigo-400">مراجعة كبرى:</span>
+                                                                <span className="text-slate-700 dark:text-slate-300 font-medium">
+                                                                    سورة {session.murajaahFromSurah} (من آية {session.murajaahFromAyah} إلى {session.murajaahToSurah} آية {session.murajaahToAyah})
+                                                                </span>
+                                                            </div>
+                                                        )}
+                                                        {isMinor && (
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
+                                                                <span className="text-sky-700 dark:text-sky-400">مراجعة صغرى:</span>
+                                                                <span className="text-slate-700 dark:text-slate-300 font-medium">
+                                                                    سورة {session.minorMurajaahFromSurah} (من آية {session.minorMurajaahFromAyah} إلى {session.minorMurajaahToSurah} آية {session.minorMurajaahToAyah})
+                                                                </span>
+                                                            </div>
+                                                        )}
                                                     </div>
-                                                )}
-                                                {isMinor && (
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
-                                                        <span className="text-sky-700 dark:text-sky-400">مراجعة صغرى:</span>
-                                                        <span className="text-slate-700 dark:text-slate-300 font-medium">
-                                                            سورة {session.minorMurajaahFromSurah} (من آية {session.minorMurajaahFromAyah} إلى {session.minorMurajaahToSurah} آية {session.minorMurajaahToAyah})
-                                                        </span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
+                                                </div>
 
-                                        <div className="flex justify-between items-center pt-2 border-t border-slate-100 dark:border-slate-900">
-                                            <span className="text-[10px] font-black text-slate-400 dark:text-slate-500">
-                                                {session.resultString || `${session.pagesCount} صفحة`}
-                                            </span>
-                                            {session.isGoalAchieved && (
-                                                <span className="px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-500 text-[9px] font-black flex items-center gap-1">
-                                                    <span>🏆</span> حقق هدف اليوم
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
-                                );
-                            })}
+                                                <div className="flex justify-between items-center pt-2 border-t border-slate-100 dark:border-slate-900">
+                                                    <span className="text-[10px] font-black text-slate-400 dark:text-slate-500">
+                                                        {session.resultString || `${session.pagesCount} صفحة`}
+                                                    </span>
+                                                    {session.isGoalAchieved && (
+                                                        <span className="px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-500 text-[9px] font-black flex items-center gap-1">
+                                                            <span>🏆</span> حقق هدف اليوم
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <div className="text-center py-6 text-slate-400 dark:text-slate-500 font-bold text-sm">
+                                    لا توجد عمليات رصد مسجلة مؤخراً.
+                                </div>
+                            )}
                         </div>
-                    ) : (
-                        <div className="text-center py-6 text-slate-400 dark:text-slate-500 font-bold text-sm">
-                            لا توجد عمليات رصد مسجلة مؤخراً.
-                        </div>
-                    )}
+                    </div>
                 </div>
 
                 {loading ? (
