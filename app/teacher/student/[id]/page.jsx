@@ -801,6 +801,8 @@ export default function StudentDetailsPage() {
         e.preventDefault();
         setSaving(true);
         const isQuranicDay = isQuranicDaySession;
+        const includesHifz = sessionType === 'HIFZ' || sessionType === 'BOTH';
+        const includesReview = sessionType === 'MURAJAAH' || sessionType === 'BOTH';
 
         const currentSurah = currentHifzSurah;
         const nextSurahPages = getSurahPages(currentSurah?.id);
@@ -941,8 +943,6 @@ export default function StudentDetailsPage() {
 
             // 4. Compare Daily Goal
             // Evaluate against the student's daily target across all sessions done today.
-            const includesHifz = sessionType === 'HIFZ' || sessionType === 'BOTH';
-            const includesReview = sessionType === 'MURAJAAH' || sessionType === 'BOTH';
 
             const hifzMet = (isKhatim || isQuranicDay || hifzTarget <= 0) ? true : (totalHifzToday >= hifzTarget);
             const reviewMet = (reviewTarget <= 0) ? true : (totalReviewToday >= reviewTarget);
