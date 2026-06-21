@@ -3,7 +3,6 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import LoadingScreen from '../../../components/LoadingScreen';
-import BackButton from '../../../components/BackButton';
 
 const getHParts = (d) => {
     const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { month: 'numeric', year: 'numeric' }).formatToParts(d);
@@ -60,11 +59,6 @@ function SupervisorAttendanceReportContent() {
     const pivotDateForInput = dateParam ? new Date(dateParam) : new Date();
     
     const currentHParts = getHParts(pivotDateForInput);
-    const [hijriYearInput, setHijriYearInput] = useState(currentHParts.y);
-
-    useEffect(() => {
-        setHijriYearInput(getHParts(pivotDateForInput).y);
-    }, [pivotDateForInput]);
 
     const handleHijriChange = (newYear, newMonth) => {
         const newDate = getGregorianDateFromHijri(newYear, newMonth);
@@ -210,19 +204,20 @@ function SupervisorAttendanceReportContent() {
     };
 
     const getStats = () => {
-        let present = 0, late = 0, absent = 0, total = 0;
+        let present = 0, late = 0, absentExcused = 0, absentUnexcused = 0, total = 0;
         students.forEach(s => {
             dateRange.forEach(d => {
                 const status = getStatus(s.id, d.iso);
                 const statusType = typeof status === 'object' ? status.type : status;
                 if (statusType === 'PRESENT') present++;
                 else if (statusType === 'LATE') late++;
-                else if (statusType && statusType.includes('ABSENT')) absent++;
+                else if (statusType === 'ABSENT_EXCUSED') absentExcused++;
+                else if (statusType === 'ABSENT_UNEXCUSED') absentUnexcused++;
 
                 if (statusType !== 'NONE' && statusType !== 'OFF_DAY' && statusType !== 'HOLIDAY') total++;
             });
         });
-        return { present, late, absent, total };
+        return { present, late, absentExcused, absentUnexcused, total };
     };
 
     const stats = getStats();
@@ -248,41 +243,37 @@ function SupervisorAttendanceReportContent() {
     if (loading) return <LoadingScreen message="جاري إعداد تقرير المشرف..." />;
 
     return (
-        <div className="min-h-screen bg-white font-noto p-8 text-right" dir="rtl">
-            <div className="flex justify-between items-start mb-8 no-print">
-                <div className="flex gap-4 items-center">
+        <div className="min-h-screen bg-white font-noto p-4 sm:p-8 text-right" dir="rtl">
+            <div className="no-print flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 sm:gap-6 mb-8 bg-slate-50 rounded-3xl p-4 sm:p-6 border border-slate-100 shadow-sm">
+                <div className="flex flex-wrap items-center gap-4 w-full md:w-auto">
                     {type === 'month' ? (
-                        <div className="flex items-center gap-1 bg-white px-3 py-1.5 border border-slate-200 rounded-xl shadow-sm">
-                            <label className="text-sm font-bold text-slate-600 px-2 pl-3 border-l border-slate-100">اختر الشهر الهجري</label>
-                            <select 
-                                value={currentHParts.m}
-                                onChange={(e) => handleHijriChange(currentHParts.y, parseInt(e.target.value))}
-                                className="px-2 py-1 bg-transparent font-bold text-slate-900 outline-none hover:bg-slate-50 cursor-pointer rounded"
-                            >
-                                {HIJRI_MONTHS.map(m => (
-                                    <option key={m.value} value={m.value}>{m.label}</option>
-                                ))}
-                            </select>
-                            <span className="text-slate-300">/</span>
-                            <input 
-                                type="number" 
-                                value={hijriYearInput || ''}
-                                onChange={(e) => setHijriYearInput(e.target.value)}
-                                onBlur={(e) => {
-                                     const year = parseInt(e.target.value);
-                                     if(year >= 1400 && year <= 1500 && year !== currentHParts.y) {
-                                         handleHijriChange(year, currentHParts.m);
-                                     } else {
-                                         setHijriYearInput(currentHParts.y);
-                                     }
-                                }}
-                                className="w-[4.5rem] text-center px-1 py-1 bg-transparent font-bold text-slate-900 outline-none hover:bg-slate-50 rounded select-all"
-                                min="1400" max="1500"
-                            />
-                            <span className="text-sm font-bold text-slate-500 pr-1">هـ</span>
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 bg-white p-3 sm:py-1.5 sm:px-3 border border-slate-200 rounded-2xl sm:rounded-xl shadow-sm w-full sm:w-auto">
+                            <label className="text-sm font-bold text-slate-600 px-2 pb-2 sm:pb-0 sm:pl-3 sm:border-l sm:border-slate-100 text-center sm:text-right">اختر الشهر الهجري</label>
+                            <div className="flex items-center gap-1 justify-center w-full sm:w-auto">
+                                <select 
+                                    value={currentHParts.m}
+                                    onChange={(e) => handleHijriChange(currentHParts.y, parseInt(e.target.value))}
+                                    className="px-2 py-1 bg-transparent font-bold text-slate-900 outline-none hover:bg-slate-50 cursor-pointer rounded"
+                                >
+                                    {HIJRI_MONTHS.map(m => (
+                                        <option key={m.value} value={m.value}>{m.label}</option>
+                                    ))}
+                                </select>
+                                <span className="text-slate-300">/</span>
+                                <select 
+                                    value={currentHParts.y}
+                                    onChange={(e) => handleHijriChange(parseInt(e.target.value), currentHParts.m)}
+                                    className="px-2 py-1 bg-transparent font-bold text-slate-900 outline-none hover:bg-slate-50 cursor-pointer rounded"
+                                >
+                                    {Array.from({ length: Math.max(15, (currentHParts.y + 5) - 1447 + 1) }, (_, i) => 1447 + i).map(year => (
+                                        <option key={year} value={year}>{year}</option>
+                                    ))}
+                                </select>
+                                <span className="text-sm font-bold text-slate-500 pr-1">هـ</span>
+                            </div>
                         </div>
                     ) : (
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full">
                             <label className="text-sm font-bold text-slate-600">اختر تاريخاً ضمن الأسبوع:</label>
                             <input 
                                 type="date"
@@ -292,55 +283,64 @@ function SupervisorAttendanceReportContent() {
                                         router.push(`?type=week&date=${e.target.value}&teacherId=${searchParams.get('teacherId') || ''}`);
                                     }
                                 }}
-                                className="px-4 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-900 outline-none focus:border-emerald-500 shadow-sm"
+                                className="px-4 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-900 outline-none focus:border-emerald-500 shadow-sm w-full sm:w-auto"
                             />
                         </div>
                     )}
-                    <BackButton 
-                        href="/supervisor" 
-                        text="عودة للوحة المشرف" 
-                        className="mr-4 print:hidden" 
-                    />
                 </div>
-                <button
-                    onClick={() => window.print()}
-                    className="flex items-center gap-2 bg-slate-900 text-white px-6 py-3 rounded-xl font-bold hover:bg-slate-800 transition-colors shadow-lg"
-                >
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 00-2 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
-                    طباعة / حفظ PDF
-                </button>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full md:w-auto">
+                    <button
+                        onClick={() => window.print()}
+                        className="flex items-center justify-center gap-2 bg-slate-900 text-white px-6 py-3 rounded-xl font-bold hover:bg-slate-800 transition-colors shadow-lg w-full sm:w-auto"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} className="w-5 h-5">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 9V3h12v6" />
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 14h12v6H6z" />
+                        </svg>
+                        طباعة / حفظ PDF
+                    </button>
+                    <button 
+                        onClick={() => router.push('/supervisor')} 
+                        className="print:hidden px-6 py-3 bg-white border border-slate-200 text-slate-600 rounded-xl font-bold hover:bg-slate-50 transition-colors shadow-sm w-full sm:w-auto text-center"
+                    >
+                        ← عودة للوحة المشرف
+                    </button>
+                </div>
             </div>
 
             <div className="bg-slate-50 rounded-[2rem] p-8 mb-8 border border-slate-100 shadow-sm print:shadow-none print:border-none print:bg-transparent print:p-0">
-                <div className="flex justify-between items-end mb-6">
+                <div className="flex justify-between items-start mb-8">
                     <div>
                         <h1 className="text-3xl font-black text-slate-900 mb-2">تقرير الحضور والغياب (إدارة عامة)</h1>
                         <p className="text-slate-500 font-medium text-lg">{title}</p>
                     </div>
-                    <div className="flex items-center gap-6">
-                        {halaqaLogo ? (
-                            <img src={halaqaLogo} alt="شعار الحلقة" className="w-20 h-20 object-contain shadow-sm rounded-xl" />
-                        ) : (
-                            <img src="/mosque-logo.png" alt="شعار المسجد" className="w-16 h-16 object-contain opacity-70" />
-                        )}
-                        <div className="flex gap-4">
-                        <div className="bg-white px-5 py-3 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[100px] print:border-slate-300 print:bg-white text-emerald-600">
-                            <span className="text-slate-400 text-xs font-bold mb-1">حاضر</span>
-                            <span className="text-2xl font-black">{stats.present}</span>
-                        </div>
-                        <div className="bg-white px-5 py-3 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[100px] print:border-slate-300 print:bg-white text-amber-500">
-                            <span className="text-slate-400 text-xs font-bold mb-1">متأخر</span>
-                            <span className="text-2xl font-black">{stats.late}</span>
-                        </div>
-                        <div className="bg-white px-5 py-3 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[100px] print:border-slate-300 print:bg-white text-rose-500">
-                            <span className="text-slate-400 text-xs font-bold mb-1">غياب</span>
-                            <span className="text-2xl font-black">{stats.absent}</span>
-                        </div>
+                    {halaqaLogo ? (
+                        <img src={halaqaLogo} alt="شعار الحلقة" className="w-24 h-24 object-contain shadow-sm rounded-xl" />
+                    ) : (
+                        <img src="/mosque-logo.png" alt="شعار المسجد" className="w-16 h-16 object-contain opacity-70" />
+                    )}
+                </div>
+
+                <div className="flex gap-4 mb-8 flex-wrap">
+                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-emerald-600">
+                        <span className="text-slate-400 text-xs font-bold mb-1">حاضر</span>
+                        <span className="text-2xl font-black">{stats.present}</span>
+                    </div>
+                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-amber-500">
+                        <span className="text-slate-400 text-xs font-bold mb-1">متأخر</span>
+                        <span className="text-2xl font-black">{stats.late}</span>
+                    </div>
+                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-rose-500">
+                        <span className="text-slate-400 text-xs font-bold mb-1">غياب بدون عذر</span>
+                        <span className="text-2xl font-black">{stats.absentUnexcused}</span>
+                    </div>
+                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-orange-500">
+                        <span className="text-slate-400 text-xs font-bold mb-1">غياب بعذر</span>
+                        <span className="text-2xl font-black">{stats.absentExcused}</span>
                     </div>
                 </div>
-            </div>
-
-                {(() => {
+{(() => {
                     const chunkSize = 8;
                     const chunks = [];
                     for (let i = 0; i < dateRange.length; i += chunkSize) {
