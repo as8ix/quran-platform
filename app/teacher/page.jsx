@@ -313,7 +313,7 @@ export default function TeacherDashboard() {
         const uId = userIdToUse || user?.id;
         if (!uId) return;
         try {
-            const res = await fetch(`/api/sessions?teacherId=${uId}&limit=6`, { cache: 'no-store' });
+            const res = await fetch(`/api/sessions?teacherId=${uId}&limit=9&today=true`, { cache: 'no-store' });
             if (res.ok) {
                 const data = await res.json();
                 setRecentSessions(data);
@@ -702,7 +702,7 @@ export default function TeacherDashboard() {
                                 </div>
                             ) : (
                                 <div className="text-center py-6 text-slate-400 dark:text-slate-500 font-bold text-sm">
-                                    لا توجد عمليات رصد مسجلة مؤخراً.
+                                لا توجد عمليات رصد مسجلة لطلابك اليوم.
                                 </div>
                             )}
                         </div>

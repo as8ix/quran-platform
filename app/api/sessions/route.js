@@ -40,8 +40,18 @@ export async function GET(request) {
 
         const page = parseInt(searchParams.get('page') || '1');
         const limit = parseInt(searchParams.get('limit') || '50');
+        const todayOnly = searchParams.get('today') === 'true';
 
         let where = {};
+
+        if (todayOnly) {
+            const now = new Date();
+            const startOfDay = new Date(now);
+            startOfDay.setHours(0, 0, 0, 0);
+            const endOfDay = new Date(now);
+            endOfDay.setHours(23, 59, 59, 999);
+            where.date = { gte: startOfDay, lte: endOfDay };
+        }
 
         if (studentId) {
             const targetStudentId = parseInt(studentId);
