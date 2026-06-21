@@ -863,7 +863,7 @@ export default function StudentDetailsPage() {
             // 3. Calculate Actuals
             // Calculate Hifz Done by summing portions on each page
             let hifzDone = 0;
-            if (!isKhatim && hifzToPage && hifzFromPage && currentHifzSurah) {
+            if (includesHifz && !isKhatim && hifzToPage && hifzFromPage && currentHifzSurah) {
                 const startSId = currentHifzSurah.id;
                 const startA = parseInt(hifzFromAyah);
                 const endA = parseInt(hifzToAyah);

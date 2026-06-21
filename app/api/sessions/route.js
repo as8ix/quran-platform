@@ -36,36 +36,79 @@ export async function GET(request) {
 
         const { searchParams } = new URL(request.url);
         let studentId = searchParams.get('studentId');
-
-        if (!studentId) {
-            return NextResponse.json({ error: 'Missing studentId' }, { status: 400 });
-        }
-
-        const targetStudentId = parseInt(studentId);
-
-        // Security Check (HIGH-02): IDOR validation
-        if (role === 'STUDENT') {
-            if (userId !== targetStudentId) {
-                return NextResponse.json({ error: 'غير مصرح لك بالوصول لبيانات هذا الطالب' }, { status: 403 });
-            }
-        } else if (role === 'TEACHER') {
-            const hasAccess = await checkTeacherAccess(userId, targetStudentId);
-            if (!hasAccess) {
-                return NextResponse.json({ error: 'غير مصرح لك بالوصول لبيانات هذا الطالب' }, { status: 403 });
-            }
-        } else if (role !== 'SUPERVISOR') {
-            return NextResponse.json({ error: 'دور غير صالح' }, { status: 403 });
-        }
+        let teacherId = searchParams.get('teacherId');
 
         const page = parseInt(searchParams.get('page') || '1');
         const limit = parseInt(searchParams.get('limit') || '50');
 
+        let where = {};
+
+        if (studentId) {
+            const targetStudentId = parseInt(studentId);
+
+            // Security Check (HIGH-02): IDOR validation
+            if (role === 'STUDENT') {
+                if (userId !== targetStudentId) {
+                    return NextResponse.json({ error: 'غير مصرح لك بالوصول لبيانات هذا الطالب' }, { status: 403 });
+                }
+            } else if (role === 'TEACHER') {
+                const hasAccess = await checkTeacherAccess(userId, targetStudentId);
+                if (!hasAccess) {
+                    return NextResponse.json({ error: 'غير مصرح لك بالوصول لبيانات هذا الطالب' }, { status: 403 });
+                }
+            } else if (role !== 'SUPERVISOR') {
+                return NextResponse.json({ error: 'دور غير صالح' }, { status: 403 });
+            }
+            where.studentId = targetStudentId;
+        } else if (teacherId) {
+            const parsedTeacherId = parseInt(teacherId);
+            if (role === 'TEACHER' && parsedTeacherId !== userId) {
+                return NextResponse.json({ error: 'غير مصرح لك بالوصول لبيانات هذا المعلم' }, { status: 403 });
+            } else if (role === 'STUDENT') {
+                return NextResponse.json({ error: 'غير مصرح للطلاب بالوصول لبيانات المعلم' }, { status: 403 });
+            }
+
+            const [myHalaqas, specificAssignments] = await Promise.all([
+                prisma.halaqa.findMany({
+                    where: {
+                        OR: [
+                            { teacherId: parsedTeacherId },
+                            { assistants: { some: { id: parsedTeacherId } } }
+                        ]
+                    },
+                    select: { id: true }
+                }),
+                prisma.eventAssignment.findMany({
+                    where: { teacherId: parsedTeacherId, event: { isActive: true } },
+                    select: { studentId: true }
+                })
+            ]);
+
+            const myHalaqaIds = myHalaqas.map(h => h.id);
+            const specificStudentIds = specificAssignments.map(a => a.studentId);
+
+            where.student = {
+                OR: [
+                    { halaqaId: { in: myHalaqaIds } },
+                    { id: { in: specificStudentIds } }
+                ]
+            };
+        } else {
+            return NextResponse.json({ error: 'Missing studentId or teacherId' }, { status: 400 });
+        }
+
         const sessions = await prisma.session.findMany({
-            where: {
-                studentId: targetStudentId
-            },
+            where,
             orderBy: {
                 date: 'desc'
+            },
+            include: {
+                student: {
+                    select: {
+                        name: true,
+                        displayId: true
+                    }
+                }
             },
             take: limit,
             skip: (page - 1) * limit
