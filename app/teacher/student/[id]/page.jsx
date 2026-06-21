@@ -170,7 +170,7 @@ export default function StudentDetailsPage() {
             const sessionReview = (s.pagesCount || 0) - hifzPages;
             pastReviewToday += Math.max(0, sessionReview);
         });
-        return pastReviewToday;
+        return Number(pastReviewToday.toFixed(1));
     };
 
     const [user, setUser] = useState(null);
@@ -403,7 +403,7 @@ export default function StudentDetailsPage() {
 
         // Adjust for pages already reviewed today
         const pastReview = getPastReviewToday();
-        const remainingPages = targetPages - pastReview;
+        const remainingPages = Number((targetPages - pastReview).toFixed(1));
         if (remainingPages > 0) {
             targetPages = remainingPages;
         }
@@ -649,7 +649,7 @@ export default function StudentDetailsPage() {
 
         // Adjust for pages already reviewed today
         const pastReview = getPastReviewToday();
-        const remainingPages = targetPages - pastReview;
+        const remainingPages = Number((targetPages - pastReview).toFixed(1));
         if (remainingPages > 0) {
             targetPages = remainingPages;
         }
@@ -1733,7 +1733,7 @@ export default function StudentDetailsPage() {
                                                             target = 20;
                                                         }
                                                     }
-                                                    const remaining = Math.max(0, target - pastReview);
+                                                    const remaining = Number((Math.max(0, target - pastReview)).toFixed(1));
                                                     return (
                                                         <div className="mb-6 p-5 bg-white/40 dark:bg-slate-950/40 backdrop-blur-2xl border border-white/20 dark:border-slate-800/50 rounded-2xl flex items-center gap-3 text-indigo-900 dark:text-indigo-200 text-sm font-bold shadow-md animate-in fade-in duration-300">
                                                             <span className="text-xl">📊</span>
