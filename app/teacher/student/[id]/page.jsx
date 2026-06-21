@@ -152,6 +152,27 @@ export default function StudentDetailsPage() {
         return 20;
     };
 
+    const getPastReviewToday = () => {
+        if (!history || history.length === 0) return 0;
+        const todayStr = new Date().toISOString().split('T')[0];
+        const todaysSessions = history.filter(s => {
+            if (!s.date) return false;
+            try {
+                return new Date(s.date).toISOString().split('T')[0] === todayStr &&
+                       s.id !== editingSessionId;
+            } catch (e) {
+                return false;
+            }
+        });
+        let pastReviewToday = 0;
+        todaysSessions.forEach(s => {
+            const hifzPages = (s.hifzToPage && s.hifzFromPage) ? (s.hifzToPage - s.hifzFromPage + 1) : 0;
+            const sessionReview = (s.pagesCount || 0) - hifzPages;
+            pastReviewToday += Math.max(0, sessionReview);
+        });
+        return pastReviewToday;
+    };
+
     const [user, setUser] = useState(null);
 
     useEffect(() => {
@@ -378,6 +399,13 @@ export default function StudentDetailsPage() {
             const startJuzIndex = Math.min(30, Math.max(1, 31 - Math.floor(student.juzCount)));
             const startPage = juzStartPages[startJuzIndex];
             targetPages = (604 - startPage + 1);
+        }
+
+        // Adjust for pages already reviewed today
+        const pastReview = getPastReviewToday();
+        const remainingPages = targetPages - pastReview;
+        if (remainingPages > 0) {
+            targetPages = remainingPages;
         }
 
         let startSId = reviewableSurahs.length > 0 ? reviewableSurahs[0].id : 1;
@@ -619,6 +647,13 @@ export default function StudentDetailsPage() {
             targetPages = (604 - startPage + 1);
         }
 
+        // Adjust for pages already reviewed today
+        const pastReview = getPastReviewToday();
+        const remainingPages = targetPages - pastReview;
+        if (remainingPages > 0) {
+            targetPages = remainingPages;
+        }
+
         if (sId && quranData.find(s => s.id === sId)) {
             const startPos = getExactPosition(sId, aNum, false);
             let endPos = startPos + targetPages;
@@ -632,7 +667,7 @@ export default function StudentDetailsPage() {
                 }
             }
         }
-    }, [mFromSurah, mFromAyah, student?.reviewPlan, isSessionActive, student, isQuranicDaySession]);
+    }, [mFromSurah, mFromAyah, student?.reviewPlan, isSessionActive, student, isQuranicDaySession, history, editingSessionId]);
 
     // Live Smart Calculation for Hifz
     useEffect(() => {
@@ -1678,6 +1713,43 @@ export default function StudentDetailsPage() {
                                     {/* Review Section - Hidden if mode is HIFZ only (and student is not Khatim/QuranicDay) */}
                                     {(sessionType === 'MURAJAAH' || sessionType === 'BOTH' || isKhatim || isQuranicDaySession) && (
                                         <div className="p-8 bg-indigo-50/50 dark:bg-indigo-900/20 rounded-[2.5rem] border border-indigo-100 dark:border-indigo-800 shadow-inner">
+                                            {(() => {
+                                                const pastReview = getPastReviewToday();
+                                                if (pastReview > 0) {
+                                                    let target = getMurajaahTargetPages(student?.reviewPlan);
+                                                    const isCustomPlan = student?.reviewPlan && !['10', '20', '40', '60'].includes(student.reviewPlan);
+                                                    if (isQuranicDaySession && !isCustomPlan) {
+                                                        const count = Math.min(30, Math.max(0, student?.juzCount || 0));
+                                                        if (count > 0) {
+                                                            const juzStartPages = [
+                                                                0, 1, 22, 42, 62, 82, 102, 122, 142, 162, 182,
+                                                                202, 222, 242, 262, 282, 302, 322, 342, 362, 382,
+                                                                402, 422, 442, 462, 482, 502, 522, 542, 562, 582
+                                                            ];
+                                                            const startJuzIndex = 31 - count;
+                                                            const startPage = juzStartPages[startJuzIndex];
+                                                            target = (604 - startPage + 1);
+                                                        } else {
+                                                            target = 20;
+                                                        }
+                                                    }
+                                                    const remaining = Math.max(0, target - pastReview);
+                                                    return (
+                                                        <div className="mb-6 p-5 bg-white/40 dark:bg-slate-950/40 backdrop-blur-2xl border border-white/20 dark:border-slate-800/50 rounded-2xl flex items-center gap-3 text-indigo-900 dark:text-indigo-200 text-sm font-bold shadow-md animate-in fade-in duration-300">
+                                                            <span className="text-xl">📊</span>
+                                                            <span>
+                                                                أنجز الطالب {pastReview} صفحة مراجعة اليوم. 
+                                                                {remaining > 0 ? (
+                                                                    <span> متبقي له <span className="text-indigo-600 dark:text-indigo-400 font-black text-base">{remaining}</span> صفحات لإكمال ورده اليومي ({target} صفحة).</span>
+                                                                ) : (
+                                                                    <span> أتم الطالب ورده اليومي بالكامل ({target} صفحة) ✅</span>
+                                                                )}
+                                                            </span>
+                                                        </div>
+                                                    );
+                                                }
+                                                return null;
+                                            })()}
                                             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
                                                 <div className="flex flex-wrap items-center gap-4 justify-between sm:justify-start w-full sm:w-auto">
                                                     <h3 className="text-indigo-800 dark:text-indigo-400 font-black text-xl flex items-center gap-3">
