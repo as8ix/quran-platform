@@ -671,7 +671,11 @@ export default function StudentDetailsPage() {
 
     // Live Smart Calculation for Hifz
     useEffect(() => {
-        if (!student || !isSessionActive || editingSessionId || (sessionType !== 'HIFZ' && sessionType !== 'BOTH')) return;
+        if (!isSessionActive) {
+            prevSurahIdRef.current = null;
+            return;
+        }
+        if (!student || editingSessionId || (sessionType !== 'HIFZ' && sessionType !== 'BOTH')) return;
 
         let fPage = parseInt(hifzFromPage);
         let fAyah = parseInt(hifzFromAyah) || 1;
@@ -680,7 +684,7 @@ export default function StudentDetailsPage() {
         const allowedPages = getSurahPages(currentSId);
         
         // Handle Surah Change
-        if (prevSurahIdRef.current !== currentSId) {
+        if (prevSurahIdRef.current !== null && prevSurahIdRef.current !== currentSId) {
             prevSurahIdRef.current = currentSId;
             if (allowedPages.length > 0) {
                 const newStartPage = currentHifzSurah?.startPage || allowedPages[0];
@@ -690,6 +694,8 @@ export default function StudentDetailsPage() {
                 setHifzFromAyah(fAyah);
                 return; // Let next cycle compute To Page/Ayah
             }
+        } else {
+            prevSurahIdRef.current = currentSId;
         }
 
         if (isNaN(fPage)) return;
