@@ -279,7 +279,7 @@ export default function TeacherDashboard() {
     const [pointsEnabled, setPointsEnabled] = useState(false);
     const [recentSessions, setRecentSessions] = useState([]);
     const [loadingSessions, setLoadingSessions] = useState(true);
-    const [isSessionsExpanded, setIsSessionsExpanded] = useState(true);
+    const [isSessionsExpanded, setIsSessionsExpanded] = useState(false);
 
     const getFirstName = (fullName) => {
         if (!fullName) return '';
