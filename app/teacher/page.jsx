@@ -683,11 +683,18 @@ export default function TeacherDashboard() {
                                                     <span className="text-[10px] font-black text-slate-400 dark:text-slate-500">
                                                         {session.resultString || `${session.pagesCount} صفحة`}
                                                     </span>
-                                                    {session.isGoalAchieved && (
-                                                        <span className="px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-500 text-[9px] font-black flex items-center gap-1">
-                                                            <span>🏆</span> حقق هدف اليوم
-                                                        </span>
-                                                    )}
+                                                    <div className="flex items-center gap-1.5">
+                                                        {session.isGoalAchieved && (
+                                                            <span className="px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-500 text-[9px] font-black flex items-center gap-1">
+                                                                <span>🏆</span> حقق هدف اليوم
+                                                            </span>
+                                                        )}
+                                                        {session.isExtraToday && (
+                                                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-500 text-[9px] font-black flex items-center gap-1">
+                                                                <span>🚀</span> زيادة
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             </div>
                                         );

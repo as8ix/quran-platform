@@ -30,6 +30,41 @@ export default function StudentDashboard() {
         return fullName.trim().split(/\s+/)[0];
     };
 
+    // Shared Hifz Calculation Logic
+    const parseTarget = (targetStr) => {
+        if (!targetStr) return 1;
+        const target = targetStr.toString().trim();
+        const arabicToEn = (s) => s.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+        const match = target.match(/([\d\u0660-\u0669]+(\.[\d\u0660-\u0669]+)?)/);
+        if (match) return parseFloat(arabicToEn(match[0]));
+        if (target.includes('نصف')) return 0.5;
+        if (target.includes('ربع')) return 0.25;
+        if (target.includes('وجهين') || target.includes('صفحتين')) return 2;
+        return 1;
+    };
+
+    // Shared Murajaah Calculation Logic
+    const getMurajaahTargetPages = (planStr) => {
+        if (!planStr) return 20;
+        const plan = planStr.trim();
+        const arabicToEn = (s) => s.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+        const match = plan.match(/([\d\u0660-\u0669]+(\.[\d\u0660-\u0669]+)?)/);
+        
+        if (match) return parseFloat(arabicToEn(match[0]));
+        
+        if (plan === 'جزء' || plan === 'الجزء') return 20;
+        if (plan === 'جزئين' || plan === 'الجزئين') return 40;
+        if (plan.includes('ثلاث')) return 60;
+        if (plan.includes('نصف جزء')) return 10;
+        if (plan.includes('ربع جزء')) return 5;
+        if (plan.includes('نصف صفحة') || plan.includes('نصف وجه')) return 0.5;
+        if (plan.includes('صفحتين') || plan.includes('وجهين')) return 2;
+        if (plan.includes('صفحة') || plan.includes('وجه')) return 1;
+        if (plan.includes('نصف')) return 10;
+        if (plan.includes('ربع')) return 5;
+        return 20;
+    };
+
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
         if (!storedUser) {
@@ -1090,13 +1125,59 @@ export default function StudentDashboard() {
                                 const prevDateFormatted = idx > 0 ? formatHijri(new Date(displaySessions[idx - 1].date), 'long') : null;
                                 const showDateSeparator = currentDateFormatted !== prevDateFormatted;
 
+                                const sessionsOnThisDay = sessions.filter(s => formatHijri(new Date(s.date), 'long') === currentDateFormatted);
+
+                                // Calculate target vs actual to find extra (زيادة)
+                                const hifzTarget = parseTarget(student?.dailyTargetPages || 0);
+                                const reviewTarget = getMurajaahTargetPages(student?.reviewPlan || '');
+
+                                let dayHifzPages = 0;
+                                let dayReviewPages = 0;
+
+                                sessionsOnThisDay.forEach(s => {
+                                    const sHifz = (s.hifzFromPage && s.hifzToPage) ? (s.hifzToPage - s.hifzFromPage + 1) : 0;
+                                    const sReview = (s.pagesCount || 0) - sHifz;
+                                    dayHifzPages += sHifz;
+                                    dayReviewPages += Math.max(0, sReview);
+                                });
+
+                                dayHifzPages = Number(dayHifzPages.toFixed(1));
+                                dayReviewPages = Number(dayReviewPages.toFixed(1));
+
+                                const hasExtraHifz = hifzTarget > 0 && dayHifzPages > hifzTarget;
+                                const hasExtraReview = reviewTarget > 0 && dayReviewPages > reviewTarget;
+
+                                const extraHifzAmount = dayHifzPages - hifzTarget;
+                                const extraReviewAmount = dayReviewPages - reviewTarget;
+
                                 return (
                                     <div key={session.id || idx} className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500" style={{ animationDelay: `${idx * 100}ms` }}>
                                         {showDateSeparator && (
-                                            <div className="flex items-center gap-4 py-4 mt-8 first:mt-0">
+                                            <div className="flex items-center gap-4 py-4 mt-8 first:mt-0 relative">
                                                 <div className="h-px bg-slate-800 flex-1"></div>
-                                                <div className="text-[10px] sm:text-xs font-black text-slate-400 bg-slate-900 px-4 sm:px-6 py-2 rounded-2xl border border-slate-800 shadow-[0_0_15px_rgba(0,0,0,0.5)]">
-                                                    📅 {currentDateFormatted}
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <div className="text-[10px] sm:text-xs font-black text-slate-400 bg-slate-900 px-4 sm:px-6 py-2 rounded-2xl border border-slate-800 shadow-[0_0_15px_rgba(0,0,0,0.5)]">
+                                                        📅 {currentDateFormatted}
+                                                    </div>
+                                                    <div className="flex flex-wrap items-center justify-center gap-1.5">
+                                                        {sessionsOnThisDay.some(s => s.isGoalAchieved) && (
+                                                            <div className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 text-green-400 text-[10px] font-black rounded-lg border border-green-500/20 shadow-sm z-10">
+                                                                <span>🎯</span> حقق هدف اليوم
+                                                            </div>
+                                                        )}
+                                                        {hasExtraHifz && (
+                                                            <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 text-emerald-400 text-[10px] font-black rounded-lg border border-emerald-500/20 shadow-sm z-10">
+                                                                <span>🚀 زيادة حفظ:</span>
+                                                                <span>+{extraHifzAmount.toFixed(1)} ص</span>
+                                                            </span>
+                                                        )}
+                                                        {hasExtraReview && (
+                                                            <span className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-500/10 text-indigo-400 text-[10px] font-black rounded-lg border border-indigo-500/20 shadow-sm z-10">
+                                                                <span>🚀 زيادة مراجعة:</span>
+                                                                <span>+{extraReviewAmount.toFixed(1)} ص</span>
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </div>
                                                 <div className="h-px bg-slate-800 flex-1"></div>
                                             </div>
@@ -1117,11 +1198,18 @@ export default function StudentDashboard() {
                                                         </div>
                                                     </div>
                                                 </div>
-                                                {session.isGoalAchieved && (
-                                                    <div className="bg-emerald-500/10 text-emerald-400 px-4 py-2 rounded-2xl text-[10px] font-black border border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.1)] flex items-center gap-2">
-                                                        <span>🎯</span> حقق الهدف
-                                                    </div>
-                                                )}
+                                                <div className="flex items-center gap-2">
+                                                    {session.isGoalAchieved && (
+                                                        <div className="bg-emerald-500/10 text-emerald-400 px-4 py-2 rounded-2xl text-[10px] font-black border border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.1)] flex items-center gap-2">
+                                                            <span>🎯</span> حقق الهدف
+                                                        </div>
+                                                    )}
+                                                    {session.isExtraToday && (
+                                                        <div className="bg-green-500/10 text-green-400 px-4 py-2 rounded-2xl text-[10px] font-black border border-green-500/20 shadow-[0_0_15px_rgba(16,185,129,0.1)] flex items-center gap-2">
+                                                            <span>🚀</span> زيادة
+                                                        </div>
+                                                    )}
+                                                </div>
                                             </div>
 
                                             {/* Hifz Details (Detailed Layout like Image 2) */}

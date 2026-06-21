@@ -114,7 +114,43 @@ export async function GET(request) {
             skip: (page - 1) * limit
         });
 
-        return NextResponse.json(sessions);
+        // Calculate isExtraToday for each session
+        const sessionsWithExtraFlag = await Promise.all(sessions.map(async (s) => {
+            let isExtraToday = false;
+            if (s.isGoalAchieved) {
+                const sessionDateObj = new Date(s.date);
+                const startOfDay = new Date(sessionDateObj);
+                startOfDay.setHours(0, 0, 0, 0);
+                const endOfDay = new Date(sessionDateObj);
+                endOfDay.setHours(23, 59, 59, 999);
+
+                const earlierSession = await prisma.session.findFirst({
+                    where: {
+                        studentId: s.studentId,
+                        isGoalAchieved: true,
+                        date: {
+                            gte: startOfDay,
+                            lte: endOfDay
+                        },
+                        OR: [
+                            { date: { lt: s.date } },
+                            { date: s.date, id: { lt: s.id } }
+                        ]
+                    },
+                    select: { id: true }
+                });
+
+                if (earlierSession) {
+                    isExtraToday = true;
+                }
+            }
+            return {
+                ...s,
+                isExtraToday
+            };
+        }));
+
+        return NextResponse.json(sessionsWithExtraFlag);
     } catch (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }

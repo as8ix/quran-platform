@@ -2097,8 +2097,7 @@ export default function StudentDetailsPage() {
                             </form>
                         )}
                     </div>
-
-                    {/* Side History */}
+                                    {/* Side History */}
                     <div className="space-y-8">
                         <div className="premium-glass rounded-[3rem] p-8 sticky top-24">
                             <h3 className="text-2xl font-black text-slate-800 dark:text-white mb-8 flex items-center gap-4">
@@ -2140,31 +2139,69 @@ export default function StudentDetailsPage() {
                                         const prevDateFormatted = idx > 0 ? formatHijri(historyArray[idx - 1].date, 'long') : null;
                                         const showDateSeparator = currentDateFormatted !== prevDateFormatted;
 
-                                    // Check if ANY session on this day achieved the goal
+                                        const sessionsOnThisDay = historyArray.filter(s => formatHijri(s.date, 'long') === currentDateFormatted);
+
+                                        // Check if ANY session on this day achieved the goal
                                         let dayAchieved = false;
                                         if (showDateSeparator) {
-                                            const sessionsOnThisDay = historyArray.filter(s => formatHijri(s.date, 'long') === currentDateFormatted);
                                             dayAchieved = sessionsOnThisDay.some(s => s.isGoalAchieved);
                                         }
 
+                                        // Calculate target vs actual to find extra (زيادة)
+                                        const hifzTarget = parseTarget(student?.dailyTargetPages || 0);
+                                        const reviewTarget = getMurajaahTargetPages(student?.reviewPlan || '');
+
+                                        let dayHifzPages = 0;
+                                        let dayReviewPages = 0;
+
+                                        sessionsOnThisDay.forEach(s => {
+                                            const sHifz = (s.hifzFromPage && s.hifzToPage) ? (s.hifzToPage - s.hifzFromPage + 1) : 0;
+                                            const sReview = (s.pagesCount || 0) - sHifz;
+                                            dayHifzPages += sHifz;
+                                            dayReviewPages += Math.max(0, sReview);
+                                        });
+
+                                        dayHifzPages = Number(dayHifzPages.toFixed(1));
+                                        dayReviewPages = Number(dayReviewPages.toFixed(1));
+
+                                        const hasExtraHifz = hifzTarget > 0 && dayHifzPages > hifzTarget;
+                                        const hasExtraReview = reviewTarget > 0 && dayReviewPages > reviewTarget;
+
+                                        const extraHifzAmount = dayHifzPages - hifzTarget;
+                                        const extraReviewAmount = dayReviewPages - reviewTarget;
+
                                     return (
                                         <div key={idx} className="space-y-6">
-                                            {showDateSeparator && (
-                                                <div className="flex items-center gap-4 py-2 mt-4 first:mt-0 relative">
-                                                    <div className="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
-                                                    <div className="flex flex-col items-center gap-2">
-                                                        <div className="text-xs font-black text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 shadow-sm">
-                                                            📅 {currentDateFormatted}
-                                                        </div>
-                                                        {dayAchieved && (
-                                                            <div className="inline-flex items-center gap-1 px-3 py-1 bg-green-50 text-green-700 text-[10px] font-black rounded-lg border border-green-200 shadow-sm z-10">
-                                                                <span>🎯</span> حقق هدف اليوم
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                    <div className="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
-                                                </div>
-                                            )}
+                                             {showDateSeparator && (
+                                                 <div className="flex items-center gap-4 py-2 mt-4 first:mt-0 relative">
+                                                     <div className="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
+                                                     <div className="flex flex-col items-center gap-2">
+                                                         <div className="text-xs font-black text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 shadow-sm">
+                                                             📅 {currentDateFormatted}
+                                                         </div>
+                                                         <div className="flex flex-wrap items-center justify-center gap-1.5">
+                                                             {dayAchieved && (
+                                                                 <div className="inline-flex items-center gap-1 px-3 py-1 bg-green-50 dark:bg-emerald-500/10 text-green-700 dark:text-emerald-400 text-[10px] font-black rounded-lg border border-green-200 dark:border-emerald-500/20 shadow-sm z-10">
+                                                                     <span>🎯</span> حقق هدف اليوم
+                                                                 </div>
+                                                             )}
+                                                             {hasExtraHifz && (
+                                                                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black rounded-lg border border-emerald-500/20 shadow-sm z-10">
+                                                                     <span>🚀 زيادة حفظ:</span>
+                                                                     <span>+{extraHifzAmount.toFixed(1)} ص</span>
+                                                                 </span>
+                                                             )}
+                                                             {hasExtraReview && (
+                                                                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-black rounded-lg border border-indigo-500/20 shadow-sm z-10">
+                                                                     <span>🚀 زيادة مراجعة:</span>
+                                                                     <span>+{extraReviewAmount.toFixed(1)} ص</span>
+                                                                 </span>
+                                                             )}
+                                                         </div>
+                                                     </div>
+                                                     <div className="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
+                                                 </div>
+                                             )}
                                             <div className="p-6 bg-slate-50 dark:bg-slate-900/30 rounded-3xl border border-slate-100 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-800 hover:bg-white dark:hover:bg-slate-800 hover:shadow-lg hover:shadow-emerald-50 dark:hover:shadow-none transition-all cursor-default group relative overflow-hidden">
                                                 {session.hifzSurah && (
                                                     <div className="absolute top-0 right-0 w-1 h-full bg-emerald-500"></div>
