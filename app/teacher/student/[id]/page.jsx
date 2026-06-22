@@ -136,9 +136,9 @@ export default function StudentDetailsPage() {
         const plan = planStr.trim();
         const arabicToEn = (s) => s.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
         const match = plan.match(/([\d\u0660-\u0669]+(\.[\d\u0660-\u0669]+)?)/);
-        
+
         if (match) return parseFloat(arabicToEn(match[0]));
-        
+
         if (plan === 'جزء' || plan === 'الجزء') return 20;
         if (plan === 'جزئين' || plan === 'الجزئين') return 40;
         if (plan.includes('ثلاث')) return 60;
@@ -159,7 +159,7 @@ export default function StudentDetailsPage() {
             if (!s.date) return false;
             try {
                 return new Date(s.date).toISOString().split('T')[0] === todayStr &&
-                       s.id !== editingSessionId;
+                    s.id !== editingSessionId;
             } catch (e) {
                 return false;
             }
@@ -318,7 +318,7 @@ export default function StudentDetailsPage() {
             if (lastSurah) {
                 foundHistory = true;
                 const isFinished = latestH.isFinishedSurah || (Number(latestH.hifzToAyah) >= Number(lastSurah.ayahs));
-                
+
                 if (isFinished) {
                     // Move to PREVIOUS surah in reverse hifz (114 -> 1)
                     hStartSId = lastSurah.id - 1;
@@ -425,7 +425,7 @@ export default function StudentDetailsPage() {
                     // Check if they did enough to advance at least within the surah
                     const hifzDoneInLast = (latestM.hifzToPage && latestM.hifzFromPage) ? (latestM.hifzToPage - latestM.hifzFromPage + 1) : 0;
                     const pagesDone = (latestM.pagesCount || 0) - hifzDoneInLast;
-                    
+
                     if (pagesDone >= (targetPages * 0.3)) { // Reduced threshold for better flow
                         startSId = lastSurah.id;
                         startA = Number(latestM.murajaahToAyah) + 1;
@@ -584,7 +584,7 @@ export default function StudentDetailsPage() {
         // Current Page the student is at (from history or surah start)
         let currentPage = 604;
         const currentSurahObj = quranData.find(s => s.id === currentId);
-        
+
         if (currentSurahObj) {
             currentPage = currentSurahObj.startPage;
             // Find the VERY LATEST session in history for this surah
@@ -604,13 +604,13 @@ export default function StudentDetailsPage() {
                 fullJuzFinished++;
             } else {
                 // We found the Juz the student is currently in
-                const nextJuzStartPage = (i === juzStartPages.length - 1) ? 605 : juzStartPages[i+1];
-                
+                const nextJuzStartPage = (i === juzStartPages.length - 1) ? 605 : juzStartPages[i + 1];
+
                 // Progress in CURRENT Juz (reverse: from nextJuzStartPage down to currentPage)
                 const pagesInCurrentJuz = nextJuzStartPage - juzStartPages[i];
                 const pagesFinishedInThisJuz = nextJuzStartPage - currentPage;
                 const juzFraction = Math.min(1, Math.max(0, pagesFinishedInThisJuz / pagesInCurrentJuz));
-                
+
                 finalJuz = fullJuzFinished + juzFraction;
                 break;
             }
@@ -630,9 +630,9 @@ export default function StudentDetailsPage() {
 
         const sId = Number(mFromSurah);
         const aNum = Number(mFromAyah) || 1;
-        
+
         let targetPages = getMurajaahTargetPages(student.reviewPlan);
-        
+
         // If it's a Quranic Day, the target is the student's entire memorized portion,
         // UNLESS they have an explicit custom review plan (e.g. any number other than the defaults 10, 20, 40, 60)
         const isCustomPlan = student.reviewPlan && !['10', '20', '40', '60'].includes(student.reviewPlan);
@@ -658,7 +658,7 @@ export default function StudentDetailsPage() {
             const startPos = getExactPosition(sId, aNum, false);
             let endPos = startPos + targetPages;
             if (endPos > 604.99) endPos = 604.99;
-            
+
             const predicted = getAyahAtPosition(endPos);
             if (predicted) {
                 if (mToSurah !== predicted.surahId || mToAyah !== predicted.ayah) {
@@ -682,7 +682,7 @@ export default function StudentDetailsPage() {
         const target = parseTarget(student.dailyTargetPages);
         const currentSId = currentHifzSurah?.id || 114;
         const allowedPages = getSurahPages(currentSId);
-        
+
         // Handle Surah Change
         if (prevSurahIdRef.current !== null && prevSurahIdRef.current !== currentSId) {
             prevSurahIdRef.current = currentSId;
@@ -712,17 +712,17 @@ export default function StudentDetailsPage() {
             const lastPageOfSurah = allowedPages[allowedPages.length - 1];
             if (tPage > lastPageOfSurah) tPage = lastPageOfSurah;
         }
-        
+
         // Predict To Ayah
         const pageData = pageAyahMap[tPage]?.[currentSId];
         let tAyah = 1;
         if (target <= 0.5) {
-             const startA = (typeof pageData === 'object') ? pageData.start : 1;
-             const endA = (typeof pageData === 'object') ? pageData.end : (pageData || 1);
-             const midA = Math.floor(startA + (endA - startA) / 2);
-             tAyah = (fAyah <= startA + 1) ? midA : endA;
+            const startA = (typeof pageData === 'object') ? pageData.start : 1;
+            const endA = (typeof pageData === 'object') ? pageData.end : (pageData || 1);
+            const midA = Math.floor(startA + (endA - startA) / 2);
+            tAyah = (fAyah <= startA + 1) ? midA : endA;
         } else {
-             tAyah = (typeof pageData === 'object' ? pageData.end : pageData) || 1;
+            tAyah = (typeof pageData === 'object' ? pageData.end : pageData) || 1;
         }
 
         if (tPage !== parseInt(hifzToPage) || tAyah !== parseInt(hifzToAyah)) {
@@ -760,7 +760,7 @@ export default function StudentDetailsPage() {
                 const sStart = Number((typeof sData === 'object') ? sData.start : sData);
                 const sEnd = Number((typeof sData === 'object') ? sData.end : sData);
                 const sWeight = (typeof sData === 'object' && sData.weight) ? sData.weight : (sEnd - sStart + 1);
-                
+
                 const totalWeightOnPage = pageDataObj.totalWeight || Object.values(pageDataObj).reduce((sum, d) => {
                     if (typeof d === 'object' && d !== null && 'start' in d && 'end' in d) {
                         return sum + (Number(d.end) - Number(d.start) + 1);
@@ -812,7 +812,7 @@ export default function StudentDetailsPage() {
 
         const currentSurah = currentHifzSurah;
         const nextSurahPages = getSurahPages(currentSurah?.id);
-        
+
         // Improved Finish Logic: Check if it's the last page AND the last ayah of the surah
         const isLastPage = parseInt(hifzToPage) === nextSurahPages[nextSurahPages.length - 1];
         const isLastAyah = parseInt(hifzToAyah) === currentSurah?.ayahs;
@@ -887,14 +887,14 @@ export default function StudentDetailsPage() {
                     const sEnd = Number((typeof sData === 'object') ? sData.end : sData);
                     const sWeight = (typeof sData === 'object' && sData.weight) ? sData.weight : (sEnd - sStart + 1);
                     const totalWeightOnPage = pageDataObj.totalWeight || (Object.values(pageDataObj).reduce((sum, d) => sum + (typeof d === 'object' ? (d.end - d.start + 1) : 0), 0) || (sEnd - sStart + 1));
-                    
+
                     const actualFrom = Math.max(startA, sStart);
                     const actualTo = Math.min(endA, sEnd);
 
                     if (actualFrom <= actualTo) {
                         const recitedCount = (actualTo - actualFrom + 1);
                         const totalInS = (sEnd - sStart + 1);
-                        
+
                         // Use 15 as base for Juz Amma, otherwise use totalWeight or sum
                         const baseWeight = (p >= 582) ? 15 : (pageDataObj.totalWeight || Object.values(pageDataObj).reduce((sum, d) => {
                             if (typeof d === 'object' && d !== null && 'start' in d && 'end' in d) {
@@ -902,7 +902,7 @@ export default function StudentDetailsPage() {
                             }
                             return sum;
                         }, 0) || (sEnd - sStart + 1));
-                        
+
                         const surahShareOfPage = (sWeight / baseWeight);
                         hifzDone += (recitedCount / totalInS) * surahShareOfPage;
                     }
@@ -1472,7 +1472,7 @@ export default function StudentDetailsPage() {
                                                                 <span className="text-emerald-800 dark:text-emerald-400 font-black text-xl">الحفظ الجديد:</span>
                                                                 <div className="relative inline-block text-right ml-2" dir="rtl">
                                                                     {/* Trigger Button */}
-                                                                    <button 
+                                                                    <button
                                                                         type="button"
                                                                         onClick={() => setIsSurahDropdownOpen(!isSurahDropdownOpen)}
                                                                         className="flex items-center gap-2 pl-9 pr-4 py-1.5 bg-emerald-100/60 dark:bg-emerald-950/60 hover:bg-emerald-200/60 dark:hover:bg-emerald-900/60 border border-emerald-300/30 dark:border-emerald-800/30 rounded-2xl outline-none text-emerald-800 dark:text-emerald-300 font-black text-lg cursor-pointer transition-all shadow-sm"
@@ -1486,12 +1486,12 @@ export default function StudentDetailsPage() {
                                                                         <>
                                                                             {/* Backdrop */}
                                                                             <div className="fixed inset-0 z-40" onClick={() => setIsSurahDropdownOpen(false)} />
-                                                                            
+
                                                                             {/* Options Box */}
                                                                             <div className="absolute z-50 right-0 mt-2 w-64 max-h-80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-emerald-100/50 dark:border-emerald-900/50 rounded-2xl shadow-2xl overflow-hidden flex flex-col transition-all duration-200 origin-top-right">
                                                                                 {/* Search Input */}
                                                                                 <div className="p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50">
-                                                                                    <input 
+                                                                                    <input
                                                                                         type="text"
                                                                                         placeholder="🔍 ابحث عن سورة..."
                                                                                         value={surahSearchQuery}
@@ -1500,7 +1500,7 @@ export default function StudentDetailsPage() {
                                                                                         autoFocus
                                                                                     />
                                                                                 </div>
-                                                                                
+
                                                                                 {/* Surah List */}
                                                                                 <div className="overflow-y-auto flex-1 py-1 max-h-60 custom-scrollbar">
                                                                                     {quranData
@@ -1514,11 +1514,10 @@ export default function StudentDetailsPage() {
                                                                                                     setIsSurahDropdownOpen(false);
                                                                                                     setSurahSearchQuery('');
                                                                                                 }}
-                                                                                                className={`w-full text-right px-4 py-2 text-sm font-bold transition-all flex justify-between items-center ${
-                                                                                                    currentHifzSurah?.id === s.id 
-                                                                                                        ? 'bg-emerald-500 text-white' 
+                                                                                                className={`w-full text-right px-4 py-2 text-sm font-bold transition-all flex justify-between items-center ${currentHifzSurah?.id === s.id
+                                                                                                        ? 'bg-emerald-500 text-white'
                                                                                                         : 'text-slate-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/30'
-                                                                                                }`}
+                                                                                                    }`}
                                                                                             >
                                                                                                 <span>سورة {s.name}</span>
                                                                                                 <span className={`text-[10px] ${currentHifzSurah?.id === s.id ? 'text-white' : 'text-slate-400'}`}>
@@ -1556,7 +1555,7 @@ export default function StudentDetailsPage() {
                                                             <label className="block text-xs font-bold text-emerald-600 mb-2 mr-2">من الصفحة</label>
                                                             <div className="flex gap-2">
                                                                 <div className="relative w-2/3" dir="rtl">
-                                                                    <button 
+                                                                    <button
                                                                         type="button"
                                                                         onClick={() => setIsHifzFromPageDropdownOpen(!isHifzFromPageDropdownOpen)}
                                                                         className="w-full flex justify-between items-center px-4 py-4 premium-glass border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none transition-all font-bold dark:text-white text-right shadow-sm hover:bg-white/10 dark:hover:bg-slate-800/10"
@@ -1581,11 +1580,10 @@ export default function StudentDetailsPage() {
                                                                                                 if (pageData && pageData.start) setHifzFromAyah(pageData.start);
                                                                                             }
                                                                                         }}
-                                                                                        className={`w-full text-right px-4 py-3 text-sm font-bold transition-all ${
-                                                                                            hifzFromPage === p 
-                                                                                                ? 'bg-emerald-500 text-white' 
+                                                                                        className={`w-full text-right px-4 py-3 text-sm font-bold transition-all ${hifzFromPage === p
+                                                                                                ? 'bg-emerald-500 text-white'
                                                                                                 : 'text-slate-700 dark:text-slate-300 hover:bg-emerald-50/50 dark:hover:bg-emerald-900/20'
-                                                                                        }`}
+                                                                                            }`}
                                                                                     >
                                                                                         صفحة {p}
                                                                                     </button>
@@ -1594,14 +1592,14 @@ export default function StudentDetailsPage() {
                                                                         </>
                                                                     )}
                                                                 </div>
-                                                                <div className="w-1/3 relative"><span className="absolute -top-6 right-0 text-[10px] text-emerald-400 font-bold">آية</span><input type="number" value={hifzFromAyah === '' ? '' : hifzFromAyah} min="1" max={currentHifzSurah?.ayahs} onFocus={(e) => e.target.select()}  onChange={e => { const val = e.target.value; if (val === '') setHifzFromAyah(''); else { const parsed = parseInt(val); const max = currentHifzSurah?.ayahs || 286; if (parsed > max) setHifzFromAyah(max); else setHifzFromAyah(parsed); } }} className="w-full px-4 py-4 premium-glass border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-bold text-center dark:text-white" placeholder="آية" /></div>
+                                                                <div className="w-1/3 relative"><span className="absolute -top-6 right-0 text-[10px] text-emerald-400 font-bold">آية</span><input type="number" value={hifzFromAyah === '' ? '' : hifzFromAyah} min="1" max={currentHifzSurah?.ayahs} onFocus={(e) => e.target.select()} onChange={e => { const val = e.target.value; if (val === '') setHifzFromAyah(''); else { const parsed = parseInt(val); const max = currentHifzSurah?.ayahs || 286; if (parsed > max) setHifzFromAyah(max); else setHifzFromAyah(parsed); } }} className="w-full px-4 py-4 premium-glass border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-bold text-center dark:text-white" placeholder="آية" /></div>
                                                             </div>
                                                         </div>
                                                         <div>
                                                             <label className="block text-xs font-bold text-emerald-600 mb-2 mr-2">إلى الصفحة</label>
                                                             <div className="flex gap-2">
                                                                 <div className="relative w-2/3" dir="rtl">
-                                                                    <button 
+                                                                    <button
                                                                         type="button"
                                                                         onClick={() => setIsHifzToPageDropdownOpen(!isHifzToPageDropdownOpen)}
                                                                         className="w-full flex justify-between items-center px-4 py-4 premium-glass border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none transition-all font-bold dark:text-white text-right shadow-sm hover:bg-white/10 dark:hover:bg-slate-800/10"
@@ -1629,11 +1627,10 @@ export default function StudentDetailsPage() {
                                                                                                 }
                                                                                             }
                                                                                         }}
-                                                                                        className={`w-full text-right px-4 py-3 text-sm font-bold transition-all ${
-                                                                                            hifzToPage === p 
-                                                                                                ? 'bg-emerald-500 text-white' 
+                                                                                        className={`w-full text-right px-4 py-3 text-sm font-bold transition-all ${hifzToPage === p
+                                                                                                ? 'bg-emerald-500 text-white'
                                                                                                 : 'text-slate-700 dark:text-slate-300 hover:bg-emerald-50/50 dark:hover:bg-emerald-900/20'
-                                                                                        }`}
+                                                                                            }`}
                                                                                     >
                                                                                         صفحة {p}
                                                                                     </button>
@@ -1642,7 +1639,7 @@ export default function StudentDetailsPage() {
                                                                         </>
                                                                     )}
                                                                 </div>
-                                                                <div className="w-1/3 relative"><span className="absolute -top-6 right-0 text-[10px] text-emerald-400 font-bold">آية</span><input type="number" value={hifzToAyah === '' ? '' : hifzToAyah} min="1" max={currentHifzSurah?.ayahs} onFocus={(e) => e.target.select()}  onChange={e => { const val = e.target.value; if (val === '') setHifzToAyah(''); else { const parsed = parseInt(val); const max = currentHifzSurah?.ayahs || 286; if (parsed > max) setHifzToAyah(max); else setHifzToAyah(parsed); } }} className="w-full px-4 py-4 premium-glass border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-bold text-center dark:text-white" placeholder="آية" /></div>
+                                                                <div className="w-1/3 relative"><span className="absolute -top-6 right-0 text-[10px] text-emerald-400 font-bold">آية</span><input type="number" value={hifzToAyah === '' ? '' : hifzToAyah} min="1" max={currentHifzSurah?.ayahs} onFocus={(e) => e.target.select()} onChange={e => { const val = e.target.value; if (val === '') setHifzToAyah(''); else { const parsed = parseInt(val); const max = currentHifzSurah?.ayahs || 286; if (parsed > max) setHifzToAyah(max); else setHifzToAyah(parsed); } }} className="w-full px-4 py-4 premium-glass border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-bold text-center dark:text-white" placeholder="آية" /></div>
                                                             </div>
                                                         </div>
                                                     </div>
@@ -1652,7 +1649,7 @@ export default function StudentDetailsPage() {
                                                             <label className="block text-xs font-bold text-red-600 mb-2 mr-2">عدد أخطاء الحفظ</label>
                                                             <input
                                                                 type="number"
-                                                                value={hifzErrors === '' ? '' : hifzErrors} onFocus={() => hifzErrors === 0 && setHifzErrors('')} onBlur={() => hifzErrors === '' && setHifzErrors(0)} 
+                                                                value={hifzErrors === '' ? '' : hifzErrors} onFocus={() => hifzErrors === 0 && setHifzErrors('')} onBlur={() => hifzErrors === '' && setHifzErrors(0)}
                                                                 onChange={e => {
                                                                     const val = e.target.value;
                                                                     if (val === '') setHifzErrors('');
@@ -1667,7 +1664,7 @@ export default function StudentDetailsPage() {
                                                             <label className="block text-xs font-bold text-orange-600 mb-2 mr-2">عدد تنبيهات الحفظ</label>
                                                             <input
                                                                 type="number"
-                                                                value={hifzAlerts === '' ? '' : hifzAlerts} onFocus={() => hifzAlerts === 0 && setHifzAlerts('')} onBlur={() => hifzAlerts === '' && setHifzAlerts(0)} 
+                                                                value={hifzAlerts === '' ? '' : hifzAlerts} onFocus={() => hifzAlerts === 0 && setHifzAlerts('')} onBlur={() => hifzAlerts === '' && setHifzAlerts(0)}
                                                                 onChange={e => {
                                                                     const val = e.target.value;
                                                                     if (val === '') setHifzAlerts('');
@@ -1683,7 +1680,7 @@ export default function StudentDetailsPage() {
                                                             <input
                                                                 type="number"
                                                                 step="0.1"
-                                                                value={hifzCleanPages === '' ? '' : hifzCleanPages} onFocus={() => hifzCleanPages === 0 && setHifzCleanPages('')} onBlur={() => hifzCleanPages === '' && setHifzCleanPages(0)} 
+                                                                value={hifzCleanPages === '' ? '' : hifzCleanPages} onFocus={() => hifzCleanPages === 0 && setHifzCleanPages('')} onBlur={() => hifzCleanPages === '' && setHifzCleanPages(0)}
                                                                 onChange={e => {
                                                                     const val = e.target.value;
                                                                     if (val === '') setHifzCleanPages('');
@@ -1698,8 +1695,8 @@ export default function StudentDetailsPage() {
 
                                                     {sessionType === 'BOTH' && (
                                                         <div className="mt-8 flex justify-center border-t border-emerald-100 dark:border-emerald-800/50 pt-6">
-                                                            <button 
-                                                                type="button" 
+                                                            <button
+                                                                type="button"
                                                                 onClick={() => setSessionType('MURAJAAH')}
                                                                 className="px-6 py-2 bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-900/30 dark:hover:bg-red-900/50 dark:text-red-400 text-sm font-bold rounded-xl transition-all border border-red-200 dark:border-red-800/50 shadow-sm"
                                                                 title="إزالة قسم الحفظ من هذه الجلسة"
@@ -1744,7 +1741,7 @@ export default function StudentDetailsPage() {
                                                         <div className="mb-6 p-5 bg-white/40 dark:bg-slate-950/40 backdrop-blur-2xl border border-white/20 dark:border-slate-800/50 rounded-2xl flex items-center gap-3 text-indigo-900 dark:text-indigo-200 text-sm font-bold shadow-md animate-in fade-in duration-300">
                                                             <span className="text-xl">📊</span>
                                                             <span>
-                                                                أنجز الطالب {pastReview} صفحة مراجعة اليوم. 
+                                                                أنجز الطالب {pastReview} صفحة مراجعة اليوم.
                                                                 {remaining > 0 ? (
                                                                     <span> متبقي له <span className="text-indigo-600 dark:text-indigo-400 font-black text-base">{remaining}</span> صفحات لإكمال ورده اليومي ({target} صفحة).</span>
                                                                 ) : (
@@ -1833,7 +1830,7 @@ export default function StudentDetailsPage() {
                                                                             min="1"
                                                                             max={quranData.find(s => s.id === mFromSurah)?.ayahs}
                                                                             onFocus={(e) => e.target.select()}
-                                                                            
+
                                                                             onChange={e => {
                                                                                 const val = e.target.value;
                                                                                 if (val === '') setMFromAyah('');
@@ -1875,7 +1872,7 @@ export default function StudentDetailsPage() {
                                                                             min="1"
                                                                             max={quranData.find(s => s.id === mToSurah)?.ayahs}
                                                                             onFocus={(e) => e.target.select()}
-                                                                            
+
                                                                             onChange={e => {
                                                                                 const val = e.target.value;
                                                                                 if (val === '') setMToAyah('');
@@ -1895,15 +1892,15 @@ export default function StudentDetailsPage() {
                                                                 <div className="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-indigo-100 dark:border-indigo-800">
                                                                     <div>
                                                                         <label className="block text-xs font-bold text-red-600 mb-2">أخطاء</label>
-                                                                        <input type="number" value={errorsCount === '' ? '' : errorsCount} onFocus={() => errorsCount === 0 && setErrorsCount('')} onBlur={() => errorsCount === '' && setErrorsCount(0)}  onChange={e => { const v = e.target.value; if (v === '') setErrorsCount(''); else setErrorsCount(Math.max(0, parseFloat(v) || 0)); }} min="0" className="w-full px-4 py-3 bg-indigo-50/50 dark:bg-slate-800 border-2 border-transparent focus:border-red-400 rounded-2xl outline-none font-bold dark:text-white" placeholder="0" />
+                                                                        <input type="number" value={errorsCount === '' ? '' : errorsCount} onFocus={() => errorsCount === 0 && setErrorsCount('')} onBlur={() => errorsCount === '' && setErrorsCount(0)} onChange={e => { const v = e.target.value; if (v === '') setErrorsCount(''); else setErrorsCount(Math.max(0, parseFloat(v) || 0)); }} min="0" className="w-full px-4 py-3 bg-indigo-50/50 dark:bg-slate-800 border-2 border-transparent focus:border-red-400 rounded-2xl outline-none font-bold dark:text-white" placeholder="0" />
                                                                     </div>
                                                                     <div>
                                                                         <label className="block text-xs font-bold text-orange-600 mb-2">تنبيهات</label>
-                                                                        <input type="number" value={alertsCount === '' ? '' : alertsCount} onFocus={() => alertsCount === 0 && setAlertsCount('')} onBlur={() => alertsCount === '' && setAlertsCount(0)}  onChange={e => { const v = e.target.value; if (v === '') setAlertsCount(''); else setAlertsCount(Math.max(0, parseFloat(v) || 0)); }} min="0" className="w-full px-4 py-3 bg-indigo-50/50 dark:bg-slate-800 border-2 border-transparent focus:border-orange-400 rounded-2xl outline-none font-bold dark:text-white" placeholder="0" />
+                                                                        <input type="number" value={alertsCount === '' ? '' : alertsCount} onFocus={() => alertsCount === 0 && setAlertsCount('')} onBlur={() => alertsCount === '' && setAlertsCount(0)} onChange={e => { const v = e.target.value; if (v === '') setAlertsCount(''); else setAlertsCount(Math.max(0, parseFloat(v) || 0)); }} min="0" className="w-full px-4 py-3 bg-indigo-50/50 dark:bg-slate-800 border-2 border-transparent focus:border-orange-400 rounded-2xl outline-none font-bold dark:text-white" placeholder="0" />
                                                                     </div>
                                                                     <div>
                                                                         <label className="block text-xs font-bold text-emerald-600 mb-2">نقية</label>
-                                                                        <input type="number" step="0.1" value={cleanPagesCount === '' ? '' : cleanPagesCount} onFocus={() => cleanPagesCount === 0 && setCleanPagesCount('')} onBlur={() => cleanPagesCount === '' && setCleanPagesCount(0)}  onChange={e => { const v = e.target.value; if (v === '') setCleanPagesCount(''); else setCleanPagesCount(Math.max(0, parseFloat(v) || 0)); }} min="0" className="w-full px-4 py-3 bg-indigo-50/50 dark:bg-slate-800 border-2 border-transparent focus:border-emerald-400 rounded-2xl outline-none font-bold dark:text-white" placeholder="0" />
+                                                                        <input type="number" step="0.1" value={cleanPagesCount === '' ? '' : cleanPagesCount} onFocus={() => cleanPagesCount === 0 && setCleanPagesCount('')} onBlur={() => cleanPagesCount === '' && setCleanPagesCount(0)} onChange={e => { const v = e.target.value; if (v === '') setCleanPagesCount(''); else setCleanPagesCount(Math.max(0, parseFloat(v) || 0)); }} min="0" className="w-full px-4 py-3 bg-indigo-50/50 dark:bg-slate-800 border-2 border-transparent focus:border-emerald-400 rounded-2xl outline-none font-bold dark:text-white" placeholder="0" />
                                                                     </div>
                                                                 </div>
 
@@ -1945,7 +1942,7 @@ export default function StudentDetailsPage() {
                                                                             min="1"
                                                                             max={quranData.find(s => s.id === minorMFromSurah)?.ayahs}
                                                                             onFocus={(e) => e.target.select()}
-                                                                            
+
                                                                             onChange={e => {
                                                                                 const val = e.target.value;
                                                                                 if (val === '') setMinorMFromAyah('');
@@ -1987,7 +1984,7 @@ export default function StudentDetailsPage() {
                                                                             min="1"
                                                                             max={quranData.find(s => s.id === minorMToSurah)?.ayahs}
                                                                             onFocus={(e) => e.target.select()}
-                                                                            
+
                                                                             onChange={e => {
                                                                                 const val = e.target.value;
                                                                                 if (val === '') setMinorMToAyah('');
@@ -2009,7 +2006,7 @@ export default function StudentDetailsPage() {
                                                                         <input
                                                                             type="number"
                                                                             value={minorErrors === '' ? '' : minorErrors} onFocus={() => minorErrors === 0 && setMinorErrors('')} onBlur={() => minorErrors === '' && setMinorErrors(0)}
-                                                                            
+
                                                                             onChange={e => { const v = e.target.value; if (v === '') setMinorErrors(''); else setMinorErrors(Math.max(0, parseFloat(v) || 0)); }}
                                                                             min="0"
                                                                             className="w-full px-4 py-3 bg-indigo-50/50 dark:bg-slate-800 border-2 border-transparent focus:border-red-400 rounded-2xl outline-none font-bold dark:text-white"
@@ -2021,7 +2018,7 @@ export default function StudentDetailsPage() {
                                                                         <input
                                                                             type="number"
                                                                             value={minorAlerts === '' ? '' : minorAlerts} onFocus={() => minorAlerts === 0 && setMinorAlerts('')} onBlur={() => minorAlerts === '' && setMinorAlerts(0)}
-                                                                            
+
                                                                             onChange={e => { const v = e.target.value; if (v === '') setMinorAlerts(''); else setMinorAlerts(Math.max(0, parseFloat(v) || 0)); }}
                                                                             min="0"
                                                                             className="w-full px-4 py-3 bg-indigo-50/50 dark:bg-slate-800 border-2 border-transparent focus:border-orange-400 rounded-2xl outline-none font-bold dark:text-white"
@@ -2034,7 +2031,7 @@ export default function StudentDetailsPage() {
                                                                             type="number"
                                                                             step="0.1"
                                                                             value={minorCleanPages === '' ? '' : minorCleanPages} onFocus={() => minorCleanPages === 0 && setMinorCleanPages('')} onBlur={() => minorCleanPages === '' && setMinorCleanPages(0)}
-                                                                            
+
                                                                             onChange={e => { const v = e.target.value; if (v === '') setMinorCleanPages(''); else setMinorCleanPages(Math.max(0, parseFloat(v) || 0)); }}
                                                                             min="0"
                                                                             className="w-full px-4 py-3 bg-indigo-50/50 dark:bg-slate-800 border-2 border-transparent focus:border-emerald-400 rounded-2xl outline-none font-bold dark:text-white"
@@ -2068,8 +2065,8 @@ export default function StudentDetailsPage() {
                                             </div>
                                             {sessionType === 'BOTH' && !isKhatim && !isQuranicDaySession && (
                                                 <div className="mt-8 flex justify-center border-t border-indigo-100 dark:border-indigo-800/50 pt-6">
-                                                    <button 
-                                                        type="button" 
+                                                    <button
+                                                        type="button"
                                                         onClick={() => setSessionType('HIFZ')}
                                                         className="px-6 py-2 bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-900/30 dark:hover:bg-red-900/50 dark:text-red-400 text-sm font-bold rounded-xl transition-all border border-red-200 dark:border-red-800/50 shadow-sm"
                                                         title="إزالة قسم المراجعة من هذه الجلسة"
@@ -2103,7 +2100,7 @@ export default function StudentDetailsPage() {
                             </form>
                         )}
                     </div>
-                                    {/* Side History */}
+                    {/* Side History */}
                     <div className="space-y-8">
                         <div className="premium-glass rounded-[3rem] p-8 sticky top-24">
                             <h3 className="text-2xl font-black text-slate-800 dark:text-white mb-8 flex items-center gap-4">
@@ -2130,7 +2127,7 @@ export default function StudentDetailsPage() {
                                     displayedHistory.sort((a, b) => {
                                         const dateDiff = new Date(b.date) - new Date(a.date);
                                         if (dateDiff !== 0) return dateDiff;
-                                        
+
                                         // Tie-breaker: Higher Surah ID first (assuming 1->114 progression)
                                         const sA = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(a.murajaahFromSurah))?.id || 0;
                                         const sB = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(b.murajaahFromSurah))?.id || 0;
@@ -2176,210 +2173,217 @@ export default function StudentDetailsPage() {
                                         const extraHifzAmount = dayHifzPages - hifzTarget;
                                         const extraReviewAmount = dayReviewPages - reviewTarget;
 
-                                    return (
-                                        <div key={idx} className="space-y-6">
-                                             {showDateSeparator && (
-                                                 <div className="flex items-center gap-4 py-2 mt-4 first:mt-0 relative">
-                                                     <div className="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
-                                                     <div className="flex flex-col items-center gap-2">
-                                                         <div className="text-xs font-black text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 shadow-sm">
-                                                             📅 {currentDateFormatted}
-                                                         </div>
-                                                         <div className="flex flex-wrap items-center justify-center gap-1.5">
-                                                             {dayAchieved && (
-                                                                 <div className="inline-flex items-center gap-1 px-3 py-1 bg-green-50 dark:bg-emerald-500/10 text-green-700 dark:text-emerald-400 text-[10px] font-black rounded-lg border border-green-200 dark:border-emerald-500/20 shadow-sm z-10">
-                                                                     <span>🎯</span> حقق هدف اليوم
-                                                                 </div>
-                                                             )}
-                                                             {hasExtraHifz && (
-                                                                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black rounded-lg border border-emerald-500/20 shadow-sm z-10">
-                                                                     <span>🚀 زيادة حفظ:</span>
-                                                                     <span>+{extraHifzAmount.toFixed(1)} ص</span>
-                                                                 </span>
-                                                             )}
-                                                             {hasExtraReview && (
-                                                                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-black rounded-lg border border-indigo-500/20 shadow-sm z-10">
-                                                                     <span>🚀 زيادة مراجعة:</span>
-                                                                     <span>+{extraReviewAmount.toFixed(1)} ص</span>
-                                                                 </span>
-                                                             )}
-                                                         </div>
-                                                     </div>
-                                                     <div className="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
-                                                 </div>
-                                             )}
-                                            <div className="p-6 bg-slate-50 dark:bg-slate-900/30 rounded-3xl border border-slate-100 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-800 hover:bg-white dark:hover:bg-slate-800 hover:shadow-lg hover:shadow-emerald-50 dark:hover:shadow-none transition-all cursor-default group relative overflow-hidden">
-                                                {session.hifzSurah && (
-                                                    <div className="absolute top-0 right-0 w-1 h-full bg-emerald-500"></div>
+                                        return (
+                                            <div key={idx} className="space-y-6">
+                                                {showDateSeparator && (
+                                                    <div className="flex items-center gap-4 py-2 mt-4 first:mt-0 relative">
+                                                        <div className="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
+                                                        <div className="flex flex-col items-center gap-2">
+                                                            <div className="text-xs font-black text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 shadow-sm">
+                                                                📅 {currentDateFormatted}
+                                                            </div>
+                                                            <div className="flex flex-wrap items-center justify-center gap-1.5">
+                                                                {dayAchieved && (
+                                                                    <div className="inline-flex items-center gap-1 px-3 py-1 bg-green-50 dark:bg-emerald-500/10 text-green-700 dark:text-emerald-400 text-[10px] font-black rounded-lg border border-green-200 dark:border-emerald-500/20 shadow-sm z-10">
+                                                                        <span>🎯</span> حقق هدف اليوم
+                                                                    </div>
+                                                                )}
+                                                                {hasExtraHifz && (
+                                                                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black rounded-lg border border-emerald-500/20 shadow-sm z-10">
+                                                                        <span>🚀 زيادة حفظ:</span>
+                                                                        <span>+{extraHifzAmount.toFixed(1)} ص</span>
+                                                                    </span>
+                                                                )}
+                                                                {hasExtraReview && (
+                                                                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-black rounded-lg border border-indigo-500/20 shadow-sm z-10">
+                                                                        <span>🚀 زيادة مراجعة:</span>
+                                                                        <span>+{extraReviewAmount.toFixed(1)} ص</span>
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
+                                                    </div>
                                                 )}
+                                                <div className="p-6 bg-slate-50 dark:bg-slate-900/30 rounded-3xl border border-slate-100 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-800 hover:bg-white dark:hover:bg-slate-800 hover:shadow-lg hover:shadow-emerald-50 dark:hover:shadow-none transition-all cursor-default group relative overflow-hidden">
+                                                    {session.hifzSurah && (
+                                                        <div className="absolute top-0 right-0 w-1 h-full bg-emerald-500"></div>
+                                                    )}
 
-                                                <div className="flex justify-between items-start mb-4">
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="text-[10px] font-black text-slate-400 bg-slate-200 dark:bg-slate-800 px-2 py-1 rounded-lg">
-                                                            {new Date(session.date).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' })}
+                                                    <div className="flex justify-between items-start mb-4">
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="text-[10px] font-black text-slate-400 bg-slate-200 dark:bg-slate-800 px-2 py-1 rounded-lg">
+                                                                {new Date(session.date).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' })}
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleEditSession(session)}
+                                                                className="text-slate-300 hover:text-blue-500 hover:bg-blue-50 p-1.5 rounded-lg transition-colors"
+                                                                title="تعديل الجلسة"
+                                                            >
+                                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => promptDeleteSession(session.id)}
+                                                                className="text-slate-300 hover:text-red-500 hover:bg-red-50 p-1.5 rounded-lg transition-colors"
+                                                                title="حذف الجلسة"
+                                                            >
+                                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                                            </button>
+                                                        </div>
+                                                        <span className="text-xs bg-emerald-100 text-emerald-700 font-black px-3 py-1 rounded-full shadow-sm">
+                                                            {(session.pagesCount || 0).toFixed(1)} ص
                                                         </span>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleEditSession(session)}
-                                                            className="text-slate-300 hover:text-blue-500 hover:bg-blue-50 p-1.5 rounded-lg transition-colors"
-                                                            title="تعديل الجلسة"
-                                                        >
-                                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => promptDeleteSession(session.id)}
-                                                            className="text-slate-300 hover:text-red-500 hover:bg-red-50 p-1.5 rounded-lg transition-colors"
-                                                            title="حذف الجلسة"
-                                                        >
-                                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                                                        </button>
                                                     </div>
-                                                    <span className="text-xs bg-emerald-100 text-emerald-700 font-black px-3 py-1 rounded-full shadow-sm">
-                                                        {(session.pagesCount || 0).toFixed(1)} ص
-                                                    </span>
+
+                                                    {session.hifzSurah ? (
+                                                        <div className="mb-4">
+                                                            <div className="text-xs font-black text-emerald-600 dark:text-emerald-500 mb-1 uppercase tracking-tighter">الحفظ الجديد</div>
+                                                            <div className="text-md font-bold text-slate-800 dark:text-slate-200">
+                                                                سورة {session.hifzSurah} {(() => {
+                                                                    const surahObj = quranData.find(s => s.name === session.hifzSurah);
+                                                                    const isFullyDone = session.isFinishedSurah || (session.hifzFromAyah === 1 && surahObj && session.hifzToAyah === surahObj.ayahs);
+                                                                    return isFullyDone ? 'كاملةً' : (session.hifzFromPage === session.hifzToPage ? `(ص ${session.hifzFromPage})` : `(من ص ${session.hifzFromPage} إلى ${session.hifzToPage})`);
+                                                                })()}
+                                                            </div>
+                                                            {(session.hifzFromAyah || session.hifzToAyah) && (
+                                                                <div className="text-xs text-emerald-600 mt-1 font-medium">
+                                                                    الآيات: {session.hifzFromAyah || '?'} - {session.hifzToAyah || '?'}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    ) : (session.hifzToPage === 604 || isKhatim) ? (
+                                                        <div className="mb-4">
+                                                            <div className="px-3 py-2 bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-100 rounded-xl flex items-center gap-2">
+                                                                <span className="text-lg">🏆</span>
+                                                                <span className="text-xs font-bold text-amber-800">خاتم للقرآن الكريم</span>
+                                                            </div>
+                                                        </div>
+                                                    ) : null}
+
+                                                    {session.murajaahFromSurah && (
+                                                        <div className="mb-4">
+                                                            <div className="text-xs font-black text-indigo-500 dark:text-indigo-400 mb-1 uppercase tracking-tighter">المراجعة الكبرى</div>
+                                                            <div className="text-sm font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
+                                                                <div className="mb-1 text-slate-800 dark:text-slate-200 font-bold">
+                                                                    من سورة {session.murajaahFromSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.murajaahFromAyah})</span> إلى سورة {session.murajaahToSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.murajaahToAyah})</span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    )}
+
+                                                    {session.minorMurajaahFromSurah && (
+                                                        <div className="mb-4">
+                                                            <div className="text-xs font-black text-indigo-500 dark:text-indigo-400 mb-1 uppercase tracking-tighter">المراجعة الصغرى</div>
+                                                            <div className="text-sm font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
+                                                                <div className="mb-1 text-slate-800 dark:text-slate-200 font-bold">
+                                                                    من سورة {session.minorMurajaahFromSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.minorMurajaahFromAyah})</span> إلى سورة {session.minorMurajaahToSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.minorMurajaahToAyah})</span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    )}
+
+                                                    {(session.murajaahFromSurah || session.minorMurajaahFromSurah || session.hifzSurah) && (
+                                                        <div className="mb-4 flex items-center justify-between">
+                                                            <div></div>
+                                                            {((session.cleanPagesCount || 0) + (session.hifzCleanPages || 0) + (session.minorCleanPagesCount || 0)) > 0 && (
+                                                                <div className="bg-emerald-500/10 text-emerald-600 px-2 py-1 rounded-lg text-[10px] font-black flex items-center gap-1">
+                                                                    <span>✨</span>
+                                                                    <span>{((session.cleanPagesCount || 0) + (session.hifzCleanPages || 0) + (session.minorCleanPagesCount || 0))} نقية</span>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
+
+                                                    {/* Quality Metrics Breakdown */}
+                                                    <div className="mb-4 p-4 bg-slate-100/50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-700">
+                                                        <div className="text-[10px] font-black text-slate-400 mb-3 uppercase tracking-wider">مقاييس الجودة</div>
+
+                                                        <div className="space-y-4">
+                                                            {/* Hifz Metrics */}
+                                                            {session.hifzSurah && (
+                                                                <div>
+                                                                    <div className="text-[9px] font-bold text-emerald-600 dark:text-emerald-500 mb-2">إنجاز الحفظ:</div>
+                                                                    <div className="flex gap-2 text-[11px] flex-wrap">
+                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${session.hifzErrors > 0 ? 'bg-red-50 text-red-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
+                                                                            ❌ {session.hifzErrors || 0} خطأ
+                                                                        </span>
+                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${session.hifzAlerts > 0 ? 'bg-orange-50 text-orange-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
+                                                                            ⚠️ {session.hifzAlerts || 0} تنبيه
+                                                                        </span>
+                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${session.hifzCleanPages > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
+                                                                            ✨ {session.hifzCleanPages || 0} نقية
+                                                                        </span>
+                                                                    </div>
+                                                                </div>
+                                                            )}
+
+                                                            {/* Divider if both exist */}
+                                                            {session.hifzSurah && session.murajaahFromSurah && (
+                                                                <div className="h-px bg-slate-200 dark:bg-slate-700 mx-2"></div>
+                                                            )}
+
+                                                            {/* Murajaah Metrics (Major) */}
+                                                            {session.murajaahFromSurah && (
+                                                                <div>
+                                                                    <div className="text-[9px] font-bold text-indigo-500 dark:text-indigo-400 mb-2">إنجاز المراجعة الكبرى:</div>
+                                                                    <div className="flex gap-2 text-[11px] flex-wrap">
+                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${session.errorsCount > 0 ? 'bg-red-50 text-red-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
+                                                                            ❌ {session.errorsCount || 0} خطأ
+                                                                        </span>
+                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${session.alertsCount > 0 ? 'bg-orange-50 text-orange-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
+                                                                            ⚠️ {session.alertsCount || 0} تنبيه
+                                                                        </span>
+                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${session.cleanPagesCount > 0 ? 'bg-indigo-50 text-indigo-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
+                                                                            ✨ {session.cleanPagesCount || 0} نقية
+                                                                        </span>
+                                                                    </div>
+                                                                </div>
+                                                            )}
+
+                                                            {session.minorMurajaahFromSurah && (
+                                                                <div>
+                                                                    <div className="text-[9px] font-bold text-blue-500 dark:text-blue-400 mb-2">إنجاز المراجعة الصغرى:</div>
+                                                                    <div className="flex gap-2 text-[11px] flex-wrap">
+                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${(session.minorErrorsCount || 0) > 0 ? 'bg-red-50 text-red-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
+                                                                            ❌ {session.minorErrorsCount || 0} خطأ
+                                                                        </span>
+                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${(session.minorAlertsCount || 0) > 0 ? 'bg-orange-50 text-orange-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
+                                                                            ⚠️ {session.minorAlertsCount || 0} تنبيه
+                                                                        </span>
+                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${(session.minorCleanPagesCount || 0) > 0 ? 'bg-blue-50 text-blue-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
+                                                                            ✨ {session.minorCleanPagesCount || 0} نقية
+                                                                        </span>
+                                                                    </div>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+
+                                                    {session.teacher?.name && (
+                                                        <div className="text-[11px] text-slate-400 dark:text-slate-500 font-normal mt-3 mb-1 mr-1 flex items-center gap-1">
+                                                            <span>✍️</span>
+                                                            <span>المعلم الراصد: {session.teacher.name}</span>
+                                                        </div>
+                                                    )}
+
+                                                    {session.notes && (
+                                                        <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-400 italic">
+                                                            " {session.notes} "
+                                                        </div>
+                                                    )}
                                                 </div>
-
-                                                {session.hifzSurah ? (
-                                                    <div className="mb-4">
-                                                        <div className="text-xs font-black text-emerald-600 dark:text-emerald-500 mb-1 uppercase tracking-tighter">الحفظ الجديد</div>
-                                                        <div className="text-md font-bold text-slate-800 dark:text-slate-200">
-                                                            سورة {session.hifzSurah} {(() => {
-                                                                const surahObj = quranData.find(s => s.name === session.hifzSurah);
-                                                                const isFullyDone = session.isFinishedSurah || (session.hifzFromAyah === 1 && surahObj && session.hifzToAyah === surahObj.ayahs);
-                                                                return isFullyDone ? 'كاملةً' : (session.hifzFromPage === session.hifzToPage ? `(ص ${session.hifzFromPage})` : `(من ص ${session.hifzFromPage} إلى ${session.hifzToPage})`);
-                                                            })()}
-                                                        </div>
-                                                        {(session.hifzFromAyah || session.hifzToAyah) && (
-                                                            <div className="text-xs text-emerald-600 mt-1 font-medium">
-                                                                الآيات: {session.hifzFromAyah || '?'} - {session.hifzToAyah || '?'}
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                ) : (session.hifzToPage === 604 || isKhatim) ? (
-                                                    <div className="mb-4">
-                                                        <div className="px-3 py-2 bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-100 rounded-xl flex items-center gap-2">
-                                                            <span className="text-lg">🏆</span>
-                                                            <span className="text-xs font-bold text-amber-800">خاتم للقرآن الكريم</span>
-                                                        </div>
-                                                    </div>
-                                                ) : null}
-
-                                                {session.murajaahFromSurah && (
-                                                    <div className="mb-4">
-                                                        <div className="text-xs font-black text-indigo-500 dark:text-indigo-400 mb-1 uppercase tracking-tighter">المراجعة الكبرى</div>
-                                                        <div className="text-sm font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
-                                                            <div className="mb-1 text-slate-800 dark:text-slate-200 font-bold">
-                                                                من سورة {session.murajaahFromSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.murajaahFromAyah})</span> إلى سورة {session.murajaahToSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.murajaahToAyah})</span>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                )}
-
-                                                {session.minorMurajaahFromSurah && (
-                                                    <div className="mb-4">
-                                                        <div className="text-xs font-black text-indigo-500 dark:text-indigo-400 mb-1 uppercase tracking-tighter">المراجعة الصغرى</div>
-                                                        <div className="text-sm font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
-                                                            <div className="mb-1 text-slate-800 dark:text-slate-200 font-bold">
-                                                                من سورة {session.minorMurajaahFromSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.minorMurajaahFromAyah})</span> إلى سورة {session.minorMurajaahToSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.minorMurajaahToAyah})</span>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                )}
-
-                                                {(session.murajaahFromSurah || session.minorMurajaahFromSurah || session.hifzSurah) && (
-                                                    <div className="mb-4 flex items-center justify-between">
-                                                        <div></div>
-                                                        {((session.cleanPagesCount || 0) + (session.hifzCleanPages || 0) + (session.minorCleanPagesCount || 0)) > 0 && (
-                                                            <div className="bg-emerald-500/10 text-emerald-600 px-2 py-1 rounded-lg text-[10px] font-black flex items-center gap-1">
-                                                                <span>✨</span>
-                                                                <span>{((session.cleanPagesCount || 0) + (session.hifzCleanPages || 0) + (session.minorCleanPagesCount || 0))} نقية</span>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                )}
-
-                                                {/* Quality Metrics Breakdown */}
-                                                <div className="mb-4 p-4 bg-slate-100/50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-700">
-                                                    <div className="text-[10px] font-black text-slate-400 mb-3 uppercase tracking-wider">مقاييس الجودة</div>
-
-                                                    <div className="space-y-4">
-                                                        {/* Hifz Metrics */}
-                                                        {session.hifzSurah && (
-                                                            <div>
-                                                                <div className="text-[9px] font-bold text-emerald-600 dark:text-emerald-500 mb-2">إنجاز الحفظ:</div>
-                                                                <div className="flex gap-2 text-[11px] flex-wrap">
-                                                                    <span className={`px-2 py-0.5 rounded-lg font-bold ${session.hifzErrors > 0 ? 'bg-red-50 text-red-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                        ❌ {session.hifzErrors || 0} خطأ
-                                                                    </span>
-                                                                    <span className={`px-2 py-0.5 rounded-lg font-bold ${session.hifzAlerts > 0 ? 'bg-orange-50 text-orange-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                        ⚠️ {session.hifzAlerts || 0} تنبيه
-                                                                    </span>
-                                                                    <span className={`px-2 py-0.5 rounded-lg font-bold ${session.hifzCleanPages > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                        ✨ {session.hifzCleanPages || 0} نقية
-                                                                    </span>
-                                                                </div>
-                                                            </div>
-                                                        )}
-
-                                                        {/* Divider if both exist */}
-                                                        {session.hifzSurah && session.murajaahFromSurah && (
-                                                            <div className="h-px bg-slate-200 dark:bg-slate-700 mx-2"></div>
-                                                        )}
-
-                                                        {/* Murajaah Metrics (Major) */}
-                                                        {session.murajaahFromSurah && (
-                                                            <div>
-                                                                <div className="text-[9px] font-bold text-indigo-500 dark:text-indigo-400 mb-2">إنجاز المراجعة الكبرى:</div>
-                                                                <div className="flex gap-2 text-[11px] flex-wrap">
-                                                                    <span className={`px-2 py-0.5 rounded-lg font-bold ${session.errorsCount > 0 ? 'bg-red-50 text-red-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                        ❌ {session.errorsCount || 0} خطأ
-                                                                    </span>
-                                                                    <span className={`px-2 py-0.5 rounded-lg font-bold ${session.alertsCount > 0 ? 'bg-orange-50 text-orange-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                        ⚠️ {session.alertsCount || 0} تنبيه
-                                                                    </span>
-                                                                    <span className={`px-2 py-0.5 rounded-lg font-bold ${session.cleanPagesCount > 0 ? 'bg-indigo-50 text-indigo-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                        ✨ {session.cleanPagesCount || 0} نقية
-                                                                    </span>
-                                                                </div>
-                                                            </div>
-                                                        )}
-
-                                                        {session.minorMurajaahFromSurah && (
-                                                            <div>
-                                                                <div className="text-[9px] font-bold text-blue-500 dark:text-blue-400 mb-2">إنجاز المراجعة الصغرى:</div>
-                                                                <div className="flex gap-2 text-[11px] flex-wrap">
-                                                                    <span className={`px-2 py-0.5 rounded-lg font-bold ${(session.minorErrorsCount || 0) > 0 ? 'bg-red-50 text-red-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                        ❌ {session.minorErrorsCount || 0} خطأ
-                                                                    </span>
-                                                                    <span className={`px-2 py-0.5 rounded-lg font-bold ${(session.minorAlertsCount || 0) > 0 ? 'bg-orange-50 text-orange-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                        ⚠️ {session.minorAlertsCount || 0} تنبيه
-                                                                    </span>
-                                                                    <span className={`px-2 py-0.5 rounded-lg font-bold ${(session.minorCleanPagesCount || 0) > 0 ? 'bg-blue-50 text-blue-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                        ✨ {session.minorCleanPagesCount || 0} نقية
-                                                                    </span>
-                                                                </div>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </div>
-
-                                                {session.notes && (
-                                                    <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-400 italic">
-                                                        " {session.notes} "
-                                                    </div>
-                                                )}
+                                            </div>
+                                        )
+                                    }) : (
+                                        <div className="text-center py-20">
+                                            <div className="text-6xl mb-4 opacity-20">📭</div>
+                                            <div className="text-slate-300 font-black">
+                                                {showAllHistory ? 'لا يوجد سجلات بعد' : 'لا يوجد سجلات في هذا الأسبوع'}
                                             </div>
                                         </div>
                                     )
-                                }) : (
-                                    <div className="text-center py-20">
-                                        <div className="text-6xl mb-4 opacity-20">📭</div>
-                                        <div className="text-slate-300 font-black">
-                                            {showAllHistory ? 'لا يوجد سجلات بعد' : 'لا يوجد سجلات في هذا الأسبوع'}
-                                        </div>
-                                    </div>
-                                )
                                 })()}
                             </div>
                         </div>

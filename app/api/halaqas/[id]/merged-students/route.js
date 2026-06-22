@@ -5,7 +5,8 @@ export async function GET(request, { params }) {
     try {
         const userId = parseInt(request.headers.get('x-user-id'));
         const role = request.headers.get('x-user-role');
-        const halaqaId = parseInt(params.id);
+        const awaitedParams = await params;
+        const halaqaId = parseInt(awaitedParams.id);
 
         if (isNaN(halaqaId)) {
             return NextResponse.json({ error: 'Invalid halaqa ID' }, { status: 400 });
@@ -50,7 +51,7 @@ export async function GET(request, { params }) {
             return NextResponse.json({ students: [], mergedHalaqaName: null });
         }
 
-        // Fetch the merged halaqa name and its students
+                // Fetch the merged halaqa name and its students
         const mergedHalaqa = await prisma.halaqa.findUnique({
             where: { id: mergedHalaqaId },
             select: {
@@ -65,6 +66,17 @@ export async function GET(request, { params }) {
                         hifzProgress: true,
                         juzCount: true,
                         currentHifzSurahId: true,
+                        halaqa: {
+                            select: {
+                                id: true,
+                                name: true
+                            }
+                        },
+                        khayrukumCertificates: {
+                            select: {
+                                branchNumber: true
+                            }
+                        }
                     }
                 }
             }

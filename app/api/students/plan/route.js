@@ -5,28 +5,40 @@ import { pageAyahMap } from '@/app/data/pageAyahMap';
 
 // Helper function to verify if a teacher is authorized to manage a student's plan
 async function checkTeacherAccess(teacherId, studentId) {
-    const isStudentInTeacherHalaqa = await prisma.student.findFirst({
-        where: {
-            id: studentId,
-            halaqa: {
-                OR: [
-                    { teacherId: teacherId },
-                    { assistants: { some: { id: teacherId } } }
-                ]
-            }
-        }
-    });
-
-    if (isStudentInTeacherHalaqa) return true;
-
-    const isStudentAssignedInEvent = await prisma.eventAssignment.findFirst({
+    const eventAccess = await prisma.eventAssignment.findFirst({
         where: {
             teacherId: teacherId,
             studentId: studentId
+        },
+        select: { id: true }
+    });
+    if (eventAccess) return true;
+
+    const student = await prisma.student.findUnique({
+        where: { id: studentId },
+        select: { halaqaId: true }
+    });
+    if (!student || !student.halaqaId) return false;
+
+    const teacherHalaqas = await prisma.halaqa.findMany({
+        where: {
+            OR: [
+                { teacherId: teacherId },
+                { assistants: { some: { id: teacherId } } }
+            ]
+        },
+        select: {
+            id: true,
+            mergedWithId: true,
+            mergedPartner: { select: { id: true } }
         }
     });
 
-    if (isStudentAssignedInEvent) return true;
+    for (const h of teacherHalaqas) {
+        if (h.id === student.halaqaId) return true;
+        if (h.mergedWithId === student.halaqaId) return true;
+        if (h.mergedPartner?.id === student.halaqaId) return true;
+    }
 
     return false;
 }

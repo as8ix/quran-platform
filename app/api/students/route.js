@@ -6,29 +6,42 @@ export const dynamic = 'force-dynamic';
 
 // Helper function to verify if a teacher is authorized to manage a student
 async function checkTeacherAccess(teacherId, studentId) {
-    const [halaqaAccess, eventAccess] = await Promise.all([
-        prisma.student.findFirst({
-            where: {
-                id: studentId,
-                halaqa: {
-                    OR: [
-                        { teacherId: teacherId },
-                        { assistants: { some: { id: teacherId } } }
-                    ]
-                }
-            },
-            select: { id: true }
-        }),
-        prisma.eventAssignment.findFirst({
-            where: {
-                teacherId: teacherId,
-                studentId: studentId
-            },
-            select: { id: true }
-        })
-    ]);
+    const eventAccess = await prisma.eventAssignment.findFirst({
+        where: {
+            teacherId: teacherId,
+            studentId: studentId
+        },
+        select: { id: true }
+    });
+    if (eventAccess) return true;
 
-    return !!(halaqaAccess || eventAccess);
+    const student = await prisma.student.findUnique({
+        where: { id: studentId },
+        select: { halaqaId: true }
+    });
+    if (!student || !student.halaqaId) return false;
+
+    const teacherHalaqas = await prisma.halaqa.findMany({
+        where: {
+            OR: [
+                { teacherId: teacherId },
+                { assistants: { some: { id: teacherId } } }
+            ]
+        },
+        select: {
+            id: true,
+            mergedWithId: true,
+            mergedPartner: { select: { id: true } }
+        }
+    });
+
+    for (const h of teacherHalaqas) {
+        if (h.id === student.halaqaId) return true;
+        if (h.mergedWithId === student.halaqaId) return true;
+        if (h.mergedPartner?.id === student.halaqaId) return true;
+    }
+
+    return false;
 }
 
 export async function GET(request) {

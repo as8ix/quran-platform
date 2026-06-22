@@ -283,6 +283,7 @@ export default function TeacherDashboard() {
     // Merged halaqa
     const [mergedHalaqa, setMergedHalaqa] = useState(null); // { id, name, students }
     const [showMergedStudents, setShowMergedStudents] = useState(false);
+    const [showRegularStudents, setShowRegularStudents] = useState(true);
     const [loadingMerged, setLoadingMerged] = useState(false);
 
     const getFirstName = (fullName) => {
@@ -486,6 +487,12 @@ export default function TeacherDashboard() {
         normalizeText(student.name).includes(normalizeText(searchTerm))
     ) : [];
 
+    const filteredMergedStudents = (mergedHalaqa && Array.isArray(mergedHalaqa.students))
+        ? mergedHalaqa.students.filter(student =>
+            normalizeText(student.name).includes(normalizeText(searchTerm))
+        )
+        : [];
+
     const { isDarkMode, mounted } = useTheme();
 
     if (!mounted) return <LoadingScreen />;
@@ -680,9 +687,16 @@ export default function TeacherDashboard() {
                                             >
                                                 <div>
                                                     <div className="flex justify-between items-start gap-2 mb-2">
-                                                        <span className="font-black text-slate-800 dark:text-white text-sm sm:text-base line-clamp-1">
-                                                            {formatStudentName(session.student?.name, students)}
-                                                        </span>
+                                                        <div className="flex flex-col">
+                                                            <span className="font-black text-slate-800 dark:text-white text-sm sm:text-base line-clamp-1">
+                                                                {formatStudentName(session.student?.name, students)}
+                                                            </span>
+                                                            {session.teacher?.name && (
+                                                                <span className="text-[10px] text-slate-400 dark:text-slate-500 font-normal mt-0.5">
+                                                                    ✍️ المعلم: {session.teacher.name}
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                         <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 whitespace-nowrap">
                                                             {getRelativeTimeArabic(session.date)}
                                                         </span>
@@ -755,7 +769,7 @@ export default function TeacherDashboard() {
                             <StudentSkeleton key={i} />
                         ))}
                     </div>
-                ) : filteredStudents.length > 0 ? (
+                ) : (filteredStudents.length > 0 || filteredMergedStudents.length > 0) ? (
                     <div className="space-y-6 sm:space-y-12">
                         {/* Quranic Active Students Section */}
                         {filteredStudents.some(s => s.isInActiveEvent) && (
@@ -778,26 +792,51 @@ export default function TeacherDashboard() {
                             </div>
                         )}
  
-                        {/* Separator if both exist */}
-                        {filteredStudents.some(s => s.isInActiveEvent) && filteredStudents.some(s => !s.isInActiveEvent) && (
-                            <div className="py-8 flex items-center gap-6">
-                                <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-slate-200 dark:via-slate-800 to-transparent"></div>
-                                <span className="text-slate-400 dark:text-slate-600 font-black text-[10px] uppercase tracking-[0.3em] bg-slate-50 dark:bg-slate-900/50 px-4 py-1 rounded-full border border-slate-100 dark:border-slate-800">
-                                    بقية الطلاب
-                                </span>
-                                <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-slate-200 dark:via-slate-800 to-transparent"></div>
-                            </div>
-                        )}
- 
+                        {/* Sepa                        {/* Toggle Controls Bar */}
+                        <div className="flex flex-wrap items-center gap-4 mb-6 border-b border-slate-200/60 dark:border-slate-800/50 pb-6">
+                            {/* Regular Students Toggle Button */}
+                            {filteredStudents.some(s => !s.isInActiveEvent) && (
+                                <button
+                                    onClick={() => setShowRegularStudents(v => !v)}
+                                    className={`flex items-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm md:text-base font-black transition-all border cursor-pointer ${
+                                        showRegularStudents
+                                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-lg shadow-emerald-500/20'
+                                            : 'bg-emerald-50/50 dark:bg-emerald-900/10 text-emerald-600 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-800/40 hover:bg-emerald-100/50 dark:hover:bg-emerald-900/20'
+                                    }`}
+                                >
+                                    <span>👥</span>
+                                    <span>طلاب الحلقة ({filteredStudents.filter(s => !s.isInActiveEvent).length})</span>
+                                    <svg className={`w-4 h-4 transition-transform duration-300 ${showRegularStudents ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </button>
+                            )}
+
+                            {/* Merged Students Toggle Button */}
+                            {filteredMergedStudents.length > 0 && (
+                                <button
+                                    onClick={() => setShowMergedStudents(v => !v)}
+                                    className={`flex items-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm md:text-base font-black transition-all border cursor-pointer ${
+                                        showMergedStudents
+                                            ? 'bg-violet-600 text-white border-violet-600 shadow-lg shadow-violet-500/20'
+                                            : 'bg-violet-50/50 dark:bg-violet-900/10 text-violet-600 dark:text-violet-400 border-violet-200/50 dark:border-violet-800/40 hover:bg-violet-100/50 dark:hover:bg-violet-900/20'
+                                    }`}
+                                >
+                                    <span>👥</span>
+                                    <span>طلاب حلقة {mergedHalaqa.mergedHalaqaName} ({filteredMergedStudents.length})</span>
+                                    <svg className={`w-4 h-4 transition-transform duration-300 ${showMergedStudents ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </button>
+                            )}
+                        </div>
+
                         {/* Regular Halaqa Students Section */}
                         {filteredStudents.some(s => !s.isInActiveEvent) && (
-                            <div className="space-y-4 sm:space-y-6">
-                                <div className="flex items-center gap-4">
-                                    <h2 className="text-xl font-black text-slate-400 dark:text-slate-500 whitespace-nowrap">👥 طلاب الحلقة</h2>
-                                    <div className="h-0.5 flex-1 bg-gradient-to-r from-slate-200 to-transparent dark:from-slate-800/50"></div>
-                                </div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                                    {filteredStudents.filter(s => !s.isInActiveEvent).map((student) => (
+                            <div className={`grid transition-all duration-500 ease-in-out ${showRegularStudents ? 'grid-rows-[1fr] opacity-100 mb-8' : 'grid-rows-[0fr] opacity-0 mb-0'}`}>
+                                <div className="overflow-hidden">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 pt-2">
+                                        {filteredStudents.filter(s => !s.isInActiveEvent).map((student) => (
                                             <StudentCard 
                                                 key={student.id} 
                                                 student={student} 
@@ -806,63 +845,25 @@ export default function TeacherDashboard() {
                                                 onResetPassword={(id, name) => setResetModalConfig({ isOpen: true, targetId: id, targetName: name, role: 'STUDENT' })}
                                             />
                                         ))}
+                                    </div>
                                 </div>
                             </div>
                         )}
 
                         {/* Merged halaqa section — always visible when there's a merge */}
-                        {mergedHalaqa && (
-                            <div className="space-y-4 sm:space-y-6">
-                                <div className="flex items-center gap-4">
-                                    <button
-                                        onClick={() => setShowMergedStudents(v => !v)}
-                                        className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-sm font-black transition-all border shrink-0 ${
-                                            showMergedStudents
-                                                ? 'bg-violet-500 text-white border-violet-500 shadow-lg shadow-violet-200 dark:shadow-violet-900/30'
-                                                : 'bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-400 border-violet-200 dark:border-violet-800 hover:bg-violet-100 dark:hover:bg-violet-900/30'
-                                        }`}
-                                    >
-                                        {loadingMerged ? (
-                                            <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
-                                        ) : (
-                                            <span>👥</span>
-                                        )}
-                                        <span>طلاب حلقة {mergedHalaqa.mergedHalaqaName}</span>
-                                        <svg className={`w-4 h-4 transition-transform duration-300 ${showMergedStudents ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
-                                        </svg>
-                                    </button>
-                                    <div className="h-0.5 flex-1 bg-gradient-to-r from-violet-200 to-transparent dark:from-violet-900/40"></div>
-                                    <span className="text-[10px] font-black text-violet-400 dark:text-violet-500 whitespace-nowrap">دورة صيفية موحدة 🔗</span>
-                                </div>
-
-                                {/* Expanded students list */}
-                                <div className={`grid transition-all duration-500 ease-in-out ${showMergedStudents ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
-                                    <div className="overflow-hidden">
-                                        {mergedHalaqa.students.length === 0 ? (
-                                            <div className="text-center py-8 text-slate-400 font-bold text-sm">لا يوجد طلاب في هذه الحلقة</div>
-                                        ) : (
-                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
-                                                {mergedHalaqa.students.map(s => (
-                                                    <div
-                                                        key={s.id}
-                                                        onClick={() => router.push(`/teacher/student/${s.id}`)}
-                                                        className="flex items-center gap-3 p-4 rounded-2xl bg-violet-50/60 dark:bg-violet-900/10 border border-violet-200/60 dark:border-violet-800/40 hover:bg-violet-100 dark:hover:bg-violet-900/20 hover:border-violet-400 cursor-pointer transition-all group/ms"
-                                                    >
-                                                        <div className="w-11 h-11 rounded-xl bg-violet-500 text-white flex items-center justify-center font-black text-lg shrink-0 group-hover/ms:scale-105 transition-transform shadow-md shadow-violet-300/30">
-                                                            {s.name.charAt(0)}
-                                                        </div>
-                                                        <div className="min-w-0 flex-1">
-                                                            <p className="font-black text-sm text-slate-800 dark:text-white line-clamp-1">{s.name}</p>
-                                                            <p className="text-[10px] font-bold text-violet-600 dark:text-violet-400">{s.juzCount} جزء</p>
-                                                        </div>
-                                                        <svg className="w-4 h-4 text-violet-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-                                                        </svg>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
+                        {filteredMergedStudents.length > 0 && (
+                            <div className={`grid transition-all duration-500 ease-in-out ${showMergedStudents ? 'grid-rows-[1fr] opacity-100 mb-8' : 'grid-rows-[0fr] opacity-0 mb-0'}`}>
+                                <div className="overflow-hidden">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 pt-2">
+                                        {filteredMergedStudents.map((student) => (
+                                            <StudentCard 
+                                                key={student.id} 
+                                                student={student} 
+                                                router={router} 
+                                                displayName={formatStudentName(student.name, filteredMergedStudents)}
+                                                onResetPassword={(id, name) => setResetModalConfig({ isOpen: true, targetId: id, targetName: name, role: 'STUDENT' })}
+                                            />
+                                        ))}
                                     </div>
                                 </div>
                             </div>
