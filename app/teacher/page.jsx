@@ -794,27 +794,6 @@ export default function TeacherDashboard() {
                                 <div className="flex items-center gap-4">
                                     <h2 className="text-xl font-black text-slate-400 dark:text-slate-500 whitespace-nowrap">👥 طلاب الحلقة</h2>
                                     <div className="h-0.5 flex-1 bg-gradient-to-r from-slate-200 to-transparent dark:from-slate-800/50"></div>
-                                    {/* Merged halaqa dropdown button */}
-                                    {mergedHalaqa && (
-                                        <button
-                                            onClick={() => setShowMergedStudents(v => !v)}
-                                            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-black transition-all border shrink-0 ${
-                                                showMergedStudents
-                                                    ? 'bg-violet-500 text-white border-violet-500 shadow-md shadow-violet-200'
-                                                    : 'bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-400 border-violet-200 dark:border-violet-800 hover:bg-violet-100'
-                                            }`}
-                                        >
-                                            {loadingMerged ? (
-                                                <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
-                                            ) : (
-                                                <span>👥</span>
-                                            )}
-                                            <span>طلاب {mergedHalaqa.mergedHalaqaName}</span>
-                                            <svg className={`w-3.5 h-3.5 transition-transform ${showMergedStudents ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
-                                            </svg>
-                                        </button>
-                                    )}
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                                     {filteredStudents.filter(s => !s.isInActiveEvent).map((student) => (
@@ -827,35 +806,56 @@ export default function TeacherDashboard() {
                                             />
                                         ))}
                                 </div>
+                            </div>
+                        )}
 
-                                {/* Merged halaqa students dropdown */}
-                                {mergedHalaqa && showMergedStudents && (
-                                    <div className="mt-4 space-y-3">
-                                        <div className="flex items-center gap-3 mb-1">
-                                            <div className="h-px flex-1 bg-violet-200 dark:bg-violet-900/40"></div>
-                                            <span className="text-[10px] font-black text-violet-500 dark:text-violet-400 uppercase tracking-widest bg-violet-50 dark:bg-violet-900/20 px-3 py-1 rounded-full border border-violet-200 dark:border-violet-800">
-                                                حلقة {mergedHalaqa.mergedHalaqaName} — دورة صيفية موحدة
-                                            </span>
-                                            <div className="h-px flex-1 bg-violet-200 dark:bg-violet-900/40"></div>
-                                        </div>
-                                        {mergedHalaqa.students.length === 0 ? (
-                                            <div className="text-center py-6 text-slate-400 font-bold text-sm">لا يوجد طلاب في هذه الحلقة</div>
+                        {/* Merged halaqa section — always visible when there's a merge */}
+                        {mergedHalaqa && (
+                            <div className="space-y-4 sm:space-y-6">
+                                <div className="flex items-center gap-4">
+                                    <button
+                                        onClick={() => setShowMergedStudents(v => !v)}
+                                        className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-sm font-black transition-all border shrink-0 ${
+                                            showMergedStudents
+                                                ? 'bg-violet-500 text-white border-violet-500 shadow-lg shadow-violet-200 dark:shadow-violet-900/30'
+                                                : 'bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-400 border-violet-200 dark:border-violet-800 hover:bg-violet-100 dark:hover:bg-violet-900/30'
+                                        }`}
+                                    >
+                                        {loadingMerged ? (
+                                            <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
                                         ) : (
-                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                            <span>👥</span>
+                                        )}
+                                        <span>طلاب حلقة {mergedHalaqa.mergedHalaqaName}</span>
+                                        <svg className={`w-4 h-4 transition-transform duration-300 ${showMergedStudents ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </button>
+                                    <div className="h-0.5 flex-1 bg-gradient-to-r from-violet-200 to-transparent dark:from-violet-900/40"></div>
+                                    <span className="text-[10px] font-black text-violet-400 dark:text-violet-500 whitespace-nowrap">دورة صيفية موحدة 🔗</span>
+                                </div>
+
+                                {/* Expanded students list */}
+                                <div className={`grid transition-all duration-500 ease-in-out ${showMergedStudents ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+                                    <div className="overflow-hidden">
+                                        {mergedHalaqa.students.length === 0 ? (
+                                            <div className="text-center py-8 text-slate-400 font-bold text-sm">لا يوجد طلاب في هذه الحلقة</div>
+                                        ) : (
+                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
                                                 {mergedHalaqa.students.map(s => (
                                                     <div
                                                         key={s.id}
                                                         onClick={() => router.push(`/teacher/student/${s.id}`)}
                                                         className="flex items-center gap-3 p-4 rounded-2xl bg-violet-50/60 dark:bg-violet-900/10 border border-violet-200/60 dark:border-violet-800/40 hover:bg-violet-100 dark:hover:bg-violet-900/20 hover:border-violet-400 cursor-pointer transition-all group/ms"
                                                     >
-                                                        <div className="w-10 h-10 rounded-xl bg-violet-500 text-white flex items-center justify-center font-black text-lg shrink-0 group-hover/ms:scale-105 transition-transform">
+                                                        <div className="w-11 h-11 rounded-xl bg-violet-500 text-white flex items-center justify-center font-black text-lg shrink-0 group-hover/ms:scale-105 transition-transform shadow-md shadow-violet-300/30">
                                                             {s.name.charAt(0)}
                                                         </div>
-                                                        <div className="min-w-0">
+                                                        <div className="min-w-0 flex-1">
                                                             <p className="font-black text-sm text-slate-800 dark:text-white line-clamp-1">{s.name}</p>
                                                             <p className="text-[10px] font-bold text-violet-600 dark:text-violet-400">{s.juzCount} جزء</p>
                                                         </div>
-                                                        <svg className="w-4 h-4 text-violet-400 mr-auto shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <svg className="w-4 h-4 text-violet-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
                                                         </svg>
                                                     </div>
@@ -863,7 +863,7 @@ export default function TeacherDashboard() {
                                             </div>
                                         )}
                                     </div>
-                                )}
+                                </div>
                             </div>
                         )}
                     </div>
