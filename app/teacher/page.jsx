@@ -331,6 +331,26 @@ export default function TeacherDashboard() {
 
     const teacherName = user ? `أهلًا ${getFirstName(user.name)} 👋` : 'أهلًا 👋';
 
+    // ── Merged halaqa fetch (defined early so useEffect can reference it) ──
+    const fetchMergedStudents = async (halaqaId) => {
+        setLoadingMerged(true);
+        try {
+            const res = await fetch(`/api/halaqas/${halaqaId}/merged-students`);
+            if (res.ok) {
+                const data = await res.json();
+                if (data.mergedHalaqaName) {
+                    setMergedHalaqa(data);
+                } else {
+                    setMergedHalaqa(null);
+                }
+            }
+        } catch (err) {
+            console.error('Error fetching merged students:', err);
+        } finally {
+            setLoadingMerged(false);
+        }
+    };
+
     useEffect(() => {
         const init = async () => {
             const storedUserStr = localStorage.getItem('user');
@@ -406,25 +426,6 @@ export default function TeacherDashboard() {
             }
         } catch (error) {
             console.error(error);
-        }
-    };
-
-    const fetchMergedStudents = async (halaqaId) => {
-        setLoadingMerged(true);
-        try {
-            const res = await fetch(`/api/halaqas/${halaqaId}/merged-students`);
-            if (res.ok) {
-                const data = await res.json();
-                if (data.mergedHalaqaName) {
-                    setMergedHalaqa(data);
-                } else {
-                    setMergedHalaqa(null);
-                }
-            }
-        } catch (err) {
-            console.error('Error fetching merged students:', err);
-        } finally {
-            setLoadingMerged(false);
         }
     };
 
