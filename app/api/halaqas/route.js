@@ -35,6 +35,12 @@ export async function GET(request) {
                 assistants: {
                     select: { id: true, name: true }
                 },
+                mergedWith: {
+                    select: { id: true, name: true }
+                },
+                mergedPartner: {
+                    select: { id: true, name: true }
+                },
                 _count: {
                     select: { students: true }
                 }
@@ -102,6 +108,16 @@ export async function PUT(request) {
         if (teacherId !== undefined) data.teacherId = teacherId ? parseInt(teacherId) : null;
         if (pointsEnabled !== undefined) data.pointsEnabled = pointsEnabled;
         if (logo !== undefined) data.logo = logo;
+
+        // Handle halaqa merging
+        if ('mergedWithId' in body) {
+            if (body.mergedWithId === null) {
+                // Unmerge: clear mergedWithId
+                data.mergedWithId = null;
+            } else {
+                data.mergedWithId = parseInt(body.mergedWithId);
+            }
+        }
 
         if (assistantTeacherIds) {
             data.assistants = {

@@ -285,6 +285,24 @@ export default function SupervisorDashboard() {
         } catch { toast.error('حدث خطأ أثناء الحذف'); } finally { setDeletingId(null); }
     };
 
+    const handleMergeHalaqa = async (halaqaId, mergeWithId) => {
+        try {
+            const res = await fetch('/api/halaqas', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: halaqaId, mergedWithId: mergeWithId })
+            });
+            if (res.ok) {
+                toast.success(mergeWithId ? 'تم دمج الحلقتين بنجاح 🔗' : 'تم فك الدمج بنجاح 🔓');
+                fetchAllData();
+            } else {
+                const d = await res.json();
+                toast.error(d.error || 'فشل في عملية الدمج');
+            }
+        } catch { toast.error('حدث خطأ في الاتصال'); }
+    };
+
+
     // ── Students Handlers ─────────────────────────
     const handleViewStudents = async (halaqa) => {
         setSelectedHalaqaName(halaqa.name);
@@ -560,6 +578,7 @@ export default function SupervisorDashboard() {
                                 onOpenSettings={(h) => { setSelectedHalaqaForSettings(h); setShowHalaqaSettingsModal(true); }}
                                 onOpenReport={(h) => { setSelectedHalaqaForReport(h); setShowReportTypeModal(true); }}
                                 onOpenDashboard={(h) => { setSelectedHalaqaForDashboard(h); setShowHalaqaDashboardModal(true); }}
+                                onMergeHalaqa={handleMergeHalaqa}
                             />
                         </div>
 

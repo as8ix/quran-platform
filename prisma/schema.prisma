@@ -27,22 +27,26 @@ model User {
 }
 
 model Halaqa {
-  id            Int       @id @default(autoincrement())
-  name          String
-  teacherId     Int?
-  createdAt     DateTime  @default(now())
-  pointsEnabled Boolean   @default(true)
-  logo          String?
-  meetingLink   String?
-  meetingIsActive Boolean @default(false)
-  teacher       User?     @relation("TeacherHalaqas", fields: [teacherId], references: [id])
-  holidays      Holiday[]
-  students      Student[]
-  assistants    User[]    @relation("AssistantTeachers")
-  families      Family[]
+  id              Int       @id @default(autoincrement())
+  name            String
+  teacherId       Int?
+  createdAt       DateTime  @default(now())
+  pointsEnabled   Boolean   @default(true)
+  logo            String?
+  meetingLink     String?
+  meetingIsActive Boolean   @default(false)
+  mergedWithId    Int?      @unique
+  teacher         User?     @relation("TeacherHalaqas", fields: [teacherId], references: [id])
+  holidays        Holiday[]
+  students        Student[]
+  assistants      User[]    @relation("AssistantTeachers")
+  families        Family[]
+  mergedWith      Halaqa?   @relation("HalaqaMerge", fields: [mergedWithId], references: [id])
+  mergedPartner   Halaqa?   @relation("HalaqaMerge")
 
   @@index([teacherId])
 }
+
 
 model Student {
   id                 Int               @id @default(autoincrement())

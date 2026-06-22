@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 export default function HalaqasSection({
     loading,
@@ -18,14 +19,58 @@ export default function HalaqasSection({
     onOpenSettings,
     onOpenReport,
     onOpenDashboard,
+    onMergeHalaqa,
 }) {
     const router = useRouter();
+    const [mergeModal, setMergeModal] = useState(null); // { halaqa } | null
+    const [mergeSearch, setMergeSearch] = useState('');
+    const [merging, setMerging] = useState(false);
 
     const filteredHalaqas = halaqas
         .filter(h => normalizeText(h.name).includes(normalizeText(searchHalaqa)))
         .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
 
+    // Get the partner name for a given halaqa
+    const getMergePartner = (h) => {
+        if (h.mergedWith) return h.mergedWith; // this halaqa holds the FK
+        if (h.mergedPartner) return h.mergedPartner; // the other halaqa holds the FK
+        return null;
+    };
+
+    const handlePickMerge = async (targetHalaqa) => {
+        if (!mergeModal) return;
+        setMerging(true);
+        try {
+            // The "source" halaqa will store the FK pointing to target
+            await onMergeHalaqa(mergeModal.halaqa.id, targetHalaqa.id);
+            setMergeModal(null);
+            setMergeSearch('');
+        } finally {
+            setMerging(false);
+        }
+    };
+
+    const handleUnmerge = async (h) => {
+        setMerging(true);
+        try {
+            await onMergeHalaqa(h.id, null);
+        } finally {
+            setMerging(false);
+        }
+    };
+
+    // Candidates for merge: all halaqas except the source and already-merged ones
+    const mergeCandidates = mergeModal
+        ? halaqas.filter(h =>
+            h.id !== mergeModal.halaqa.id &&
+            !getMergePartner(h) &&
+            !getMergePartner(mergeModal.halaqa) &&
+            normalizeText(h.name).includes(normalizeText(mergeSearch))
+        )
+        : [];
+
     return (
+        <>
         <div className={`premium-glass rounded-[3rem] p-8 shadow-2xl border border-white/20 dark:border-slate-800/50 flex flex-col relative group ${loading ? '' : 'reveal reveal-delay-3'}`}>
             <div className="premium-glow-emerald opacity-30 group-hover:opacity-50 transition-opacity duration-700"></div>
             <div className="premium-glow-purple opacity-30 group-hover:opacity-50 transition-opacity duration-700"></div>
@@ -62,8 +107,23 @@ export default function HalaqasSection({
                             <div className="h-28 bg-slate-200/50 dark:bg-slate-900/30 rounded-[2.5rem] animate-pulse"></div>
                             <div className="h-28 bg-slate-200/50 dark:bg-slate-900/30 rounded-[2.5rem] animate-pulse"></div>
                         </>
-                    ) : filteredHalaqas.map(halaqa => (
+                    ) : filteredHalaqas.map(halaqa => {
+                        const partner = getMergePartner(halaqa);
+                        return (
                         <div key={halaqa.id} className="group p-6 bg-white/50 dark:bg-slate-900/40 backdrop-blur-md rounded-[2.5rem] border-2 border-slate-100 dark:border-slate-800 hover:border-indigo-500/50 hover:shadow-xl transition-all duration-500 relative">
+                            {/* Merge badge */}
+                            {partner && (
+                                <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 bg-violet-500/10 border border-violet-500/20 text-violet-600 dark:text-violet-400 rounded-xl text-[10px] font-black">
+                                    <span>🔗</span>
+                                    <span>مدموجة مع: {partner.name}</span>
+                                    <button
+                                        onClick={() => handleUnmerge(halaqa)}
+                                        disabled={merging}
+                                        className="mr-1 text-rose-400 hover:text-rose-600 transition-colors text-xs"
+                                        title="فك الدمج"
+                                    >✕</button>
+                                </div>
+                            )}
                             <div className="flex flex-col sm:flex-row justify-between items-center gap-6 relative z-10">
                                 {/* Info Side */}
                                 <div className="flex items-center gap-5 w-full sm:w-auto">
@@ -150,6 +210,25 @@ export default function HalaqasSection({
                                                     <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
                                                 </svg>
                                             </button>
+                                            {/* Merge Button */}
+                                            {!partner ? (
+                                                <button
+                                                    onClick={() => { setMergeModal({ halaqa }); setMergeSearch(''); }}
+                                                    className="w-9 h-9 flex items-center justify-center bg-violet-500 text-white rounded-xl hover:scale-105 transition-all shadow-sm"
+                                                    title="دمج مع حلقة أخرى"
+                                                >
+                                                    🔗
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    onClick={() => handleUnmerge(halaqa)}
+                                                    disabled={merging}
+                                                    className="w-9 h-9 flex items-center justify-center bg-rose-500 text-white rounded-xl hover:scale-105 transition-all shadow-sm disabled:opacity-50"
+                                                    title="فك الدمج"
+                                                >
+                                                    🔓
+                                                </button>
+                                            )}
                                             <button
                                                 onClick={() => onDeleteHalaqa(halaqa.id, halaqa.name)}
                                                 disabled={deletingId === `halaqa-${halaqa.id}`}
@@ -165,9 +244,56 @@ export default function HalaqasSection({
                                 </div>
                             </div>
                         </div>
-                    ))}
+                        );
+                    })}
                 </div>
             </div>
         </div>
+
+        {/* Merge Modal */}
+        {mergeModal && (
+            <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" onClick={() => setMergeModal(null)}>
+                <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
+                <div
+                    className="relative bg-white dark:bg-slate-900 rounded-[2rem] w-full max-w-md p-6 shadow-2xl border border-slate-200 dark:border-slate-800 animate-scale-in"
+                    onClick={e => e.stopPropagation()}
+                >
+                    <div className="flex items-center gap-4 mb-5">
+                        <div className="w-12 h-12 bg-violet-100 dark:bg-violet-900/30 text-violet-600 rounded-2xl flex items-center justify-center text-2xl">🔗</div>
+                        <div>
+                            <h3 className="text-xl font-black text-slate-800 dark:text-white">دمج الحلقات</h3>
+                            <p className="text-xs font-bold text-slate-500">اختر الحلقة التي ستُدمج مع <span className="text-violet-600">{mergeModal.halaqa.name}</span></p>
+                        </div>
+                        <button onClick={() => setMergeModal(null)} className="mr-auto text-slate-400 hover:text-slate-600 text-xl font-black">✕</button>
+                    </div>
+
+                    <input
+                        type="text"
+                        placeholder="بحث باسم الحلقة..."
+                        className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-violet-500 outline-none text-sm font-bold mb-4 dark:text-white"
+                        value={mergeSearch}
+                        onChange={e => setMergeSearch(e.target.value)}
+                        autoFocus
+                    />
+
+                    <div className="space-y-2 max-h-64 overflow-y-auto custom-scrollbar">
+                        {mergeCandidates.length === 0 ? (
+                            <div className="text-center py-8 text-slate-400 font-bold text-sm">لا توجد حلقات متاحة للدمج</div>
+                        ) : mergeCandidates.map(h => (
+                            <button
+                                key={h.id}
+                                onClick={() => handlePickMerge(h)}
+                                disabled={merging}
+                                className="w-full text-right px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-violet-50 dark:hover:bg-violet-900/20 hover:border-violet-500/30 border border-slate-200 dark:border-slate-700 transition-all flex items-center justify-between disabled:opacity-50"
+                            >
+                                <span className="font-black text-slate-800 dark:text-white">{h.name}</span>
+                                <span className="text-xs text-slate-400">{students.filter(s => s.halaqaId === h.id).length} طالب</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            </div>
+        )}
+        </>
     );
 }
