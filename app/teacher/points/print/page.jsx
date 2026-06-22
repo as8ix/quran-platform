@@ -49,9 +49,7 @@ export default function PrintCardsPage() {
                 const allStudents = await res.json();
                 let filtered = allStudents;
                 
-                if (halaqaId) {
-                    filtered = allStudents.filter(s => s.halaqaId === parseInt(halaqaId));
-                } else {
+                if (!halaqaId) {
                     // Fallback to the old name if no ID provided (for safety)
                     filtered = allStudents.filter(s => s.halaqa?.name === 'حلقة التجربة الصيفية');
                 }

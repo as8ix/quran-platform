@@ -87,14 +87,32 @@ export async function GET(request) {
                         id: parsedHalaqaId,
                         OR: [
                             { teacherId: userId },
-                            { assistants: { some: { id: userId } } }
+                            { assistants: { some: { id: userId } } },
+                            { mergedPartner: { teacherId: userId } },
+                            { mergedPartner: { assistants: { some: { id: userId } } } },
+                            { mergedWith: { teacherId: userId } },
+                            { mergedWith: { assistants: { some: { id: userId } } } }
                         ]
                     }
                 });
                 if (!isMyHalaqa) {
                     return NextResponse.json({ error: 'غير مصرح لك بالوصول لطلاب هذه الحلقة' }, { status: 403 });
                 }
-                where.halaqaId = parsedHalaqaId;
+                
+                const halaqaWithMerge = await prisma.halaqa.findUnique({
+                    where: { id: parsedHalaqaId },
+                    select: {
+                        id: true,
+                        mergedWithId: true,
+                        mergedPartner: { select: { id: true } }
+                    }
+                });
+                const allowedHalaqaIds = [parsedHalaqaId];
+                if (halaqaWithMerge) {
+                    if (halaqaWithMerge.mergedWithId) allowedHalaqaIds.push(halaqaWithMerge.mergedWithId);
+                    if (halaqaWithMerge.mergedPartner?.id) allowedHalaqaIds.push(halaqaWithMerge.mergedPartner.id);
+                }
+                where.halaqaId = { in: allowedHalaqaIds };
             } else {
                 // Force filter to this teacher's students if no specific filter is provided
                 return NextResponse.json({ error: 'يجب تحديد معرف المعلم أو الحلقة لتصفية الطلاب' }, { status: 400 });
@@ -117,7 +135,11 @@ export async function GET(request) {
                                 { assistants: { some: { id: parsedTeacherId } } }
                             ]
                         },
-                        select: { id: true }
+                        select: {
+                            id: true,
+                            mergedWithId: true,
+                            mergedPartner: { select: { id: true } }
+                        }
                     }),
                     prisma.quranicEvent.findMany({
                         where: { isActive: true, teachers: { some: { id: parsedTeacherId } } },
@@ -133,7 +155,12 @@ export async function GET(request) {
                     })
                 ]);
 
-                myHalaqaIds = myHalaqas.map(h => h.id);
+                myHalaqaIds = [];
+                myHalaqas.forEach(h => {
+                    myHalaqaIds.push(h.id);
+                    if (h.mergedWithId) myHalaqaIds.push(h.mergedWithId);
+                    if (h.mergedPartner?.id) myHalaqaIds.push(h.mergedPartner.id);
+                });
                 specificIds = specificAssignments.map(a => a.studentId);
                 activeEventStudentIds = new Set(allActiveEventAssignments.map(a => a.studentId));
 

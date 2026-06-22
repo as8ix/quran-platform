@@ -12,7 +12,11 @@ async function checkHalaqaAccess(userId, role, halaqaId) {
                 id: parseInt(halaqaId),
                 OR: [
                     { teacherId: userId },
-                    { assistants: { some: { id: userId } } }
+                    { assistants: { some: { id: userId } } },
+                    { mergedPartner: { teacherId: userId } },
+                    { mergedPartner: { assistants: { some: { id: userId } } } },
+                    { mergedWith: { teacherId: userId } },
+                    { mergedWith: { assistants: { some: { id: userId } } } }
                 ]
             },
             select: { id: true }
@@ -39,12 +43,28 @@ export async function POST(request) {
             return NextResponse.json({ error: 'غير مصرح لك بتوزيع طلاب هذه الحلقة' }, { status: 403 });
         }
 
-        // Validate that all students belong to the halaqa
+        // Find if the queried halaqa is merged with another one
+        const halaqaWithMerge = await prisma.halaqa.findUnique({
+            where: { id: parseInt(halaqaId) },
+            select: {
+                id: true,
+                mergedWithId: true,
+                mergedPartner: { select: { id: true } }
+            }
+        });
+        
+        const allowedHalaqaIds = [parseInt(halaqaId)];
+        if (halaqaWithMerge) {
+            if (halaqaWithMerge.mergedWithId) allowedHalaqaIds.push(halaqaWithMerge.mergedWithId);
+            if (halaqaWithMerge.mergedPartner?.id) allowedHalaqaIds.push(halaqaWithMerge.mergedPartner.id);
+        }
+
+        // Validate that all students belong to the allowed halaqas
         const studentIds = Object.keys(assignments).map(id => parseInt(id));
         const students = await prisma.student.findMany({
             where: {
                 id: { in: studentIds },
-                halaqaId: parseInt(halaqaId)
+                halaqaId: { in: allowedHalaqaIds }
             },
             select: { id: true }
         });
