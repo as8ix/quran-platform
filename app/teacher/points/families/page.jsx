@@ -25,7 +25,7 @@ export default function FamiliesPage() {
     const [students, setStudents] = useState([]);
     const [families, setFamilies] = useState([]);
     const [assignments, setAssignments] = useState({}); // { studentId: familyId | null }
-    const [familyToDelete, setFamilyToDelete] = useState(null); // { id: number, name: string } | null
+    const [confirmDialog, setConfirmDialog] = useState(null); // { title: string, message: string, confirmText: string, cancelText: string, onConfirm: () => void, isDanger?: boolean } | null
 
     const [loading, setLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
@@ -177,8 +177,14 @@ export default function FamiliesPage() {
 
     // Delete a family confirmation pop-up trigger
     const handleDeleteFamily = (familyId, name) => {
-        // Set state to trigger the custom pop-up modal
-        setFamilyToDelete({ id: familyId, name });
+        setConfirmDialog({
+            title: 'تأكيد حذف المجموعة ⚠️',
+            message: `هل أنت متأكد من حذف مجموعة (${name})؟ سيتم إلغاء توزيع طلابها.`,
+            confirmText: 'نعم، احذف',
+            cancelText: 'إلغاء',
+            isDanger: true,
+            onConfirm: () => executeDeleteFamily(familyId, name)
+        });
     };
 
     // Actual execution of family deletion
@@ -237,15 +243,23 @@ export default function FamiliesPage() {
         toast.success(`تم توزيع ${unassigned.length} طالب عشوائياً وبالتساوي مابين الأسر! 🤝`);
     };
 
-    // Reset all assignments
+    // Reset all assignments confirmation trigger
     const handleReset = () => {
-        if (!confirm('هل أنت متأكد من إلغاء توزيع جميع الطلاب؟')) return;
-        const cleared = {};
-        students.forEach(s => {
-            cleared[s.id] = null;
+        setConfirmDialog({
+            title: 'إعادة تعيين التوزيع 🔄',
+            message: 'هل أنت متأكد من إلغاء توزيع جميع الطلاب؟',
+            confirmText: 'نعم، أعد التعيين',
+            cancelText: 'إلغاء',
+            isDanger: true,
+            onConfirm: () => {
+                const cleared = {};
+                students.forEach(s => {
+                    cleared[s.id] = null;
+                });
+                setAssignments(cleared);
+                toast.success('تمت إعادة تعيين توزيع الطلاب. اضغط حفظ التوزيع للاعتماد. 🔄');
+            }
         });
-        setAssignments(cleared);
-        toast.success('تمت إعادة تعيين توزيع الطلاب. اضغط حفظ التوزيع للاعتماد.');
     };
 
     // Save assignments to server
@@ -582,35 +596,42 @@ export default function FamiliesPage() {
                 </div>
             </main>
 
-            {/* Delete Confirmation Modal */}
-            {familyToDelete && (
+            {/* Confirmation Modal */}
+            {confirmDialog && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fade-in">
                     <div className="w-full max-w-md p-8 bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-200 dark:border-slate-800 shadow-2xl animate-scale-up text-center relative z-50">
-                        <div className="w-16 h-16 bg-rose-500/10 text-rose-500 rounded-full flex items-center justify-center text-3xl mx-auto mb-4 border border-rose-500/20">
-                            🗑️
+                        <div className={`w-16 h-16 rounded-full flex items-center justify-center text-3xl mx-auto mb-4 border ${
+                            confirmDialog.isDanger 
+                                ? 'bg-rose-500/10 text-rose-500 border-rose-500/20' 
+                                : 'bg-indigo-500/10 text-indigo-500 border-indigo-500/20'
+                        }`}>
+                            {confirmDialog.isDanger ? '⚠️' : '❓'}
                         </div>
                         <h3 className="text-xl font-black text-slate-800 dark:text-white mb-2">
-                            تأكيد حذف المجموعة
+                            {confirmDialog.title}
                         </h3>
                         <p className="text-slate-500 dark:text-slate-400 font-bold text-sm mb-6 leading-relaxed">
-                            هل أنت متأكد من حذف مجموعة <span className="text-rose-600 dark:text-rose-400 font-black">({familyToDelete.name})</span>؟ سيتم إلغاء توزيع طلابها.
+                            {confirmDialog.message}
                         </p>
                         <div className="flex gap-3">
                             <button
                                 onClick={() => {
-                                    const { id, name } = familyToDelete;
-                                    setFamilyToDelete(null);
-                                    executeDeleteFamily(id, name);
+                                    confirmDialog.onConfirm();
+                                    setConfirmDialog(null);
                                 }}
-                                className="flex-1 py-3.5 px-4 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl font-black shadow-lg shadow-rose-200 dark:shadow-none transition-all active:scale-95 text-sm"
+                                className={`flex-1 py-3.5 px-4 text-white rounded-2xl font-black shadow-lg transition-all active:scale-95 text-sm ${
+                                    confirmDialog.isDanger 
+                                        ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-200 dark:shadow-none' 
+                                        : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-200 dark:shadow-none'
+                                }`}
                             >
-                                نعم، احذف
+                                {confirmDialog.confirmText}
                             </button>
                             <button
-                                onClick={() => setFamilyToDelete(null)}
+                                onClick={() => setConfirmDialog(null)}
                                 className="flex-1 py-3.5 px-4 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-2xl font-black hover:bg-slate-200 dark:hover:bg-slate-700/80 transition-all active:scale-95 text-sm border border-slate-200 dark:border-slate-700"
                             >
-                                إلغاء
+                                {confirmDialog.cancelText}
                             </button>
                         </div>
                     </div>
