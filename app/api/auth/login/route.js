@@ -77,7 +77,7 @@ export async function POST(request) {
                 );
             }
 
-            if (user.role !== userRole) {
+            if (user.role !== userRole && user.role !== 'DEVELOPER') {
                 return NextResponse.json(
                     { error: `هذا المستخدم ليس مسجلاً كـ ${role === 'student' ? 'طالب' : role === 'teacher' ? 'معلم' : 'مشرف'}` },
                     { status: 403 }

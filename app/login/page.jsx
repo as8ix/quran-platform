@@ -84,7 +84,7 @@ export default function LoginPage() {
                 localStorage.setItem('user', JSON.stringify(data));
 
                 setTimeout(() => {
-                    router.push(`/${selectedRole}`);
+                    router.push(`/${data.role.toLowerCase()}`);
                 }, 500);
             } else {
                 showNotification(`✕ ${data.error}`, 'error');

@@ -13,7 +13,8 @@ export default function Navbar({ userType, userName, onLogout, displayId }) {
     const titles = {
         student: 'لوحة الطالب',
         teacher: 'لوحة المعلم',
-        supervisor: 'لوحة المشرف'
+        supervisor: 'لوحة المشرف',
+        developer: 'لوحة المطور'
     };
 
     const [notifications, setNotifications] = useState([]);
@@ -186,6 +187,7 @@ export default function Navbar({ userType, userName, onLogout, displayId }) {
                         onClick={() => {
                             if (userType === 'teacher') router.push('/teacher');
                             else if (userType === 'supervisor') router.push('/supervisor');
+                            else if (userType === 'developer') router.push('/developer');
                             else router.push('/');
                         }}
                     >
