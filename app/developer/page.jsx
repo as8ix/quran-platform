@@ -303,6 +303,57 @@ export default function DeveloperDashboard() {
                                     </div>
                                 </div>
 
+                                {/* Jeddah Neighborhoods Geographic Distribution */}
+                                <div className="premium-glass rounded-[2rem] p-8 border border-slate-100 dark:border-slate-800">
+                                    <div className="flex items-center justify-between mb-6">
+                                        <div>
+                                            <h3 className="font-black text-lg text-slate-800 dark:text-white flex items-center gap-2">
+                                                <span>📍</span> خريطة انتشار المساجد (جدة)
+                                            </h3>
+                                            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">تتبع التوسع الجغرافي للمنصة في أحياء مدينة جدة</p>
+                                        </div>
+                                        <span className="px-3 py-1 bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 rounded-full text-xs font-black">
+                                            المنطقة الغربية 🇸🇦
+                                        </span>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
+                                        {/* Active neighborhood */}
+                                        <div className="bg-emerald-500/[0.03] dark:bg-emerald-500/[0.01] border-2 border-emerald-500/30 rounded-2xl p-5 flex flex-col justify-between hover:scale-[1.02] transition-all relative overflow-hidden">
+                                            <div className="absolute top-0 right-0 w-12 h-12 bg-emerald-500/10 rounded-bl-full flex items-center justify-center">
+                                                <span className="text-emerald-600 dark:text-emerald-400 font-bold text-[10px]">نشط</span>
+                                            </div>
+                                            <div>
+                                                <h4 className="font-black text-slate-800 dark:text-white text-lg">حي السلامة</h4>
+                                                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">المقر الأول للمنصة</p>
+                                            </div>
+                                            <div className="mt-6 flex items-baseline justify-between">
+                                                <span className="text-3xl font-black text-emerald-600 dark:text-emerald-400">1</span>
+                                                <span className="text-xs font-bold text-slate-400">جامع الحديقة 🕌</span>
+                                            </div>
+                                        </div>
+
+                                        {/* Other Jeddah neighborhoods */}
+                                        {[
+                                            { name: 'حي النعيم', desc: 'مستهدف قريباً' },
+                                            { name: 'حي الزهراء', desc: 'مستهدف قريباً' },
+                                            { name: 'حي الروضة', desc: 'مستهدف قريباً' },
+                                            { name: 'حي المحمدية', desc: 'مستهدف قريباً' }
+                                        ].map((n, idx) => (
+                                            <div key={idx} className="bg-slate-500/[0.01] border border-slate-200/50 dark:border-slate-800/50 rounded-2xl p-5 flex flex-col justify-between hover:border-blue-500/30 transition-all opacity-60">
+                                                <div>
+                                                    <h4 className="font-bold text-slate-700 dark:text-slate-300">{n.name}</h4>
+                                                    <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">{n.desc}</p>
+                                                </div>
+                                                <div className="mt-6 flex items-baseline justify-between">
+                                                    <span className="text-3xl font-bold text-slate-400">0</span>
+                                                    <span className="text-xs text-slate-400">مسجد</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
                                 {/* System DB Status Alert */}
                                 <div className="p-6 premium-glass rounded-[2rem] border border-emerald-500/20 dark:border-emerald-500/10 bg-emerald-500/[0.02] flex items-center justify-between flex-wrap gap-4">
                                     <div className="flex items-center gap-3">
