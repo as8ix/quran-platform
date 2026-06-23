@@ -178,7 +178,21 @@ export async function GET(request) {
                     { id: { in: allowedStudentIds } }
                 ];
             } else if (halaqaId) {
-                where.halaqaId = parseInt(halaqaId);
+                const parsedHalaqaId = parseInt(halaqaId);
+                const halaqaWithMerge = await prisma.halaqa.findUnique({
+                    where: { id: parsedHalaqaId },
+                    select: {
+                        id: true,
+                        mergedWithId: true,
+                        mergedPartner: { select: { id: true } }
+                    }
+                });
+                const allowedHalaqaIds = [parsedHalaqaId];
+                if (halaqaWithMerge) {
+                    if (halaqaWithMerge.mergedWithId) allowedHalaqaIds.push(halaqaWithMerge.mergedWithId);
+                    if (halaqaWithMerge.mergedPartner?.id) allowedHalaqaIds.push(halaqaWithMerge.mergedPartner.id);
+                }
+                where.halaqaId = { in: allowedHalaqaIds };
             }
         }
 

@@ -31,9 +31,18 @@ export default function FamiliesPage() {
     const [newFamilyName, setNewFamilyName] = useState('');
     const [searchTerm, setSearchTerm] = useState('');
     const [filterType, setFilterType] = useState('all'); // 'all' | 'unassigned' | 'assigned'
+    
+    // Scoped merged Halaqa states
+    const [mergedHalaqaId, setMergedHalaqaId] = useState(null);
+    const [mergedHalaqaName, setMergedHalaqaName] = useState(null);
+    const [studentScope, setStudentScope] = useState('my'); // 'my' | 'other'
 
     // Connection interaction states
     const [selectedStudentId, setSelectedStudentId] = useState(null);
+
+    useEffect(() => {
+        setSelectedStudentId(null);
+    }, [studentScope]);
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
@@ -61,7 +70,15 @@ export default function FamiliesPage() {
             const res = await fetch(`/api/halaqas?id=${hId}`);
             if (res.ok) {
                 const data = await res.json();
-                if (data.length > 0) setHalaqaName(data[0].name);
+                if (data.length > 0) {
+                    const halaqa = data[0];
+                    setHalaqaName(halaqa.name);
+                    
+                    const mergeId = halaqa.mergedWith?.id || halaqa.mergedPartner?.id || null;
+                    const mergeName = halaqa.mergedWith?.name || halaqa.mergedPartner?.name || null;
+                    setMergedHalaqaId(mergeId);
+                    setMergedHalaqaName(mergeName);
+                }
             }
         } catch (e) {
             console.error(e);
@@ -249,6 +266,11 @@ export default function FamiliesPage() {
 
     // Filter students
     const filteredStudents = students.filter(s => {
+        const matchesScope = studentScope === 'my' 
+            ? s.halaqaId === halaqaId 
+            : s.halaqaId !== halaqaId;
+        if (!matchesScope) return false;
+
         const matchesSearch = s.name.toLowerCase().includes(searchTerm.toLowerCase());
         const hasFamily = !!assignments[s.id];
         
@@ -256,6 +278,14 @@ export default function FamiliesPage() {
         if (filterType === 'assigned') return matchesSearch && hasFamily;
         return matchesSearch;
     });
+
+    const scopeStudents = students.filter(s => 
+        studentScope === 'my' ? s.halaqaId === halaqaId : s.halaqaId !== halaqaId
+    );
+
+    const scopeFamilies = families.filter(f => 
+        studentScope === 'my' ? f.halaqaId === halaqaId : f.halaqaId !== halaqaId
+    );
 
     if (!mounted || loading) return <LoadingScreen />;
 
@@ -319,11 +349,29 @@ export default function FamiliesPage() {
                     <div className="flex flex-col space-y-6 z-30">
                         <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2rem] shadow-xl">
                             <h2 className="text-xl font-black text-slate-800 dark:text-white mb-4 flex items-center gap-2">
-                                <span>📖</span> طلاب الحلقة
+                                <span>📖</span> {studentScope === 'my' ? 'طلابي' : `طلاب حلقة ${mergedHalaqaName || 'الأخرى'}`}
                                 <span className="text-xs px-3 py-1 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-full font-black">
-                                    {filteredStudents.length} / {students.length}
+                                    {filteredStudents.length} / {scopeStudents.length}
                                 </span>
                             </h2>
+
+                            {/* Scope Tabs */}
+                            {mergedHalaqaName && (
+                                <div className="flex bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs mb-4">
+                                    <button 
+                                        onClick={() => setStudentScope('my')}
+                                        className={`flex-1 py-2.5 rounded-lg font-black transition-all ${studentScope === 'my' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 dark:text-slate-500'}`}
+                                    >
+                                        👥 طلابي
+                                    </button>
+                                    <button 
+                                        onClick={() => setStudentScope('other')}
+                                        className={`flex-1 py-2.5 rounded-lg font-black transition-all ${studentScope === 'other' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 dark:text-slate-500'}`}
+                                    >
+                                        👥 طلاب حلقة {mergedHalaqaName}
+                                    </button>
+                                </div>
+                            )}
 
                             {/* Search and Filters */}
                             <div className="space-y-3">

@@ -92,7 +92,21 @@ export async function GET(request) {
             if (groupBy === 'family') {
                 let familyWhere = {};
                 if (halaqaId) {
-                    familyWhere.halaqaId = parseInt(halaqaId);
+                    const parsedHalaqaId = parseInt(halaqaId);
+                    const halaqaWithMerge = await prisma.halaqa.findUnique({
+                        where: { id: parsedHalaqaId },
+                        select: {
+                            id: true,
+                            mergedWithId: true,
+                            mergedPartner: { select: { id: true } }
+                        }
+                    });
+                    const allowedHalaqaIds = [parsedHalaqaId];
+                    if (halaqaWithMerge) {
+                        if (halaqaWithMerge.mergedWithId) allowedHalaqaIds.push(halaqaWithMerge.mergedWithId);
+                        if (halaqaWithMerge.mergedPartner?.id) allowedHalaqaIds.push(halaqaWithMerge.mergedPartner.id);
+                    }
+                    familyWhere.halaqaId = { in: allowedHalaqaIds };
                 } else if (teacherId) {
                     const myHalaqas = await prisma.halaqa.findMany({
                         where: {

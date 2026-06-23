@@ -30,6 +30,7 @@ export default function TeacherPointsPage() {
     }, []);
 
     const [isPointsEnabled, setIsPointsEnabled] = useState(true);
+    const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
@@ -75,6 +76,9 @@ export default function TeacherPointsPage() {
                 // If any of the teacher's halaqas have points enabled, allow recording
                 const enabled = myHalaqas.some(h => h.pointsEnabled);
                 setIsPointsEnabled(enabled);
+                if (myHalaqas.length > 0) {
+                    setPrimaryHalaqaId(myHalaqas[0].id);
+                }
             }
         } catch (e) {
             console.error(e);
@@ -325,7 +329,7 @@ export default function TeacherPointsPage() {
                     </div>
                     <div className="flex flex-wrap gap-3">
                         {(() => {
-                            const hId = students.length > 0 ? students[0].halaqaId : user?.halaqaId;
+                            const hId = primaryHalaqaId || user?.halaqaId;
                             return (
                                 <>
                                     <button 

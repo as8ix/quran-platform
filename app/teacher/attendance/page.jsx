@@ -17,6 +17,11 @@ export default function AttendancePage() {
     const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
     const [user, setUser] = useState(null);
     const [holidays, setHolidays] = useState([]);
+    
+    // Scoped merged Halaqa states
+    const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
+    const [mergedHalaqaName, setMergedHalaqaName] = useState(null);
+    const [activeTab, setActiveTab] = useState('my'); // 'my' | 'other'
 
     const getFirstName = (fullName) => {
         if (!fullName) return '';
@@ -49,12 +54,18 @@ export default function AttendancePage() {
             try {
                 // First fetch teacher's halaqas to know what to filter by
                 let currentTeacherHalaqaId = null;
+                let mergeName = null;
 
                 const halaqasRes = await fetch(`/api/halaqas?teacherId=${user.id}`);
                 if (halaqasRes.ok) {
                     const myHalaqas = await halaqasRes.json();
                     if (myHalaqas.length > 0) {
-                        currentTeacherHalaqaId = myHalaqas[0].id;
+                        const primaryHalaqa = myHalaqas[0];
+                        currentTeacherHalaqaId = primaryHalaqa.id;
+                        setPrimaryHalaqaId(primaryHalaqa.id);
+                        
+                        mergeName = primaryHalaqa.mergedWith?.name || primaryHalaqa.mergedPartner?.name || null;
+                        setMergedHalaqaName(mergeName);
                     }
                 }
 
@@ -184,6 +195,13 @@ export default function AttendancePage() {
         }
     };
 
+    const displayedStudents = students.filter(student => {
+        if (!primaryHalaqaId || !mergedHalaqaName) return true;
+        return activeTab === 'my' 
+            ? student.halaqaId === primaryHalaqaId 
+            : student.halaqaId !== primaryHalaqaId;
+    });
+
     if (loading) return <LoadingScreen message="جاري تحميل كشف الحضور..." />;
 
     return (
@@ -258,6 +276,23 @@ export default function AttendancePage() {
                     </div>
                 )}
 
+                {mergedHalaqaName && (
+                    <div className="flex bg-slate-100 dark:bg-slate-900/50 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs mb-6 max-w-md mx-auto">
+                        <button 
+                            onClick={() => setActiveTab('my')}
+                            className={`flex-1 py-2.5 rounded-lg font-black transition-all ${activeTab === 'my' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 dark:text-slate-500'}`}
+                        >
+                            👥 طلابي
+                        </button>
+                        <button 
+                            onClick={() => setActiveTab('other')}
+                            className={`flex-1 py-2.5 rounded-lg font-black transition-all ${activeTab === 'other' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 dark:text-slate-500'}`}
+                        >
+                            👥 طلاب حلقة {mergedHalaqaName}
+                        </button>
+                    </div>
+                )}
+
                 <div className={`premium-glass rounded-[2.5rem] shadow-2xl shadow-slate-200/50 dark:shadow-none overflow-hidden border border-white/20 dark:border-slate-800/50 ${isHoliday ? 'opacity-50 pointer-events-none grayscale' : ''}`}>
                     <div className="overflow-x-auto custom-scrollbar p-1 md:p-2">
                         <table className="w-full text-right border-collapse min-w-[350px] md:min-w-[600px]">
@@ -268,7 +303,7 @@ export default function AttendancePage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50 dark:divide-slate-700/50">
-                                {students.map((student) => (
+                                {displayedStudents.map((student) => (
                                     <tr key={student.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors">
                                         <td className="px-4 py-3 md:px-6 md:py-6">
                                             <div className="font-bold text-slate-700 dark:text-slate-200 text-base md:text-lg">{student.name}</div>

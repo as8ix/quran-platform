@@ -13,6 +13,11 @@ export default function PrintCardsPage() {
     const { mounted } = useTheme();
     const [students, setStudents] = useState([]);
     const [loading, setLoading] = useState(true);
+    
+    // Scoped merged Halaqa states
+    const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
+    const [mergedHalaqaName, setMergedHalaqaName] = useState(null);
+    const [printScope, setPrintScope] = useState('all'); // 'all' | 'my' | 'other'
 
     useEffect(() => {
         // Force light mode on this page
@@ -25,6 +30,9 @@ export default function PrintCardsPage() {
         const params = new URLSearchParams(window.location.search);
         const halaqaId = params.get('halaqaId');
         fetchStudents(halaqaId);
+        if (halaqaId) {
+            fetchHalaqaInfo(parseInt(halaqaId));
+        }
 
         return () => {
             // Restore dark mode on unmount if it was active
@@ -33,6 +41,23 @@ export default function PrintCardsPage() {
             }
         };
     }, []);
+
+    const fetchHalaqaInfo = async (hId) => {
+        try {
+            const res = await fetch(`/api/halaqas?id=${hId}`);
+            if (res.ok) {
+                const data = await res.json();
+                if (data.length > 0) {
+                    const h = data[0];
+                    setPrimaryHalaqaId(h.id);
+                    const mergeName = h.mergedWith?.name || h.mergedPartner?.name || null;
+                    setMergedHalaqaName(mergeName);
+                }
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    };
 
     const fetchStudents = async (halaqaId) => {
         try {
@@ -73,7 +98,15 @@ export default function PrintCardsPage() {
             arr.slice(i * size, i * size + size)
         );
     };
-    const studentPages = chunkArray(students, 9);
+    const displayedStudents = students.filter(student => {
+        if (!primaryHalaqaId || !mergedHalaqaName) return true;
+        if (printScope === 'all') return true;
+        return printScope === 'my' 
+            ? student.halaqaId === primaryHalaqaId 
+            : student.halaqaId !== primaryHalaqaId;
+    });
+
+    const studentPages = chunkArray(displayedStudents, 9);
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900 rtl font-noto" dir="rtl">
@@ -95,6 +128,29 @@ export default function PrintCardsPage() {
                             </button>
                         </div>
                     </div>
+
+                    {mergedHalaqaName && (
+                        <div className="flex bg-slate-200/60 p-1 rounded-2xl border border-slate-300/50 text-xs mt-6 max-w-lg mx-auto">
+                            <button 
+                                onClick={() => setPrintScope('all')}
+                                className={`flex-1 py-3 rounded-xl font-black transition-all ${printScope === 'all' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+                            >
+                                🗂️ الكل ({students.length})
+                            </button>
+                            <button 
+                                onClick={() => setPrintScope('my')}
+                                className={`flex-1 py-3 rounded-xl font-black transition-all ${printScope === 'my' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+                            >
+                                👥 طلابي ({students.filter(s => s.halaqaId === primaryHalaqaId).length})
+                            </button>
+                            <button 
+                                onClick={() => setPrintScope('other')}
+                                className={`flex-1 py-3 rounded-xl font-black transition-all ${printScope === 'other' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+                            >
+                                👥 طلاب حلقة {mergedHalaqaName} ({students.filter(s => s.halaqaId !== primaryHalaqaId).length})
+                            </button>
+                        </div>
+                    )}
                 </div>
             </div>
 

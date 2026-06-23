@@ -483,7 +483,10 @@ export default function TeacherDashboard() {
         return normalized;
     };
 
+    const myOwnHalaqaIds = teacherHalaqas.map(h => h.id);
+
     const filteredStudents = Array.isArray(students) ? students.filter(student =>
+        myOwnHalaqaIds.includes(student.halaqaId) &&
         normalizeText(student.name).includes(normalizeText(searchTerm))
     ) : [];
 
@@ -515,7 +518,7 @@ export default function TeacherDashboard() {
                             مرحباً بك، <span className="text-emerald-600 dark:text-emerald-500">يا {user ? getFirstName(user.name) : 'أستاذ'}!</span>
                         </h1>
                         <p className="text-slate-500 dark:text-slate-400 mt-2 text-lg">
-                            لديك {Array.isArray(students) ? students.filter(s => !s.isInActiveEvent).length : 0} طالب في حلقتك
+                            لديك {Array.isArray(students) ? students.filter(s => myOwnHalaqaIds.includes(s.halaqaId) && !s.isInActiveEvent).length : 0} طالب في حلقتك
                             {Array.isArray(students) && students.some(s => s.isInActiveEvent) && (
                                 <span className="text-amber-600 dark:text-amber-500 font-black"> + {students.filter(s => s.isInActiveEvent).length} مشارك (اليوم القرآني)</span>
                             )}
@@ -805,7 +808,7 @@ export default function TeacherDashboard() {
                                     }`}
                                 >
                                     <span>👥</span>
-                                    <span>طلاب الحلقة ({filteredStudents.filter(s => !s.isInActiveEvent).length})</span>
+                                    <span>طلاب حلقة {teacherHalaqas[0]?.name || 'الحلقة'} ({filteredStudents.filter(s => !s.isInActiveEvent).length})</span>
                                     <svg className={`w-4 h-4 transition-transform duration-300 ${showRegularStudents ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
                                     </svg>
