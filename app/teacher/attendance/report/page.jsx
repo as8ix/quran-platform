@@ -242,7 +242,7 @@ function TeacherAttendanceReportContent() {
 
                 // Find teacher's halaqaId
                 let currentTeacherHalaqaId = null;
-                const halaqasRes = await fetch('/api/halaqas');
+                const halaqasRes = await fetch(`/api/halaqas?t=${Date.now()}`, { cache: 'no-store' });
                 if (halaqasRes.ok) {
                     const allHalaqas = await halaqasRes.json();
                     const myHalaqas = allHalaqas.filter(h =>
@@ -271,11 +271,13 @@ function TeacherAttendanceReportContent() {
                 if (currentTeacherHalaqaId) {
                     studentsUrl += `?halaqaId=${currentTeacherHalaqaId}`;
                 }
+                const tParam = `t=${Date.now()}`;
+                studentsUrl += (studentsUrl.includes('?') ? '&' : '?') + tParam;
 
                 const [studentsRes, attendanceRes, holidaysRes] = await Promise.all([
-                    fetch(studentsUrl),
-                    fetch(`/api/attendance?startDate=${startStr}&endDate=${endStr}`),
-                    fetch('/api/holidays')
+                    fetch(studentsUrl, { cache: 'no-store' }),
+                    fetch(`/api/attendance?startDate=${startStr}&endDate=${endStr}&${tParam}`, { cache: 'no-store' }),
+                    fetch(`/api/holidays?${tParam}`, { cache: 'no-store' })
                 ]);
 
                 setStudents(await studentsRes.json());

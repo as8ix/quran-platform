@@ -168,7 +168,7 @@ function TeacherWeeklyReportContent() {
         const fetchHalaqaInfo = async () => {
             try {
                 const targetId = paramTeacherId || user.id;
-                const res = await fetch('/api/halaqas');
+                const res = await fetch(`/api/halaqas?t=${Date.now()}`, { cache: 'no-store' });
                 if (res.ok) {
                     const allHalaqas = await res.json();
                     const myHalaqas = allHalaqas.filter(h =>
@@ -198,7 +198,7 @@ function TeacherWeeklyReportContent() {
     }, [user, paramTeacherId]);
 
     useEffect(() => {
-        if (user && (paramTeacherId || user.id)) fetchReport();
+        if (user && (paramTeacherId || user.id) && startDate && endDate) fetchReport();
     }, [user, startDate, endDate, paramTeacherId]);
 
     const fetchReport = async () => {
@@ -206,7 +206,7 @@ function TeacherWeeklyReportContent() {
         if (!targetId || targetId === 'undefined' || targetId === 'null') return;
         setLoading(true);
         try {
-            const res = await fetch(`/api/reports/weekly?teacherId=${targetId}&startDate=${startDate}&endDate=${endDate}`);
+            const res = await fetch(`/api/reports/weekly?teacherId=${targetId}&startDate=${startDate}&endDate=${endDate}&t=${Date.now()}`, { cache: 'no-store' });
             if (res.ok) {
                 setReportData(await res.json());
             } else {

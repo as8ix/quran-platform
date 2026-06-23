@@ -51,7 +51,7 @@ function SupervisorWeeklyReportContent() {
         if (!user || !paramTeacherId) return;
         setLoading(true);
         try {
-            const res = await fetch(`/api/reports/weekly?teacherId=${paramTeacherId}&startDate=${startDate}&endDate=${endDate}`);
+            const res = await fetch(`/api/reports/weekly?teacherId=${paramTeacherId}&startDate=${startDate}&endDate=${endDate}&t=${Date.now()}`, { cache: 'no-store' });
             if (res.ok) {
                 setReportData(await res.json());
             } else {
