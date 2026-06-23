@@ -216,13 +216,20 @@ export default function FamiliesPage() {
         }
 
         const newAssignments = { ...assignments };
-        unassigned.forEach((student, index) => {
+        // Shuffle the unassigned students randomly (Fisher-Yates Shuffle)
+        const shuffled = [...unassigned];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+
+        shuffled.forEach((student, index) => {
             const family = families[index % families.length];
             newAssignments[student.id] = family.id;
         });
 
         setAssignments(newAssignments);
-        toast.success(`تم توزيع ${unassigned.length} طالب تلقائياً بالتساوي مابين الأسر! 🤝`);
+        toast.success(`تم توزيع ${unassigned.length} طالب عشوائياً وبالتساوي مابين الأسر! 🤝`);
     };
 
     // Reset all assignments
