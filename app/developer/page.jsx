@@ -32,6 +32,16 @@ export default function DeveloperDashboard() {
     // Reset password modal state
     const [resetModalConfig, setResetModalConfig] = useState({ isOpen: false, targetId: null, targetName: '', role: '' });
 
+    // Mock Chart Data for student registration growth over the last 6 months
+    const monthlyGrowthData = [
+        { month: 'يناير', value: 12, height: 30 },
+        { month: 'فبراير', value: 24, height: 45 },
+        { month: 'مارس', value: 38, height: 60 },
+        { month: 'أبريل', value: 50, height: 75 },
+        { month: 'مايو', value: 72, height: 90 },
+        { month: 'يونيو', value: stats.studentsCount || 85, height: 100 }
+    ];
+
     const fetchAllData = useCallback(async () => {
         setLoading(true);
         try {
@@ -184,7 +194,7 @@ export default function DeveloperDashboard() {
                                 }`}
                             >
                                 <span className="text-lg">📊</span>
-                                <span>الإحصائيات ونظرة عامة</span>
+                                <span>الرئيسية والرسوم البيانية</span>
                             </button>
 
                             <button
@@ -210,7 +220,7 @@ export default function DeveloperDashboard() {
                                     <h1 className="text-4xl font-black text-slate-800 dark:text-white tracking-tight flex items-center gap-3">
                                         نظرة عامة على <span className="text-blue-600 dark:text-blue-400 font-amiri text-5xl">المنصة</span>
                                     </h1>
-                                    <p className="text-slate-500 dark:text-slate-400 mt-2 text-lg">تتبع حالة النظام والأداء العام للمشتركين</p>
+                                    <p className="text-slate-500 dark:text-slate-400 mt-2 text-lg">تتبع أداء المنصة، نمو أعداد الطلاب، ومعدلات نشاط الحلقات</p>
                                 </div>
 
                                 {/* Platform Overview Cards */}
@@ -219,6 +229,77 @@ export default function DeveloperDashboard() {
                                     <StatsCard label="المعلمون المسجلون" value={stats.teachersCount} icon="👨‍🏫" color="from-emerald-500 to-teal-600" trend="موزعين على الحلقات" />
                                     <StatsCard label="إجمالي الحلقات" value={stats.halaqatCount} icon="🕌" color="from-blue-500 to-indigo-600" trend="مفعّلة وقائمة" />
                                     <StatsCard label="الأجزاء المحفوظة" value={stats.totalJuz} icon="📖" color="from-purple-500 to-pink-600" trend="إنجاز تراكمي للطلاب" />
+                                </div>
+
+                                {/* Graphs & Charts Section */}
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                    {/* Monthly Student Growth Bar Chart */}
+                                    <div className="md:col-span-2 premium-glass rounded-[2rem] p-6 border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
+                                        <div>
+                                            <h3 className="font-black text-lg text-slate-800 dark:text-white mb-1">نمو المشتركين والطلاب</h3>
+                                            <p className="text-xs text-slate-400 dark:text-slate-500 mb-6">معدل نمو الطلاب المسجلين بالمنصة خلال الـ 6 أشهر الماضية</p>
+                                        </div>
+                                        
+                                        {/* Chart body */}
+                                        <div className="flex items-end justify-around gap-2 h-48 px-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+                                            {monthlyGrowthData.map((item, index) => (
+                                                <div key={index} className="flex-1 flex flex-col items-center gap-2">
+                                                    <div 
+                                                        className="w-full max-w-[40px] bg-gradient-to-t from-blue-600 to-cyan-500 rounded-t-xl hover:shadow-lg transition-all duration-300 relative group cursor-pointer"
+                                                        style={{ height: `${item.height}%` }}
+                                                    >
+                                                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-[10px] py-1 px-2 rounded font-bold opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-20">
+                                                            {item.value} طالب
+                                                        </div>
+                                                    </div>
+                                                    <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500">{item.month}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* Platform Resources Usage */}
+                                    <div className="md:col-span-1 premium-glass rounded-[2rem] p-6 border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
+                                        <div>
+                                            <h3 className="font-black text-lg text-slate-800 dark:text-white mb-1">استهلاك الموارد</h3>
+                                            <p className="text-xs text-slate-400 dark:text-slate-500 mb-6">معدل استهلاك الموارد المتاحة وحسابات المشرفين</p>
+                                        </div>
+
+                                        <div className="space-y-4">
+                                            {/* Students quota */}
+                                            <div>
+                                                <div className="flex justify-between text-xs font-bold mb-1">
+                                                    <span className="text-slate-500">حسابات الطلاب</span>
+                                                    <span className="text-blue-600 dark:text-blue-400">{stats.studentsCount} / 500</span>
+                                                </div>
+                                                <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+                                                    <div className="bg-gradient-to-r from-blue-600 to-cyan-500 h-full rounded-full" style={{ width: `${Math.min(100, (stats.studentsCount / 500) * 100)}%` }}></div>
+                                                </div>
+                                            </div>
+
+                                            {/* Teachers quota */}
+                                            <div>
+                                                <div className="flex justify-between text-xs font-bold mb-1">
+                                                    <span className="text-slate-500">حسابات المعلمين</span>
+                                                    <span className="text-emerald-600 dark:text-emerald-400">{stats.teachersCount} / 50</span>
+                                                </div>
+                                                <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+                                                    <div className="bg-gradient-to-r from-emerald-600 to-teal-500 h-full rounded-full" style={{ width: `${Math.min(100, (stats.teachersCount / 50) * 100)}%` }}></div>
+                                                </div>
+                                            </div>
+
+                                            {/* Halaqas quota */}
+                                            <div>
+                                                <div className="flex justify-between text-xs font-bold mb-1">
+                                                    <span className="text-slate-500">الحلقات النشطة</span>
+                                                    <span className="text-purple-600 dark:text-purple-400">{stats.halaqatCount} / 30</span>
+                                                </div>
+                                                <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+                                                    <div className="bg-gradient-to-r from-purple-600 to-indigo-500 h-full rounded-full" style={{ width: `${Math.min(100, (stats.halaqatCount / 30) * 100)}%` }}></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 {/* System DB Status Alert */}
