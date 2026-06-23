@@ -73,6 +73,9 @@ function TeacherAttendanceReportContent() {
     const [loading, setLoading] = useState(true);
     const [halaqaLogo, setHalaqaLogo] = useState(null);
     const [user, setUser] = useState(null);
+    const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
+    const [mergedHalaqaName, setMergedHalaqaName] = useState(null);
+    const [studentScope, setStudentScope] = useState('all'); // 'all' | 'my' | 'other'
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
@@ -150,8 +153,20 @@ function TeacherAttendanceReportContent() {
                         (h.assistants && h.assistants.some(a => a.id === targetTeacherId))
                     );
                     if (myHalaqas.length > 0) {
-                        currentTeacherHalaqaId = myHalaqas[0].id;
-                        setHalaqaLogo(myHalaqas[0].logo || null);
+                        const primH = myHalaqas.find(h => h.teacherId === targetTeacherId) || myHalaqas[0];
+                        currentTeacherHalaqaId = primH.id;
+                        setPrimaryHalaqaId(primH.id);
+                        setHalaqaLogo(primH.logo || null);
+
+                        const mergedH = myHalaqas.find(h => h.id !== primH.id);
+                        if (mergedH) {
+                            setMergedHalaqaName(mergedH.name);
+                        } else {
+                            // Check if primary has merged partner
+                            const fullPrimary = allHalaqas.find(h => h.id === primH.id);
+                            const mH = fullPrimary?.mergedWith || fullPrimary?.mergedPartner;
+                            if (mH) setMergedHalaqaName(mH.name);
+                        }
                     }
                 }
 
@@ -199,9 +214,15 @@ function TeacherAttendanceReportContent() {
         return 'PRESENT';
     };
 
+    const filteredStudents = students.filter(s => {
+        if (studentScope === 'my') return s.halaqaId === primaryHalaqaId;
+        if (studentScope === 'other') return s.halaqaId !== primaryHalaqaId;
+        return true;
+    });
+
     const getStats = () => {
         let present = 0, late = 0, absentExcused = 0, absentUnexcused = 0, total = 0;
-        students.forEach(s => {
+        filteredStudents.forEach(s => {
             dateRange.forEach(d => {
                 const status = getStatus(s.id, d.iso);
                 const statusType = typeof status === 'object' ? status.type : status;
@@ -303,12 +324,46 @@ function TeacherAttendanceReportContent() {
                         ← عودة للوحة المعلم
                     </button>
                 </div>
+                {/* Scope selector */}
+                {mergedHalaqaName && (
+                    <div className="flex flex-col gap-3 pt-4 border-t border-slate-200/60 no-print">
+                        <label className="text-sm font-bold text-slate-600">عرض الطلاب:</label>
+                        <div className="flex bg-slate-100/50 border border-slate-200/40 p-1.5 rounded-2xl w-full max-w-lg gap-1">
+                            <button 
+                                onClick={() => setStudentScope('all')}
+                                className={`flex-1 py-2.5 rounded-xl text-xs font-black transition-all ${studentScope === 'all' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+                            >
+                                الكل ({students.length})
+                            </button>
+                            <button 
+                                onClick={() => setStudentScope('my')}
+                                className={`flex-1 py-2.5 rounded-xl text-xs font-black transition-all ${studentScope === 'my' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+                            >
+                                طلابي ({students.filter(s => s.halaqaId === primaryHalaqaId).length})
+                            </button>
+                            <button 
+                                onClick={() => setStudentScope('other')}
+                                className={`flex-1 py-2.5 rounded-xl text-xs font-black transition-all ${studentScope === 'other' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+                            >
+                                طلاب حلقة {mergedHalaqaName} ({students.filter(s => s.halaqaId !== primaryHalaqaId).length})
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
 
             <div className="bg-slate-50 rounded-[2rem] p-8 mb-8 border border-slate-100 shadow-sm print:shadow-none print:border-none print:bg-transparent print:p-0">
                 <div className="flex justify-between items-start mb-8">
                     <div>
-                        <h1 className="text-3xl font-black text-slate-900 mb-2">تقرير الحضور والغياب (المعلم)</h1>
+                        <h1 className="text-3xl font-black text-slate-900 mb-2">
+                            تقرير الحضور والغياب {
+                                studentScope === 'my'
+                                    ? (students.find(s => s.halaqaId === primaryHalaqaId)?.halaqa?.name ? `(${students.find(s => s.halaqaId === primaryHalaqaId).halaqa.name})` : '')
+                                    : studentScope === 'other'
+                                        ? (mergedHalaqaName ? `(${mergedHalaqaName})` : '')
+                                        : '(الكل)'
+                            }
+                        </h1>
                         <p className="text-slate-500 font-medium text-lg">{title}</p>
                     </div>
                     {halaqaLogo ? (
@@ -361,7 +416,7 @@ function TeacherAttendanceReportContent() {
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-50">
-                                        {students.map((student, idx) => (
+                                        {filteredStudents.map((student, idx) => (
                                             <tr key={student.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/30'}>
                                                 <td className="p-4 font-bold text-slate-800 border-l border-slate-100 sticky right-0 z-10 print:static bg-inherit print:border-slate-200">
                                                     {student.name}
@@ -375,7 +430,7 @@ function TeacherAttendanceReportContent() {
                                                             <div className="flex justify-center items-center h-full min-h-[40px]">
                                                                 {statusType === 'HOLIDAY' ? (
                                                                     idx === 0 ? (
-                                                                        <div className="absolute inset-0 flex items-center justify-center z-20" style={{ height: `${students.length * 56}px`, width: '100%' }}>
+                                                                        <div className="absolute inset-0 flex items-center justify-center z-20" style={{ height: `${filteredStudents.length * 56}px`, width: '100%' }}>
                                                                             <span className="whitespace-nowrap font-black text-slate-700 text-lg uppercase tracking-widest" style={{ transform: 'rotate(-90deg)' }}>{status.name}</span>
                                                                         </div>
                                                                     ) : null

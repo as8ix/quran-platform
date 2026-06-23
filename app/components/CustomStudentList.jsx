@@ -316,7 +316,7 @@ export default function CustomStudentList({ userRole, initialTeacherId, initialH
             </div>
 
             <div className="no-print mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
-                {userRole === 'SUPERVISOR' && (
+                {(userRole === 'SUPERVISOR' || uniqueHalaqas.length > 1) && (
                     <div className="p-6 bg-white rounded-3xl border border-slate-100 shadow-sm flex flex-col gap-3">
                         <label className="text-xs font-black text-slate-500 flex items-center gap-2">
                             <span className="w-2 h-2 bg-emerald-500 rounded-full"></span>
@@ -329,7 +329,7 @@ export default function CustomStudentList({ userRole, initialTeacherId, initialH
                             style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2.5' d='M19.5 8.25l-7.5 7.5-7.5-7.5' /%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'left 1.5rem center', backgroundSize: '1rem' }}
                         >
                             <option value="all">كل الحلقات</option>
-                            <option value="none">طلاب بدون حلقة</option>
+                            {userRole === 'SUPERVISOR' && <option value="none">طلاب بدون حلقة</option>}
                             {uniqueHalaqas.map(h => (
                                 <option key={h.id} value={h.id}>{h.name}</option>
                             ))}

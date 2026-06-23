@@ -36,6 +36,7 @@ export async function GET(request) {
                         displayId: true,
                         juzCount: true,
                         hifzProgress: true,
+                        halaqaId: true,
                         attendance: {
                             where: {
                                 date: {
