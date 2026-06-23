@@ -77,6 +77,103 @@ function TeacherAttendanceReportContent() {
     const [mergedHalaqaName, setMergedHalaqaName] = useState(null);
     const [studentScope, setStudentScope] = useState('all'); // 'all' | 'my' | 'other'
 
+    const [showMonthDropdown, setShowMonthDropdown] = useState(false);
+    const [showYearDropdown, setShowYearDropdown] = useState(false);
+
+    const [showCalendar, setShowCalendar] = useState(false);
+    const [calYear, setCalYear] = useState(() => pivotDateForInput.getFullYear());
+    const [calMonth, setCalMonth] = useState(() => pivotDateForInput.getMonth());
+
+    const G_MONTHS_AR = [
+        "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+        "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+    ];
+
+    const generateCalendarDays = (year, month) => {
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const startDayOfWeek = new Date(year, month, 1).getDay();
+        const daysInPrevMonth = new Date(year, month, 0).getDate();
+        
+        const grid = [];
+        
+        for (let i = startDayOfWeek - 1; i >= 0; i--) {
+            grid.push({
+                day: daysInPrevMonth - i,
+                month: month === 0 ? 11 : month - 1,
+                year: month === 0 ? year - 1 : year,
+                isCurrentMonth: false
+            });
+        }
+        
+        for (let i = 1; i <= daysInMonth; i++) {
+            grid.push({
+                day: i,
+                month: month,
+                year: year,
+                isCurrentMonth: true
+            });
+        }
+        
+        const remainingSlots = 42 - grid.length;
+        for (let i = 1; i <= remainingSlots; i++) {
+            grid.push({
+                day: i,
+                month: month === 11 ? 0 : month + 1,
+                year: month === 11 ? year + 1 : year,
+                isCurrentMonth: false
+            });
+        }
+        
+        return grid;
+    };
+
+    const prevMonth = () => {
+        if (calMonth === 0) {
+            setCalMonth(11);
+            setCalYear(calYear - 1);
+        } else {
+            setCalMonth(calMonth - 1);
+        }
+    };
+
+    const nextMonth = () => {
+        if (calMonth === 11) {
+            setCalMonth(0);
+            setCalYear(calYear + 1);
+        } else {
+            setCalMonth(calMonth + 1);
+        }
+    };
+
+    const formatDateCompact = (date) => {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${d}/${m}/${y}`;
+    };
+
+    const handleDayClick = (dayObj) => {
+        const dateStr = `${dayObj.year}-${String(dayObj.month + 1).padStart(2, '0')}-${String(dayObj.day).padStart(2, '0')}`;
+        router.push(`?type=week&date=${dateStr}&teacherId=${searchParams.get('teacherId') || ''}`);
+        setShowCalendar(false);
+    };
+
+    useEffect(() => {
+        const handleOutsideClick = (e) => {
+            if (!e.target.closest('.month-select-dropdown')) {
+                setShowMonthDropdown(false);
+            }
+            if (!e.target.closest('.year-select-dropdown')) {
+                setShowYearDropdown(false);
+            }
+            if (!e.target.closest('.custom-calendar-dropdown')) {
+                setShowCalendar(false);
+            }
+        };
+        document.addEventListener('click', handleOutsideClick);
+        return () => document.removeEventListener('click', handleOutsideClick);
+    }, []);
+
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
         if (storedUser) {
@@ -267,41 +364,164 @@ function TeacherAttendanceReportContent() {
                         <div className="flex flex-col sm:flex-row sm:items-center gap-2 bg-white p-3 sm:py-1.5 sm:px-3 border border-slate-200 rounded-2xl sm:rounded-xl shadow-sm w-full sm:w-auto">
                             <label className="text-sm font-bold text-slate-600 px-2 pb-2 sm:pb-0 sm:pl-3 sm:border-l sm:border-slate-100 text-center sm:text-right">اختر الشهر الهجري</label>
                             <div className="flex items-center gap-1 justify-center w-full sm:w-auto">
-                                <select 
-                                    value={currentHParts.m}
-                                    onChange={(e) => handleHijriChange(currentHParts.y, parseInt(e.target.value))}
-                                    className="px-2 py-1 bg-transparent font-bold text-slate-900 outline-none hover:bg-slate-50 cursor-pointer rounded"
-                                >
-                                    {HIJRI_MONTHS.map(m => (
-                                        <option key={m.value} value={m.value}>{m.label}</option>
-                                    ))}
-                                </select>
-                                <span className="text-slate-300">/</span>
-                                <select 
-                                    value={currentHParts.y}
-                                    onChange={(e) => handleHijriChange(parseInt(e.target.value), currentHParts.m)}
-                                    className="px-2 py-1 bg-transparent font-bold text-slate-900 outline-none hover:bg-slate-50 cursor-pointer rounded"
-                                >
-                                    {Array.from({ length: Math.max(15, (currentHParts.y + 5) - 1447 + 1) }, (_, i) => 1447 + i).map(year => (
-                                        <option key={year} value={year}>{year}</option>
-                                    ))}
-                                </select>
+                                <div className="month-select-dropdown relative inline-block">
+                                    <button
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setShowMonthDropdown(!showMonthDropdown);
+                                            setShowYearDropdown(false);
+                                        }}
+                                        className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 hover:bg-slate-100/70 border border-slate-200/50 rounded-xl font-bold text-slate-900 text-sm transition-all"
+                                    >
+                                        <span>{HIJRI_MONTHS.find(m => m.value === currentHParts.m)?.label}</span>
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className={`w-3.5 h-3.5 text-slate-400 transition-transform ${showMonthDropdown ? 'rotate-180' : ''}`}>
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                                        </svg>
+                                    </button>
+
+                                    {showMonthDropdown && (
+                                        <div className="absolute right-0 mt-1.5 w-44 bg-white border border-slate-100 rounded-2xl shadow-xl py-1.5 z-50 max-h-60 overflow-y-auto custom-scrollbar animate-in fade-in slide-in-from-top-1 duration-150 text-right">
+                                            {HIJRI_MONTHS.map(m => (
+                                                <button
+                                                    key={m.value}
+                                                    onClick={() => {
+                                                        handleHijriChange(currentHParts.y, m.value);
+                                                        setShowMonthDropdown(false);
+                                                    }}
+                                                    className={`w-full text-right px-4 py-2 text-sm font-bold transition-all ${
+                                                        m.value === currentHParts.m
+                                                            ? 'bg-emerald-50 text-emerald-700'
+                                                            : 'text-slate-700 hover:bg-slate-50'
+                                                    }`}
+                                                >
+                                                    {m.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                                <span className="text-slate-300 mx-1">/</span>
+                                <div className="year-select-dropdown relative inline-block">
+                                    <button
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setShowYearDropdown(!showYearDropdown);
+                                            setShowMonthDropdown(false);
+                                        }}
+                                        className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 hover:bg-slate-100/70 border border-slate-200/50 rounded-xl font-bold text-slate-900 text-sm transition-all"
+                                    >
+                                        <span>{currentHParts.y}</span>
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className={`w-3.5 h-3.5 text-slate-400 transition-transform ${showYearDropdown ? 'rotate-180' : ''}`}>
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                                        </svg>
+                                    </button>
+
+                                    {showYearDropdown && (
+                                        <div className="absolute right-0 mt-1.5 w-28 bg-white border border-slate-100 rounded-2xl shadow-xl py-1.5 z-50 max-h-60 overflow-y-auto custom-scrollbar animate-in fade-in slide-in-from-top-1 duration-150 text-center">
+                                            {Array.from({ length: Math.max(15, (currentHParts.y + 5) - 1447 + 1) }, (_, i) => 1447 + i).map(year => (
+                                                <button
+                                                    key={year}
+                                                    onClick={() => {
+                                                        handleHijriChange(year, currentHParts.m);
+                                                        setShowYearDropdown(false);
+                                                    }}
+                                                    className={`w-full text-center px-4 py-2 text-sm font-bold transition-all ${
+                                                        year === currentHParts.y
+                                                            ? 'bg-emerald-50 text-emerald-700'
+                                                            : 'text-slate-700 hover:bg-slate-50'
+                                                    }`}
+                                                >
+                                                    {year}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
                                 <span className="text-sm font-bold text-slate-500 pr-1">هـ</span>
                             </div>
                         </div>
                     ) : (
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full">
-                            <label className="text-sm font-bold text-slate-600">اختر تاريخاً ضمن الأسبوع:</label>
-                            <input 
-                                type="date"
-                                value={pivotDateForInput.toISOString().substring(0, 10)}
-                                onChange={(e) => {
-                                    if (e.target.value) {
-                                        router.push(`?type=week&date=${e.target.value}&teacherId=${searchParams.get('teacherId') || ''}`);
-                                    }
+                        <div className="custom-calendar-dropdown relative">
+                            <label className="block text-xs font-black text-slate-500 mb-2 mr-1">اختر تاريخاً ضمن الأسبوع</label>
+                            <button
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setShowCalendar(!showCalendar);
                                 }}
-                                className="px-4 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-900 outline-none focus:border-emerald-500 shadow-sm w-full sm:w-auto"
-                            />
+                                className="flex items-center gap-3 px-4 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 hover:border-emerald-500 hover:bg-slate-50/50 transition-all shadow-sm outline-none cursor-pointer min-w-[200px]"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-slate-400">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5m-9-6h.008v.008H12v-.008zM12 15h.008v.008H12V15zm0 2.25h.008v.008H12v-.008zM9.75 15h.008v.008H9.75V15zm0 2.25h.008v.008H9.75v-.008zM7.5 15h.008v.008H7.5V15zm0 2.25h.008v.008H7.5v-.008zm6.75-4.5h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V15zm0 2.25h.008v.008h-.008v-.008zm2.25-4.5h.008v.008H16.5v-.008zm0 2.25h.008v.008H16.5V15z" />
+                                </svg>
+                                <span className="flex-1 text-right text-xs font-bold">
+                                    {formatDateCompact(pivotDateForInput)}
+                                </span>
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className={`w-4 h-4 text-slate-400 transition-transform ${showCalendar ? 'rotate-180' : ''}`}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                                </svg>
+                            </button>
+
+                            {showCalendar && (
+                                <div className="absolute right-0 mt-2 w-[320px] bg-white border border-slate-100 rounded-3xl shadow-2xl p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-200 select-none">
+                                    <div className="flex flex-col gap-3">
+                                        {/* Calendar Header */}
+                                        <div className="flex justify-between items-center px-1">
+                                            <button
+                                                type="button"
+                                                onClick={prevMonth}
+                                                className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-650 transition-all cursor-pointer font-bold"
+                                            >
+                                                →
+                                            </button>
+                                            <span className="font-black text-slate-800 text-sm">
+                                                {G_MONTHS_AR[calMonth]} {calYear}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={nextMonth}
+                                                className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-650 transition-all cursor-pointer font-bold"
+                                            >
+                                                ←
+                                            </button>
+                                        </div>
+
+                                        {/* Week Days Header */}
+                                        <div className="grid grid-cols-7 gap-1 text-center">
+                                            {["ح", "ن", "ث", "ر", "خ", "ج", "س"].map((wd, i) => (
+                                                <span key={i} className="text-[10px] font-black text-slate-400 py-1">
+                                                    {wd}
+                                                </span>
+                                            ))}
+                                        </div>
+
+                                        {/* Days Grid */}
+                                        <div className="grid grid-cols-7 gap-1">
+                                            {generateCalendarDays(calYear, calMonth).map((d, idx) => {
+                                                const cellDateStr = `${d.year}-${String(d.month + 1).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+                                                const pivotDateStr = pivotDateForInput.toISOString().substring(0, 10);
+                                                const isSelected = pivotDateStr === cellDateStr;
+
+                                                return (
+                                                    <button
+                                                        key={idx}
+                                                        type="button"
+                                                        onClick={() => handleDayClick(d)}
+                                                        className={`h-9 w-9 rounded-xl flex items-center justify-center text-xs font-bold transition-all relative cursor-pointer ${
+                                                            !d.isCurrentMonth
+                                                                ? 'text-slate-300 hover:bg-slate-50/50'
+                                                                : 'text-slate-700 hover:bg-slate-100'
+                                                        } ${
+                                                            isSelected ? 'bg-emerald-600 text-white shadow-md shadow-emerald-100 z-10' : ''
+                                                        }`}
+                                                    >
+                                                        {d.day}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>

@@ -18,13 +18,38 @@ export async function GET(request) {
         const endDate = new Date(endDateStr);
         endDate.setHours(23, 59, 59, 999);
 
-        // Find the teacher's halaqas
-        const halaqas = await prisma.halaqa.findMany({
+        // Find the teacher's direct halaqas and their merged partners
+        const myHalaqas = await prisma.halaqa.findMany({
             where: {
                 OR: [
                     { teacherId: parseInt(teacherId) },
                     { assistants: { some: { id: parseInt(teacherId) } } }
                 ]
+            },
+            select: {
+                id: true,
+                mergedWithId: true,
+                mergedPartner: { select: { id: true } }
+            }
+        });
+
+        const allowedHalaqaIds = [];
+        myHalaqas.forEach(h => {
+            if (!allowedHalaqaIds.includes(h.id)) {
+                allowedHalaqaIds.push(h.id);
+            }
+            if (h.mergedWithId && !allowedHalaqaIds.includes(h.mergedWithId)) {
+                allowedHalaqaIds.push(h.mergedWithId);
+            }
+            if (h.mergedPartner?.id && !allowedHalaqaIds.includes(h.mergedPartner.id)) {
+                allowedHalaqaIds.push(h.mergedPartner.id);
+            }
+        });
+
+        // Find the halaqas matching allowed IDs
+        const halaqas = await prisma.halaqa.findMany({
+            where: {
+                id: { in: allowedHalaqaIds }
             },
             select: {
                 name: true,
