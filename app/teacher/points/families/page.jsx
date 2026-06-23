@@ -25,6 +25,7 @@ export default function FamiliesPage() {
     const [students, setStudents] = useState([]);
     const [families, setFamilies] = useState([]);
     const [assignments, setAssignments] = useState({}); // { studentId: familyId | null }
+    const [familyToDelete, setFamilyToDelete] = useState(null); // { id: number, name: string } | null
 
     const [loading, setLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
@@ -174,10 +175,14 @@ export default function FamiliesPage() {
         }
     };
 
-    // Delete a family
-    const handleDeleteFamily = async (familyId, name) => {
-        if (!confirm(`هل أنت متأكد من حذف مجموعة (${name})؟ سيتم إلغاء توزيع طلابها.`)) return;
+    // Delete a family confirmation pop-up trigger
+    const handleDeleteFamily = (familyId, name) => {
+        // Set state to trigger the custom pop-up modal
+        setFamilyToDelete({ id: familyId, name });
+    };
 
+    // Actual execution of family deletion
+    const executeDeleteFamily = async (familyId, name) => {
         try {
             const res = await fetch(`/api/families?id=${familyId}`, {
                 method: 'DELETE'
@@ -577,6 +582,41 @@ export default function FamiliesPage() {
                 </div>
             </main>
 
+            {/* Delete Confirmation Modal */}
+            {familyToDelete && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fade-in">
+                    <div className="w-full max-w-md p-8 bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-200 dark:border-slate-800 shadow-2xl animate-scale-up text-center relative z-50">
+                        <div className="w-16 h-16 bg-rose-500/10 text-rose-500 rounded-full flex items-center justify-center text-3xl mx-auto mb-4 border border-rose-500/20">
+                            🗑️
+                        </div>
+                        <h3 className="text-xl font-black text-slate-800 dark:text-white mb-2">
+                            تأكيد حذف المجموعة
+                        </h3>
+                        <p className="text-slate-500 dark:text-slate-400 font-bold text-sm mb-6 leading-relaxed">
+                            هل أنت متأكد من حذف مجموعة <span className="text-rose-600 dark:text-rose-400 font-black">({familyToDelete.name})</span>؟ سيتم إلغاء توزيع طلابها.
+                        </p>
+                        <div className="flex gap-3">
+                            <button
+                                onClick={() => {
+                                    const { id, name } = familyToDelete;
+                                    setFamilyToDelete(null);
+                                    executeDeleteFamily(id, name);
+                                }}
+                                className="flex-1 py-3.5 px-4 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl font-black shadow-lg shadow-rose-200 dark:shadow-none transition-all active:scale-95 text-sm"
+                            >
+                                نعم، احذف
+                            </button>
+                            <button
+                                onClick={() => setFamilyToDelete(null)}
+                                className="flex-1 py-3.5 px-4 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-2xl font-black hover:bg-slate-200 dark:hover:bg-slate-700/80 transition-all active:scale-95 text-sm border border-slate-200 dark:border-slate-700"
+                            >
+                                إلغاء
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             <style jsx global>{`
                 .custom-scrollbar::-webkit-scrollbar {
                     width: 5px;
@@ -590,6 +630,20 @@ export default function FamiliesPage() {
                 }
                 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
                     background: rgba(99, 102, 241, 0.4);
+                }
+                @keyframes fadeIn {
+                    from { opacity: 0; }
+                    to { opacity: 1; }
+                }
+                @keyframes scaleUp {
+                    from { transform: scale(0.95); opacity: 0; }
+                    to { transform: scale(1); opacity: 1; }
+                }
+                .animate-fade-in {
+                    animation: fadeIn 0.2s ease-out forwards;
+                }
+                .animate-scale-up {
+                    animation: scaleUp 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
                 }
             `}</style>
         </div>
