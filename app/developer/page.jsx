@@ -24,6 +24,32 @@ export default function DeveloperDashboard() {
     const [activeTab, setActiveTab] = useState('overview');
     const [isHadeeqahOpen, setIsHadeeqahOpen] = useState(true);
 
+    // Dynamic financial and subscription states
+    const [subscriptions, setSubscriptions] = useState([
+        { id: 1, name: 'جامع الحديقة', neighborhood: 'حي السلامة', plan: 'Advanced', fee: 400, status: 'ACTIVE', renewalDate: '2026-07-01', contactPhone: '+966 50 123 4567' }
+    ]);
+
+    const [invoices, setInvoices] = useState([
+        { id: 'INV-2026-001', subscriptionId: 1, mosqueName: 'جامع الحديقة', plan: 'Advanced', amount: 400, date: '2026-06-01', dueDate: '2026-07-01', status: 'PAID' },
+        { id: 'INV-2026-002', subscriptionId: 1, mosqueName: 'جامع الحديقة', plan: 'Advanced', amount: 400, date: '2026-05-01', dueDate: '2026-06-01', status: 'PAID' },
+        { id: 'INV-2026-003', subscriptionId: 1, mosqueName: 'جامع الحديقة', plan: 'Advanced', amount: 400, date: '2026-04-01', dueDate: '2026-05-01', status: 'PAID' }
+    ]);
+
+    const [promoCodes, setPromoCodes] = useState([
+        { code: 'WELCOME20', discount: 20, desc: 'خصم 20% للمساجد الجديدة' },
+        { code: 'HADEQAH50', discount: 50, desc: 'خصم 50% خاص لجامع الحديقة' }
+    ]);
+
+    // Modal state for adding a subscription
+    const [showSubModal, setShowSubModal] = useState(false);
+    const [newSub, setNewSub] = useState({ name: '', neighborhood: 'حي السلامة', plan: 'Advanced', status: 'ACTIVE', contactPhone: '' });
+
+    // State for viewing invoice receipt modal
+    const [selectedInvoice, setSelectedInvoice] = useState(null);
+
+    // State for promo code generator
+    const [newPromo, setNewPromo] = useState({ code: '', discount: 10, desc: '' });
+
     // Modal state for adding/editing users
     const [showUserModal, setShowUserModal] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
@@ -167,6 +193,104 @@ export default function DeveloperDashboard() {
         }
     };
 
+    // Helper to generate fee based on subscription plan
+    const getPlanFee = (planName) => {
+        switch (planName) {
+            case 'Basic': return 200;
+            case 'Advanced': return 400;
+            case 'Premium': return 600;
+            case 'Enterprise': return 1000;
+            default: return 0;
+        }
+    };
+
+    const handleAddSubscription = (e) => {
+        e.preventDefault();
+        if (!newSub.name || !newSub.contactPhone) {
+            toast.error("الرجاء مراجعة البيانات المدخلة");
+            return;
+        }
+        const newId = subscriptions.length + 1;
+        const fee = getPlanFee(newSub.plan);
+        const nextRenewal = new Date();
+        nextRenewal.setMonth(nextRenewal.getMonth() + 1);
+        const renewalStr = nextRenewal.toISOString().split('T')[0];
+
+        const createdSub = {
+            id: newId,
+            name: newSub.name,
+            neighborhood: newSub.neighborhood,
+            plan: newSub.plan,
+            fee,
+            status: newSub.status,
+            renewalDate: renewalStr,
+            contactPhone: newSub.contactPhone
+        };
+
+        setSubscriptions([...subscriptions, createdSub]);
+
+        // Auto-generate invoice if active
+        if (newSub.status === 'ACTIVE') {
+            const invoiceId = `INV-2026-${String(invoices.length + 1).padStart(3, '0')}`;
+            const newInvoice = {
+                id: invoiceId,
+                subscriptionId: newId,
+                mosqueName: newSub.name,
+                plan: newSub.plan,
+                amount: fee,
+                date: new Date().toISOString().split('T')[0],
+                dueDate: renewalStr,
+                status: 'PAID'
+            };
+            setInvoices([newInvoice, ...invoices]);
+        }
+
+        setShowSubModal(false);
+        setNewSub({ name: '', neighborhood: 'حي السلامة', plan: 'Advanced', status: 'ACTIVE', contactPhone: '' });
+        toast.success("تم إضافة الاشتراك الجديد بنجاح!");
+    };
+
+    const handleCreatePromoCode = (e) => {
+        e.preventDefault();
+        if (!newPromo.code || !newPromo.discount) {
+            toast.error("الرجاء إدخال كود ونسبة خصم صالحة");
+            return;
+        }
+        const formattedCode = newPromo.code.toUpperCase().replace(/\s+/g, '');
+        // check if code exists
+        if (promoCodes.some(p => p.code === formattedCode)) {
+            toast.error("هذا الكود موجود بالفعل");
+            return;
+        }
+
+        setPromoCodes([
+            ...promoCodes,
+            {
+                code: formattedCode,
+                discount: Number(newPromo.discount),
+                desc: newPromo.desc || `خصم %${newPromo.discount} للمستفيدين`
+            }
+        ]);
+        setNewPromo({ code: '', discount: 10, desc: '' });
+        toast.success("تم إنشاء كود الخصم بنجاح!");
+    };
+
+    const handleDeletePromoCode = (code) => {
+        setPromoCodes(promoCodes.filter(p => p.code !== code));
+        toast.success("تم حذف كود الخصم بنجاح");
+    };
+
+    const handleToggleSubStatus = (id) => {
+        setSubscriptions(subscriptions.map(sub => {
+            if (sub.id === id) {
+                const nextStatus = sub.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+                toast.success(`تم تحديث حالة اشتراك ${sub.name}`);
+                return { ...sub, status: nextStatus };
+            }
+            return sub;
+        }));
+    };
+
     if (!mounted || loading) return <LoadingScreen />;
 
     return (
@@ -209,6 +333,18 @@ export default function DeveloperDashboard() {
                                 <span className="text-lg">👥</span>
                                 <span>إدارة حسابات النظام</span>
                             </button>
+
+                            <button
+                                onClick={() => setActiveTab('finance')}
+                                className={`w-full text-right px-4 py-3 rounded-xl font-bold transition-all flex items-center gap-3 ${
+                                    activeTab === 'finance'
+                                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
+                                        : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'
+                                }`}
+                            >
+                                <span className="text-lg">💰</span>
+                                <span>الإدارة المالية والاشتراكات</span>
+                            </button>
                         </div>
                     </div>
 
@@ -226,10 +362,10 @@ export default function DeveloperDashboard() {
 
                                 {/* Platform Overview Cards */}
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                                    <StatsCard label="المساجد المشتركة" value={1} icon="🏛️" color="from-purple-500 to-pink-600" trend="جامع الحديقة نشط" />
+                                    <StatsCard label="المساجد المشتركة" value={subscriptions.length} icon="🏛️" color="from-purple-500 to-pink-600" trend={`${subscriptions.filter(s => s.status === 'ACTIVE').length} نشط حالياً`} />
                                     <StatsCard label="إجمالي الطلاب بالمنصة" value={stats.studentsCount} icon="👥" color="from-orange-500 to-amber-600" trend="نشطين في الحلقات" />
                                     <StatsCard label="المعلمون المسجلون" value={stats.teachersCount} icon="👨‍🏫" color="from-emerald-500 to-teal-600" trend="موزعين على الحلقات" />
-                                    <StatsCard label="الدخل الشهري المتوقع" value="400 ر.س" icon="💰" color="from-blue-500 to-indigo-600" trend="بناءً على الباقات المفعلة" />
+                                    <StatsCard label="الدخل الشهري المتوقع" value={`${subscriptions.reduce((acc, sub) => sub.status === 'ACTIVE' ? acc + sub.fee : acc, 0)} ر.س`} icon="💰" color="from-blue-500 to-indigo-600" trend="بناءً على الباقات المفعلة" />
                                 </div>
 
                                 {/* Graphs & Charts Section */}
@@ -318,39 +454,46 @@ export default function DeveloperDashboard() {
                                     </div>
 
                                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
-                                        {/* Active neighborhood */}
-                                        <div className="bg-emerald-500/[0.03] dark:bg-emerald-500/[0.01] border-2 border-emerald-500/30 rounded-2xl p-5 flex flex-col justify-between hover:scale-[1.02] transition-all relative overflow-hidden">
-                                            <div className="absolute top-0 right-0 w-12 h-12 bg-emerald-500/10 rounded-bl-full flex items-center justify-center">
-                                                <span className="text-emerald-600 dark:text-emerald-400 font-bold text-[10px]">نشط</span>
-                                            </div>
-                                            <div>
-                                                <h4 className="font-black text-slate-800 dark:text-white text-lg">حي السلامة</h4>
-                                                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">المقر الأول للمنصة</p>
-                                            </div>
-                                            <div className="mt-6 flex items-baseline justify-between">
-                                                <span className="text-3xl font-black text-emerald-600 dark:text-emerald-400">1</span>
-                                                <span className="text-xs font-bold text-slate-400">جامع الحديقة 🕌</span>
-                                            </div>
-                                        </div>
-
-                                        {/* Other Jeddah neighborhoods */}
                                         {[
-                                            { name: 'حي النعيم', desc: 'مستهدف قريباً' },
-                                            { name: 'حي الزهراء', desc: 'مستهدف قريباً' },
-                                            { name: 'حي الروضة', desc: 'مستهدف قريباً' },
-                                            { name: 'حي المحمدية', desc: 'مستهدف قريباً' }
-                                        ].map((n, idx) => (
-                                            <div key={idx} className="bg-slate-500/[0.01] border border-slate-200/50 dark:border-slate-800/50 rounded-2xl p-5 flex flex-col justify-between hover:border-blue-500/30 transition-all opacity-60">
-                                                <div>
-                                                    <h4 className="font-bold text-slate-700 dark:text-slate-300">{n.name}</h4>
-                                                    <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">{n.desc}</p>
-                                                </div>
-                                                <div className="mt-6 flex items-baseline justify-between">
-                                                    <span className="text-3xl font-bold text-slate-400">0</span>
-                                                    <span className="text-xs text-slate-400">مسجد</span>
-                                                </div>
-                                            </div>
-                                        ))}
+                                            { name: 'حي السلامة', key: 'حي السلامة', desc: 'المقر الأول للمنصة' },
+                                            { name: 'حي النعيم', key: 'حي النعيم', desc: 'مستهدف قريباً' },
+                                            { name: 'حي الزهراء', key: 'حي الزهراء', desc: 'مستهدف قريباً' },
+                                            { name: 'حي الروضة', key: 'حي الروضة', desc: 'مستهدف قريباً' },
+                                            { name: 'حي المحمدية', key: 'حي المحمدية', desc: 'مستهدف قريباً' }
+                                        ].map((n, idx) => {
+                                            const activeMosquesInN = subscriptions.filter(s => s.neighborhood === n.key && s.status === 'ACTIVE');
+                                            const count = activeMosquesInN.length;
+                                            if (count > 0) {
+                                                return (
+                                                    <div key={idx} className="bg-emerald-500/[0.03] dark:bg-emerald-500/[0.01] border-2 border-emerald-500/30 rounded-2xl p-5 flex flex-col justify-between hover:scale-[1.02] transition-all relative overflow-hidden">
+                                                        <div className="absolute top-0 right-0 w-12 h-12 bg-emerald-500/10 rounded-bl-full flex items-center justify-center">
+                                                            <span className="text-emerald-600 dark:text-emerald-400 font-bold text-[10px]">نشط</span>
+                                                        </div>
+                                                        <div>
+                                                            <h4 className="font-black text-slate-800 dark:text-white text-lg">{n.name}</h4>
+                                                            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{n.desc}</p>
+                                                        </div>
+                                                        <div className="mt-6 flex items-baseline justify-between">
+                                                            <span className="text-3xl font-black text-emerald-600 dark:text-emerald-400">{count}</span>
+                                                            <span className="text-xs font-bold text-slate-400">{activeMosquesInN.map(m => m.name).join('، ')} 🕌</span>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            } else {
+                                                return (
+                                                    <div key={idx} className="bg-slate-500/[0.01] border border-slate-200/50 dark:border-slate-800/50 rounded-2xl p-5 flex flex-col justify-between hover:border-blue-500/30 transition-all opacity-60">
+                                                        <div>
+                                                            <h4 className="font-bold text-slate-700 dark:text-slate-300">{n.name}</h4>
+                                                            <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">{n.desc}</p>
+                                                        </div>
+                                                        <div className="mt-6 flex items-baseline justify-between">
+                                                            <span className="text-3xl font-bold text-slate-400">0</span>
+                                                            <span className="text-xs text-slate-400">مسجد</span>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            }
+                                        })}
                                     </div>
                                 </div>
 
@@ -493,6 +636,253 @@ export default function DeveloperDashboard() {
                                 </div>
                             </div>
                         )}
+
+                        {activeTab === 'finance' && (
+                            <div className="space-y-8 animate-fade-in">
+                                {/* Header */}
+                                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                                    <div>
+                                        <h1 className="text-4xl font-black text-slate-800 dark:text-white tracking-tight">
+                                            الإدارة <span className="text-blue-600 dark:text-blue-400 font-amiri text-5xl">المالية</span>
+                                        </h1>
+                                        <p className="text-slate-500 dark:text-slate-400 mt-2 text-lg">متابعة الفواتير، الاشتراكات الفعالة، والتحصيلات التلقائية للمنصة</p>
+                                    </div>
+                                    <div>
+                                        <button 
+                                            onClick={() => setShowSubModal(true)}
+                                            className="flex items-center gap-2 px-6 py-3 bg-blue-600 dark:bg-blue-500 text-white rounded-2xl font-bold shadow-lg shadow-blue-200 dark:shadow-none hover:bg-blue-700 transition-all active:scale-95 text-sm"
+                                        >
+                                            <span>➕</span> إضافة مسجد مشترك
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* Financial Summary */}
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                    <StatsCard 
+                                        label="الدخل الشهري المتكرر (MRR)" 
+                                        value={`${subscriptions.reduce((acc, s) => s.status === 'ACTIVE' ? acc + s.fee : acc, 0)} ر.س`} 
+                                        icon="📈" 
+                                        color="from-blue-600 to-indigo-600" 
+                                        trend="بناءً على المشتركين النشطين حالياً" 
+                                    />
+                                    <StatsCard 
+                                        label="إجمالي التحصيلات (المحصل)" 
+                                        value={`${invoices.filter(inv => inv.status === 'PAID').reduce((acc, inv) => acc + inv.amount, 0)} ر.س`} 
+                                        icon="💰" 
+                                        color="from-emerald-500 to-teal-600" 
+                                        trend="القيمة الإجمالية للفواتير المدفوعة" 
+                                    />
+                                    <StatsCard 
+                                        label="الاشتراكات الموقوفة مؤقتاً" 
+                                        value={`${subscriptions.reduce((acc, s) => s.status === 'SUSPENDED' ? acc + s.fee : acc, 0)} ر.س`} 
+                                        icon="⏳" 
+                                        color="from-rose-500 to-red-600" 
+                                        trend="إجمالي قيمة الاشتراكات الموقوفة" 
+                                    />
+                                </div>
+
+                                {/* Mosque Subscriptions List */}
+                                <div className="premium-glass rounded-[2.5rem] p-8 border border-slate-100 dark:border-slate-800">
+                                    <h3 className="text-xl font-black text-slate-800 dark:text-white mb-6">قائمة الاشتراكات النشطة والتجريبية</h3>
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-right border-collapse">
+                                            <thead>
+                                                <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 text-sm">
+                                                    <th className="pb-4 font-bold">اسم المسجد / الحي</th>
+                                                    <th className="pb-4 font-bold">الباقة الحالية</th>
+                                                    <th className="pb-4 font-bold">الاشتراك الشهري</th>
+                                                    <th className="pb-4 font-bold">تاريخ التجديد القادم</th>
+                                                    <th className="pb-4 font-bold">التواصل</th>
+                                                    <th className="pb-4 font-bold text-center">الحالة</th>
+                                                    <th className="pb-4 font-bold text-center">التحكم</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {subscriptions.map(sub => (
+                                                    <tr key={sub.id} className="border-b border-slate-100/50 dark:border-slate-800/50 hover:bg-slate-500/[0.01] transition-colors">
+                                                        <td className="py-4">
+                                                            <div className="font-bold text-slate-800 dark:text-white">🕌 {sub.name}</div>
+                                                            <div className="text-xs text-slate-400 mt-0.5">{sub.neighborhood}</div>
+                                                        </td>
+                                                        <td className="py-4 font-semibold text-slate-500 dark:text-slate-400">
+                                                            {sub.plan === 'Basic' ? 'الباقة الأساسية' : 
+                                                             sub.plan === 'Advanced' ? 'الباقة المتقدمة' : 
+                                                             sub.plan === 'Premium' ? 'الباقة الاحترافية' : 'باقة المؤسسات'}
+                                                        </td>
+                                                        <td className="py-4 font-bold text-slate-800 dark:text-white">{sub.fee} ر.س / شهر</td>
+                                                        <td className="py-4 text-sm text-slate-400 dark:text-slate-500">{sub.renewalDate}</td>
+                                                        <td className="py-4 text-sm">
+                                                            <a 
+                                                                href={`https://wa.me/${sub.contactPhone.replace(/[^0-9]/g, '')}`}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-700 font-bold transition-colors"
+                                                            >
+                                                                <span>💬</span> الواتساب
+                                                            </a>
+                                                        </td>
+                                                        <td className="py-4 text-center">
+                                                            <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                                                                sub.status === 'ACTIVE' 
+                                                                    ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400' 
+                                                                    : 'bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400'
+                                                            }`}>
+                                                                {sub.status === 'ACTIVE' ? 'نشط 🟢' : 'موقوف 🔴'}
+                                                            </span>
+                                                        </td>
+                                                        <td className="py-4 text-center">
+                                                            <div className="flex gap-2 justify-center">
+                                                                <button 
+                                                                    onClick={() => handleToggleSubStatus(sub.id)}
+                                                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                                                                        sub.status === 'ACTIVE' 
+                                                                            ? 'bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/20' 
+                                                                            : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-950/20'
+                                                                    }`}
+                                                                >
+                                                                    {sub.status === 'ACTIVE' ? 'إيقاف مؤقت' : 'تفعيل'}
+                                                                </button>
+                                                                <button 
+                                                                    onClick={() => {
+                                                                        setSubscriptions(subscriptions.filter(s => s.id !== sub.id));
+                                                                        toast.success(`تم إلغاء اشتراك ${sub.name}`);
+                                                                    }}
+                                                                    className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-xl text-xs font-bold hover:bg-slate-200 transition-all"
+                                                                >
+                                                                    إلغاء الاشتراك
+                                                                </button>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                {/* Billing History & Invoices */}
+                                <div className="premium-glass rounded-[2.5rem] p-8 border border-slate-100 dark:border-slate-800">
+                                    <h3 className="text-xl font-black text-slate-800 dark:text-white mb-6">سجل الفواتير والمستندات المالية</h3>
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-right border-collapse">
+                                            <thead>
+                                                <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 text-sm">
+                                                    <th className="pb-4 font-bold">رقم الفاتورة</th>
+                                                    <th className="pb-4 font-bold">اسم المسجد / الجهة</th>
+                                                    <th className="pb-4 font-bold">الباقة المشترك بها</th>
+                                                    <th className="pb-4 font-bold">المبلغ المدفوع</th>
+                                                    <th className="pb-4 font-bold">تاريخ الدفع</th>
+                                                    <th className="pb-4 font-bold text-center">الحالة</th>
+                                                    <th className="pb-4 font-bold text-center">المستند</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {invoices.map(inv => (
+                                                    <tr key={inv.id} className="border-b border-slate-100/50 dark:border-slate-800/50 hover:bg-slate-500/[0.01] transition-colors">
+                                                        <td className="py-4 font-mono font-bold text-slate-600 dark:text-slate-400">{inv.id}</td>
+                                                        <td className="py-4 font-bold text-slate-800 dark:text-white">
+                                                            <span>🕌</span> {inv.mosqueName}
+                                                        </td>
+                                                        <td className="py-4 font-semibold text-slate-500 dark:text-slate-400">
+                                                            {inv.plan === 'Basic' ? 'الباقة الأساسية' : 
+                                                             inv.plan === 'Advanced' ? 'الباقة المتقدمة' : 
+                                                             inv.plan === 'Premium' ? 'الباقة الاحترافية' : 'باقة المؤسسات'}
+                                                        </td>
+                                                        <td className="py-4 font-bold text-slate-800 dark:text-white">{inv.amount} ر.س</td>
+                                                        <td className="py-4 text-sm text-slate-400 dark:text-slate-500">{inv.date}</td>
+                                                        <td className="py-4 text-center">
+                                                            <span className="px-3 py-1 bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 rounded-full text-xs font-bold border border-emerald-200 dark:border-emerald-800">
+                                                                🟢 مدفوع
+                                                            </span>
+                                                        </td>
+                                                        <td className="py-4 text-center">
+                                                            <button 
+                                                                onClick={() => setSelectedInvoice(inv)}
+                                                                className="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold hover:bg-blue-100 transition-colors"
+                                                            >
+                                                                عرض سند القبض 📄
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                {/* Promo Codes Generator */}
+                                <div className="premium-glass rounded-[2rem] p-8 border border-slate-100 dark:border-slate-800">
+                                    <div className="flex items-center justify-between mb-6">
+                                        <div>
+                                            <h3 className="text-xl font-black text-slate-800 dark:text-white">أكواد الخصم والترويج (Promo Codes)</h3>
+                                            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">توليد كوبونات خصم للمساجد والجمعيات الكبيرة</p>
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div className="space-y-4 border border-slate-100 dark:border-slate-800 p-5 rounded-2xl bg-slate-500/[0.01]">
+                                            <h4 className="font-bold text-slate-700 dark:text-slate-300 text-sm">كوبونات الخصم النشطة</h4>
+                                            <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                                                {promoCodes.map((p, idx) => (
+                                                    <div key={idx} className="flex justify-between items-center bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                                                        <div className="flex flex-col">
+                                                            <span className="font-mono font-bold text-sm bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 px-2.5 py-1 rounded-lg w-max">{p.code}</span>
+                                                            <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">{p.desc}</span>
+                                                        </div>
+                                                        <div className="flex items-center gap-3">
+                                                            <span className="text-xs text-slate-500 font-bold">خصم %{p.discount}</span>
+                                                            <button 
+                                                                onClick={() => handleDeletePromoCode(p.code)}
+                                                                className="text-red-500 hover:text-red-600 text-xs font-bold"
+                                                            >
+                                                                حذف ❌
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        <form onSubmit={handleCreatePromoCode} className="space-y-3 border border-slate-100 dark:border-slate-800 p-5 rounded-2xl bg-slate-500/[0.01] flex flex-col justify-between">
+                                            <h4 className="font-bold text-slate-700 dark:text-slate-300 text-sm">إنشاء كود خصم جديد</h4>
+                                            <div className="space-y-2">
+                                                <input 
+                                                    type="text" 
+                                                    placeholder="كود الخصم (مثال: SAAS30)" 
+                                                    value={newPromo.code}
+                                                    onChange={(e) => setNewPromo({...newPromo, code: e.target.value})}
+                                                    className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold font-mono text-sm focus:border-blue-500" 
+                                                    required
+                                                />
+                                                <div className="flex gap-2">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="نسبة الخصم %" 
+                                                        value={newPromo.discount}
+                                                        onChange={(e) => setNewPromo({...newPromo, discount: e.target.value})}
+                                                        min="1"
+                                                        max="100"
+                                                        className="w-1/3 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-sm focus:border-blue-500" 
+                                                        required
+                                                    />
+                                                    <input 
+                                                        type="text" 
+                                                        placeholder="الوصف (اختياري)" 
+                                                        value={newPromo.desc}
+                                                        onChange={(e) => setNewPromo({...newPromo, desc: e.target.value})}
+                                                        className="flex-1 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-medium text-xs focus:border-blue-500" 
+                                                    />
+                                                </div>
+                                            </div>
+                                            <button type="submit" className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-lg transition-all active:scale-95">
+                                                توليد وتفعيل الكود
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
@@ -563,6 +953,195 @@ export default function DeveloperDashboard() {
                                         setShowUserModal(false);
                                         setIsEditing(false);
                                     }}
+                                    className="flex-1 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl font-bold transition-colors"
+                                >
+                                    إلغاء
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* ── Invoice Receipt Modal ── */}
+            {selectedInvoice && (
+                <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 print:p-0 print:static print:bg-white">
+                    <div className="bg-white text-slate-800 rounded-[2.5rem] p-10 max-w-xl w-full shadow-2xl border border-slate-100 relative print:border-none print:shadow-none print:p-0 animate-scale-up" style={{ direction: 'rtl' }}>
+                        
+                        {/* Close button (no-print) */}
+                        <button 
+                            onClick={() => setSelectedInvoice(null)}
+                            className="absolute top-6 left-6 w-10 h-10 bg-slate-50 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-full flex items-center justify-center transition-colors no-print"
+                        >
+                            ✕
+                        </button>
+
+                        {/* Receipt Header */}
+                        <div className="text-center border-b-2 border-slate-100 pb-6 mb-6">
+                            <div className="text-3xl font-black text-blue-600 font-amiri mb-2">مُعين</div>
+                            <div className="text-sm font-bold text-slate-400 uppercase tracking-widest">منصة معين لإدارة حلقات القرآن الكريم</div>
+                            <h2 className="text-2xl font-black text-slate-800 mt-4">سند قبض إلكتروني</h2>
+                            <p className="text-xs text-slate-400 mt-1">فاتورة ضريبية مبسطة صادرة من المطور</p>
+                        </div>
+
+                        {/* Receipt Details Grid */}
+                        <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
+                            <div>
+                                <span className="text-slate-400 block font-bold text-xs">رقم المستند:</span>
+                                <span className="font-mono font-bold text-slate-700">{selectedInvoice.id}</span>
+                            </div>
+                            <div>
+                                <span className="text-slate-400 block font-bold text-xs">تاريخ الإصدار والدفع:</span>
+                                <span className="font-bold text-slate-700">{selectedInvoice.date}</span>
+                            </div>
+                            <div>
+                                <span className="text-slate-400 block font-bold text-xs">المستفيد (الجهة):</span>
+                                <span className="font-bold text-slate-700">🕌 {selectedInvoice.mosqueName}</span>
+                            </div>
+                            <div>
+                                <span className="text-slate-400 block font-bold text-xs">الباقة المفعلة:</span>
+                                <span className="font-bold text-slate-700">
+                                    {selectedInvoice.plan === 'Basic' ? 'الباقة الأساسية' : 
+                                     selectedInvoice.plan === 'Advanced' ? 'الباقة المتقدمة' : 
+                                     selectedInvoice.plan === 'Premium' ? 'الباقة الاحترافية' : 'باقة المؤسسات'}
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* Financial Breakdown Table */}
+                        <div className="bg-slate-50 rounded-2xl p-5 mb-6">
+                            <div className="flex justify-between border-b border-slate-200/60 pb-3 mb-3 text-sm font-bold text-slate-500">
+                                <span>البند / الخدمة</span>
+                                <span>المبلغ</span>
+                            </div>
+                            <div className="flex justify-between text-sm font-bold text-slate-800 mb-2">
+                                <span>اشتراك شهري في منصة معين</span>
+                                <span>{(selectedInvoice.amount / 1.15).toFixed(2)} ر.س</span>
+                            </div>
+                            <div className="flex justify-between text-xs font-semibold text-slate-500 mb-4">
+                                <span>ضريبة القيمة المضافة (15%)</span>
+                                <span>{(selectedInvoice.amount - (selectedInvoice.amount / 1.15)).toFixed(2)} ر.س</span>
+                            </div>
+                            <div className="flex justify-between border-t border-slate-200 pt-3 text-lg font-black text-slate-900">
+                                <span>المجموع المدفوع (شامل الضريبة)</span>
+                                <span className="text-blue-600">{selectedInvoice.amount} ر.س</span>
+                            </div>
+                        </div>
+
+                        {/* Seal & Compliance representation */}
+                        <div className="flex justify-between items-center border-t-2 border-slate-100 pt-6">
+                            <div className="text-right">
+                                <div className="text-xs font-black text-emerald-600 flex items-center gap-1.5 mb-1">
+                                    <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full inline-block"></span>
+                                    حالة الفاتورة: مدفوعة إلكترونياً
+                                </div>
+                                <div className="text-[10px] text-slate-400 font-bold">طريقة السداد: مدى / بطاقة ائتمانية</div>
+                            </div>
+                            
+                            {/* Dummy QR Code */}
+                            <div className="w-16 h-16 bg-slate-100 border border-slate-200 rounded-lg flex items-center justify-center text-[10px] text-slate-400 font-bold p-1 text-center">
+                                QR CODE COMPLIANT
+                            </div>
+                        </div>
+
+                        {/* Actions (no-print) */}
+                        <div className="flex gap-4 mt-8 no-print">
+                            <button 
+                                onClick={() => window.print()}
+                                className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-colors shadow-lg flex items-center justify-center gap-2"
+                            >
+                                <span>🖨️</span> طباعة السند / PDF
+                            </button>
+                            <button 
+                                onClick={() => setSelectedInvoice(null)}
+                                className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-colors"
+                            >
+                                إغلاق النافذة
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ── Add Subscription Modal ── */}
+            {showSubModal && (
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 max-w-md w-full shadow-2xl border border-slate-100 dark:border-slate-800 animate-scale-up" style={{ direction: 'rtl' }}>
+                        <h3 className="text-2xl font-black text-slate-800 dark:text-white mb-6">
+                            تسجيل مسجد مشترك جديد
+                        </h3>
+                        <form onSubmit={handleAddSubscription} className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">اسم المسجد / الجهة</label>
+                                <input 
+                                    type="text" 
+                                    value={newSub.name}
+                                    onChange={(e) => setNewSub({...newSub, name: e.target.value})}
+                                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-xl focus:border-blue-500 outline-none transition-all font-bold"
+                                    placeholder="مثال: جامع السلام"
+                                    required
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">الحي السكني (جدة)</label>
+                                <select 
+                                    value={newSub.neighborhood}
+                                    onChange={(e) => setNewSub({...newSub, neighborhood: e.target.value})}
+                                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-xl focus:border-blue-500 outline-none transition-all font-bold"
+                                >
+                                    <option value="حي السلامة">حي السلامة</option>
+                                    <option value="حي النعيم">حي النعيم</option>
+                                    <option value="حي الزهراء">حي الزهراء</option>
+                                    <option value="حي الروضة">حي الروضة</option>
+                                    <option value="حي المحمدية">حي المحمدية</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">باقة الاشتراك</label>
+                                <select 
+                                    value={newSub.plan}
+                                    onChange={(e) => setNewSub({...newSub, plan: e.target.value})}
+                                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-xl focus:border-blue-500 outline-none transition-all font-bold"
+                                >
+                                    <option value="Basic">الباقة الأساسية (200 ر.س / شهر)</option>
+                                    <option value="Advanced">الباقة المتقدمة (400 ر.س / شهر)</option>
+                                    <option value="Premium">الباقة الاحترافية (600 ر.س / شهر)</option>
+                                    <option value="Enterprise">باقة المؤسسات (1000 ر.س / شهر)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">رقم الجوال للتواصل والواتساب</label>
+                                <input 
+                                    type="text" 
+                                    value={newSub.contactPhone}
+                                    onChange={(e) => setNewSub({...newSub, contactPhone: e.target.value})}
+                                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-xl focus:border-blue-500 outline-none transition-all font-bold"
+                                    placeholder="مثال: +966 50 000 0000"
+                                    required
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">حالة الاشتراك المبدئية</label>
+                                <select 
+                                    value={newSub.status}
+                                    onChange={(e) => setNewSub({...newSub, status: e.target.value})}
+                                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-xl focus:border-blue-500 outline-none transition-all font-bold"
+                                >
+                                    <option value="ACTIVE">نشط (فعال ومفوتر)</option>
+                                    <option value="SUSPENDED">موقوف مؤقتاً</option>
+                                </select>
+                            </div>
+
+                            <div className="flex gap-4 pt-4">
+                                <button 
+                                    type="submit" 
+                                    className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-lg transition-colors"
+                                >
+                                    حفظ وتأكيد الاشتراك
+                                </button>
+                                <button 
+                                    type="button" 
+                                    onClick={() => setShowSubModal(false)}
                                     className="flex-1 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl font-bold transition-colors"
                                 >
                                     إلغاء
