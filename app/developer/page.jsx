@@ -225,10 +225,10 @@ export default function DeveloperDashboard() {
 
                                 {/* Platform Overview Cards */}
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                                    <StatsCard label="المساجد المشتركة" value={1} icon="🏛️" color="from-purple-500 to-pink-600" trend="جامع الحديقة نشط" />
                                     <StatsCard label="إجمالي الطلاب بالمنصة" value={stats.studentsCount} icon="👥" color="from-orange-500 to-amber-600" trend="نشطين في الحلقات" />
                                     <StatsCard label="المعلمون المسجلون" value={stats.teachersCount} icon="👨‍🏫" color="from-emerald-500 to-teal-600" trend="موزعين على الحلقات" />
-                                    <StatsCard label="إجمالي الحلقات" value={stats.halaqatCount} icon="🕌" color="from-blue-500 to-indigo-600" trend="مفعّلة وقائمة" />
-                                    <StatsCard label="المساجد المشتركة" value={1} icon="🏛️" color="from-purple-500 to-pink-600" trend="جامع الحديقة نشط" />
+                                    <StatsCard label="الدخل الشهري المتوقع" value="400 ر.س" icon="💰" color="from-blue-500 to-indigo-600" trend="بناءً على الباقات المفعلة" />
                                 </div>
 
                                 {/* Graphs & Charts Section */}
