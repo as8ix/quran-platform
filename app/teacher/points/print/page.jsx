@@ -169,7 +169,7 @@ export default function PrintCardsPage() {
                                             <img src="/logo-text-dark.png" className="h-full object-contain" alt="logo-text" />
                                         </div>
                                     </div>
-                                    <div className="text-emerald-400 font-black text-[9px] uppercase tracking-tighter">
+                                    <div className="text-white font-black text-[9px] uppercase tracking-tighter">
                                         بطاقة الطالب
                                     </div>
                                 </div>
