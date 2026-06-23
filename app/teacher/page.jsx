@@ -491,9 +491,15 @@ export default function TeacherDashboard() {
     ) : [];
 
     const filteredMergedStudents = (mergedHalaqa && Array.isArray(mergedHalaqa.students))
-        ? mergedHalaqa.students.filter(student =>
-            normalizeText(student.name).includes(normalizeText(searchTerm))
-        )
+        ? mergedHalaqa.students.filter(student => {
+            const matchesSearch = normalizeText(student.name).includes(normalizeText(searchTerm));
+            if (!matchesSearch) return false;
+            
+            if (juzFilter === 'less5') return (student.juzCount || 0) < 5;
+            if (juzFilter === '5-15') return (student.juzCount || 0) >= 5 && (student.juzCount || 0) <= 15;
+            if (juzFilter === '15-30') return (student.juzCount || 0) > 15;
+            return true;
+        })
         : [];
 
     const { isDarkMode, mounted } = useTheme();
