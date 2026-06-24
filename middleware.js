@@ -51,11 +51,13 @@ export async function middleware(request) {
         try {
             const { payload } = await jwtVerify(token, JWT_SECRET);
             
-            // Pass user identity via headers to downstream API routes
             const requestHeaders = new Headers(request.headers);
             requestHeaders.set('x-user-id', payload.id.toString());
             requestHeaders.set('x-user-role', payload.role);
             requestHeaders.set('x-user-username', payload.username);
+            if (payload.mosqueId) {
+                requestHeaders.set('x-mosque-id', payload.mosqueId.toString());
+            }
 
             return NextResponse.next({
                 request: {

@@ -24,6 +24,10 @@ model User {
   khayrukumCertificates KhayrukumCertificate[] @relation("TeacherCertificates")
   sessionsRecorded    Session[]
 
+    mosqueId Int? @default(1)
+  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+
+  @@index([mosqueId])
   @@index([role])
 }
 
@@ -46,6 +50,10 @@ model Halaqa {
   mergedPartner   Halaqa?   @relation("HalaqaMerge")
   allowPeerPointsDelegation Boolean @default(false)
 
+    mosqueId Int? @default(1)
+  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+
+  @@index([mosqueId])
   @@index([teacherId])
 }
 
@@ -88,6 +96,10 @@ model Student {
   khayrukumCertificates KhayrukumCertificate[]
   canAwardPoints     Boolean           @default(false)
 
+    mosqueId Int? @default(1)
+  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+
+  @@index([mosqueId])
   @@index([halaqaId])
   @@index([halaqaId, juzCount])
 }
@@ -101,6 +113,10 @@ model Point {
   createdAt DateTime @default(now())
   student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
+    mosqueId Int? @default(1)
+  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+
+  @@index([mosqueId])
   @@index([studentId])
   @@index([category])
 }
@@ -112,6 +128,10 @@ model Attendance {
   status    String
   student   Student  @relation(fields: [studentId], references: [id])
 
+    mosqueId Int? @default(1)
+  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+
+  @@index([mosqueId])
   @@index([studentId])
   @@index([date])
 }
@@ -155,6 +175,10 @@ model Session {
   teacherId              Int?
   teacher                User?         @relation(fields: [teacherId], references: [id])
 
+    mosqueId Int? @default(1)
+  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+
+  @@index([mosqueId])
   @@index([studentId])
   @@index([date])
   @@index([studentId, date])
@@ -173,6 +197,10 @@ model QuranicEvent {
   assignments      EventAssignment[]
   sessions         Session[]
   teachers         User[]            @relation("EventTeachers")
+  mosqueId Int? @default(1)
+  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+
+  @@index([mosqueId])
 }
 
 model EventAssignment {
@@ -185,6 +213,10 @@ model EventAssignment {
   teacher   User         @relation(fields: [teacherId], references: [id], onDelete: Cascade)
 
   @@unique([eventId, teacherId, studentId])
+    mosqueId Int? @default(1)
+  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+
+  @@index([mosqueId])
   @@index([studentId])
   @@index([teacherId])
 }
@@ -205,6 +237,10 @@ model Notification {
   student        Student? @relation(fields: [studentId], references: [id])
   user           User?    @relation(fields: [userId], references: [id])
 
+    mosqueId Int? @default(1)
+  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+
+  @@index([mosqueId])
   @@index([studentId])
   @@index([userId])
 }
@@ -223,6 +259,10 @@ model Exam {
   notes       String?
   student     Student   @relation(fields: [studentId], references: [id])
 
+    mosqueId Int? @default(1)
+  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+
+  @@index([mosqueId])
   @@index([studentId])
 }
 
@@ -235,6 +275,10 @@ model Holiday {
   halaqaId  Int?
   halaqa    Halaqa?  @relation(fields: [halaqaId], references: [id])
 
+    mosqueId Int? @default(1)
+  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+
+  @@index([mosqueId])
   @@index([halaqaId])
 }
 
@@ -252,6 +296,10 @@ model StudyPlanEntry {
   toSurahId   Int?
   Student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
+    mosqueId Int? @default(1)
+  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+
+  @@index([mosqueId])
   @@index([studentId])
   @@index([date])
 }
@@ -271,6 +319,10 @@ model KhayrukumCertificate {
   student      Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   teacher      User?    @relation("TeacherCertificates", fields: [teacherId], references: [id], onDelete: SetNull)
 
+    mosqueId Int? @default(1)
+  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+
+  @@index([mosqueId])
   @@index([studentId])
   @@index([teacherId])
 }
@@ -283,6 +335,32 @@ model Family {
   students  Student[]
   createdAt DateTime  @default(now())
 
+    mosqueId Int? @default(1)
+  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+
+  @@index([mosqueId])
   @@index([halaqaId])
 }
 
+
+
+model Mosque {
+  id        Int      @id @default(autoincrement())
+  name      String
+  createdAt DateTime @default(now())
+
+  users                User[]
+  halaqas              Halaqa[]
+  students             Student[]
+  points               Point[]
+  attendances          Attendance[]
+  sessions             Session[]
+  quranicEvents        QuranicEvent[]
+  eventAssignments     EventAssignment[]
+  notifications        Notification[]
+  exams                Exam[]
+  holidays             Holiday[]
+  studyPlanEntries     StudyPlanEntry[]
+  khayrukumCertificates KhayrukumCertificate[]
+  families             Family[]
+}

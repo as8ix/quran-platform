@@ -54,7 +54,8 @@ export async function POST(request) {
                 name: student.name,
                 username: student.username,
                 role: 'STUDENT',
-                halaqaId: student.halaqaId
+                halaqaId: student.halaqaId,
+                mosqueId: student.mosqueId
             };
         } else {
             // Otherwise check User table (Teacher/Supervisor)
@@ -103,7 +104,8 @@ export async function POST(request) {
                 name: user.name,
                 username: user.username,
                 role: user.role,
-                halaqaId
+                halaqaId,
+                mosqueId: user.mosqueId
             };
         }
 
@@ -111,7 +113,8 @@ export async function POST(request) {
         const token = await new SignJWT({ 
             id: userData.id, 
             username: userData.username, 
-            role: userData.role 
+            role: userData.role,
+            mosqueId: userData.mosqueId
         })
         .setProtectedHeader({ alg: 'HS256' })
         .setExpirationTime('30d')
