@@ -111,19 +111,7 @@ export default function HalaqasSection({
                         const partner = getMergePartner(halaqa);
                         return (
                         <div key={halaqa.id} className="group p-6 bg-white/50 dark:bg-slate-900/40 backdrop-blur-md rounded-[2.5rem] border-2 border-slate-100 dark:border-slate-800 hover:border-indigo-500/50 hover:shadow-xl transition-all duration-500 relative">
-                            {/* Merge badge */}
-                            {partner && (
-                                <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 bg-violet-500/10 border border-violet-500/20 text-violet-600 dark:text-violet-400 rounded-xl text-[10px] font-black">
-                                    <span>🔗</span>
-                                    <span>مدموجة مع: {partner.name}</span>
-                                    <button
-                                        onClick={() => handleUnmerge(halaqa)}
-                                        disabled={merging}
-                                        className="mr-1 text-rose-400 hover:text-rose-600 transition-colors text-xs"
-                                        title="فك الدمج"
-                                    >✕</button>
-                                </div>
-                            )}
+                            {/* Merge badge moved to info section */}
                             <div className="flex flex-col sm:flex-row justify-between items-center gap-6 relative z-10">
                                 {/* Info Side */}
                                 <div className="flex items-center gap-5 w-full sm:w-auto">
@@ -142,6 +130,19 @@ export default function HalaqasSection({
                                             {halaqa.assistants && halaqa.assistants.length > 0 && (
                                                 <div className="px-2 py-1 bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 rounded-lg text-[9px] font-bold border border-slate-200 dark:border-slate-700">
                                                     +{halaqa.assistants.length} مساعد
+                                                </div>
+                                            )}
+                                            {/* Merge badge moved here to avoid overlapping */}
+                                            {partner && (
+                                                <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-violet-500/10 border border-violet-500/20 text-violet-600 dark:text-violet-400 rounded-xl text-[10px] font-black">
+                                                    <span>🔗</span>
+                                                    <span>مدموجة مع: {partner.name}</span>
+                                                    <button
+                                                        onClick={() => handleUnmerge(halaqa)}
+                                                        disabled={merging}
+                                                        className="mr-1 text-rose-400 hover:text-rose-600 transition-colors text-xs"
+                                                        title="فك الدمج"
+                                                    >✕</button>
                                                 </div>
                                             )}
                                         </div>
