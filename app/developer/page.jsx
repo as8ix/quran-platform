@@ -67,6 +67,7 @@ export default function DeveloperDashboard() {
     // State for viewing invoice receipt modal
     const [selectedInvoice, setSelectedInvoice] = useState(null);
     const [secureToken, setSecureToken] = useState(null);
+    const [invoiceToDelete, setInvoiceToDelete] = useState(null);
 
     const handleViewInvoice = async (inv) => {
         setSelectedInvoice(inv);
@@ -368,9 +369,19 @@ export default function DeveloperDashboard() {
         toast.success("تم إنشاء كود الخصم بنجاح!");
     };
 
-    const handleDeletePromoCode = (code) => {
-        setPromoCodes(promoCodes.filter(p => p.code !== code));
-        toast.success("تم حذف كود الخصم بنجاح");
+    const confirmDeleteInvoice = (id) => {
+        setInvoiceToDelete(id);
+    };
+
+    const executeDeleteInvoice = () => {
+        if (invoiceToDelete) {
+            setInvoices(invoices.filter(inv => inv.id !== invoiceToDelete));
+            toast.success("تم حذف الفاتورة بنجاح");
+            if(selectedInvoice?.id === invoiceToDelete) {
+                setSelectedInvoice(null);
+            }
+            setInvoiceToDelete(null);
+        }
     };
 
     const handleToggleSubStatus = (id) => {
@@ -387,7 +398,7 @@ export default function DeveloperDashboard() {
     if (!mounted || loading) return <LoadingScreen />;
 
     return (
-        <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] font-noto rtl transition-colors duration-300 relative overflow-hidden" dir="rtl">
+        <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] font-noto rtl transition-colors duration-300 relative overflow-hidden print:bg-white print:text-black print:overflow-visible" dir="rtl">
             {/* Background Decorations */}
             <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden print:hidden">
                 <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-500/10 dark:bg-blue-500/5 rounded-full blur-[120px] animate-pulse"></div>
@@ -439,6 +450,18 @@ export default function DeveloperDashboard() {
                             >
                                 <span className="text-lg">💰</span>
                                 <span>الإدارة المالية والاشتراكات</span>
+                            </button>
+
+                            <button
+                                onClick={() => setActiveTab('system')}
+                                className={`w-full text-right px-4 py-3 rounded-xl font-bold transition-all flex items-center gap-3 ${
+                                    activeTab === 'system'
+                                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
+                                        : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'
+                                }`}
+                            >
+                                <span className="text-lg">⚙️</span>
+                                <span>حالة الخوادم والنظام</span>
                             </button>
                         </div>
                     </div>
@@ -591,36 +614,88 @@ export default function DeveloperDashboard() {
                                         })}
                                     </div>
                                 </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'system' && (
+                            <div className="space-y-8 animate-fade-in">
+                                {/* Header */}
+                                <div>
+                                    <h1 className="text-4xl font-black text-slate-800 dark:text-white tracking-tight">
+                                        حالة <span className="text-blue-600 dark:text-blue-400 font-amiri text-5xl">الخوادم والنظام</span>
+                                    </h1>
+                                    <p className="text-slate-500 dark:text-slate-400 mt-2 text-lg">مراقبة استهلاك الموارد وحالة الاتصال بقواعد البيانات وتجديد النطاقات</p>
+                                </div>
 
                                 {/* System DB Status Alert */}
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                    <div className="p-5 premium-glass rounded-[1.5rem] border border-emerald-500/20 dark:border-emerald-500/10 bg-emerald-500/[0.02] flex items-center justify-between">
-                                        <div className="flex items-center gap-3">
-                                            <span className="w-3 h-3 bg-emerald-500 rounded-full animate-ping"></span>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                    <div className="p-6 premium-glass rounded-[2rem] border-2 border-emerald-500/30 dark:border-emerald-500/20 bg-emerald-500/[0.03] hover:scale-[1.02] transition-all flex flex-col justify-between">
+                                        <div className="flex items-start gap-4">
+                                            <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center relative">
+                                                <span className="w-4 h-4 bg-emerald-500 rounded-full animate-ping absolute"></span>
+                                                <span className="w-3 h-3 bg-emerald-500 rounded-full relative z-10"></span>
+                                            </div>
                                             <div>
-                                                <h3 className="font-bold text-slate-800 dark:text-white text-sm">قاعدة البيانات (Neon)</h3>
-                                                <p className="text-xs text-slate-500 mt-1">متصل وتعمل بكفاءة</p>
+                                                <h3 className="font-black text-slate-800 dark:text-white text-lg">قاعدة البيانات (Neon)</h3>
+                                                <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-1">متصل وتعمل بكفاءة ممتازة</p>
+                                            </div>
+                                        </div>
+                                        <div className="mt-6 p-4 bg-white/50 dark:bg-slate-900/50 rounded-xl border border-emerald-500/10">
+                                            <div className="flex justify-between items-center text-xs font-bold text-slate-500 mb-2">
+                                                <span>الاستجابة</span>
+                                                <span className="text-emerald-600">~45ms</span>
+                                            </div>
+                                            <div className="w-full h-1.5 bg-emerald-500/20 rounded-full overflow-hidden">
+                                                <div className="w-full h-full bg-emerald-500 rounded-full"></div>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <div className="p-5 premium-glass rounded-[1.5rem] border border-emerald-500/20 dark:border-emerald-500/10 bg-emerald-500/[0.02] flex items-center justify-between">
-                                        <div className="flex items-center gap-3">
-                                            <span className="w-3 h-3 bg-emerald-500 rounded-full"></span>
+                                    <div className="p-6 premium-glass rounded-[2rem] border border-slate-200 dark:border-slate-800 hover:scale-[1.02] transition-all flex flex-col justify-between">
+                                        <div className="flex items-start gap-4">
+                                            <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+                                                <span className="text-2xl">🖥️</span>
+                                            </div>
                                             <div>
-                                                <h3 className="font-bold text-slate-800 dark:text-white text-sm">خادم الاستضافة (Hetzner VPS)</h3>
-                                                <p className="text-xs text-slate-500 mt-1">موعد التجديد: اليوم الرابع من كل شهر ميلادي</p>
+                                                <h3 className="font-black text-slate-800 dark:text-white text-lg">الخادم (Hetzner VPS)</h3>
+                                                <p className="text-xs font-bold text-slate-500 mt-1">يُجدد في اليوم الرابع من كل شهر</p>
+                                            </div>
+                                        </div>
+                                        <div className="mt-6 p-4 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800 space-y-3">
+                                            <div>
+                                                <div className="flex justify-between items-center text-xs font-bold text-slate-500 mb-1">
+                                                    <span>CPU استهلاك</span>
+                                                    <span>12%</span>
+                                                </div>
+                                                <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                                                    <div className="w-[12%] h-full bg-blue-500 rounded-full"></div>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <div className="flex justify-between items-center text-xs font-bold text-slate-500 mb-1">
+                                                    <span>الذاكرة RAM</span>
+                                                    <span>1.2GB / 4GB</span>
+                                                </div>
+                                                <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                                                    <div className="w-[30%] h-full bg-indigo-500 rounded-full"></div>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <div className="p-5 premium-glass rounded-[1.5rem] border border-blue-500/20 dark:border-blue-500/10 bg-blue-500/[0.02] flex items-center justify-between">
-                                        <div className="flex items-center gap-3">
-                                            <span className="w-3 h-3 bg-blue-500 rounded-full"></span>
-                                            <div>
-                                                <h3 className="font-bold text-slate-800 dark:text-white text-sm">صلاحية النطاق (Cloudflare)</h3>
-                                                <p className="text-xs text-slate-500 mt-1">موعد التجديد: 1 يونيو 2027</p>
+                                    <div className="p-6 premium-glass rounded-[2rem] border-2 border-blue-500/20 dark:border-blue-500/10 hover:scale-[1.02] transition-all flex flex-col justify-between">
+                                        <div className="flex items-start gap-4">
+                                            <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center">
+                                                <span className="text-2xl">🌐</span>
                                             </div>
+                                            <div>
+                                                <h3 className="font-black text-slate-800 dark:text-white text-lg">صلاحية النطاق (Cloudflare)</h3>
+                                                <p className="text-xs font-bold text-slate-500 mt-1">تشفير SSL نشط (آمن)</p>
+                                            </div>
+                                        </div>
+                                        <div className="mt-6 p-4 bg-blue-50/50 dark:bg-blue-900/20 rounded-xl border border-blue-100 dark:border-blue-800/50 text-center">
+                                            <p className="text-xs font-bold text-slate-500 mb-1">موعد التجديد القادم</p>
+                                            <p className="text-xl font-black text-blue-600 dark:text-blue-400">1 يونيو 2027</p>
                                         </div>
                                     </div>
                                 </div>
@@ -963,12 +1038,21 @@ export default function DeveloperDashboard() {
                                                             </span>
                                                         </td>
                                                         <td className="py-4 text-center">
-                                                            <button 
-                                                                onClick={() => handleViewInvoice(inv)}
-                                                                className="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold hover:bg-blue-100 transition-colors"
-                                                            >
-                                                                عرض سند القبض 📄
-                                                            </button>
+                                                            <div className="flex justify-center gap-2">
+                                                                <button 
+                                                                    onClick={() => handleViewInvoice(inv)}
+                                                                    className="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold hover:bg-blue-100 transition-colors"
+                                                                >
+                                                                    عرض سند القبض 📄
+                                                                </button>
+                                                                <button 
+                                                                    onClick={() => confirmDeleteInvoice(inv.id)}
+                                                                    className="px-3 py-1.5 bg-rose-50 text-rose-600 rounded-xl text-xs font-bold hover:bg-rose-100 transition-colors"
+                                                                    title="حذف السند"
+                                                                >
+                                                                    🗑️
+                                                                </button>
+                                                            </div>
                                                         </td>
                                                     </tr>
                                                 ))}
@@ -1132,7 +1216,7 @@ export default function DeveloperDashboard() {
             {/* ── Invoice Receipt Modal ── */}
             {selectedInvoice && (
                 <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 print:p-0 print:static print:bg-white">
-                    <div className="bg-white text-slate-800 rounded-[2.5rem] p-10 max-w-xl w-full shadow-2xl border border-slate-100 relative print:border-none print:shadow-none print:p-0 animate-scale-up" style={{ direction: 'rtl' }}>
+                    <div className="bg-white text-slate-800 rounded-[2rem] p-6 md:p-8 max-w-xl w-full shadow-2xl border border-slate-100 relative print:border-none print:shadow-none print:p-0 animate-scale-up" style={{ direction: 'rtl' }}>
                         
                         {/* Close button (no-print) */}
                         <button 
@@ -1143,15 +1227,15 @@ export default function DeveloperDashboard() {
                         </button>
 
                         {/* Receipt Header */}
-                        <div className="text-center border-b-2 border-slate-100 pb-6 mb-6">
-                            <div className="text-3xl font-black text-blue-600 font-amiri mb-2">مُعين</div>
-                            <div className="text-sm font-bold text-slate-400 uppercase tracking-widest">منصة معين لإدارة حلقات القرآن الكريم</div>
-                            <h2 className="text-2xl font-black text-slate-800 mt-4">سند قبض إلكتروني</h2>
-                            <p className="text-xs text-slate-400 mt-1">فاتورة ضريبية مبسطة صادرة من المطور</p>
+                        <div className="text-center border-b-2 border-slate-100 pb-4 mb-4">
+                            <img src="/logo-text.png" alt="شعار مُعين" className="h-10 mx-auto mb-2" />
+                            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">منصة معين لإدارة حلقات القرآن الكريم</div>
+                            <h2 className="text-xl font-black text-slate-800 mt-2">سند قبض إلكتروني</h2>
+                            <p className="text-[10px] text-slate-400 mt-0.5">فاتورة ضريبية مبسطة صادرة من المطور</p>
                         </div>
 
                         {/* Receipt Details Grid */}
-                        <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
+                        <div className="grid grid-cols-2 gap-3 mb-4 text-[13px]">
                             <div>
                                 <span className="text-slate-400 block font-bold text-xs">رقم المستند:</span>
                                 <span className="font-mono font-bold text-slate-700">{selectedInvoice.id}</span>
@@ -1175,7 +1259,7 @@ export default function DeveloperDashboard() {
                         </div>
 
                         {/* Financial Breakdown Table */}
-                        <div className="bg-slate-50 rounded-2xl p-5 mb-6">
+                        <div className="bg-slate-50 rounded-xl p-4 mb-4">
                             <div className="flex justify-between border-b border-slate-200/60 pb-3 mb-3 text-sm font-bold text-slate-500">
                                 <span>البند / الخدمة</span>
                                 <span>المبلغ</span>
@@ -1195,7 +1279,7 @@ export default function DeveloperDashboard() {
                         </div>
 
                         {/* Seal & Compliance representation */}
-                        <div className="flex justify-between items-center border-t-2 border-slate-100 pt-6">
+                        <div className="flex justify-between items-center border-t-2 border-slate-100 pt-4">
                             <div className="text-right">
                                 <div className="text-xs font-black text-emerald-600 flex items-center gap-1.5 mb-1">
                                     <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full inline-block"></span>
@@ -1228,7 +1312,7 @@ export default function DeveloperDashboard() {
                         </div>
 
                         {/* Actions (no-print) */}
-                        <div className="flex gap-4 mt-8 no-print">
+                        <div className="flex gap-4 mt-6 no-print">
                             <button 
                                 onClick={() => window.print()}
                                 className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-colors shadow-lg flex items-center justify-center gap-2"
@@ -1405,6 +1489,35 @@ export default function DeveloperDashboard() {
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* ── Delete Confirmation Modal ── */}
+            {invoiceToDelete && (
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 max-w-sm w-full shadow-2xl border border-slate-100 dark:border-slate-800 animate-scale-up text-center" style={{ direction: 'rtl' }}>
+                        <div className="w-16 h-16 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
+                            🗑️
+                        </div>
+                        <h3 className="text-xl font-black text-slate-800 dark:text-white mb-2">تأكيد الحذف</h3>
+                        <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
+                            هل أنت متأكد من حذف سند القبض هذا بشكل نهائي؟ لا يمكن التراجع عن هذا الإجراء.
+                        </p>
+                        <div className="flex gap-3">
+                            <button 
+                                onClick={executeDeleteInvoice}
+                                className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold transition-colors shadow-lg shadow-rose-200 dark:shadow-none"
+                            >
+                                نعم، احذف
+                            </button>
+                            <button 
+                                onClick={() => setInvoiceToDelete(null)}
+                                className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold transition-colors"
+                            >
+                                إلغاء
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
