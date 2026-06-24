@@ -8,6 +8,9 @@ import StatsCard from '../components/StatsCard';
 import LoadingScreen from '../components/LoadingScreen';
 import ResetPasswordModal from '../components/ResetPasswordModal';
 import { useTheme } from '../components/ThemeProvider';
+import { QRCodeSVG } from 'qrcode.react';
+
+// Note: generateInvoiceToken has been moved to API for JWT security
 
 export default function DeveloperDashboard() {
     const router = useRouter();
@@ -34,6 +37,23 @@ export default function DeveloperDashboard() {
         { id: 'INV-2026-002', subscriptionId: 1, mosqueName: 'جامع الحديقة', plan: 'Advanced', amount: 400, date: '2026-05-01', dueDate: '2026-06-01', status: 'PAID' },
         { id: 'INV-2026-003', subscriptionId: 1, mosqueName: 'جامع الحديقة', plan: 'Advanced', amount: 400, date: '2026-04-01', dueDate: '2026-05-01', status: 'PAID' }
     ]);
+    const [invoiceSearch, setInvoiceSearch] = useState('');
+    const filteredInvoices = invoices.filter(inv => 
+        inv.id.toLowerCase().includes(invoiceSearch.toLowerCase()) ||
+        inv.mosqueName.toLowerCase().includes(invoiceSearch.toLowerCase())
+    );
+
+    const [userSearch, setUserSearch] = useState('');
+    const filteredUsers = users.filter(u => 
+        u.name.toLowerCase().includes(userSearch.toLowerCase()) ||
+        u.username.toLowerCase().includes(userSearch.toLowerCase())
+    );
+
+    const [subscriptionSearch, setSubscriptionSearch] = useState('');
+    const filteredSubscriptions = subscriptions.filter(sub => 
+        sub.name.toLowerCase().includes(subscriptionSearch.toLowerCase()) ||
+        sub.neighborhood.toLowerCase().includes(subscriptionSearch.toLowerCase())
+    );
 
     const [promoCodes, setPromoCodes] = useState([
         { code: 'WELCOME20', discount: 20, desc: 'خصم 20% للمساجد الجديدة' },
@@ -46,6 +66,32 @@ export default function DeveloperDashboard() {
 
     // State for viewing invoice receipt modal
     const [selectedInvoice, setSelectedInvoice] = useState(null);
+    const [secureToken, setSecureToken] = useState(null);
+
+    const handleViewInvoice = async (inv) => {
+        setSelectedInvoice(inv);
+        setSecureToken(null); // Show loading spinner until generated
+        try {
+            const res = await fetch('/api/verify/generate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(inv)
+            });
+            if (res.ok) {
+                const data = await res.json();
+                setSecureToken(data.token);
+            } else {
+                toast.error("فشل في توليد رمز التحقق الآمن");
+            }
+        } catch (error) {
+            console.error('Error generating secure token', error);
+            toast.error("حدث خطأ في الاتصال");
+        }
+    };
+
+    // Manual Invoice state
+    const [showManualInvoiceModal, setShowManualInvoiceModal] = useState(false);
+    const [newManualInvoice, setNewManualInvoice] = useState({ mosqueName: '', amount: '', date: new Date().toISOString().split('T')[0], plan: 'Basic', paymentMethod: 'BANK_TRANSFER' });
 
     // State for promo code generator
     const [newPromo, setNewPromo] = useState({ code: '', discount: 10, desc: '' });
@@ -100,6 +146,53 @@ export default function DeveloperDashboard() {
         setUser(userObj);
         fetchAllData();
     }, [router, fetchAllData]);
+
+    const handleExportInvoices = () => {
+        const headers = ['رقم الفاتورة', 'المسجد', 'المبلغ', 'التاريخ', 'الباقة', 'الحالة'];
+        const rows = invoices.map(inv => [
+            inv.id,
+            inv.mosqueName,
+            inv.amount,
+            inv.date,
+            inv.plan,
+            inv.status === 'PAID' ? 'مدفوعة' : inv.status
+        ]);
+        
+        let csvContent = "data:text/csv;charset=utf-8,\uFEFF" 
+            + headers.join(",") + "\n" 
+            + rows.map(e => e.join(",")).join("\n");
+            
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", "invoices_export.csv");
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        toast.success('تم تصدير الفواتير بنجاح');
+    };
+
+    const handleCreateManualInvoice = (e) => {
+        e.preventDefault();
+        if (!newManualInvoice.mosqueName || !newManualInvoice.amount) {
+            toast.error("الرجاء تعبئة بيانات الفاتورة");
+            return;
+        }
+        const invoiceId = `INV-${new Date().getFullYear()}-${String(invoices.length + 1).padStart(3, '0')}`;
+        const newInvoice = {
+            id: invoiceId,
+            mosqueName: newManualInvoice.mosqueName,
+            plan: newManualInvoice.plan,
+            amount: Number(newManualInvoice.amount),
+            date: newManualInvoice.date,
+            status: 'PAID',
+            paymentMethod: newManualInvoice.paymentMethod
+        };
+        setInvoices([newInvoice, ...invoices]);
+        setShowManualInvoiceModal(false);
+        setNewManualInvoice({ mosqueName: '', amount: '', date: new Date().toISOString().split('T')[0], plan: 'Basic', paymentMethod: 'BANK_TRANSFER' });
+        toast.success("تم تسجيل الدفعة وإصدار الفاتورة بنجاح");
+    };
 
     const handleCreateUser = async (e) => {
         e.preventDefault();
@@ -296,14 +389,16 @@ export default function DeveloperDashboard() {
     return (
         <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] font-noto rtl transition-colors duration-300 relative overflow-hidden" dir="rtl">
             {/* Background Decorations */}
-            <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+            <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden print:hidden">
                 <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-500/10 dark:bg-blue-500/5 rounded-full blur-[120px] animate-pulse"></div>
                 <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-indigo-500/10 dark:bg-indigo-500/5 rounded-full blur-[120px] animate-pulse" style={{ animationDelay: '2s' }}></div>
             </div>
 
-            <Navbar userType="developer" userName={user?.name || 'المطور'} onLogout={() => router.push('/login')} displayId={user?.displayId} />
+            <div className="print:hidden">
+                <Navbar userType="developer" userName={user?.name || 'المطور'} onLogout={() => router.push('/login')} displayId={user?.displayId} />
+            </div>
 
-            <div className="max-w-7xl mx-auto px-4 pt-28 pb-12 md:px-6 lg:px-8 relative z-10">
+            <div className="max-w-7xl mx-auto px-4 pt-28 pb-12 md:px-6 lg:px-8 relative z-10 print:hidden">
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
                     {/* Sidebar navigation */}
                     <div className="lg:col-span-1">
@@ -498,17 +593,36 @@ export default function DeveloperDashboard() {
                                 </div>
 
                                 {/* System DB Status Alert */}
-                                <div className="p-6 premium-glass rounded-[2rem] border border-emerald-500/20 dark:border-emerald-500/10 bg-emerald-500/[0.02] flex items-center justify-between flex-wrap gap-4">
-                                    <div className="flex items-center gap-3">
-                                        <span className="w-4 h-4 bg-emerald-500 rounded-full animate-ping"></span>
-                                        <div className="text-right">
-                                            <h3 className="font-black text-slate-800 dark:text-white">حالة الاتصال بالنظام وقاعدة البيانات</h3>
-                                            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Neon Server Connection is active and running cleanly.</p>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div className="p-5 premium-glass rounded-[1.5rem] border border-emerald-500/20 dark:border-emerald-500/10 bg-emerald-500/[0.02] flex items-center justify-between">
+                                        <div className="flex items-center gap-3">
+                                            <span className="w-3 h-3 bg-emerald-500 rounded-full animate-ping"></span>
+                                            <div>
+                                                <h3 className="font-bold text-slate-800 dark:text-white text-sm">قاعدة البيانات (Neon)</h3>
+                                                <p className="text-xs text-slate-500 mt-1">متصل وتعمل بكفاءة</p>
+                                            </div>
                                         </div>
                                     </div>
-                                    <span className="px-4 py-1.5 bg-emerald-100 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 rounded-full text-xs font-bold border border-emerald-200 dark:border-emerald-800">
-                                        سحابي متصل ☁️
-                                    </span>
+
+                                    <div className="p-5 premium-glass rounded-[1.5rem] border border-emerald-500/20 dark:border-emerald-500/10 bg-emerald-500/[0.02] flex items-center justify-between">
+                                        <div className="flex items-center gap-3">
+                                            <span className="w-3 h-3 bg-emerald-500 rounded-full"></span>
+                                            <div>
+                                                <h3 className="font-bold text-slate-800 dark:text-white text-sm">خادم الاستضافة (Hetzner VPS)</h3>
+                                                <p className="text-xs text-slate-500 mt-1">موعد التجديد: اليوم الرابع من كل شهر ميلادي</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="p-5 premium-glass rounded-[1.5rem] border border-blue-500/20 dark:border-blue-500/10 bg-blue-500/[0.02] flex items-center justify-between">
+                                        <div className="flex items-center gap-3">
+                                            <span className="w-3 h-3 bg-blue-500 rounded-full"></span>
+                                            <div>
+                                                <h3 className="font-bold text-slate-800 dark:text-white text-sm">صلاحية النطاق (Cloudflare)</h3>
+                                                <p className="text-xs text-slate-500 mt-1">موعد التجديد: 1 يونيو 2027</p>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         )}
@@ -539,6 +653,18 @@ export default function DeveloperDashboard() {
                                             إنشاء حساب جديد
                                         </button>
                                     </div>
+                                </div>
+
+                                {/* User Search Bar */}
+                                <div className="relative mb-6">
+                                    <input 
+                                        type="text" 
+                                        placeholder="ابحث بالاسم أو اسم المستخدم..." 
+                                        value={userSearch}
+                                        onChange={(e) => setUserSearch(e.target.value)}
+                                        className="w-full px-4 py-3 pr-10 bg-white dark:bg-slate-900 border-2 border-slate-100 dark:border-slate-800 rounded-xl focus:border-blue-500 outline-none transition-all font-bold placeholder-slate-400 shadow-sm"
+                                    />
+                                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
                                 </div>
 
                                 {/* Collapsible Mosque Accordion */}
@@ -578,7 +704,7 @@ export default function DeveloperDashboard() {
                                                         </tr>
                                                     </thead>
                                                     <tbody>
-                                                        {users.map((targetUser) => (
+                                                        {filteredUsers.map((targetUser) => (
                                                             <tr key={targetUser.id} className="border-b border-slate-100/50 dark:border-slate-800/50 hover:bg-slate-500/[0.01] transition-colors">
                                                                 <td className="py-4 font-bold text-slate-800 dark:text-white flex items-center gap-3">
                                                                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white bg-gradient-to-br ${
@@ -684,7 +810,19 @@ export default function DeveloperDashboard() {
 
                                 {/* Mosque Subscriptions List */}
                                 <div className="premium-glass rounded-[2.5rem] p-8 border border-slate-100 dark:border-slate-800">
-                                    <h3 className="text-xl font-black text-slate-800 dark:text-white mb-6">قائمة الاشتراكات النشطة والتجريبية</h3>
+                                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                                        <h3 className="text-xl font-black text-slate-800 dark:text-white">قائمة الاشتراكات النشطة والتجريبية</h3>
+                                        <div className="relative w-full md:w-64">
+                                            <input 
+                                                type="text" 
+                                                placeholder="ابحث باسم المسجد أو الحي..." 
+                                                value={subscriptionSearch}
+                                                onChange={(e) => setSubscriptionSearch(e.target.value)}
+                                                className="w-full px-4 py-2 pr-10 bg-slate-50 dark:bg-slate-900 border-2 border-slate-100 dark:border-slate-800 rounded-xl focus:border-blue-500 outline-none transition-all text-sm font-bold placeholder-slate-400"
+                                            />
+                                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
+                                        </div>
+                                    </div>
                                     <div className="overflow-x-auto">
                                         <table className="w-full text-right border-collapse">
                                             <thead>
@@ -699,7 +837,7 @@ export default function DeveloperDashboard() {
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                {subscriptions.map(sub => (
+                                                {filteredSubscriptions.map(sub => (
                                                     <tr key={sub.id} className="border-b border-slate-100/50 dark:border-slate-800/50 hover:bg-slate-500/[0.01] transition-colors">
                                                         <td className="py-4">
                                                             <div className="font-bold text-slate-800 dark:text-white">🕌 {sub.name}</div>
@@ -763,7 +901,35 @@ export default function DeveloperDashboard() {
 
                                 {/* Billing History & Invoices */}
                                 <div className="premium-glass rounded-[2.5rem] p-8 border border-slate-100 dark:border-slate-800">
-                                    <h3 className="text-xl font-black text-slate-800 dark:text-white mb-6">سجل الفواتير والمستندات المالية</h3>
+                                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                                        <div className="flex flex-wrap items-center gap-3">
+                                            <h3 className="text-xl font-black text-slate-800 dark:text-white">سجل الفواتير والمستندات المالية</h3>
+                                            <button 
+                                                onClick={handleExportInvoices}
+                                                className="px-3 py-1.5 bg-emerald-50 text-emerald-600 rounded-xl text-xs font-bold hover:bg-emerald-100 transition-colors flex items-center gap-1"
+                                                title="تصدير إلى Excel/CSV"
+                                            >
+                                                <span>📥</span> تصدير
+                                            </button>
+                                            <button 
+                                                onClick={() => setShowManualInvoiceModal(true)}
+                                                className="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold hover:bg-blue-100 transition-colors flex items-center gap-1"
+                                                title="إضافة دفعة يدوية"
+                                            >
+                                                <span>➕</span> تسجيل دفعة
+                                            </button>
+                                        </div>
+                                        <div className="relative w-full md:w-64">
+                                            <input 
+                                                type="text" 
+                                                placeholder="ابحث برقم الفاتورة أو اسم المسجد..." 
+                                                value={invoiceSearch}
+                                                onChange={(e) => setInvoiceSearch(e.target.value)}
+                                                className="w-full px-4 py-2 pr-10 bg-slate-50 dark:bg-slate-900 border-2 border-slate-100 dark:border-slate-800 rounded-xl focus:border-blue-500 outline-none transition-all text-sm font-bold placeholder-slate-400"
+                                            />
+                                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
+                                        </div>
+                                    </div>
                                     <div className="overflow-x-auto">
                                         <table className="w-full text-right border-collapse">
                                             <thead>
@@ -778,7 +944,7 @@ export default function DeveloperDashboard() {
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                {invoices.map(inv => (
+                                                {filteredInvoices.map(inv => (
                                                     <tr key={inv.id} className="border-b border-slate-100/50 dark:border-slate-800/50 hover:bg-slate-500/[0.01] transition-colors">
                                                         <td className="py-4 font-mono font-bold text-slate-600 dark:text-slate-400">{inv.id}</td>
                                                         <td className="py-4 font-bold text-slate-800 dark:text-white">
@@ -798,7 +964,7 @@ export default function DeveloperDashboard() {
                                                         </td>
                                                         <td className="py-4 text-center">
                                                             <button 
-                                                                onClick={() => setSelectedInvoice(inv)}
+                                                                onClick={() => handleViewInvoice(inv)}
                                                                 className="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold hover:bg-blue-100 transition-colors"
                                                             >
                                                                 عرض سند القبض 📄
@@ -1038,9 +1204,26 @@ export default function DeveloperDashboard() {
                                 <div className="text-[10px] text-slate-400 font-bold">طريقة السداد: مدى / بطاقة ائتمانية</div>
                             </div>
                             
-                            {/* Dummy QR Code */}
-                            <div className="w-16 h-16 bg-slate-100 border border-slate-200 rounded-lg flex items-center justify-center text-[10px] text-slate-400 font-bold p-1 text-center">
-                                QR CODE COMPLIANT
+                            {/* Secure Verification QR Code */}
+                            <div className="flex flex-col items-center gap-1">
+                                <div className="bg-white p-1.5 rounded-xl border border-slate-200 flex items-center justify-center min-w-[96px] min-h-[96px]">
+                                    {secureToken ? (
+                                        <QRCodeSVG
+                                            value={typeof window !== 'undefined'
+                                                ? `${window.location.origin}/verify/${selectedInvoice.id}?token=${secureToken}`
+                                                : `/verify/${selectedInvoice.id}`
+                                            }
+                                            size={80}
+                                            bgColor="#ffffff"
+                                            fgColor="#0f172a"
+                                            level="M"
+                                            includeMargin={true}
+                                        />
+                                    ) : (
+                                        <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                                    )}
+                                </div>
+                                <span className="text-[9px] text-slate-400 font-bold">امسح للتحقق</span>
                             </div>
                         </div>
 
@@ -1059,6 +1242,80 @@ export default function DeveloperDashboard() {
                                 إغلاق النافذة
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ── Add Manual Invoice Modal ── */}
+            {showManualInvoiceModal && (
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 max-w-md w-full shadow-2xl border border-slate-100 dark:border-slate-800 animate-scale-up" style={{ direction: 'rtl' }}>
+                        <h3 className="text-2xl font-black text-slate-800 dark:text-white mb-6">
+                            تسجيل دفعة يدوية وإصدار فاتورة
+                        </h3>
+                        <form onSubmit={handleCreateManualInvoice} className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">اسم المسجد / الجهة</label>
+                                <input 
+                                    type="text" 
+                                    value={newManualInvoice.mosqueName}
+                                    onChange={(e) => setNewManualInvoice({...newManualInvoice, mosqueName: e.target.value})}
+                                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-xl focus:border-blue-500 outline-none transition-all font-bold"
+                                    placeholder="مثال: جامع السلام"
+                                    required
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">المبلغ (ر.س)</label>
+                                <input 
+                                    type="number" 
+                                    value={newManualInvoice.amount}
+                                    onChange={(e) => setNewManualInvoice({...newManualInvoice, amount: e.target.value})}
+                                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-xl focus:border-blue-500 outline-none transition-all font-bold"
+                                    placeholder="مثال: 400"
+                                    min="1"
+                                    required
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">طريقة الدفع</label>
+                                <select 
+                                    value={newManualInvoice.paymentMethod}
+                                    onChange={(e) => setNewManualInvoice({...newManualInvoice, paymentMethod: e.target.value})}
+                                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-xl focus:border-blue-500 outline-none transition-all font-bold"
+                                >
+                                    <option value="BANK_TRANSFER">حوالة بنكية</option>
+                                    <option value="CASH">نقدي (كاش)</option>
+                                    <option value="CREDIT">بطاقة ائتمانية / مدى</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">تاريخ الدفع</label>
+                                <input 
+                                    type="date" 
+                                    value={newManualInvoice.date}
+                                    onChange={(e) => setNewManualInvoice({...newManualInvoice, date: e.target.value})}
+                                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-xl focus:border-blue-500 outline-none transition-all font-bold"
+                                    required
+                                />
+                            </div>
+
+                            <div className="flex gap-4 pt-4">
+                                <button 
+                                    type="submit" 
+                                    className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-lg transition-colors"
+                                >
+                                    تسجيل الدفعة
+                                </button>
+                                <button 
+                                    type="button" 
+                                    onClick={() => setShowManualInvoiceModal(false)}
+                                    className="flex-1 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl font-bold transition-colors"
+                                >
+                                    إلغاء
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}
