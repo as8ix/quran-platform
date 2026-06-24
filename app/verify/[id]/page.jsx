@@ -45,7 +45,7 @@ function VerifyInvoiceContent() {
     }, [token, invoiceId]);
 
     return (
-        <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 font-noto" dir="rtl">
+        <div className="min-h-screen bg-white flex flex-col items-center justify-center p-4 font-noto" dir="rtl">
             <div className="max-w-md w-full bg-white rounded-[2rem] shadow-xl border border-slate-100 p-8 overflow-hidden relative">
                 
                 {/* Header */}
