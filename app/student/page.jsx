@@ -644,7 +644,7 @@ export default function StudentDashboard() {
                     {/* Award Points Button for Authorized Students */}
                     {student.canAwardPoints && (
                         <button 
-                            onClick={() => setShowPeerPointsModal(true)}
+                            onClick={() => router.push('/student/points')}
                             className="absolute top-6 left-20 z-20 p-3 bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 text-white hover:bg-white/20 transition-all hover:scale-110 active:scale-95 group/btn overflow-hidden flex items-center gap-2"
                             title="رصد النقاط لزملائي"
                         >

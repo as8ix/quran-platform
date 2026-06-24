@@ -64,11 +64,25 @@ export async function GET(request) {
 
         // Security Check (IDOR validation)
         if (role === 'STUDENT') {
-            // Students can only view their own record
-            if (id && parseInt(id) !== userId) {
-                return NextResponse.json({ error: 'غير مصرح لك بالوصول لبيانات هذا الطالب' }, { status: 403 });
+            const callerStudent = await prisma.student.findUnique({ 
+                where: { id: userId },
+                include: { halaqa: { include: { mergedPartner: true, mergedWith: true } } }
+            });
+            
+            const allowedHalaqaIds = [callerStudent?.halaqaId];
+            if (callerStudent?.halaqa?.mergedWithId) allowedHalaqaIds.push(callerStudent.halaqa.mergedWithId);
+            if (callerStudent?.halaqa?.mergedPartner?.id) allowedHalaqaIds.push(callerStudent.halaqa.mergedPartner.id);
+
+            if (halaqaId && allowedHalaqaIds.includes(parseInt(halaqaId)) && callerStudent?.canAwardPoints) {
+                // If they ask for their halaqa, return all students in their halaqa and any merged partner
+                where.halaqaId = { in: allowedHalaqaIds };
+            } else {
+                // Students can only view their own record by default
+                if (id && parseInt(id) !== userId) {
+                    return NextResponse.json({ error: 'غير مصرح لك بالوصول لبيانات هذا الطالب' }, { status: 403 });
+                }
+                where.id = userId;
             }
-            where.id = userId;
         } else if (role === 'TEACHER') {
             if (id) {
                 const hasAccess = await checkTeacherAccess(userId, parseInt(id));

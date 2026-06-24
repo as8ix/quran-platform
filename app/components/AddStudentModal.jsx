@@ -42,7 +42,7 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
     }, []);
 
     useEffect(() => {
-        if (userRole === 'SUPERVISOR') {
+        if (userRole) {
             fetch('/api/halaqas')
                 .then(res => res.json())
                 .then(data => {
@@ -648,7 +648,7 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
                                         </div>
                                     </div>
                                     
-                                    {allHalaqas.find(h => h.id.toString() === halaqaId?.toString())?.allowPeerPointsDelegation && (
+                                    {allHalaqas.find(h => h.id.toString() === (halaqaId || student?.halaqaId || selectedHalaqaId)?.toString())?.allowPeerPointsDelegation && (
                                         <div className="col-span-1 md:col-span-2 mt-4 p-4 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/30 rounded-2xl transition-all">
                                             <label className="flex items-center gap-4 cursor-pointer">
                                                 <input

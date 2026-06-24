@@ -280,11 +280,19 @@ export async function POST(request) {
         }
 
         if (role === 'STUDENT') {
-            const callerStudent = await prisma.student.findUnique({ where: { id: userId } });
+            const callerStudent = await prisma.student.findUnique({ 
+                where: { id: userId },
+                include: { halaqa: { include: { mergedPartner: true, mergedWith: true } } }
+            });
             if (!callerStudent?.canAwardPoints) {
                 return NextResponse.json({ error: 'غير مصرح لك بإضافة النقاط' }, { status: 403 });
             }
-            if (callerStudent.halaqaId !== student.halaqaId) {
+            
+            const allowedHalaqaIds = [callerStudent.halaqaId];
+            if (callerStudent.halaqa?.mergedWithId) allowedHalaqaIds.push(callerStudent.halaqa.mergedWithId);
+            if (callerStudent.halaqa?.mergedPartner?.id) allowedHalaqaIds.push(callerStudent.halaqa.mergedPartner.id);
+
+            if (!allowedHalaqaIds.includes(student.halaqaId)) {
                 return NextResponse.json({ error: 'لا يمكنك إضافة نقاط لطلاب خارج حلقتك' }, { status: 403 });
             }
             if (userId === parseInt(studentId)) {
