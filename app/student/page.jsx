@@ -12,6 +12,7 @@ import ProfileModal from '../components/ProfileModal';
 import { QRCodeSVG } from 'qrcode.react';
 import ViewKhayrukumCertificateModal from '../components/ViewKhayrukumCertificateModal';
 import { KHAYRUKUM_BRANCHES, getPendingEligibleBranches } from '../utils/khayrukumBranches';
+import PeerPointsModal from '../components/PeerPointsModal';
 
 export default function StudentDashboard() {
     const router = useRouter();
@@ -24,6 +25,7 @@ export default function StudentDashboard() {
     const [certificates, setCertificates] = useState([]);
     const [selectedCertificate, setSelectedCertificate] = useState(null);
     const [currentCertIndex, setCurrentCertIndex] = useState(0);
+    const [showPeerPointsModal, setShowPeerPointsModal] = useState(false);
 
     const getFirstName = (fullName) => {
         if (!fullName) return '';
@@ -638,6 +640,18 @@ export default function StudentDashboard() {
                             <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0m-9.75 0h9.75" />
                         </svg>
                     </button>
+
+                    {/* Award Points Button for Authorized Students */}
+                    {student.canAwardPoints && (
+                        <button 
+                            onClick={() => setShowPeerPointsModal(true)}
+                            className="absolute top-6 left-20 z-20 p-3 bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 text-white hover:bg-white/20 transition-all hover:scale-110 active:scale-95 group/btn overflow-hidden flex items-center gap-2"
+                            title="رصد النقاط لزملائي"
+                        >
+                            <span className="font-bold text-sm">رصد نقاط للزملاء</span>
+                            <span className="text-xl">🌟</span>
+                        </button>
+                    )}
 
                     <div className="absolute top-0 right-0 p-12 opacity-10 pointer-events-none">
                         <span className="text-9xl">{isKhatim ? '🏆' : '📖'}</span>

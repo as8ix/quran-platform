@@ -378,6 +378,21 @@ export default function SupervisorDashboard() {
         } catch { toast.error('حدث خطأ في الاتصال'); } finally { setTogglingId(null); }
     };
 
+    const handleToggleDelegation = async (halaqaId, currentStatus) => {
+        setTogglingId(`delegation-${halaqaId}`);
+        try {
+            const res = await fetch('/api/halaqas', {
+                method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: halaqaId, allowPeerPointsDelegation: !currentStatus })
+            });
+            if (res.ok) {
+                setHalaqas(prev => prev.map(h => h.id === halaqaId ? { ...h, allowPeerPointsDelegation: !currentStatus } : h));
+                setSelectedHalaqaForSettings(prev => prev ? { ...prev, allowPeerPointsDelegation: !currentStatus } : null);
+                toast.success(!currentStatus ? 'تم تفعيل تفويض الطلاب للحلقة' : 'تم إيقاف تفويض الطلاب للحلقة', { icon: !currentStatus ? '✅' : '🛑' });
+            } else { const d = await res.json(); toast.error(d.error || 'فشل في التحديث'); }
+        } catch { toast.error('حدث خطأ في الاتصال'); } finally { setTogglingId(null); }
+    };
+
     const handleResetHalaqaPoints = useCallback((halaqaId) => {
         toast((t) => (
             <div className="premium-glass p-6 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-800 flex flex-col gap-4 min-w-[300px]">
@@ -660,6 +675,7 @@ export default function SupervisorDashboard() {
                 togglingId={togglingId}
                 isResetting={isResetting}
                 onTogglePoints={handleTogglePoints}
+                onToggleDelegation={handleToggleDelegation}
                 onResetPoints={handleResetHalaqaPoints}
             />
 

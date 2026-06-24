@@ -65,12 +65,13 @@ export async function POST(request) {
         }
 
         const body = await request.json();
-        const { name, teacherId, assistantTeacherIds, logo } = body;
+        const { name, teacherId, assistantTeacherIds, logo, allowPeerPointsDelegation } = body;
 
         const data = {
             name,
             teacherId: teacherId ? parseInt(teacherId) : null,
-            logo: logo || null
+            logo: logo || null,
+            allowPeerPointsDelegation: allowPeerPointsDelegation !== undefined ? allowPeerPointsDelegation : false
         };
 
         if (assistantTeacherIds && assistantTeacherIds.length > 0) {
@@ -103,13 +104,14 @@ export async function PUT(request) {
         }
 
         const body = await request.json();
-        const { id, name, teacherId, assistantTeacherIds, pointsEnabled, logo } = body;
+        const { id, name, teacherId, assistantTeacherIds, pointsEnabled, logo, allowPeerPointsDelegation } = body;
 
         const data = {};
         if (name !== undefined) data.name = name;
         if (teacherId !== undefined) data.teacherId = teacherId ? parseInt(teacherId) : null;
         if (pointsEnabled !== undefined) data.pointsEnabled = pointsEnabled;
         if (logo !== undefined) data.logo = logo;
+        if (allowPeerPointsDelegation !== undefined) data.allowPeerPointsDelegation = allowPeerPointsDelegation;
 
         // Handle halaqa merging
         if ('mergedWithId' in body) {

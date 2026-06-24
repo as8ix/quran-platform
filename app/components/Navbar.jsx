@@ -196,7 +196,7 @@ export default function Navbar({ userType, userName, onLogout, displayId }) {
                             <img src="/logo.svg" alt="Logo" decoding="async" className="w-7 h-7 sm:w-10 sm:h-10 object-contain dark:hidden relative z-10 shrink-0" />
                             <img src="/logo-dark.png" alt="Logo" decoding="async" className="w-7 h-7 sm:w-10 sm:h-10 object-contain hidden dark:block relative z-10 shrink-0" />
                         </div>
-                        <span className="font-amiri text-base sm:text-2xl font-bold text-green-600 dark:text-green-500 whitespace-nowrap leading-tight shrink-0">
+                        <span className="font-amiri text-base sm:text-2xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 dark:from-emerald-500 dark:to-teal-500 bg-clip-text text-transparent whitespace-nowrap leading-tight shrink-0">
                             {titles[userType] || 'المنصة'}
                         </span>
                     </div>

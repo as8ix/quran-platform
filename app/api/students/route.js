@@ -237,6 +237,7 @@ export async function GET(request) {
             feeStatusTerm1: true,
             feeStatusTerm2: true,
             joinDate: true,
+            canAwardPoints: true,
             familyId: true,
             family: {
                 select: {
@@ -306,7 +307,7 @@ export async function POST(request) {
         }
 
         const body = await request.json();
-        const { name, username, password, hifzProgress, currentHifzSurahId, juzCount, reviewPlan, feeStatusTerm1, feeStatusTerm2, feeStatusSummer } = body;
+        const { name, username, password, hifzProgress, currentHifzSurahId, juzCount, reviewPlan, feeStatusTerm1, feeStatusTerm2, feeStatusSummer, canAwardPoints } = body;
 
         // Get next displayId
         const lastStudent = await prisma.student.findFirst({
@@ -341,7 +342,8 @@ export async function POST(request) {
                 feeStatusTerm1: feeStatusTerm1 || 'PENDING',
                 feeStatusTerm2: feeStatusTerm2 || 'PENDING',
                 feeStatusSummer: feeStatusSummer || 'PENDING',
-                joinDate: body.joinDate ? new Date(body.joinDate) : undefined
+                joinDate: body.joinDate ? new Date(body.joinDate) : undefined,
+                canAwardPoints: canAwardPoints || false
             }
         });
         const { password: _pw, ...studentWithoutPassword } = newStudent;
@@ -364,7 +366,7 @@ export async function PUT(request) {
         }
 
         const body = await request.json();
-        const { id, name, username, password, hifzProgress, currentHifzSurahId, juzCount, reviewPlan, halaqaId, feeStatusTerm1, feeStatusTerm2, feeStatusSummer } = body;
+        const { id, name, username, password, hifzProgress, currentHifzSurahId, juzCount, reviewPlan, halaqaId, feeStatusTerm1, feeStatusTerm2, feeStatusSummer, canAwardPoints } = body;
 
         if (!id) return NextResponse.json({ error: 'Student ID required' }, { status: 400 });
 
@@ -399,7 +401,8 @@ export async function PUT(request) {
                 feeStatusTerm1: feeStatusTerm1,
                 feeStatusTerm2: feeStatusTerm2,
                 feeStatusSummer: feeStatusSummer,
-                joinDate: body.joinDate ? new Date(body.joinDate) : undefined
+                joinDate: body.joinDate ? new Date(body.joinDate) : undefined,
+                canAwardPoints: canAwardPoints !== undefined ? canAwardPoints : undefined
             }
         });
 

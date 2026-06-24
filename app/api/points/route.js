@@ -259,6 +259,9 @@ export async function GET(request) {
 
 export async function POST(request) {
     try {
+        const role = request.headers.get('x-user-role');
+        const userId = parseInt(request.headers.get('x-user-id'));
+
         const body = await request.json();
         const { studentId, amount, reason, category } = body;
 
@@ -274,6 +277,21 @@ export async function POST(request) {
 
         if (student?.halaqa && student.halaqa.pointsEnabled === false) {
             return NextResponse.json({ error: `نشاط النقاط متوقف حالياً لحلقة ${student.halaqa.name}` }, { status: 403 });
+        }
+
+        if (role === 'STUDENT') {
+            const callerStudent = await prisma.student.findUnique({ where: { id: userId } });
+            if (!callerStudent?.canAwardPoints) {
+                return NextResponse.json({ error: 'غير مصرح لك بإضافة النقاط' }, { status: 403 });
+            }
+            if (callerStudent.halaqaId !== student.halaqaId) {
+                return NextResponse.json({ error: 'لا يمكنك إضافة نقاط لطلاب خارج حلقتك' }, { status: 403 });
+            }
+            if (userId === parseInt(studentId)) {
+                return NextResponse.json({ error: 'لا يمكنك إضافة نقاط لنفسك' }, { status: 403 });
+            }
+        } else if (role !== 'TEACHER' && role !== 'SUPERVISOR') {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
         }
 
         const point = await prisma.point.create({

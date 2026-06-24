@@ -3,6 +3,7 @@ import { prisma } from '@/app/lib/prisma';
 import ScrollRevealInit from '@/app/components/ScrollRevealInit';
 import AnimatedCounter from '@/app/components/AnimatedCounter';
 import LandingNavLinks from '@/app/components/LandingNavLinks';
+import ThemeToggleBtn from '@/app/components/ThemeToggleBtn';
 
 export const dynamic = 'force-dynamic';
 
@@ -143,6 +144,7 @@ export default async function LandingPage() {
             </span>
           </div>
           <div className="flex items-center gap-2 sm:gap-4">
+            <ThemeToggleBtn />
             <LandingNavLinks />
             <Link
               href="/login"

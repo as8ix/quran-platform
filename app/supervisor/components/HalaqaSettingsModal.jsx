@@ -7,6 +7,7 @@ export default function HalaqaSettingsModal({
     togglingId,
     isResetting,
     onTogglePoints,
+    onToggleDelegation,
     onResetPoints,
 }) {
     if (!show || !selectedHalaqa) return null;
@@ -58,6 +59,30 @@ export default function HalaqaSettingsModal({
                                 </button>
                                 <span className={`text-[9px] font-black uppercase tracking-tighter ${selectedHalaqa.pointsEnabled ? 'text-emerald-500' : 'text-slate-400'}`}>
                                     {selectedHalaqa.pointsEnabled ? 'مفعل' : 'تفعيل'}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center justify-between p-6 bg-slate-50 dark:bg-slate-800/50 rounded-3xl border border-slate-100 dark:border-slate-800 transition-all group hover:border-emerald-500/30">
+                        <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 bg-emerald-500/10 text-emerald-600 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">🌟</div>
+                            <div>
+                                <h4 className="font-black text-slate-800 dark:text-white">تفويض بعض الطلاب لرصد النقاط</h4>
+                                <p className="text-slate-500 dark:text-slate-400 text-xs font-bold mt-0.5">يُظهر للمعلم خيار تفعيل "عريف الحلقة"</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-5 mr-4">
+                            {/* Toggle */}
+                            <div className="flex flex-col items-center gap-1.5">
+                                <button
+                                    onClick={() => onToggleDelegation(selectedHalaqa.id, selectedHalaqa.allowPeerPointsDelegation)}
+                                    className={`w-12 h-7 rounded-full transition-all relative ${selectedHalaqa.allowPeerPointsDelegation ? 'bg-emerald-500 shadow-lg shadow-emerald-500/20' : 'bg-slate-300 dark:bg-slate-700'}`}
+                                >
+                                    <div className={`absolute top-0.5 w-6 h-6 bg-white rounded-full transition-all ${selectedHalaqa.allowPeerPointsDelegation ? 'right-5.5' : 'right-0.5 shadow-sm'}`}></div>
+                                </button>
+                                <span className={`text-[9px] font-black uppercase tracking-tighter ${selectedHalaqa.allowPeerPointsDelegation ? 'text-emerald-500' : 'text-slate-400'}`}>
+                                    {selectedHalaqa.allowPeerPointsDelegation ? 'مفعل' : 'تفعيل'}
                                 </span>
                             </div>
                         </div>

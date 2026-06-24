@@ -23,6 +23,7 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
     const [feeStatusTerm1, setFeeStatusTerm1] = useState('PENDING');
     const [feeStatusTerm2, setFeeStatusTerm2] = useState('PENDING');
     const [feeStatusSummer, setFeeStatusSummer] = useState('PENDING');
+    const [canAwardPoints, setCanAwardPoints] = useState(false);
 
     // Custom UI States
     const [isNationalityOpen, setIsNationalityOpen] = useState(false);
@@ -81,6 +82,7 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
             setFeeStatusTerm2(student.feeStatusTerm2 || 'PENDING');
             setFeeStatusSummer(student.feeStatusSummer || 'PENDING');
             setJoinDate(student.joinDate ? new Date(student.joinDate).toISOString().split('T')[0] : (student.createdAt ? new Date(student.createdAt).toISOString().split('T')[0] : ''));
+            setCanAwardPoints(student.canAwardPoints || false);
         } else {
             setName('');
             setUsername('');
@@ -103,6 +105,7 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
             setFeeStatusSummer('PENDING');
             setJoinDate(new Date().toISOString().split('T')[0]);
             setSelectedHalaqaId(halaqaId ? halaqaId.toString() : '');
+            setCanAwardPoints(false);
         }
     }, [student, isOpen, halaqaId]);
 
@@ -159,7 +162,8 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
             feeStatusTerm1,
             feeStatusTerm2,
             feeStatusSummer,
-            joinDate: joinDate ? new Date(joinDate).toISOString() : undefined
+            joinDate: joinDate ? new Date(joinDate).toISOString() : undefined,
+            canAwardPoints
         };
 
         if (student) {
@@ -643,6 +647,23 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
                                             />
                                         </div>
                                     </div>
+                                    
+                                    {allHalaqas.find(h => h.id.toString() === halaqaId?.toString())?.allowPeerPointsDelegation && (
+                                        <div className="col-span-1 md:col-span-2 mt-4 p-4 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/30 rounded-2xl transition-all">
+                                            <label className="flex items-center gap-4 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={canAwardPoints}
+                                                    onChange={(e) => setCanAwardPoints(e.target.checked)}
+                                                    className="w-6 h-6 text-emerald-600 rounded-md focus:ring-emerald-500 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 transition-all cursor-pointer"
+                                                />
+                                                <div>
+                                                    <span className="block text-sm font-bold text-emerald-800 dark:text-emerald-400 mb-1">تفويض الطالب لرصد النقاط (عريف الحلقة)</span>
+                                                    <span className="block text-xs text-emerald-600 dark:text-emerald-500">عند تفعيل هذا الخيار، سيتمكن الطالب من منح زملائه في الحلقة نقاطاً للتنافس.</span>
+                                                </div>
+                                            </label>
+                                        </div>
+                                    )}
 
                                     <div>
                                         <label className="block text-[10px] font-black text-slate-500 dark:text-slate-400 mb-2 mr-1">ملاحظات إضافية</label>

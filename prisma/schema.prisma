@@ -44,6 +44,7 @@ model Halaqa {
   families        Family[]
   mergedWith      Halaqa?   @relation("HalaqaMerge", fields: [mergedWithId], references: [id])
   mergedPartner   Halaqa?   @relation("HalaqaMerge")
+  allowPeerPointsDelegation Boolean @default(false)
 
   @@index([teacherId])
 }
@@ -85,6 +86,7 @@ model Student {
   halaqa             Halaqa?           @relation(fields: [halaqaId], references: [id])
   StudyPlanEntry     StudyPlanEntry[]
   khayrukumCertificates KhayrukumCertificate[]
+  canAwardPoints     Boolean           @default(false)
 
   @@index([halaqaId])
   @@index([halaqaId, juzCount])
