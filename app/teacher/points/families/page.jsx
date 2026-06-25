@@ -34,9 +34,8 @@ export default function FamiliesPage() {
     const [filterType, setFilterType] = useState('all'); // 'all' | 'unassigned' | 'assigned'
     
     // Scoped merged Halaqa states
-    const [mergedHalaqaId, setMergedHalaqaId] = useState(null);
-    const [mergedHalaqaName, setMergedHalaqaName] = useState(null);
-    const [studentScope, setStudentScope] = useState('my'); // 'my' | 'other'
+    const [mergedHalaqas, setMergedHalaqas] = useState([]);
+    const [studentScope, setStudentScope] = useState('my'); // 'my' | <halaqa_id>
 
     // Connection interaction states
     const [selectedStudentId, setSelectedStudentId] = useState(null);
@@ -68,17 +67,27 @@ export default function FamiliesPage() {
 
     const fetchHalaqaInfo = async (hId) => {
         try {
-            const res = await fetch(`/api/halaqas?id=${hId}`);
-            if (res.ok) {
-                const data = await res.json();
+            const [infoRes, mergedRes] = await Promise.all([
+                fetch(`/api/halaqas?id=${hId}`, { cache: 'no-store' }),
+                fetch(`/api/halaqas/${hId}/merged-students`, { cache: 'no-store' })
+            ]);
+
+            if (infoRes.ok) {
+                const data = await infoRes.json();
                 if (data.length > 0) {
-                    const halaqa = data[0];
-                    setHalaqaName(halaqa.name);
-                    
-                    const mergeId = halaqa.mergedWith?.id || halaqa.mergedPartner?.id || null;
-                    const mergeName = halaqa.mergedWith?.name || halaqa.mergedPartner?.name || null;
-                    setMergedHalaqaId(mergeId);
-                    setMergedHalaqaName(mergeName);
+                    setHalaqaName(data[0].name);
+                }
+            }
+
+            if (mergedRes.ok) {
+                const data = await mergedRes.json();
+                if (data.mergedHalaqas && data.mergedHalaqas.length > 0) {
+                    setMergedHalaqas(data.mergedHalaqas);
+                } else if (data.mergedHalaqaName) {
+                    setMergedHalaqas([{
+                        id: data.mergedHalaqaId,
+                        name: data.mergedHalaqaName
+                    }]);
                 }
             }
         } catch (e) {
@@ -294,7 +303,7 @@ export default function FamiliesPage() {
     const filteredStudents = students.filter(s => {
         const matchesScope = studentScope === 'my' 
             ? s.halaqaId === halaqaId 
-            : s.halaqaId !== halaqaId;
+            : s.halaqaId === studentScope;
         if (!matchesScope) return false;
 
         const matchesSearch = s.name.toLowerCase().includes(searchTerm.toLowerCase());
@@ -306,11 +315,11 @@ export default function FamiliesPage() {
     });
 
     const scopeStudents = students.filter(s => 
-        studentScope === 'my' ? s.halaqaId === halaqaId : s.halaqaId !== halaqaId
+        studentScope === 'my' ? s.halaqaId === halaqaId : s.halaqaId === studentScope
     );
 
     const scopeFamilies = families.filter(f => 
-        studentScope === 'my' ? f.halaqaId === halaqaId : f.halaqaId !== halaqaId
+        studentScope === 'my' ? f.halaqaId === halaqaId : f.halaqaId === studentScope
     );
 
     if (!mounted || loading) return <LoadingScreen />;
@@ -375,27 +384,33 @@ export default function FamiliesPage() {
                     <div className="flex flex-col space-y-6 z-30">
                         <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2rem] shadow-xl">
                             <h2 className="text-xl font-black text-slate-800 dark:text-white mb-4 flex items-center gap-2">
-                                <span>📖</span> {studentScope === 'my' ? 'طلابي' : `طلاب حلقة ${mergedHalaqaName || 'الأخرى'}`}
+                                <span>📖</span> {studentScope === 'my' ? 'طلابي' : `طلاب حلقة ${(mergedHalaqas.find(h => h.id === studentScope)?.name || 'الأخرى').replace(/^حلقة\s*:?\s*/, '')}`}
                                 <span className="text-xs px-3 py-1 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-full font-black">
                                     {filteredStudents.length} / {scopeStudents.length}
                                 </span>
                             </h2>
 
                             {/* Scope Tabs */}
-                            {mergedHalaqaName && (
-                                <div className="flex bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs mb-4">
+                            {mergedHalaqas.length > 0 && (
+                                <div className="flex bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs mb-4 overflow-x-auto custom-scrollbar">
                                     <button 
                                         onClick={() => setStudentScope('my')}
-                                        className={`flex-1 py-2.5 rounded-lg font-black transition-all ${studentScope === 'my' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 dark:text-slate-500'}`}
+                                        className={`flex-1 px-4 py-2.5 rounded-lg font-black transition-all whitespace-nowrap ${studentScope === 'my' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 dark:text-slate-500'}`}
                                     >
                                         👥 طلابي
                                     </button>
-                                    <button 
-                                        onClick={() => setStudentScope('other')}
-                                        className={`flex-1 py-2.5 rounded-lg font-black transition-all ${studentScope === 'other' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 dark:text-slate-500'}`}
-                                    >
-                                        👥 طلاب حلقة {mergedHalaqaName}
-                                    </button>
+                                    {mergedHalaqas.map(h => {
+                                        const cleanName = h.name.replace(/^حلقة\s*:?\s*/, '');
+                                        return (
+                                            <button 
+                                                key={h.id}
+                                                onClick={() => setStudentScope(h.id)}
+                                                className={`flex-1 px-4 py-2.5 rounded-lg font-black transition-all whitespace-nowrap ${studentScope === h.id ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 dark:text-slate-500'}`}
+                                            >
+                                                👥 طلاب حلقة {cleanName}
+                                            </button>
+                                        );
+                                    })}
                                 </div>
                             )}
 

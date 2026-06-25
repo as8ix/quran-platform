@@ -30,14 +30,14 @@ async function checkTeacherAccess(teacherId, studentId) {
         select: {
             id: true,
             mergedWithId: true,
-            mergedPartner: { select: { id: true } }
+            mergedPartners: { select: { id: true } }
         }
     });
 
     for (const h of teacherHalaqas) {
         if (h.id === student.halaqaId) return true;
         if (h.mergedWithId === student.halaqaId) return true;
-        if (h.mergedPartner?.id === student.halaqaId) return true;
+        if (h.mergedPartners?.some(p => p.id === student.halaqaId)) return true;
     }
 
     return false;

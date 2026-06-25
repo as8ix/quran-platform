@@ -280,9 +280,9 @@ export default function TeacherDashboard() {
     const [recentSessions, setRecentSessions] = useState([]);
     const [loadingSessions, setLoadingSessions] = useState(true);
     const [isSessionsExpanded, setIsSessionsExpanded] = useState(false);
-    // Merged halaqa
-    const [mergedHalaqa, setMergedHalaqa] = useState(null); // { id, name, students }
-    const [showMergedStudents, setShowMergedStudents] = useState(false);
+    // Merged halaqas
+    const [mergedHalaqas, setMergedHalaqas] = useState([]); // [{ id, name, students }]
+    const [visibleMergedHalaqas, setVisibleMergedHalaqas] = useState({}); // { [id]: boolean }
     const [showRegularStudents, setShowRegularStudents] = useState(true);
     const [loadingMerged, setLoadingMerged] = useState(false);
 
@@ -336,13 +336,24 @@ export default function TeacherDashboard() {
     const fetchMergedStudents = async (halaqaId) => {
         setLoadingMerged(true);
         try {
-            const res = await fetch(`/api/halaqas/${halaqaId}/merged-students`);
+            const res = await fetch(`/api/halaqas/${halaqaId}/merged-students`, { cache: 'no-store' });
             if (res.ok) {
                 const data = await res.json();
-                if (data.mergedHalaqaName) {
-                    setMergedHalaqa(data);
+                if (data.mergedHalaqas && data.mergedHalaqas.length > 0) {
+                    setMergedHalaqas(data.mergedHalaqas);
+                    const initialVisible = {};
+                    data.mergedHalaqas.forEach(h => { initialVisible[h.id] = false; });
+                    setVisibleMergedHalaqas(initialVisible);
+                } else if (data.mergedHalaqaName) {
+                    setMergedHalaqas([{
+                        id: data.mergedHalaqaId,
+                        name: data.mergedHalaqaName,
+                        students: data.students
+                    }]);
+                    setVisibleMergedHalaqas({ [data.mergedHalaqaId]: false });
                 } else {
-                    setMergedHalaqa(null);
+                    setMergedHalaqas([]);
+                    setVisibleMergedHalaqas({});
                 }
             }
         } catch (err) {
@@ -370,7 +381,7 @@ export default function TeacherDashboard() {
                 fetchRecentSessions(storedUser.id);
 
                 const [halaqasRes, studentsRes] = await Promise.all([
-                    fetch(`/api/halaqas?teacherId=${storedUser.id}`),
+                    fetch(`/api/halaqas?teacherId=${storedUser.id}`, { cache: 'no-store' }),
                     fetch(`/api/students?${params.toString()}`, { cache: 'no-store' })
                 ]);
 
@@ -381,7 +392,7 @@ export default function TeacherDashboard() {
                     // Check if any halaqa has a merged partner
                     if (myHalaqas.length > 0) {
                         const primaryHalaqa = myHalaqas[0];
-                        const hasMerge = primaryHalaqa.mergedWith || primaryHalaqa.mergedPartner;
+                        const hasMerge = primaryHalaqa.mergedWith || primaryHalaqa.mergedPartners?.[0];
                         if (hasMerge) {
                             fetchMergedStudents(primaryHalaqa.id);
                         }
@@ -418,7 +429,7 @@ export default function TeacherDashboard() {
                 setPointsEnabled(myHalaqas.some(h => h.pointsEnabled));
                 if (myHalaqas.length > 0) {
                     const primaryHalaqa = myHalaqas[0];
-                    if (primaryHalaqa.mergedWith || primaryHalaqa.mergedPartner) {
+                    if (primaryHalaqa.mergedWith || primaryHalaqa.mergedPartners?.[0]) {
                         fetchMergedStudents(primaryHalaqa.id);
                     } else {
                         setMergedHalaqa(null);
@@ -484,23 +495,12 @@ export default function TeacherDashboard() {
     };
 
     const myOwnHalaqaIds = teacherHalaqas.map(h => h.id);
+    const allMergedStudentsFromState = mergedHalaqas.flatMap(h => h.students || []);
 
     const filteredStudents = Array.isArray(students) ? students.filter(student =>
         myOwnHalaqaIds.includes(student.halaqaId) &&
         normalizeText(student.name).includes(normalizeText(searchTerm))
     ) : [];
-
-    const filteredMergedStudents = (mergedHalaqa && Array.isArray(mergedHalaqa.students))
-        ? mergedHalaqa.students.filter(student => {
-            const matchesSearch = normalizeText(student.name).includes(normalizeText(searchTerm));
-            if (!matchesSearch) return false;
-            
-            if (juzFilter === 'less5') return (student.juzCount || 0) < 5;
-            if (juzFilter === '5-15') return (student.juzCount || 0) >= 5 && (student.juzCount || 0) <= 15;
-            if (juzFilter === '15-30') return (student.juzCount || 0) > 15;
-            return true;
-        })
-        : [];
 
     const { isDarkMode, mounted } = useTheme();
 
@@ -778,7 +778,7 @@ export default function TeacherDashboard() {
                             <StudentSkeleton key={i} />
                         ))}
                     </div>
-                ) : (filteredStudents.length > 0 || filteredMergedStudents.length > 0) ? (
+                ) : (filteredStudents.length > 0 || allMergedStudentsFromState.length > 0) ? (
                     <div className="space-y-6 sm:space-y-12">
                         {/* Quranic Active Students Section */}
                         {filteredStudents.some(s => s.isInActiveEvent) && (
@@ -801,7 +801,7 @@ export default function TeacherDashboard() {
                             </div>
                         )}
  
-                        {/* Sepa                        {/* Toggle Controls Bar */}
+                        {/* Toggle Controls Bar */}
                         <div className="flex flex-wrap items-center gap-4 mb-6 border-b border-slate-200/60 dark:border-slate-800/50 pb-6">
                             {/* Regular Students Toggle Button */}
                             {filteredStudents.some(s => !s.isInActiveEvent) && (
@@ -821,23 +821,28 @@ export default function TeacherDashboard() {
                                 </button>
                             )}
 
-                            {/* Merged Students Toggle Button */}
-                            {filteredMergedStudents.length > 0 && (
-                                <button
-                                    onClick={() => setShowMergedStudents(v => !v)}
-                                    className={`flex items-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm md:text-base font-black transition-all border cursor-pointer ${
-                                        showMergedStudents
-                                            ? 'bg-violet-600 text-white border-violet-600 shadow-lg shadow-violet-500/20'
-                                            : 'bg-violet-50/50 dark:bg-violet-900/10 text-violet-600 dark:text-violet-400 border-violet-200/50 dark:border-violet-800/40 hover:bg-violet-100/50 dark:hover:bg-violet-900/20'
-                                    }`}
-                                >
-                                    <span>👥</span>
-                                    <span>طلاب حلقة {mergedHalaqa.mergedHalaqaName} ({filteredMergedStudents.length})</span>
-                                    <svg className={`w-4 h-4 transition-transform duration-300 ${showMergedStudents ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
-                                    </svg>
-                                </button>
-                            )}
+                            {/* Merged Students Toggle Buttons */}
+                            {mergedHalaqas.map(h => {
+                                const hStudents = h.students || [];
+                                const isVisible = visibleMergedHalaqas[h.id] || false;
+                                return (
+                                    <button
+                                        key={h.id}
+                                        onClick={() => setVisibleMergedHalaqas(prev => ({ ...prev, [h.id]: !prev[h.id] }))}
+                                        className={`flex items-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm md:text-base font-black transition-all border cursor-pointer ${
+                                            isVisible
+                                                ? 'bg-violet-600 text-white border-violet-600 shadow-lg shadow-violet-500/20'
+                                                : 'bg-violet-50/50 dark:bg-violet-900/10 text-violet-600 dark:text-violet-400 border-violet-200/50 dark:border-violet-800/40 hover:bg-violet-100/50 dark:hover:bg-violet-900/20'
+                                        }`}
+                                    >
+                                        <span>👥</span>
+                                        <span>طلاب حلقة {h.name} ({hStudents.length})</span>
+                                        <svg className={`w-4 h-4 transition-transform duration-300 ${isVisible ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </button>
+                                );
+                            })}
                         </div>
 
                         {/* Regular Halaqa Students Section */}
@@ -859,24 +864,37 @@ export default function TeacherDashboard() {
                             </div>
                         )}
 
-                        {/* Merged halaqa section — always visible when there's a merge */}
-                        {filteredMergedStudents.length > 0 && (
-                            <div className={`grid transition-all duration-500 ease-in-out ${showMergedStudents ? 'grid-rows-[1fr] opacity-100 mb-8' : 'grid-rows-[0fr] opacity-0 mb-0'}`}>
-                                <div className="overflow-hidden">
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 pt-2">
-                                        {filteredMergedStudents.map((student) => (
-                                            <StudentCard 
-                                                key={student.id} 
-                                                student={student} 
-                                                router={router} 
-                                                displayName={formatStudentName(student.name, filteredMergedStudents)}
-                                                onResetPassword={(id, name) => setResetModalConfig({ isOpen: true, targetId: id, targetName: name, role: 'STUDENT' })}
-                                            />
-                                        ))}
+                        {/* Merged Halaqas Students Sections */}
+                        {mergedHalaqas.map(h => {
+                            const hStudents = h.students || [];
+                            const filteredHStudents = hStudents.filter(student => {
+                                if (searchTerm && !normalizeText(student.name).includes(normalizeText(searchTerm))) return false;
+                                if (juzFilter === 'less5') return (student.juzCount || 0) < 5;
+                                if (juzFilter === '5-15') return (student.juzCount || 0) >= 5 && (student.juzCount || 0) <= 15;
+                                if (juzFilter === '15-30') return (student.juzCount || 0) > 15;
+                                return true;
+                            });
+
+                            const isVisible = visibleMergedHalaqas[h.id] || false;
+
+                            return filteredHStudents.length > 0 ? (
+                                <div key={h.id} className={`grid transition-all duration-500 ease-in-out ${isVisible ? 'grid-rows-[1fr] opacity-100 mb-8' : 'grid-rows-[0fr] opacity-0 mb-0'}`}>
+                                    <div className="overflow-hidden">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 pt-2">
+                                            {filteredHStudents.map((student) => (
+                                                <StudentCard 
+                                                    key={`merged-${student.id}`} 
+                                                    student={student} 
+                                                    router={router} 
+                                                    displayName={formatStudentName(student.name, allMergedStudentsFromState)}
+                                                    onResetPassword={(id, name) => setResetModalConfig({ isOpen: true, targetId: id, targetName: name, role: 'STUDENT' })}
+                                                />
+                                            ))}
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                        )}
+                            ) : null;
+                        })}
                     </div>
                 ) : (
                     <div className="text-center py-24 bg-white dark:bg-slate-800 rounded-[3rem] border-2 border-dashed border-slate-200 dark:border-slate-700 shadow-sm">

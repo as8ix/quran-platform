@@ -1,6 +1,8 @@
 import { prisma } from '@/app/lib/prisma';
 import { NextResponse } from 'next/server';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request, { params }) {
     try {
         const userId = parseInt(request.headers.get('x-user-id'));
@@ -25,7 +27,7 @@ export async function GET(request, { params }) {
                 teacherId: true,
                 assistants: { select: { id: true } },
                 mergedWithId: true,
-                mergedPartner: { select: { id: true, name: true } }
+                mergedPartners: { select: { id: true, name: true } }
             }
         });
 
@@ -42,18 +44,17 @@ export async function GET(request, { params }) {
             }
         }
 
-        // Find the merged partner halaqa ID
-        // mergedWith = this halaqa has the FK (mergedWithId points to partner)
-        // mergedPartner = partner halaqa has the FK pointing to this halaqa
-        const mergedHalaqaId = halaqa.mergedWithId ?? halaqa.mergedPartner?.id ?? null;
+        const rootId = halaqa.mergedWithId || halaqa.id;
 
-        if (!mergedHalaqaId) {
-            return NextResponse.json({ students: [], mergedHalaqaName: null });
-        }
-
-                // Fetch the merged halaqa name and its students
-        const mergedHalaqa = await prisma.halaqa.findUnique({
-            where: { id: mergedHalaqaId },
+        // Fetch all merged halaqas in the group (root + children) EXCEPT the current halaqa
+        const mergedHalaqas = await prisma.halaqa.findMany({
+            where: {
+                OR: [
+                    { id: rootId },
+                    { mergedWithId: rootId }
+                ],
+                id: { not: halaqa.id }
+            },
             select: {
                 id: true,
                 name: true,
@@ -82,14 +83,16 @@ export async function GET(request, { params }) {
             }
         });
 
-        if (!mergedHalaqa) {
+        if (mergedHalaqas.length === 0) {
             return NextResponse.json({ students: [], mergedHalaqaName: null });
         }
 
         return NextResponse.json({
-            mergedHalaqaId: mergedHalaqa.id,
-            mergedHalaqaName: mergedHalaqa.name,
-            students: mergedHalaqa.students
+            mergedHalaqas: mergedHalaqas.map(h => ({
+                id: h.id,
+                name: h.name,
+                students: h.students
+            }))
         });
 
     } catch (error) {

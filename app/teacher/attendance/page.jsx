@@ -20,8 +20,8 @@ export default function AttendancePage() {
     
     // Scoped merged Halaqa states
     const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
-    const [mergedHalaqaName, setMergedHalaqaName] = useState(null);
-    const [activeTab, setActiveTab] = useState('my'); // 'my' | 'other'
+    const [mergedHalaqas, setMergedHalaqas] = useState([]);
+    const [activeTab, setActiveTab] = useState('my'); // 'my' | <halaqaId>
 
     const getFirstName = (fullName) => {
         if (!fullName) return '';
@@ -52,11 +52,9 @@ export default function AttendancePage() {
 
             setLoading(true);
             try {
-                // First fetch teacher's halaqas to know what to filter by
                 let currentTeacherHalaqaId = null;
-                let mergeName = null;
 
-                const halaqasRes = await fetch(`/api/halaqas?teacherId=${user.id}`);
+                const halaqasRes = await fetch(`/api/halaqas?teacherId=${user.id}`, { cache: 'no-store' });
                 if (halaqasRes.ok) {
                     const myHalaqas = await halaqasRes.json();
                     if (myHalaqas.length > 0) {
@@ -64,8 +62,16 @@ export default function AttendancePage() {
                         currentTeacherHalaqaId = primaryHalaqa.id;
                         setPrimaryHalaqaId(primaryHalaqa.id);
                         
-                        mergeName = primaryHalaqa.mergedWith?.name || primaryHalaqa.mergedPartner?.name || null;
-                        setMergedHalaqaName(mergeName);
+                        // Fetch merged halaqas
+                        const mergedRes = await fetch(`/api/halaqas/${primaryHalaqa.id}/merged-students`, { cache: 'no-store' });
+                        if (mergedRes.ok) {
+                            const data = await mergedRes.json();
+                            if (data.mergedHalaqas && data.mergedHalaqas.length > 0) {
+                                setMergedHalaqas(data.mergedHalaqas);
+                            } else if (data.mergedHalaqaName) {
+                                setMergedHalaqas([{ id: data.mergedHalaqaId, name: data.mergedHalaqaName }]);
+                            }
+                        }
                     }
                 }
 
@@ -196,10 +202,10 @@ export default function AttendancePage() {
     };
 
     const displayedStudents = students.filter(student => {
-        if (!primaryHalaqaId || !mergedHalaqaName) return true;
+        if (!primaryHalaqaId) return true;
         return activeTab === 'my' 
             ? student.halaqaId === primaryHalaqaId 
-            : student.halaqaId !== primaryHalaqaId;
+            : student.halaqaId === activeTab;
     });
 
     if (loading) return <LoadingScreen message="جاري تحميل كشف الحضور..." />;
@@ -276,20 +282,26 @@ export default function AttendancePage() {
                     </div>
                 )}
 
-                {mergedHalaqaName && (
-                    <div className="flex bg-slate-100 dark:bg-slate-900/50 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs mb-6 max-w-md mx-auto">
+                {mergedHalaqas.length > 0 && (
+                    <div className="flex bg-slate-100 dark:bg-slate-900/50 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs mb-6 max-w-md mx-auto overflow-x-auto custom-scrollbar">
                         <button 
                             onClick={() => setActiveTab('my')}
-                            className={`flex-1 py-2.5 rounded-lg font-black transition-all ${activeTab === 'my' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 dark:text-slate-500'}`}
+                            className={`flex-1 px-4 py-2.5 rounded-lg font-black transition-all whitespace-nowrap ${activeTab === 'my' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 dark:text-slate-500'}`}
                         >
                             👥 طلابي
                         </button>
-                        <button 
-                            onClick={() => setActiveTab('other')}
-                            className={`flex-1 py-2.5 rounded-lg font-black transition-all ${activeTab === 'other' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 dark:text-slate-500'}`}
-                        >
-                            👥 طلاب حلقة {mergedHalaqaName}
-                        </button>
+                        {mergedHalaqas.map(h => {
+                            const cleanName = h.name.replace(/^حلقة\s*:?\s*/, '');
+                            return (
+                                <button 
+                                    key={h.id}
+                                    onClick={() => setActiveTab(h.id)}
+                                    className={`flex-1 px-4 py-2.5 rounded-lg font-black transition-all whitespace-nowrap ${activeTab === h.id ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 dark:text-slate-500'}`}
+                                >
+                                    👥 طلاب حلقة {cleanName}
+                                </button>
+                            );
+                        })}
                     </div>
                 )}
 

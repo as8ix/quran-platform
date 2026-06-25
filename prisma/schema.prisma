@@ -40,14 +40,14 @@ model Halaqa {
   logo            String?
   meetingLink     String?
   meetingIsActive Boolean   @default(false)
-  mergedWithId    Int?      @unique
+  mergedWithId    Int?
   teacher         User?     @relation("TeacherHalaqas", fields: [teacherId], references: [id])
   holidays        Holiday[]
   students        Student[]
   assistants      User[]    @relation("AssistantTeachers")
   families        Family[]
   mergedWith      Halaqa?   @relation("HalaqaMerge", fields: [mergedWithId], references: [id])
-  mergedPartner   Halaqa?   @relation("HalaqaMerge")
+  mergedPartners  Halaqa[]  @relation("HalaqaMerge")
   allowPeerPointsDelegation Boolean @default(false)
 
     mosqueId Int? @default(1)

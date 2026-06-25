@@ -13,8 +13,8 @@ function TeacherWeeklyReportContent() {
     const [loading, setLoading] = useState(false);
     const [reportData, setReportData] = useState([]);
     const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
-    const [mergedHalaqaName, setMergedHalaqaName] = useState(null);
-    const [studentScope, setStudentScope] = useState('all'); // 'all' | 'my' | 'other'
+    const [mergedHalaqas, setMergedHalaqas] = useState([]);
+    const [studentScope, setStudentScope] = useState('all'); // 'all' | 'my' | <halaqaId>
 
     const [startDate, setStartDate] = useState(() => {
         const d = new Date();
@@ -179,14 +179,15 @@ function TeacherWeeklyReportContent() {
                         const primH = myHalaqas.find(h => h.teacherId === parseInt(targetId)) || myHalaqas[0];
                         setPrimaryHalaqaId(primH.id);
                         
-                        const mergedH = myHalaqas.find(h => h.id !== primH.id);
-                        if (mergedH) {
-                            setMergedHalaqaName(mergedH.name);
-                        } else {
-                            // Check if primary has merged partner
-                            const fullPrimary = allHalaqas.find(h => h.id === primH.id);
-                            const mH = fullPrimary?.mergedWith || fullPrimary?.mergedPartner;
-                            if (mH) setMergedHalaqaName(mH.name);
+                        // Fetch merged halaqas
+                        const mergedRes = await fetch(`/api/halaqas/${primH.id}/merged-students`, { cache: 'no-store' });
+                        if (mergedRes.ok) {
+                            const data = await mergedRes.json();
+                            if (data.mergedHalaqas && data.mergedHalaqas.length > 0) {
+                                setMergedHalaqas(data.mergedHalaqas);
+                            } else if (data.mergedHalaqaName) {
+                                setMergedHalaqas([{ id: data.mergedHalaqaId, name: data.mergedHalaqaName }]);
+                            }
                         }
                     }
                 }
@@ -233,9 +234,9 @@ function TeacherWeeklyReportContent() {
     const [sortBy, setSortBy] = useState('name'); // 'name', 'attendance', 'pages', 'combined'
 
     const filteredReportData = reportData.filter(s => {
+        if (studentScope === 'all') return true;
         if (studentScope === 'my') return s.halaqaId === primaryHalaqaId;
-        if (studentScope === 'other') return s.halaqaId !== primaryHalaqaId;
-        return true;
+        return s.halaqaId === studentScope;
     });
 
     const sortedData = [...filteredReportData].sort((a, b) => {
@@ -409,28 +410,35 @@ function TeacherWeeklyReportContent() {
                 </div>
 
                 {/* Scope selector */}
-                {mergedHalaqaName && (
+                {/* Scope selector */}
+                {mergedHalaqas.length > 0 && (
                     <div className="flex flex-col gap-3 pt-4 border-t border-slate-200/60">
                         <label className="text-xs font-black text-slate-500">عرض الطلاب:</label>
-                        <div className="flex bg-slate-100/50 border border-slate-200/40 p-1.5 rounded-2xl w-full max-w-lg gap-1">
+                        <div className="flex bg-slate-100/50 border border-slate-200/40 p-1.5 rounded-2xl w-full max-w-xl gap-1 overflow-x-auto custom-scrollbar">
                             <button 
                                 onClick={() => setStudentScope('all')}
-                                className={`flex-1 py-2.5 rounded-xl text-xs font-black transition-all ${studentScope === 'all' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+                                className={`flex-1 px-4 py-2.5 rounded-xl text-xs font-black transition-all whitespace-nowrap ${studentScope === 'all' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
                             >
                                 الكل ({reportData.length})
                             </button>
                             <button 
                                 onClick={() => setStudentScope('my')}
-                                className={`flex-1 py-2.5 rounded-xl text-xs font-black transition-all ${studentScope === 'my' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+                                className={`flex-1 px-4 py-2.5 rounded-xl text-xs font-black transition-all whitespace-nowrap ${studentScope === 'my' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
                             >
                                 طلابي ({reportData.filter(s => s.halaqaId === primaryHalaqaId).length})
                             </button>
-                            <button 
-                                onClick={() => setStudentScope('other')}
-                                className={`flex-1 py-2.5 rounded-xl text-xs font-black transition-all ${studentScope === 'other' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
-                            >
-                                طلاب حلقة {mergedHalaqaName} ({reportData.filter(s => s.halaqaId !== primaryHalaqaId).length})
-                            </button>
+                            {mergedHalaqas.map(h => {
+                                const cleanName = h.name.replace(/^حلقة\s*:?\s*/, '');
+                                return (
+                                    <button 
+                                        key={h.id}
+                                        onClick={() => setStudentScope(h.id)}
+                                        className={`flex-1 px-4 py-2.5 rounded-xl text-xs font-black transition-all whitespace-nowrap ${studentScope === h.id ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+                                    >
+                                        طلاب حلقة {cleanName} ({reportData.filter(s => s.halaqaId === h.id).length})
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
                 )}
@@ -442,9 +450,9 @@ function TeacherWeeklyReportContent() {
                         <h1 className="text-3xl font-black text-slate-900 mb-1">
                             التقرير المجمع الشامل {
                                 studentScope === 'my' 
-                                    ? (reportData.find(s => s.halaqaId === primaryHalaqaId)?.halaqaName ? `(${reportData.find(s => s.halaqaId === primaryHalaqaId).halaqaName})` : '')
-                                    : studentScope === 'other'
-                                        ? (mergedHalaqaName ? `(${mergedHalaqaName})` : '')
+                                    ? (reportData.find(s => s.halaqaId === primaryHalaqaId)?.halaqaName ? `(${(reportData.find(s => s.halaqaId === primaryHalaqaId).halaqaName).replace(/^حلقة\s*:?\s*/, '')})` : '')
+                                    : studentScope !== 'all'
+                                        ? `(${((mergedHalaqas.find(h => h.id === studentScope)?.name) || '').replace(/^حلقة\s*:?\s*/, '')})`
                                         : '(الكل)'
                             }
                         </h1>

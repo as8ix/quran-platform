@@ -16,8 +16,8 @@ export default function PrintCardsPage() {
     
     // Scoped merged Halaqa states
     const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
-    const [mergedHalaqaName, setMergedHalaqaName] = useState(null);
-    const [printScope, setPrintScope] = useState('all'); // 'all' | 'my' | 'other'
+    const [mergedHalaqas, setMergedHalaqas] = useState([]);
+    const [printScope, setPrintScope] = useState('all'); // 'all' | 'my' | <halaqaId>
 
     useEffect(() => {
         // Force light mode on this page
@@ -50,8 +50,13 @@ export default function PrintCardsPage() {
                 if (data.length > 0) {
                     const h = data[0];
                     setPrimaryHalaqaId(h.id);
-                    const mergeName = h.mergedWith?.name || h.mergedPartner?.name || null;
-                    setMergedHalaqaName(mergeName);
+                    if (h.mergedWith) {
+                        setMergedHalaqas([h.mergedWith]);
+                    } else if (h.mergedPartners && h.mergedPartners.length > 0) {
+                        setMergedHalaqas(h.mergedPartners);
+                    } else {
+                        setMergedHalaqas([]);
+                    }
                 }
             }
         } catch (e) {
@@ -99,11 +104,10 @@ export default function PrintCardsPage() {
         );
     };
     const displayedStudents = students.filter(student => {
-        if (!primaryHalaqaId || !mergedHalaqaName) return true;
+        if (!primaryHalaqaId || mergedHalaqas.length === 0) return true;
         if (printScope === 'all') return true;
-        return printScope === 'my' 
-            ? student.halaqaId === primaryHalaqaId 
-            : student.halaqaId !== primaryHalaqaId;
+        if (printScope === 'my') return student.halaqaId === primaryHalaqaId;
+        return student.halaqaId === printScope;
     });
 
     const studentPages = chunkArray(displayedStudents, 9);
@@ -129,26 +133,32 @@ export default function PrintCardsPage() {
                         </div>
                     </div>
 
-                    {mergedHalaqaName && (
-                        <div className="flex bg-slate-200/60 p-1 rounded-2xl border border-slate-300/50 text-xs mt-6 max-w-lg mx-auto">
+                    {mergedHalaqas.length > 0 && (
+                        <div className="flex bg-slate-200/60 p-1 rounded-2xl border border-slate-300/50 text-xs mt-6 max-w-xl mx-auto overflow-x-auto custom-scrollbar">
                             <button 
                                 onClick={() => setPrintScope('all')}
-                                className={`flex-1 py-3 rounded-xl font-black transition-all ${printScope === 'all' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+                                className={`flex-1 px-4 py-3 rounded-xl font-black transition-all whitespace-nowrap ${printScope === 'all' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
                             >
                                 🗂️ الكل ({students.length})
                             </button>
                             <button 
                                 onClick={() => setPrintScope('my')}
-                                className={`flex-1 py-3 rounded-xl font-black transition-all ${printScope === 'my' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+                                className={`flex-1 px-4 py-3 rounded-xl font-black transition-all whitespace-nowrap ${printScope === 'my' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
                             >
                                 👥 طلابي ({students.filter(s => s.halaqaId === primaryHalaqaId).length})
                             </button>
-                            <button 
-                                onClick={() => setPrintScope('other')}
-                                className={`flex-1 py-3 rounded-xl font-black transition-all ${printScope === 'other' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
-                            >
-                                👥 طلاب حلقة {mergedHalaqaName} ({students.filter(s => s.halaqaId !== primaryHalaqaId).length})
-                            </button>
+                            {mergedHalaqas.map(h => {
+                                const cleanName = h.name.replace(/^حلقة\s*:?\s*/, '');
+                                return (
+                                    <button 
+                                        key={h.id}
+                                        onClick={() => setPrintScope(h.id)}
+                                        className={`flex-1 px-4 py-3 rounded-xl font-black transition-all whitespace-nowrap ${printScope === h.id ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+                                    >
+                                        👥 طلاب حلقة {cleanName} ({students.filter(s => s.halaqaId === h.id).length})
+                                    </button>
+                                );
+                            })}
                         </div>
                     )}
                 </div>

@@ -13,8 +13,8 @@ async function checkHalaqaAccess(userId, role, halaqaId) {
                 OR: [
                     { teacherId: userId },
                     { assistants: { some: { id: userId } } },
-                    { mergedPartner: { teacherId: userId } },
-                    { mergedPartner: { assistants: { some: { id: userId } } } },
+                    { mergedPartners: { some: { teacherId: userId } } },
+                    { mergedPartners: { some: { assistants: { some: { id: userId } } } } },
                     { mergedWith: { teacherId: userId } },
                     { mergedWith: { assistants: { some: { id: userId } } } }
                 ]
@@ -48,14 +48,25 @@ export async function GET(request) {
             select: {
                 id: true,
                 mergedWithId: true,
-                mergedPartner: { select: { id: true } }
             }
         });
         
-        const allowedHalaqaIds = [parseInt(halaqaId)];
+        let allowedHalaqaIds = [parseInt(halaqaId)];
         if (halaqaWithMerge) {
-            if (halaqaWithMerge.mergedWithId) allowedHalaqaIds.push(halaqaWithMerge.mergedWithId);
-            if (halaqaWithMerge.mergedPartner?.id) allowedHalaqaIds.push(halaqaWithMerge.mergedPartner.id);
+            const parentId = halaqaWithMerge.mergedWithId || halaqaWithMerge.id;
+            const familyNetwork = await prisma.halaqa.findUnique({
+                where: { id: parentId },
+                select: {
+                    id: true,
+                    mergedPartners: { select: { id: true } }
+                }
+            });
+            if (familyNetwork) {
+                allowedHalaqaIds = [familyNetwork.id];
+                if (familyNetwork.mergedPartners) {
+                    allowedHalaqaIds.push(...familyNetwork.mergedPartners.map(p => p.id));
+                }
+            }
         }
 
         // Fetch families

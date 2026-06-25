@@ -31,7 +31,7 @@ export async function GET(request) {
             select: {
                 id: true,
                 mergedWithId: true,
-                mergedPartner: { select: { id: true } }
+                mergedPartners: { select: { id: true } }
             }
         });
 
@@ -43,8 +43,10 @@ export async function GET(request) {
             if (h.mergedWithId && !allowedHalaqaIds.includes(h.mergedWithId)) {
                 allowedHalaqaIds.push(h.mergedWithId);
             }
-            if (h.mergedPartner?.id && !allowedHalaqaIds.includes(h.mergedPartner.id)) {
-                allowedHalaqaIds.push(h.mergedPartner.id);
+            if (h.mergedPartners) {
+                h.mergedPartners.forEach(p => {
+                    if (!allowedHalaqaIds.includes(p.id)) allowedHalaqaIds.push(p.id);
+                });
             }
         });
 

@@ -40,7 +40,7 @@ export async function GET(request) {
                 mergedWith: {
                     select: { id: true, name: true }
                 },
-                mergedPartner: {
+                mergedPartners: {
                     select: { id: true, name: true }
                 },
                 _count: {
@@ -119,7 +119,19 @@ export async function PUT(request) {
                 // Unmerge: clear mergedWithId
                 data.mergedWithId = null;
             } else {
-                data.mergedWithId = parseInt(body.mergedWithId);
+                const targetId = parseInt(body.mergedWithId);
+                // check how many halaqas are already merged with the target
+                const existingPartnersCount = await prisma.halaqa.count({
+                    where: { mergedWithId: targetId }
+                });
+                
+                // the limit is 3, which means 1 parent + 2 children.
+                // so existing partners (children) count should be < 2 to allow adding another one.
+                if (existingPartnersCount >= 2) {
+                    return NextResponse.json({ error: 'عذراً، لا يمكن دمج أكثر من ٣ حلقات معاً' }, { status: 400 });
+                }
+
+                data.mergedWithId = targetId;
             }
         }
 

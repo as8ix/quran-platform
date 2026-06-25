@@ -24,7 +24,7 @@ export async function GET(request) {
 
                     mergedWithId: true,
 
-                    mergedPartner: { select: { id: true } }
+                    mergedPartners: { select: { id: true } }
 
                 }
 
@@ -36,7 +36,7 @@ export async function GET(request) {
 
                 if (halaqaWithMerge.mergedWithId) allowedHalaqaIds.push(halaqaWithMerge.mergedWithId);
 
-                if (halaqaWithMerge.mergedPartner?.id) allowedHalaqaIds.push(halaqaWithMerge.mergedPartner.id);
+                if (halaqaWithMerge.mergedPartners) allowedHalaqaIds.push(...halaqaWithMerge.mergedPartners.map(p => p.id));
 
             }
 
@@ -56,14 +56,14 @@ export async function GET(request) {
                 select: {
                     id: true,
                     mergedWithId: true,
-                    mergedPartner: { select: { id: true } }
+                    mergedPartners: { select: { id: true } }
                 }
             });
             const myHalaqaIds = [];
             myHalaqas.forEach(h => {
                 myHalaqaIds.push(h.id);
                 if (h.mergedWithId) myHalaqaIds.push(h.mergedWithId);
-                if (h.mergedPartner?.id) myHalaqaIds.push(h.mergedPartner.id);
+                if (h.mergedPartners) myHalaqaIds.push(...h.mergedPartners.map(p => p.id));
             });
 
             // Find specific event assignments for this teacher
@@ -98,13 +98,13 @@ export async function GET(request) {
                         select: {
                             id: true,
                             mergedWithId: true,
-                            mergedPartner: { select: { id: true } }
+                            mergedPartners: { select: { id: true } }
                         }
                     });
                     const allowedHalaqaIds = [parsedHalaqaId];
                     if (halaqaWithMerge) {
                         if (halaqaWithMerge.mergedWithId) allowedHalaqaIds.push(halaqaWithMerge.mergedWithId);
-                        if (halaqaWithMerge.mergedPartner?.id) allowedHalaqaIds.push(halaqaWithMerge.mergedPartner.id);
+                        if (halaqaWithMerge.mergedPartners) allowedHalaqaIds.push(...halaqaWithMerge.mergedPartners.map(p => p.id));
                     }
                     familyWhere.halaqaId = { in: allowedHalaqaIds };
                 } else if (teacherId) {
@@ -118,14 +118,14 @@ export async function GET(request) {
                         select: {
                             id: true,
                             mergedWithId: true,
-                            mergedPartner: { select: { id: true } }
+                            mergedPartners: { select: { id: true } }
                         }
                     });
                     const myHalaqaIds = [];
                     myHalaqas.forEach(h => {
                         myHalaqaIds.push(h.id);
                         if (h.mergedWithId) myHalaqaIds.push(h.mergedWithId);
-                        if (h.mergedPartner?.id) myHalaqaIds.push(h.mergedPartner.id);
+                        if (h.mergedPartners) myHalaqaIds.push(...h.mergedPartners.map(p => p.id));
                     });
                     familyWhere.halaqaId = { in: myHalaqaIds };
                 }
@@ -282,7 +282,7 @@ export async function POST(request) {
         if (role === 'STUDENT') {
             const callerStudent = await prisma.student.findUnique({ 
                 where: { id: userId },
-                include: { halaqa: { include: { mergedPartner: true, mergedWith: true } } }
+                include: { halaqa: { include: { mergedPartners: true, mergedWith: true } } }
             });
             if (!callerStudent?.canAwardPoints) {
                 return NextResponse.json({ error: 'غير مصرح لك بإضافة النقاط' }, { status: 403 });
@@ -290,7 +290,7 @@ export async function POST(request) {
             
             const allowedHalaqaIds = [callerStudent.halaqaId];
             if (callerStudent.halaqa?.mergedWithId) allowedHalaqaIds.push(callerStudent.halaqa.mergedWithId);
-            if (callerStudent.halaqa?.mergedPartner?.id) allowedHalaqaIds.push(callerStudent.halaqa.mergedPartner.id);
+            if (callerStudent.halaqa?.mergedPartners) allowedHalaqaIds.push(...callerStudent.halaqa.mergedPartners.map(p => p.id));
 
             if (!allowedHalaqaIds.includes(student.halaqaId)) {
                 return NextResponse.json({ error: 'لا يمكنك إضافة نقاط لطلاب خارج حلقتك' }, { status: 403 });

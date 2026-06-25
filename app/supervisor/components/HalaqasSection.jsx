@@ -30,19 +30,21 @@ export default function HalaqasSection({
         .filter(h => normalizeText(h.name).includes(normalizeText(searchHalaqa)))
         .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
 
-    // Get the partner name for a given halaqa
-    const getMergePartner = (h) => {
-        if (h.mergedWith) return h.mergedWith; // this halaqa holds the FK
-        if (h.mergedPartner) return h.mergedPartner; // the other halaqa holds the FK
-        return null;
+    // Get the partners for a given halaqa (siblings + parent if child, children if parent)
+    const getMergePartners = (h) => {
+        const rootId = h.mergedWithId || h.id;
+        const group = halaqas.filter(x => x.id === rootId || x.mergedWithId === rootId);
+        const partners = group.filter(x => x.id !== h.id);
+        return partners.length > 0 ? partners : null;
     };
 
     const handlePickMerge = async (targetHalaqa) => {
         if (!mergeModal) return;
         setMerging(true);
         try {
-            // The "source" halaqa will store the FK pointing to target
-            await onMergeHalaqa(mergeModal.halaqa.id, targetHalaqa.id);
+            // targetHalaqa must be unmerged. We merge it into the group of mergeModal.halaqa.
+            // If mergeModal.halaqa is a root, it will be the parent.
+            await onMergeHalaqa(targetHalaqa.id, mergeModal.halaqa.id);
             setMergeModal(null);
             setMergeSearch('');
         } finally {
@@ -50,21 +52,21 @@ export default function HalaqasSection({
         }
     };
 
-    const handleUnmerge = async (h) => {
+    const handleUnmerge = async (childIdToUnmerge) => {
         setMerging(true);
         try {
-            await onMergeHalaqa(h.id, null);
+            await onMergeHalaqa(childIdToUnmerge, null);
         } finally {
             setMerging(false);
         }
     };
 
-    // Candidates for merge: all halaqas except the source and already-merged ones
+    // Candidates for merge: completely unmerged halaqas
     const mergeCandidates = mergeModal
         ? halaqas.filter(h =>
             h.id !== mergeModal.halaqa.id &&
-            !getMergePartner(h) &&
-            !getMergePartner(mergeModal.halaqa) &&
+            !h.mergedWithId &&
+            !getMergePartners(h) &&
             normalizeText(h.name).includes(normalizeText(mergeSearch))
         )
         : [];
@@ -108,7 +110,7 @@ export default function HalaqasSection({
                             <div className="h-28 bg-slate-200/50 dark:bg-slate-900/30 rounded-[2.5rem] animate-pulse"></div>
                         </>
                     ) : filteredHalaqas.map(halaqa => {
-                        const partner = getMergePartner(halaqa);
+                        const partners = getMergePartners(halaqa);
                         return (
                         <div key={halaqa.id} className="group p-6 bg-white/50 dark:bg-slate-900/40 backdrop-blur-md rounded-[2.5rem] border-2 border-slate-100 dark:border-slate-800 hover:border-indigo-500/50 hover:shadow-xl transition-all duration-500 relative">
                             {/* Merge badge moved to info section */}
@@ -132,17 +134,23 @@ export default function HalaqasSection({
                                                     +{halaqa.assistants.length} مساعد
                                                 </div>
                                             )}
-                                            {/* Merge badge moved here to avoid overlapping */}
-                                            {partner && (
-                                                <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-violet-500/10 border border-violet-500/20 text-violet-600 dark:text-violet-400 rounded-xl text-[10px] font-black">
-                                                    <span>🔗</span>
-                                                    <span>مدموجة مع: {partner.name}</span>
-                                                    <button
-                                                        onClick={() => handleUnmerge(halaqa)}
-                                                        disabled={merging}
-                                                        className="mr-1 text-rose-400 hover:text-rose-600 transition-colors text-xs"
-                                                        title="فك الدمج"
-                                                    >✕</button>
+                                            {/* Merge badges */}
+                                            {partners && (
+                                                <div className="flex flex-wrap gap-2 mt-2">
+                                                    {partners.map(p => (
+                                                        <div key={p.id} className="flex items-center gap-1.5 px-2.5 py-1.5 bg-violet-500/10 border border-violet-500/20 text-violet-600 dark:text-violet-400 rounded-xl text-[10px] font-black">
+                                                            <span>🔗</span>
+                                                            <span>مدموجة مع: {p.name}</span>
+                                                            {(!halaqa.mergedWithId || p.id === halaqa.mergedWithId) && (
+                                                                <button
+                                                                    onClick={() => handleUnmerge(!halaqa.mergedWithId ? p.id : halaqa.id)}
+                                                                    disabled={merging}
+                                                                    className="mr-1 text-rose-400 hover:text-rose-600 transition-colors text-xs"
+                                                                    title={!halaqa.mergedWithId ? "فك دمج هذه الحلقة" : "مغادرة المجموعة"}
+                                                                >✕</button>
+                                                            )}
+                                                        </div>
+                                                    ))}
                                                 </div>
                                             )}
                                         </div>
@@ -212,22 +220,13 @@ export default function HalaqasSection({
                                                 </svg>
                                             </button>
                                             {/* Merge Button */}
-                                            {!partner ? (
+                                            {(!partners || (!halaqa.mergedWithId && partners.length < 2)) && (
                                                 <button
                                                     onClick={() => { setMergeModal({ halaqa }); setMergeSearch(''); }}
                                                     className="w-9 h-9 flex items-center justify-center bg-violet-500 text-white rounded-xl hover:scale-105 transition-all shadow-sm"
-                                                    title="دمج مع حلقة أخرى"
+                                                    title="إضافة حلقة للمجموعة"
                                                 >
                                                     🔗
-                                                </button>
-                                            ) : (
-                                                <button
-                                                    onClick={() => handleUnmerge(halaqa)}
-                                                    disabled={merging}
-                                                    className="w-9 h-9 flex items-center justify-center bg-rose-500 text-white rounded-xl hover:scale-105 transition-all shadow-sm disabled:opacity-50"
-                                                    title="فك الدمج"
-                                                >
-                                                    🔓
                                                 </button>
                                             )}
                                             <button
