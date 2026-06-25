@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from 'react-hot-toast';
 import Navbar from '../../../components/Navbar';
 import { useTheme } from '../../../components/ThemeProvider';
 import LoadingScreen from '../../../components/LoadingScreen';
@@ -14,6 +15,8 @@ export default function FamiliesRankingPage() {
     const [loading, setLoading] = useState(true);
     const [user, setUser] = useState(null);
     const [isFullscreen, setIsFullscreen] = useState(false);
+    const [isSharing, setIsSharing] = useState(false);
+    const captureRef = useRef(null);
 
     useEffect(() => {
         const handleFullscreenChange = () => {
@@ -98,6 +101,32 @@ export default function FamiliesRankingPage() {
         return () => clearInterval(interval);
     }, [totalPages]);
 
+    const handleShare = async () => {
+        if (!captureRef.current) return;
+        
+        setIsSharing(true);
+        toast.loading('جاري تجهيز الصورة...', { id: 'share' });
+        
+        try {
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            const { toPng } = await import('html-to-image');
+            const dataUrl = await toPng(captureRef.current, {
+                cacheBust: true,
+                backgroundColor: isDarkMode ? '#0f172a' : '#f8fafc',
+                style: { padding: '40px', borderRadius: '0px' }
+            });
+            const link = document.createElement('a');
+            link.download = `ترتيب-الاسر-${new Date().toLocaleDateString('ar-EG')}.png`;
+            link.href = dataUrl;
+            link.click();
+            toast.success('تم الحفظ بنجاح! 🎉', { id: 'share' });
+        } catch (err) {
+            toast.error('حدث خطأ أثناء حفظ الصورة', { id: 'share' });
+        } finally {
+            setIsSharing(false);
+        }
+    };
+
     if (!mounted || loading) return <LoadingScreen />;
 
     return (
@@ -117,13 +146,24 @@ export default function FamiliesRankingPage() {
                             text="العودة لنظام النقاط" 
                             className="!mb-0" 
                         />
-                        <button 
-                            onClick={toggleFullscreen}
-                            className="flex items-center gap-2 px-6 py-3 bg-slate-800 dark:bg-slate-800 text-white rounded-2xl font-black shadow-lg transition-all active:scale-95 border border-slate-700"
-                        >
-                            <span>📺</span>
-                            وضع الشاشة الكاملة
-                        </button>
+                        <div className="flex gap-4">
+                            {!isSharing && (
+                                <button 
+                                    onClick={handleShare}
+                                    className="flex items-center gap-2 px-6 py-3 bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 rounded-2xl font-black shadow-lg transition-all active:scale-95 border border-slate-200 dark:border-slate-800"
+                                >
+                                    <span>📸</span>
+                                    حفظ كصورة
+                                </button>
+                            )}
+                            <button 
+                                onClick={toggleFullscreen}
+                                className="flex items-center gap-2 px-6 py-3 bg-slate-800 dark:bg-slate-800 text-white rounded-2xl font-black shadow-lg transition-all active:scale-95 border border-slate-700"
+                            >
+                                <span>📺</span>
+                                وضع الشاشة الكاملة
+                            </button>
+                        </div>
                     </div>
                 )}
                 
@@ -137,19 +177,22 @@ export default function FamiliesRankingPage() {
                     </button>
                 )}
                 
-                <div className="text-center mb-10 relative">
-                    <div className="inline-block animate-bounce-slow mb-6">
-                        <span className="text-6xl sm:text-8xl">👥</span>
-                    </div>
-                    <div className="absolute top-0 right-0 md:right-5 flex items-center gap-2 bg-emerald-500/10 text-emerald-600 px-3 py-1 rounded-full text-[10px] font-black animate-pulse border border-emerald-500/20">
-                        <div className="w-2 h-2 bg-emerald-500 rounded-full"></div>
-                        بث مباشر للنتائج
-                    </div>
-                    {totalPages > 1 && (
-                        <div className="absolute top-0 left-0 md:left-5 flex items-center gap-2 bg-indigo-500/10 text-indigo-600 px-4 py-2 rounded-full text-xs font-black border border-indigo-500/20">
-                            الصفحة {currentPage + 1} من {totalPages}
+                <div ref={captureRef} className={`relative flex flex-col items-center w-full ${isSharing ? 'p-12' : ''}`}>
+                    <div className="text-center mb-10 relative w-full">
+                        <div className="inline-block animate-bounce-slow mb-6">
+                            <span className="text-6xl sm:text-8xl">👥</span>
                         </div>
-                    )}
+                        {!isSharing && (
+                            <div className="absolute top-0 right-0 md:right-5 flex items-center gap-2 bg-emerald-500/10 text-emerald-600 px-3 py-1 rounded-full text-[10px] font-black animate-pulse border border-emerald-500/20">
+                                <div className="w-2 h-2 bg-emerald-500 rounded-full"></div>
+                                بث مباشر للنتائج
+                            </div>
+                        )}
+                        {!isSharing && totalPages > 1 && (
+                            <div className="absolute top-0 left-0 md:left-5 flex items-center gap-2 bg-indigo-500/10 text-indigo-600 px-4 py-2 rounded-full text-xs font-black border border-indigo-500/20">
+                                الصفحة {currentPage + 1} من {totalPages}
+                            </div>
+                        )}
                     <h1 className="text-5xl md:text-7xl font-black text-slate-800 dark:text-white mb-6 tracking-tight">
                         ترتيب <span className="text-indigo-500">الأسر</span>
                     </h1>
@@ -196,7 +239,7 @@ export default function FamiliesRankingPage() {
                                             </div>
                                         ))}
                                     </div>
-                                    {totalPages > 1 && (
+                                    {totalPages > 1 && !isSharing && (
                                         <div className="flex justify-center gap-1.5 mt-4 pb-2">
                                             {Array.from({ length: totalPages }).map((_, i) => (
                                                 <div 
@@ -211,6 +254,7 @@ export default function FamiliesRankingPage() {
                         ))}
                     </div>
                 )}
+                </div>
             </main>
         </div>
     );
