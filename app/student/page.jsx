@@ -628,6 +628,26 @@ export default function StudentDashboard() {
                     </div>
                 )}
 
+                {/* Award Points Banner for Authorized Students */}
+                {student.canAwardPoints && (
+                    <div onClick={() => router.push('/student/points')} className="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 p-4 rounded-[2rem] border border-emerald-200 dark:border-emerald-800/50 shadow-md flex flex-col sm:flex-row items-center justify-between gap-4 mb-8 reveal hover:scale-[1.02] active:scale-95 transition-all cursor-pointer group">
+                        <div className="flex items-center gap-4 text-center sm:text-right flex-col sm:flex-row">
+                            <div className="w-14 h-14 bg-white dark:bg-slate-800 rounded-full flex items-center justify-center text-3xl shrink-0 shadow-sm group-hover:rotate-12 transition-transform">
+                                🌟
+                            </div>
+                            <div>
+                                <h3 className="font-black text-emerald-800 dark:text-emerald-300 text-lg md:text-xl">رصد نقاط للزملاء</h3>
+                                <p className="text-emerald-600 dark:text-emerald-400/80 text-sm font-bold mt-0.5">
+                                    أنت طالب مفوض، انقر هنا لفتح لوحة رصد النقاط لزملائك
+                                </p>
+                            </div>
+                        </div>
+                        <div className="bg-emerald-500 hover:bg-emerald-600 text-white px-6 py-3 rounded-xl font-black text-sm shrink-0 shadow-lg shadow-emerald-500/20 transition-colors">
+                            فتح اللوحة
+                        </div>
+                    </div>
+                )}
+
                 {/* Hero Header */}
                 <div className={`relative overflow-hidden bg-gradient-to-br ${isKhatim ? 'from-amber-500 to-yellow-700' : 'from-emerald-600 to-teal-700'} rounded-[2.5rem] p-8 md:p-12 text-white mb-8 shadow-2xl ${isKhatim ? 'shadow-amber-100' : 'shadow-emerald-100'} reveal group`}>
                     {/* Profile Settings Button */}
@@ -641,17 +661,6 @@ export default function StudentDashboard() {
                         </svg>
                     </button>
 
-                    {/* Award Points Button for Authorized Students */}
-                    {student.canAwardPoints && (
-                        <button 
-                            onClick={() => router.push('/student/points')}
-                            className="absolute top-6 left-20 z-20 p-3 bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 text-white hover:bg-white/20 transition-all hover:scale-110 active:scale-95 group/btn overflow-hidden flex items-center gap-2"
-                            title="رصد النقاط لزملائي"
-                        >
-                            <span className="font-bold text-sm">رصد نقاط للزملاء</span>
-                            <span className="text-xl">🌟</span>
-                        </button>
-                    )}
 
                     <div className="absolute top-0 right-0 p-12 opacity-10 pointer-events-none">
                         <span className="text-9xl">{isKhatim ? '🏆' : '📖'}</span>

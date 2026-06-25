@@ -69,7 +69,7 @@ export default function HalaqaSettingsModal({
                             <div className="w-12 h-12 bg-emerald-500/10 text-emerald-600 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">🌟</div>
                             <div>
                                 <h4 className="font-black text-slate-800 dark:text-white">تفويض بعض الطلاب لرصد النقاط</h4>
-                                <p className="text-slate-500 dark:text-slate-400 text-xs font-bold mt-0.5">يُظهر للمعلم خيار تفعيل "عريف الحلقة"</p>
+                                <p className="text-slate-500 dark:text-slate-400 text-xs font-bold mt-0.5">يُظهر للمعلم خيار تفعيل "الطالب المفوض"</p>
                             </div>
                         </div>
                         <div className="flex items-center gap-5 mr-4">

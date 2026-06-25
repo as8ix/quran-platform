@@ -658,7 +658,7 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
                                                     className="w-6 h-6 text-emerald-600 rounded-md focus:ring-emerald-500 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 transition-all cursor-pointer"
                                                 />
                                                 <div>
-                                                    <span className="block text-sm font-bold text-emerald-800 dark:text-emerald-400 mb-1">تفويض الطالب لرصد النقاط (عريف الحلقة)</span>
+                                                    <span className="block text-sm font-bold text-emerald-800 dark:text-emerald-400 mb-1">تفويض الطالب لرصد النقاط (الطالب المفوض)</span>
                                                     <span className="block text-xs text-emerald-600 dark:text-emerald-500">عند تفعيل هذا الخيار، سيتمكن الطالب من منح زملائه في الحلقة نقاطاً للتنافس.</span>
                                                 </div>
                                             </label>
