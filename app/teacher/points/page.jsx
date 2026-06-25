@@ -13,6 +13,7 @@ export default function TeacherPointsPage() {
     const { isDarkMode, mounted } = useTheme();
     const router = useRouter();
     const [students, setStudents] = useState([]);
+    const [families, setFamilies] = useState([]);
     const [loading, setLoading] = useState(true);
     const [pointsLog, setPointsLog] = useState([]);
     const [pointsData, setPointsData] = useState({ amount: 10, reason: 'حضور مبكر', category: 'ATTENDANCE' });
@@ -22,6 +23,7 @@ export default function TeacherPointsPage() {
     const html5QrCodeRef = useRef(null);
     const isProcessingRef = useRef(false);
     const successAudioRef = useRef(null);
+    const [showFamilyModal, setShowFamilyModal] = useState(false);
 
     // Preload audio for faster feedback
     useEffect(() => {
@@ -239,6 +241,12 @@ export default function TeacherPointsPage() {
             if (res.ok) {
                 setStudents(await res.json());
             }
+            
+            const famRes = await fetch(`/api/families?teacherId=${user.id}&t=${Date.now()}`);
+            if (famRes.ok) {
+                setFamilies(await famRes.json());
+            }
+            
             const pRes = await fetch(`/api/points?teacherId=${user.id}&t=${Date.now()}`, { cache: 'no-store' });
             if (pRes.ok) {
                 const logs = await pRes.json();
@@ -297,6 +305,50 @@ export default function TeacherPointsPage() {
             setPointsLog(prev => prev.filter(log => log !== tempLogEntry));
         } finally {
             isProcessingRef.current = false;
+        }
+    };
+
+    const handleAwardFamilyPoints = async (familyId, familyName) => {
+        const finalAmount = mode === 'deduct' ? -Math.abs(pointsData.amount) : Math.abs(pointsData.amount);
+        
+        const tempLogEntry = {
+            student: { name: `(مجموعة) ${familyName}` },
+            amount: finalAmount,
+            category: pointsData.category,
+            reason: pointsData.reason,
+            createdAt: new Date().toISOString(),
+            isOptimistic: true
+        };
+        setPointsLog(prev => [tempLogEntry, ...prev]);
+        setShowFamilyModal(false);
+
+        try {
+            const res = await fetch('/api/points', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    familyId,
+                    ...pointsData,
+                    amount: finalAmount
+                })
+            });
+
+            if (res.ok) {
+                if (mode === 'deduct') {
+                    toast.error(`تم خصم ${Math.abs(finalAmount)} نقطة من جميع طلاب ${familyName}`, { icon: '📉' });
+                } else {
+                    toast.success(`تم رصد ${pointsData.amount} نقطة لجميع طلاب ${familyName}`);
+                }
+                fetchTestData(false);
+            } else {
+                const errorData = await res.json();
+                toast.error(errorData.error || 'فشل في تقييم المجموعة');
+                setPointsLog(prev => prev.filter(log => log !== tempLogEntry));
+            }
+        } catch (error) {
+            console.error(error);
+            toast.error('حدث خطأ في الاتصال بالخادم');
+            setPointsLog(prev => prev.filter(log => log !== tempLogEntry));
         }
     };
 
@@ -376,6 +428,14 @@ export default function TeacherPointsPage() {
                         >
                             <span className="text-2xl">{!isPointsEnabled ? '🔒' : (isScanning ? '🛑' : '📷')}</span>
                             {!isPointsEnabled ? 'النشاط متوقف حالياً' : (isScanning ? 'إغلاق الكاميرا' : 'فتح الكاميرا للرصد')}
+                        </button>
+                        <button 
+                            onClick={() => isPointsEnabled && setShowFamilyModal(true)}
+                            disabled={!isPointsEnabled}
+                            className={`flex items-center gap-3 px-8 py-4 rounded-2xl font-black transition-all shadow-xl active:scale-95 ${!isPointsEnabled ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-amber-500 text-white shadow-amber-200'}`}
+                        >
+                            <span className="text-2xl">👥</span>
+                            تقييم مجموعة بالكامل
                         </button>
                     </div>
                 </div>
@@ -508,6 +568,54 @@ export default function TeacherPointsPage() {
                     object-fit: cover !important;
                 }
             `}</style>
+            
+            {showFamilyModal && (
+                <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+                    <div className="bg-white dark:bg-slate-900 w-full max-w-lg rounded-[2rem] p-8 shadow-2xl relative">
+                        <button 
+                            onClick={() => setShowFamilyModal(false)}
+                            className="absolute top-6 left-6 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                        >
+                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                        
+                        <div className="text-center mb-8">
+                            <div className="w-20 h-20 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <span className="text-4xl">👥</span>
+                            </div>
+                            <h2 className="text-2xl font-black text-slate-800 dark:text-white">تقييم مجموعة بالكامل</h2>
+                            <p className="text-slate-500 dark:text-slate-400 mt-2">
+                                سيتم تطبيق {mode === 'deduct' ? 'خصم' : 'رصد'} {pointsData.amount} نقطة على جميع أعضاء المجموعة المحددة
+                            </p>
+                        </div>
+
+                        {families.length === 0 ? (
+                            <div className="text-center py-8 text-slate-500">
+                                لا توجد مجموعات مسجلة حالياً
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 gap-3 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
+                                {families.map(family => (
+                                    <button
+                                        key={family.id}
+                                        onClick={() => handleAwardFamilyPoints(family.id, family.name)}
+                                        className={`w-full text-right p-4 rounded-xl border-2 transition-all hover:-translate-y-1 ${mode === 'deduct' ? 'bg-rose-50 dark:bg-rose-900/10 border-rose-100 dark:border-rose-800 hover:border-rose-500' : 'bg-emerald-50 dark:bg-emerald-900/10 border-emerald-100 dark:border-emerald-800 hover:border-emerald-500'}`}
+                                    >
+                                        <div className="flex justify-between items-center">
+                                            <span className={`font-bold ${mode === 'deduct' ? 'text-rose-800 dark:text-rose-300' : 'text-emerald-800 dark:text-emerald-300'}`}>
+                                                {family.name}
+                                            </span>
+                                            <span className="text-sm bg-white dark:bg-slate-800 px-3 py-1 rounded-full font-bold shadow-sm">
+                                                {mode === 'deduct' ? '-' : '+'}{pointsData.amount}
+                                            </span>
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

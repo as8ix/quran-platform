@@ -263,10 +263,43 @@ export async function POST(request) {
         const userId = parseInt(request.headers.get('x-user-id'));
 
         const body = await request.json();
-        const { studentId, amount, reason, category } = body;
+        const { studentId, familyId, amount, reason, category } = body;
 
-        if (!studentId || !amount || !reason || !category) {
+        if ((!studentId && !familyId) || !amount || !reason || !category) {
             return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+        }
+
+        if (familyId) {
+            if (role !== 'TEACHER' && role !== 'SUPERVISOR') {
+                return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+            }
+
+            const familyStudents = await prisma.student.findMany({
+                where: { familyId: parseInt(familyId) },
+                include: { halaqa: true }
+            });
+
+            if (familyStudents.length === 0) {
+                return NextResponse.json({ error: 'لا يوجد طلاب في هذه المجموعة' }, { status: 404 });
+            }
+
+            // Check if points are disabled for any student's halaqa
+            if (familyStudents.some(s => s.halaqa && s.halaqa.pointsEnabled === false)) {
+                return NextResponse.json({ error: 'نشاط النقاط متوقف حالياً لبعض أو كل طلاب هذه المجموعة' }, { status: 403 });
+            }
+
+            const pointsData = familyStudents.map(s => ({
+                studentId: s.id,
+                amount: parseInt(amount),
+                reason,
+                category
+            }));
+
+            const createdPoints = await prisma.point.createMany({
+                data: pointsData
+            });
+
+            return NextResponse.json({ message: 'Success', count: createdPoints.count, familyId });
         }
 
         // Security check: Verify if points activity is enabled for the student's halaqa
