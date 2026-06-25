@@ -594,7 +594,7 @@ export default function TeacherPointsPage() {
                                 لا توجد مجموعات مسجلة حالياً
                             </div>
                         ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 max-h-64 overflow-y-auto pr-2 custom-scrollbar">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 max-h-64 overflow-y-auto pr-2 custom-scrollbar">
                                 {families.map(family => (
                                     <button
                                         key={family.id}
