@@ -594,21 +594,22 @@ export default function TeacherPointsPage() {
                                 لا توجد مجموعات مسجلة حالياً
                             </div>
                         ) : (
-                            <div className="grid grid-cols-1 gap-3 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 max-h-64 overflow-y-auto pr-2 custom-scrollbar">
                                 {families.map(family => (
                                     <button
                                         key={family.id}
                                         onClick={() => handleAwardFamilyPoints(family.id, family.name)}
-                                        className={`w-full text-right p-4 rounded-xl border-2 transition-all hover:-translate-y-1 ${mode === 'deduct' ? 'bg-rose-50 dark:bg-rose-900/10 border-rose-100 dark:border-rose-800 hover:border-rose-500' : 'bg-emerald-50 dark:bg-emerald-900/10 border-emerald-100 dark:border-emerald-800 hover:border-emerald-500'}`}
+                                        className={`relative flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all hover:-translate-y-1 aspect-square ${mode === 'deduct' ? 'bg-rose-50 dark:bg-rose-900/10 border-rose-100 dark:border-rose-800 hover:border-rose-500 shadow-sm shadow-rose-500/10' : 'bg-emerald-50 dark:bg-emerald-900/10 border-emerald-100 dark:border-emerald-800 hover:border-emerald-500 shadow-sm shadow-emerald-500/10'}`}
                                     >
-                                        <div className="flex justify-between items-center">
-                                            <span className={`font-bold ${mode === 'deduct' ? 'text-rose-800 dark:text-rose-300' : 'text-emerald-800 dark:text-emerald-300'}`}>
-                                                {family.name}
-                                            </span>
-                                            <span className="text-sm bg-white dark:bg-slate-800 px-3 py-1 rounded-full font-bold shadow-sm">
-                                                {mode === 'deduct' ? '-' : '+'}{pointsData.amount}
-                                            </span>
+                                        <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-3 ${mode === 'deduct' ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-600' : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600'}`}>
+                                            <span className="text-xl">👥</span>
                                         </div>
+                                        <span className={`font-black text-center mb-2 line-clamp-1 ${mode === 'deduct' ? 'text-rose-800 dark:text-rose-300' : 'text-emerald-800 dark:text-emerald-300'}`}>
+                                            {family.name}
+                                        </span>
+                                        <span className="text-sm bg-white dark:bg-slate-800 px-3 py-1 rounded-full font-bold shadow-sm">
+                                            {mode === 'deduct' ? '-' : '+'}{pointsData.amount}
+                                        </span>
                                     </button>
                                 ))}
                             </div>
