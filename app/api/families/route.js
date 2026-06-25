@@ -32,41 +32,66 @@ export async function GET(request) {
         const role = request.headers.get('x-user-role');
         const { searchParams } = new URL(request.url);
         const halaqaId = searchParams.get('halaqaId');
+        const teacherId = searchParams.get('teacherId');
 
-        if (!halaqaId) {
-            return NextResponse.json({ error: 'halaqaId required' }, { status: 400 });
+        if (!halaqaId && !teacherId) {
+            return NextResponse.json({ error: 'halaqaId or teacherId required' }, { status: 400 });
         }
 
-        const isAuthorized = await checkHalaqaAccess(userId, role, halaqaId);
-        if (!isAuthorized) {
-            return NextResponse.json({ error: 'غير مصرح لك بالوصول لبيانات هذه الحلقة' }, { status: 403 });
-        }
+        let allowedHalaqaIds = [];
 
-        // Find if the queried halaqa is merged with another one
-        const halaqaWithMerge = await prisma.halaqa.findUnique({
-            where: { id: parseInt(halaqaId) },
-            select: {
-                id: true,
-                mergedWithId: true,
+        if (halaqaId) {
+            const isAuthorized = await checkHalaqaAccess(userId, role, halaqaId);
+            if (!isAuthorized) {
+                return NextResponse.json({ error: 'غير مصرح لك بالوصول لبيانات هذه الحلقة' }, { status: 403 });
             }
-        });
-        
-        let allowedHalaqaIds = [parseInt(halaqaId)];
-        if (halaqaWithMerge) {
-            const parentId = halaqaWithMerge.mergedWithId || halaqaWithMerge.id;
-            const familyNetwork = await prisma.halaqa.findUnique({
-                where: { id: parentId },
+
+            // Find if the queried halaqa is merged with another one
+            const halaqaWithMerge = await prisma.halaqa.findUnique({
+                where: { id: parseInt(halaqaId) },
                 select: {
                     id: true,
+                    mergedWithId: true,
+                }
+            });
+            
+            allowedHalaqaIds = [parseInt(halaqaId)];
+            if (halaqaWithMerge) {
+                const parentId = halaqaWithMerge.mergedWithId || halaqaWithMerge.id;
+                const familyNetwork = await prisma.halaqa.findUnique({
+                    where: { id: parentId },
+                    select: {
+                        id: true,
+                        mergedPartners: { select: { id: true } }
+                    }
+                });
+                if (familyNetwork) {
+                    allowedHalaqaIds = [familyNetwork.id];
+                    if (familyNetwork.mergedPartners) {
+                        allowedHalaqaIds.push(...familyNetwork.mergedPartners.map(p => p.id));
+                    }
+                }
+            }
+        } else if (teacherId) {
+            const myHalaqas = await prisma.halaqa.findMany({
+                where: {
+                    OR: [
+                        { teacherId: parseInt(teacherId) },
+                        { assistants: { some: { id: parseInt(teacherId) } } }
+                    ]
+                },
+                select: {
+                    id: true,
+                    mergedWithId: true,
                     mergedPartners: { select: { id: true } }
                 }
             });
-            if (familyNetwork) {
-                allowedHalaqaIds = [familyNetwork.id];
-                if (familyNetwork.mergedPartners) {
-                    allowedHalaqaIds.push(...familyNetwork.mergedPartners.map(p => p.id));
-                }
-            }
+            
+            myHalaqas.forEach(h => {
+                allowedHalaqaIds.push(h.id);
+                if (h.mergedWithId) allowedHalaqaIds.push(h.mergedWithId);
+                if (h.mergedPartners) allowedHalaqaIds.push(...h.mergedPartners.map(p => p.id));
+            });
         }
 
         // Fetch families
