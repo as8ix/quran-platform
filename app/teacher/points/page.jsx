@@ -359,6 +359,13 @@ export default function TeacherPointsPage() {
                                         <span>🖨️</span>
                                         طباعة البطاقات
                                     </button>
+                                    <button 
+                                        onClick={() => { window.location.href = `/teacher/points/families-ranking`; }}
+                                        className="flex items-center gap-3 px-6 py-4 bg-indigo-600 text-white rounded-2xl font-black shadow-lg transition-all active:scale-95 border border-indigo-500"
+                                    >
+                                        <span>📊</span>
+                                        ترتيب الاسر
+                                    </button>
                                 </>
                             );
                         })()}

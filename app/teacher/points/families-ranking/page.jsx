@@ -1,0 +1,217 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import Navbar from '../../../components/Navbar';
+import { useTheme } from '../../../components/ThemeProvider';
+import LoadingScreen from '../../../components/LoadingScreen';
+import BackButton from '../../../components/BackButton';
+
+export default function FamiliesRankingPage() {
+    const router = useRouter();
+    const { isDarkMode, mounted } = useTheme();
+    const [families, setFamilies] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [user, setUser] = useState(null);
+    const [isFullscreen, setIsFullscreen] = useState(false);
+
+    useEffect(() => {
+        const handleFullscreenChange = () => {
+            setIsFullscreen(!!document.fullscreenElement);
+        };
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    }, []);
+
+    const toggleFullscreen = async () => {
+        try {
+            if (!document.fullscreenElement) {
+                await document.documentElement.requestFullscreen();
+            } else {
+                if (document.exitFullscreen) {
+                    await document.exitFullscreen();
+                }
+            }
+        } catch (err) {
+            console.error("Error attempting to enable fullscreen:", err);
+        }
+    };
+
+    useEffect(() => {
+        const storedUser = localStorage.getItem('user');
+        if (storedUser) {
+            setUser(JSON.parse(storedUser));
+        } else {
+            router.push('/login');
+        }
+    }, []);
+
+    const fetchFamiliesData = useCallback(async (isInitial = false) => {
+        if (isInitial) setLoading(true);
+        try {
+            const params = new URLSearchParams();
+            if (user?.id) {
+                params.append('teacherId', user.id);
+            }
+            params.append('aggregate', 'true');
+            params.append('groupBy', 'family');
+            
+            const res = await fetch(`/api/points?${params.toString()}&t=${Date.now()}`, { cache: 'no-store' });
+            if (res.ok) {
+                const data = await res.json();
+                setFamilies(data);
+            }
+        } catch (error) {
+            console.error(error);
+        } finally {
+            if (isInitial) setLoading(false);
+        }
+    }, [user]);
+
+    useEffect(() => {
+        if (!user) return;
+        
+        fetchFamiliesData(true);
+        
+        // Refresh every 3 seconds for real-time updates
+        const interval = setInterval(() => fetchFamiliesData(false), 3000);
+        return () => clearInterval(interval);
+    }, [fetchFamiliesData, user]);
+
+    const [currentPage, setCurrentPage] = useState(0);
+    const STUDENTS_PER_PAGE = 5;
+    
+    const maxStudents = families.reduce((max, f) => Math.max(max, f.students.length), 0);
+    const totalPages = Math.ceil(maxStudents / STUDENTS_PER_PAGE) || 1;
+
+    // Auto-pagination effect for TV display
+    useEffect(() => {
+        if (totalPages <= 1) {
+            setCurrentPage(0);
+            return;
+        }
+        
+        const interval = setInterval(() => {
+            setCurrentPage(prev => (prev + 1) % totalPages);
+        }, 8000); // Switch pages every 8 seconds
+        
+        return () => clearInterval(interval);
+    }, [totalPages]);
+
+    if (!mounted || loading) return <LoadingScreen />;
+
+    return (
+        <div className={`min-h-screen bg-slate-50 dark:bg-slate-950 rtl font-noto ${isFullscreen ? 'p-8' : 'pb-20 pt-32 px-4'} relative overflow-hidden`} dir="rtl">
+            {!isFullscreen && <Navbar userType={user?.role === 'SUPERVISOR' ? 'supervisor' : 'teacher'} userName="ترتيب الأسر" />}
+
+            <div className="fixed inset-0 pointer-events-none overflow-hidden opacity-30 dark:opacity-40">
+                <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-indigo-500 rounded-full blur-[150px] animate-pulse-slow"></div>
+                <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-emerald-500 rounded-full blur-[150px] animate-pulse-slow"></div>
+            </div>
+            
+            <main className="max-w-7xl mx-auto relative z-10">
+                {!isFullscreen && (
+                    <div className="flex justify-between items-center mb-8">
+                        <BackButton 
+                            href="/teacher/points" 
+                            text="العودة لنظام النقاط" 
+                            className="!mb-0" 
+                        />
+                        <button 
+                            onClick={toggleFullscreen}
+                            className="flex items-center gap-2 px-6 py-3 bg-slate-800 dark:bg-slate-800 text-white rounded-2xl font-black shadow-lg transition-all active:scale-95 border border-slate-700"
+                        >
+                            <span>📺</span>
+                            وضع الشاشة الكاملة
+                        </button>
+                    </div>
+                )}
+                
+                {isFullscreen && (
+                    <button 
+                        onClick={toggleFullscreen}
+                        className="fixed top-6 right-6 z-50 flex items-center gap-2 px-4 py-2 bg-black/50 hover:bg-black/80 backdrop-blur-md text-white rounded-xl font-bold transition-all border border-white/10"
+                    >
+                        <span>✕</span>
+                        إنهاء العرض
+                    </button>
+                )}
+                
+                <div className="text-center mb-10 relative">
+                    <div className="inline-block animate-bounce-slow mb-6">
+                        <span className="text-6xl sm:text-8xl">👥</span>
+                    </div>
+                    <div className="absolute top-0 right-0 md:right-5 flex items-center gap-2 bg-emerald-500/10 text-emerald-600 px-3 py-1 rounded-full text-[10px] font-black animate-pulse border border-emerald-500/20">
+                        <div className="w-2 h-2 bg-emerald-500 rounded-full"></div>
+                        بث مباشر للنتائج
+                    </div>
+                    {totalPages > 1 && (
+                        <div className="absolute top-0 left-0 md:left-5 flex items-center gap-2 bg-indigo-500/10 text-indigo-600 px-4 py-2 rounded-full text-xs font-black border border-indigo-500/20">
+                            الصفحة {currentPage + 1} من {totalPages}
+                        </div>
+                    )}
+                    <h1 className="text-5xl md:text-7xl font-black text-slate-800 dark:text-white mb-6 tracking-tight">
+                        ترتيب <span className="text-indigo-500">الأسر</span>
+                    </h1>
+                </div>
+
+                {families.length === 0 ? (
+                    <div className="text-center py-20 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xl rounded-[3rem] border border-slate-200 dark:border-slate-800">
+                        <div className="text-6xl mb-4">📭</div>
+                        <h3 className="text-2xl font-black text-slate-800 dark:text-white mb-2">لا يوجد أسر حالياً</h3>
+                        <p className="text-slate-500 dark:text-slate-400">لم يتم إضافة أسر أو رصد نقاط لها بعد.</p>
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        {families.map((family, index) => (
+                            <div key={family.id} className="premium-glass bg-white dark:bg-slate-900 rounded-[2rem] border-2 border-slate-200 dark:border-slate-800 overflow-hidden shadow-xl hover:shadow-2xl transition-all hover:-translate-y-1">
+                                <div className={`p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between ${index === 0 ? 'bg-amber-50 dark:bg-amber-900/20' : index === 1 ? 'bg-slate-100 dark:bg-slate-800/50' : index === 2 ? 'bg-orange-50 dark:bg-orange-900/20' : 'bg-indigo-50 dark:bg-indigo-900/20'}`}>
+                                    <h2 className="text-2xl font-black text-slate-800 dark:text-white truncate" title={family.name}>
+                                        {family.name}
+                                    </h2>
+                                    {index === 0 && <span className="text-3xl" title="المركز الأول">🥇</span>}
+                                    {index === 1 && <span className="text-3xl" title="المركز الثاني">🥈</span>}
+                                    {index === 2 && <span className="text-3xl" title="المركز الثالث">🥉</span>}
+                                </div>
+                                <div className="p-6 bg-slate-50 dark:bg-slate-950/50 text-center">
+                                    <div className="text-sm font-bold text-slate-500 mb-1">مجموع النقاط</div>
+                                    <div className="text-4xl font-black text-indigo-600 dark:text-indigo-400">
+                                        {family.totalPoints}
+                                    </div>
+                                </div>
+                                <div className="p-4 bg-white dark:bg-slate-900 relative">
+                                    <h3 className="text-sm font-bold text-slate-400 mb-3 px-2">أعضاء الأسرة ({family.students.length}):</h3>
+                                    <div className="space-y-2 min-h-[300px]">
+                                        {family.students
+                                            .sort((a, b) => b.totalPoints - a.totalPoints)
+                                            .slice(currentPage * STUDENTS_PER_PAGE, (currentPage + 1) * STUDENTS_PER_PAGE)
+                                            .map((student) => (
+                                            <div key={student.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 animate-fade-in">
+                                                <span className="font-bold text-slate-700 dark:text-slate-200 truncate pr-2">
+                                                    {student.name}
+                                                </span>
+                                                <span className="font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-1 rounded-lg text-sm shrink-0">
+                                                    {student.totalPoints}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    {totalPages > 1 && (
+                                        <div className="flex justify-center gap-1.5 mt-4 pb-2">
+                                            {Array.from({ length: totalPages }).map((_, i) => (
+                                                <div 
+                                                    key={i} 
+                                                    className={`h-1.5 rounded-full transition-all duration-500 ${i === currentPage ? 'w-6 bg-indigo-500' : 'w-2 bg-slate-200 dark:bg-slate-700'}`}
+                                                ></div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </main>
+        </div>
+    );
+}
