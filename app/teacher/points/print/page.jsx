@@ -198,7 +198,23 @@ export default function PrintCardsPage() {
                                     ) : (
                                         <div className="w-16 h-16 mb-1"></div>
                                     )}
-                                    <h3 className="text-sm font-black text-slate-800 mb-0.5">{student.name}</h3>
+                                    <h3 className="text-sm font-black text-slate-800 mb-0.5">
+                                        {(() => {
+                                            if (!student.name) return '';
+                                            const exceptions = ['عبدالله صالح بن غانم', 'عبدالله فهد بن غانم'];
+                                            if (exceptions.some(e => student.name.includes(e))) return student.name;
+                                            
+                                            const parts = student.name.trim().split(/\s+/);
+                                            if (parts.length <= 3) return student.name;
+                                            
+                                            // Handle names that have "بن" as part of the last name (e.g. بن غانم)
+                                            if (parts[parts.length - 2] === 'بن' || parts[parts.length - 2] === 'ابن') {
+                                                return `${parts[0]} ${parts[1]} ${parts[parts.length - 2]} ${parts[parts.length - 1]}`;
+                                            }
+                                            
+                                            return `${parts[0]} ${parts[1]} ${parts[parts.length - 1]}`;
+                                        })()}
+                                    </h3>
                                     <p className="text-[8px] font-bold text-slate-400 mb-0.5">الحلقة: {student.halaqa?.name}</p>
 
                                     <div className="p-2 bg-white rounded-2xl shadow-inner border border-slate-50 mb-2">
