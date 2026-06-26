@@ -235,26 +235,51 @@ export default function TeacherPointsPage() {
 
     const fetchTestData = async (isInitial = false) => {
         if (!user) return;
-        if (isInitial) setLoading(true);
+        
+        // Optimistic loading from cache for INSTANT display
+        if (isInitial) {
+            try {
+                const cachedStudents = localStorage.getItem(`cached_students_${user.id}`);
+                const cachedFamilies = localStorage.getItem(`cached_families_${user.id}`);
+                const cachedPoints = localStorage.getItem(`cached_points_${user.id}`);
+                
+                let hasCache = false;
+                if (cachedStudents) { setStudents(JSON.parse(cachedStudents)); hasCache = true; }
+                if (cachedFamilies) { setFamilies(JSON.parse(cachedFamilies)); hasCache = true; }
+                if (cachedPoints) { setPointsLog(JSON.parse(cachedPoints)); hasCache = true; }
+                
+                if (hasCache) setLoading(false); // Hide loading screen instantly if we have cache
+                else setLoading(true);
+            } catch (e) {
+                setLoading(true);
+            }
+        }
+
         try {
-            const res = await fetch(`/api/students?teacherId=${user.id}&t=${Date.now()}`);
+            const [res, famRes, pRes] = await Promise.all([
+                fetch(`/api/students?teacherId=${user.id}&t=${Date.now()}`),
+                fetch(`/api/families?teacherId=${user.id}&t=${Date.now()}`),
+                fetch(`/api/points?teacherId=${user.id}&t=${Date.now()}`, { cache: 'no-store' })
+            ]);
+            
             if (res.ok) {
-                setStudents(await res.json());
+                const data = await res.json();
+                setStudents(data);
+                try { localStorage.setItem(`cached_students_${user.id}`, JSON.stringify(data)); } catch (e) {}
             }
-            
-            const famRes = await fetch(`/api/families?teacherId=${user.id}&t=${Date.now()}`);
             if (famRes.ok) {
-                setFamilies(await famRes.json());
+                const data = await famRes.json();
+                setFamilies(data);
+                try { localStorage.setItem(`cached_families_${user.id}`, JSON.stringify(data)); } catch (e) {}
             }
-            
-            const pRes = await fetch(`/api/points?teacherId=${user.id}&t=${Date.now()}`, { cache: 'no-store' });
             if (pRes.ok) {
-                const logs = await pRes.json();
-                // Server now filters by teacherId, so we can use logs directly
-                setPointsLog(logs);
+                const data = await pRes.json();
+                setPointsLog(data);
+                try { localStorage.setItem(`cached_points_${user.id}`, JSON.stringify(data)); } catch (e) {}
             }
         } catch (error) {
-            toast.error('خطأ في جلب البيانات');
+            console.error('Error fetching data:', error);
+            toast.error('خطأ في تحديث البيانات: ' + (error?.message || 'خطأ غير معروف'));
         } finally {
             if (isInitial) setLoading(false);
         }
