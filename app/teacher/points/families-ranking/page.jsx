@@ -230,7 +230,7 @@ export default function FamiliesRankingPage() {
                                             .slice(currentPage * STUDENTS_PER_PAGE, (currentPage + 1) * STUDENTS_PER_PAGE)
                                             .map((student) => (
                                             <div key={student.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 animate-fade-in">
-                                                <span className="font-bold text-slate-700 dark:text-slate-200 truncate pr-2" title={student.name}>
+                                                <span className="font-bold text-slate-700 dark:text-slate-200 truncate pr-2 flex-1 min-w-0 text-right" title={student.name}>
                                                     {(() => {
                                                         if (!student.name) return '';
                                                         const exceptions = ['عبدالله صالح بن غانم', 'عبدالله فهد بن غانم'];
