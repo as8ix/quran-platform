@@ -12,6 +12,7 @@ export default function LoginPage() {
     const [password, setPassword] = useState('');
     const [notification, setNotification] = useState(null);
     const [checkingAuth, setCheckingAuth] = useState(true);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
@@ -57,12 +58,16 @@ export default function LoginPage() {
     };
 
     const handleLogin = async (e) => {
-        e.preventDefault();
+        if (e) e.preventDefault();
+
+        if (isSubmitting) return;
 
         if (!username || !password) {
             showNotification('⚠️ الرجاء إدخال اسم المستخدم وكلمة المرور', 'warning');
             return;
         }
+
+        setIsSubmitting(true);
 
         try {
             const res = await fetch('/api/auth/login', {
@@ -82,15 +87,16 @@ export default function LoginPage() {
             if (res.ok) {
                 showNotification('✓ تم تسجيل الدخول بنجاح', 'success');
                 localStorage.setItem('user', JSON.stringify(data));
-
-                setTimeout(() => {
-                    router.push(`/${data.role.toLowerCase()}`);
-                }, 500);
+                
+                // الانتقال الفوري بدون تأخير 500ms
+                router.push(`/${data.role.toLowerCase()}`);
             } else {
                 showNotification(`✕ ${data.error}`, 'error');
+                setIsSubmitting(false);
             }
         } catch (error) {
             showNotification('✕ حدث خطأ أثناء الاتصال بالخادم', 'error');
+            setIsSubmitting(false);
         }
     };
 
@@ -178,6 +184,7 @@ export default function LoginPage() {
                                     type="text"
                                     value={username}
                                     onChange={(e) => setUsername(e.target.value)}
+                                    onKeyDown={(e) => { if (e.key === 'Enter') handleLogin(e); }}
                                     className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900 border-2 border-slate-100 dark:border-slate-700 rounded-2xl focus:border-emerald-500 outline-none transition-all dark:text-white font-bold"
                                     placeholder="أدخل اسم المستخدم"
                                 />
@@ -191,6 +198,7 @@ export default function LoginPage() {
                                     type="password"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
+                                    onKeyDown={(e) => { if (e.key === 'Enter') handleLogin(e); }}
                                     className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900 border-2 border-slate-100 dark:border-slate-700 rounded-2xl focus:border-emerald-500 outline-none transition-all dark:text-white font-bold"
                                     placeholder="أدخل كلمة المرور"
                                 />
@@ -198,12 +206,21 @@ export default function LoginPage() {
 
                             <button
                                 type="submit"
-                                className="w-full btn-primary flex items-center justify-center gap-2"
+                                disabled={isSubmitting}
+                                className="w-full btn-primary flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
                             >
-                                <span>تسجيل الدخول</span>
-                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                                </svg>
+                                <span>{isSubmitting ? 'جاري تسجيل الدخول...' : 'تسجيل الدخول'}</span>
+                                {!isSubmitting && (
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                                    </svg>
+                                )}
+                                {isSubmitting && (
+                                    <svg className="w-5 h-5 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                )}
                             </button>
                         </form>
 
