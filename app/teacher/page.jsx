@@ -336,8 +336,32 @@ export default function TeacherDashboard() {
 
     const [resetModalConfig, setResetModalConfig] = useState({ isOpen: false, targetId: null, targetName: '', role: '' });
     const [showMeetingModal, setShowMeetingModal] = useState(false);
-    const [recentSessions, setRecentSessions] = useState([]);
-    const [loadingSessions, setLoadingSessions] = useState(true);
+    const [recentSessions, setRecentSessions] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const uStr = localStorage.getItem('user');
+                if (uStr) {
+                    const u = JSON.parse(uStr);
+                    const cache = localStorage.getItem(`teacher_sessions_${u.id}`);
+                    if (cache) return JSON.parse(cache);
+                }
+            } catch(e) {}
+        }
+        return [];
+    });
+
+    const [loadingSessions, setLoadingSessions] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const uStr = localStorage.getItem('user');
+                if (uStr) {
+                    const u = JSON.parse(uStr);
+                    if (localStorage.getItem(`teacher_sessions_${u.id}`)) return false;
+                }
+            } catch(e) {}
+        }
+        return true;
+    });
     const [isSessionsExpanded, setIsSessionsExpanded] = useState(false);
     // Merged halaqas
     const [mergedHalaqas, setMergedHalaqas] = useState([]); // [{ id, name, students }]
@@ -381,6 +405,7 @@ export default function TeacherDashboard() {
             if (res.ok) {
                 const data = await res.json();
                 setRecentSessions(data);
+                try { localStorage.setItem(`teacher_sessions_${uId}`, JSON.stringify(data)); } catch (e) {}
             }
         } catch (err) {
             console.error("Error fetching recent sessions:", err);
