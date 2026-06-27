@@ -7,21 +7,28 @@ export const dynamic = 'force-dynamic';
 async function checkHalaqaAccess(userId, role, halaqaId) {
     if (role === 'SUPERVISOR') return true;
     if (role === 'TEACHER') {
-        const myHalaqa = await prisma.halaqa.findFirst({
+        // Find the queried halaqa to get its parent if it's merged
+        const queriedHalaqa = await prisma.halaqa.findUnique({
+            where: { id: parseInt(halaqaId) },
+            select: { id: true, mergedWithId: true }
+        });
+        
+        if (!queriedHalaqa) return false;
+        
+        const parentId = queriedHalaqa.mergedWithId || queriedHalaqa.id;
+        
+        // Find if the teacher has access to the parent or any of the parent's merged partners
+        const networkHalaqa = await prisma.halaqa.findFirst({
             where: {
-                id: parseInt(halaqaId),
                 OR: [
-                    { teacherId: userId },
-                    { assistants: { some: { id: userId } } },
-                    { mergedPartners: { some: { teacherId: userId } } },
-                    { mergedPartners: { some: { assistants: { some: { id: userId } } } } },
-                    { mergedWith: { teacherId: userId } },
-                    { mergedWith: { assistants: { some: { id: userId } } } }
+                    { id: parentId, OR: [{ teacherId: userId }, { assistants: { some: { id: userId } } }] },
+                    { mergedWithId: parentId, OR: [{ teacherId: userId }, { assistants: { some: { id: userId } } }] }
                 ]
             },
             select: { id: true }
         });
-        return !!myHalaqa;
+        
+        return !!networkHalaqa;
     }
     return false;
 }
