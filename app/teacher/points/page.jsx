@@ -235,6 +235,32 @@ export default function TeacherPointsPage() {
         handleAwardPoints(studentId, student.name);
     };
 
+    const [loading, setLoading] = useState(true);
+    const [students, setStudents] = useState([]);
+    const [families, setFamilies] = useState([]);
+    const [pointsLog, setPointsLog] = useState([]);
+
+    useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const storedUserStr = localStorage.getItem('user');
+                if (storedUserStr) {
+                    const storedUser = JSON.parse(storedUserStr);
+                    const cachedStudents = localStorage.getItem(`cached_students_${storedUser.id}`);
+                    const cachedFamilies = localStorage.getItem(`cached_families_${storedUser.id}`);
+                    const cachedPoints = localStorage.getItem(`cached_points_${storedUser.id}`);
+                    
+                    let hasCache = false;
+                    if (cachedStudents) { setStudents(JSON.parse(cachedStudents)); hasCache = true; }
+                    if (cachedFamilies) { setFamilies(JSON.parse(cachedFamilies)); hasCache = true; }
+                    if (cachedPoints) { setPointsLog(JSON.parse(cachedPoints)); hasCache = true; }
+                    
+                    if (hasCache) setLoading(false);
+                }
+            } catch (e) {}
+        }
+    });
+
     const fetchTestData = async (isInitial = false) => {
         if (!user) return;
         

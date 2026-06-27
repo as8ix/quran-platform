@@ -267,16 +267,73 @@ export default function TeacherDashboard() {
     const router = useRouter();
     const [showAddModal, setShowAddModal] = useState(false);
     const [showReportModal, setShowReportModal] = useState(false);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [juzFilter, setJuzFilter] = useState('all');
-    const [loading, setLoading] = useState(true);
-    const [students, setStudents] = useState([]);
+    const [loading, setLoading] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const uStr = localStorage.getItem('user');
+                if (uStr) {
+                    const u = JSON.parse(uStr);
+                    if (localStorage.getItem(`teacher_students_${u.id}`)) return false;
+                }
+            } catch(e) {}
+        }
+        return true;
+    });
+
+    const [students, setStudents] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const uStr = localStorage.getItem('user');
+                if (uStr) {
+                    const u = JSON.parse(uStr);
+                    const cache = localStorage.getItem(`teacher_students_${u.id}`);
+                    if (cache) return JSON.parse(cache);
+                }
+            } catch(e) {}
+        }
+        return [];
+    });
+
+    const [teacherHalaqas, setTeacherHalaqas] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const uStr = localStorage.getItem('user');
+                if (uStr) {
+                    const u = JSON.parse(uStr);
+                    const cache = localStorage.getItem(`teacher_halaqas_${u.id}`);
+                    if (cache) return JSON.parse(cache);
+                }
+            } catch(e) {}
+        }
+        return [];
+    });
+
+    const [pointsEnabled, setPointsEnabled] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const uStr = localStorage.getItem('user');
+                if (uStr) {
+                    const u = JSON.parse(uStr);
+                    const cache = localStorage.getItem(`teacher_halaqas_${u.id}`);
+                    if (cache) return JSON.parse(cache).some(hq => hq.pointsEnabled);
+                }
+            } catch(e) {}
+        }
+        return false;
+    });
+
+    const [user, setUser] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const uStr = localStorage.getItem('user');
+                if (uStr) return JSON.parse(uStr);
+            } catch(e) {}
+        }
+        return null;
+    });
+
     const [resetModalConfig, setResetModalConfig] = useState({ isOpen: false, targetId: null, targetName: '', role: '' });
     const [showMeetingModal, setShowMeetingModal] = useState(false);
-
-    const [user, setUser] = useState(null);
-    const [teacherHalaqas, setTeacherHalaqas] = useState([]);
-    const [pointsEnabled, setPointsEnabled] = useState(false);
     const [recentSessions, setRecentSessions] = useState([]);
     const [loadingSessions, setLoadingSessions] = useState(true);
     const [isSessionsExpanded, setIsSessionsExpanded] = useState(false);
@@ -373,20 +430,9 @@ export default function TeacherDashboard() {
             const storedUser = JSON.parse(storedUserStr);
             setUser(storedUser);
 
-            // ── STEP 1: Show cached data INSTANTLY (no waiting) ─────────────
-            try {
-                const cachedStudents = localStorage.getItem(`teacher_students_${storedUser.id}`);
-                const cachedHalaqas  = localStorage.getItem(`teacher_halaqas_${storedUser.id}`);
-                if (cachedStudents) {
-                    setStudents(JSON.parse(cachedStudents));
-                    setLoading(false); // Hide spinner immediately
-                }
-                if (cachedHalaqas) {
-                    const h = JSON.parse(cachedHalaqas);
-                    setTeacherHalaqas(h);
-                    setPointsEnabled(h.some(hq => hq.pointsEnabled));
-                }
-            } catch (e) { /* ignore parse errors */ }
+            // We already initialized state from cache synchronously in useState above
+            // Just update user state
+            setUser(storedUser);
 
             // ── STEP 2: Revalidate silently in background ────────────────────
             try {
@@ -461,9 +507,7 @@ export default function TeacherDashboard() {
     const fetchStudents = async () => {
         if (!user) return;
         // Only show spinner if we have NO data yet (first load with no cache)
-        // After mutations (add student, attendance, etc.) update silently
-        const hasData = students.length > 0;
-        if (!hasData) setLoading(true);
+        if (students.length === 0) setLoading(true);
         try {
             let url = '/api/students';
             const params = new URLSearchParams();
@@ -477,12 +521,12 @@ export default function TeacherDashboard() {
                 setStudents(data);
                 try { localStorage.setItem(`teacher_students_${user.id}`, JSON.stringify(data)); } catch (e) {}
             } else {
-                if (!hasData) setStudents([]);
+                if (students.length === 0) setStudents([]);
                 toast.error(data?.error || 'حدث خطأ أثناء تحميل الطلاب');
             }
         } catch (error) {
             console.error("Error fetching students:", error);
-            if (!hasData) setStudents([]);
+            if (students.length === 0) setStudents([]);
             toast.error('حدث خطأ في الاتصال بالخادم');
         } finally {
             setLoading(false);
