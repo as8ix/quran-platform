@@ -36,6 +36,8 @@ export async function GET(request) {
                 teacherId: true,
                 createdAt: true,
                 pointsEnabled: true,
+                allowPeerPointsDelegation: true,
+                logo: true,
                 meetingLink: true,
                 meetingIsActive: true,
                 mergedWithId: true,
