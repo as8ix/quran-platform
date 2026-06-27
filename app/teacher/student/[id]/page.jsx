@@ -132,7 +132,7 @@ export default function StudentDetailsPage() {
 
     // Shared Murajaah Calculation Logic
     const getMurajaahTargetPages = (planStr) => {
-        if (!planStr) return 20;
+        if (!planStr) return 10;
         const plan = planStr.trim();
         const arabicToEn = (s) => s.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
         const match = plan.match(/([\d\u0660-\u0669]+(\.[\d\u0660-\u0669]+)?)/);
@@ -149,7 +149,7 @@ export default function StudentDetailsPage() {
         if (plan.includes('صفحة') || plan.includes('وجه')) return 1;
         if (plan.includes('نصف')) return 10;
         if (plan.includes('ربع')) return 5;
-        return 20;
+        return 10;
     };
 
     const getPastReviewToday = () => {
@@ -838,9 +838,11 @@ export default function StudentDetailsPage() {
             // 2. Get Review Target (from student.reviewPlan string)
             // Parse "part", "2 parts", etc into pages.
             // Assumption: 1 Juz = 20 pages.
-            let reviewTarget = 0;
+            let reviewTarget = 10; // Default to 10 pages (half a juz) if no plan is set
             const plan = student?.reviewPlan || '';
-            if (plan.includes('نصف جزء')) reviewTarget = 10;
+            if (!plan) {
+                reviewTarget = 10;
+            } else if (plan.includes('نصف جزء')) reviewTarget = 10;
             else if (plan === 'جزء') reviewTarget = 20;
             else if (plan === 'جزئين') reviewTarget = 40;
             else if (plan.includes('ثلاث')) reviewTarget = 60;
@@ -851,6 +853,7 @@ export default function StudentDetailsPage() {
                 // Try to parse custom number if existing (e.g. "5")
                 // If it's pure number
                 if (!isNaN(parseFloat(plan))) reviewTarget = parseFloat(plan);
+                else reviewTarget = 10;
             }
 
             // OVERRIDE: If it's a Quranic Day, the target is their entire portion
@@ -922,7 +925,7 @@ export default function StudentDetailsPage() {
 
             // Re-calculate Review Pages explicitly:
             let reviewDone = 0;
-            if (murajaahType) {
+            if (includesReview && murajaahType) {
                 reviewDone = parseFloat(pagesCount);
                 if (reviewDone < 0) reviewDone = 0;
             }

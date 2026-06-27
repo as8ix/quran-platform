@@ -12,6 +12,9 @@ export async function GET(request) {
         const category = searchParams.get('category');
 
         let where = {};
+        let allowedHalaqaIds = null;
+        let myHalaqaIds = null;
+        let allowedStudentIds = null;
         if (studentId) where.studentId = parseInt(studentId);
         
         if (startDateStr && endDateStr) {
@@ -30,40 +33,24 @@ export async function GET(request) {
         }
 
         if (halaqaId) {
-
             const parsedHalaqaId = parseInt(halaqaId);
-
             const halaqaWithMerge = await prisma.halaqa.findUnique({
-
                 where: { id: parsedHalaqaId },
-
                 select: {
-
                     id: true,
-
                     mergedWithId: true,
-
                     mergedPartners: { select: { id: true } }
-
                 }
-
             });
-
-            const allowedHalaqaIds = [parsedHalaqaId];
-
+            allowedHalaqaIds = [parsedHalaqaId];
             if (halaqaWithMerge) {
-
                 if (halaqaWithMerge.mergedWithId) allowedHalaqaIds.push(halaqaWithMerge.mergedWithId);
-
                 if (halaqaWithMerge.mergedPartners) allowedHalaqaIds.push(...halaqaWithMerge.mergedPartners.map(p => p.id));
-
             }
-
             where.OR = [
                 { student: { halaqaId: { in: allowedHalaqaIds } } },
                 { family: { halaqaId: { in: allowedHalaqaIds } } }
             ];
-
         }
         
         if (teacherId) {
@@ -81,7 +68,7 @@ export async function GET(request) {
                     mergedPartners: { select: { id: true } }
                 }
             });
-            const myHalaqaIds = [];
+            myHalaqaIds = [];
             myHalaqas.forEach(h => {
                 myHalaqaIds.push(h.id);
                 if (h.mergedWithId) myHalaqaIds.push(h.mergedWithId);
@@ -96,7 +83,7 @@ export async function GET(request) {
                 },
                 select: { studentId: true }
             });
-            const allowedStudentIds = specificAssignments.map(a => a.studentId);
+            allowedStudentIds = specificAssignments.map(a => a.studentId);
 
             const studentOrFilter = [
                 { halaqaId: { in: myHalaqaIds } },
@@ -129,41 +116,8 @@ export async function GET(request) {
             if (groupBy === 'family') {
                 let familyWhere = {};
                 if (halaqaId) {
-                    const parsedHalaqaId = parseInt(halaqaId);
-                    const halaqaWithMerge = await prisma.halaqa.findUnique({
-                        where: { id: parsedHalaqaId },
-                        select: {
-                            id: true,
-                            mergedWithId: true,
-                            mergedPartners: { select: { id: true } }
-                        }
-                    });
-                    const allowedHalaqaIds = [parsedHalaqaId];
-                    if (halaqaWithMerge) {
-                        if (halaqaWithMerge.mergedWithId) allowedHalaqaIds.push(halaqaWithMerge.mergedWithId);
-                        if (halaqaWithMerge.mergedPartners) allowedHalaqaIds.push(...halaqaWithMerge.mergedPartners.map(p => p.id));
-                    }
                     familyWhere.halaqaId = { in: allowedHalaqaIds };
                 } else if (teacherId) {
-                    const myHalaqas = await prisma.halaqa.findMany({
-                        where: {
-                            OR: [
-                                { teacherId: parseInt(teacherId) },
-                                { assistants: { some: { id: parseInt(teacherId) } } }
-                            ]
-                        },
-                        select: {
-                            id: true,
-                            mergedWithId: true,
-                            mergedPartners: { select: { id: true } }
-                        }
-                    });
-                    const myHalaqaIds = [];
-                    myHalaqas.forEach(h => {
-                        myHalaqaIds.push(h.id);
-                        if (h.mergedWithId) myHalaqaIds.push(h.mergedWithId);
-                        if (h.mergedPartners) myHalaqaIds.push(...h.mergedPartners.map(p => p.id));
-                    });
                     familyWhere.halaqaId = { in: myHalaqaIds };
                 }
 
@@ -233,8 +187,20 @@ export async function GET(request) {
             });
 
             // Get student names for the summary
+            let studentWhere = {};
+            if (halaqaId && allowedHalaqaIds) {
+                studentWhere.halaqaId = { in: allowedHalaqaIds };
+            } else if (teacherId && myHalaqaIds) {
+                studentWhere.OR = [
+                    { halaqaId: { in: myHalaqaIds } },
+                    { id: { in: allowedStudentIds } }
+                ];
+            } else {
+                studentWhere = where.student || {};
+            }
+
             const students = await prisma.student.findMany({
-                where: where.student || {},
+                where: studentWhere,
                 select: { id: true, name: true }
             });
 

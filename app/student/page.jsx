@@ -47,7 +47,7 @@ export default function StudentDashboard() {
 
     // Shared Murajaah Calculation Logic
     const getMurajaahTargetPages = (planStr) => {
-        if (!planStr) return 20;
+        if (!planStr) return 10;
         const plan = planStr.trim();
         const arabicToEn = (s) => s.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
         const match = plan.match(/([\d\u0660-\u0669]+(\.[\d\u0660-\u0669]+)?)/);
@@ -64,7 +64,7 @@ export default function StudentDashboard() {
         if (plan.includes('صفحة') || plan.includes('وجه')) return 1;
         if (plan.includes('نصف')) return 10;
         if (plan.includes('ربع')) return 5;
-        return 20;
+        return 10;
     };
 
     useEffect(() => {

@@ -41,10 +41,20 @@ const createPrismaClient = () => {
                         if (readWriteOps.includes(operation)) {
                             args.where = { ...args.where, mosqueId: parsedMosqueId };
                         } else if (writeOps.includes(operation)) {
+                            const injectMosque = (d) => {
+                                if (model === 'Family') {
+                                    return { ...d, mosque: { connect: { id: parsedMosqueId } } };
+                                }
+                                return { ...d, mosqueId: parsedMosqueId };
+                            };
                             if (Array.isArray(args.data)) {
-                                args.data = args.data.map(d => ({ ...d, mosqueId: parsedMosqueId }));
+                                args.data = args.data.map(injectMosque);
                             } else if (args.data) {
-                                args.data.mosqueId = parsedMosqueId;
+                                if (model === 'Family') {
+                                    args.data.mosque = { connect: { id: parsedMosqueId } };
+                                } else {
+                                    args.data.mosqueId = parsedMosqueId;
+                                }
                             }
                         }
                     }
@@ -56,14 +66,13 @@ const createPrismaClient = () => {
     });
 };
 
-export const prisma = globalForPrisma.prisma || createPrismaClient();
+export const prisma = (process.env.NODE_ENV === 'production') 
+    ? (globalForPrisma.prisma || createPrismaClient()) 
+    : createPrismaClient();
 
-// In production (Docker/Hetzner) global is shared across requests — singleton persists
-// In development Next.js hot-reload creates new modules — use global to prevent duplicates
 if (process.env.NODE_ENV !== 'production') {
     globalForPrisma.prisma = prisma;
 } else {
-    // Ensure singleton in production too
     globalForPrisma.prisma = globalForPrisma.prisma || prisma;
 }
 

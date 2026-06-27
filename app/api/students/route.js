@@ -71,7 +71,7 @@ export async function GET(request) {
             
             const allowedHalaqaIds = [callerStudent?.halaqaId];
             if (callerStudent?.halaqa?.mergedWithId) allowedHalaqaIds.push(callerStudent.halaqa.mergedWithId);
-            if (callerStudent?.halaqa?.mergedPartners?.[0]?.id) allowedHalaqaIds.push(callerStudent.halaqa.mergedPartners.id);
+            if (callerStudent?.halaqa?.mergedPartners) allowedHalaqaIds.push(...callerStudent.halaqa.mergedPartners.map(p => p.id));
 
             if (halaqaId && allowedHalaqaIds.includes(parseInt(halaqaId)) && callerStudent?.canAwardPoints) {
                 // If they ask for their halaqa, return all students in their halaqa and any merged partner
