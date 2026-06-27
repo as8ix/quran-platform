@@ -90,6 +90,20 @@ export async function POST(request) {
             });
         });
 
+        // Add family rename promises if provided
+        if (body.families && Array.isArray(body.families)) {
+            body.families.forEach(f => {
+                if (f.id && f.name) {
+                    updatePromises.push(
+                        prisma.family.update({
+                            where: { id: parseInt(f.id) },
+                            data: { name: f.name }
+                        })
+                    );
+                }
+            });
+        }
+
         await prisma.$transaction(updatePromises);
 
         return NextResponse.json({ message: 'تم حفظ توزيع الطلاب بنجاح' });

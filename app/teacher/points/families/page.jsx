@@ -273,26 +273,7 @@ export default function FamiliesPage() {
         }
     };
 
-    const handleRenameFamily = async (familyId, currentName) => {
-        const newName = prompt(`أدخل الاسم الجديد للمجموعة "${currentName}":`, currentName);
-        if (newName && newName.trim() !== '' && newName.trim() !== currentName) {
-            try {
-                const res = await fetch(`/api/families`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ id: familyId, name: newName.trim() })
-                });
-                if (res.ok) {
-                    setFamilies(prev => prev.map(f => f.id === familyId ? { ...f, name: newName.trim() } : f));
-                    toast.success(`تم تعديل اسم المجموعة`);
-                } else {
-                    toast.error('فشل في تعديل الاسم');
-                }
-            } catch (err) {
-                toast.error('حدث خطأ في الاتصال');
-            }
-        }
-    };
+
 
     // Auto distribute unassigned students
     const handleAutoDistribute = () => {
@@ -631,24 +612,23 @@ export default function FamiliesPage() {
                                     >
                                         <div className="flex-1">
                                             <div className="flex justify-between items-start">
-                                                <div>
-                                                    <h3 className="font-black text-slate-800 dark:text-slate-100 text-base leading-tight">{family.name}</h3>
+                                                <div className="flex-1 mr-2">
+                                                    <input 
+                                                        type="text"
+                                                        value={family.name}
+                                                        onChange={(e) => {
+                                                            setFamilies(prev => prev.map(f => f.id === family.id ? { ...f, name: e.target.value } : f));
+                                                        }}
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        className="font-black text-slate-800 dark:text-slate-100 text-base leading-tight bg-transparent border-b-2 border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-0 w-full max-w-[200px] transition-colors"
+                                                        placeholder="اسم المجموعة"
+                                                    />
                                                     <p className="text-[10px] font-bold text-slate-400 mt-1">
                                                         الطلاب: {assignedStudents.length} | مجموع النقاط: <span className="text-emerald-600 dark:text-emerald-400 font-black">{totalPoints}⭐</span>
                                                     </p>
                                                 </div>
 
-                                                <div className="flex gap-2">
-                                                    <button 
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            handleRenameFamily(family.id, family.name);
-                                                        }}
-                                                        className="p-1.5 bg-slate-50 dark:bg-slate-950 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors border border-slate-100 dark:border-slate-800"
-                                                        title="إعادة التسمية"
-                                                    >
-                                                        ✏️
-                                                    </button>
+                                                <div className="flex gap-2 shrink-0">
                                                     <button 
                                                         onClick={(e) => {
                                                             e.stopPropagation();
