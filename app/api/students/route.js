@@ -298,7 +298,8 @@ export async function GET(request) {
                     pointsEnabled: true,
                     meetingLink: true,
                     meetingIsActive: true,
-                    teacherId: true
+                    teacherId: true,
+                    logo: true
                 }
             });
             const halaqasMap = new Map(halaqasData.map(h => [h.id, h]));
