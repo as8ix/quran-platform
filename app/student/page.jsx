@@ -97,29 +97,7 @@ export default function StudentDashboard() {
         return () => clearInterval(interval);
     }, []);
 
-    const reinitObserver = () => {
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add('active');
-                }
-            });
-        }, { threshold: 0.05, rootMargin: '0px 0px 100px 0px' });
-
-        document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
-        return observer;
-    };
-
-    // Re-run observer when data changes
-    useEffect(() => {
-        if (!loading && (student || sessions.length > 0)) {
-            const timeoutId = setTimeout(() => {
-                const observer = reinitObserver();
-                return () => observer.disconnect();
-            }, 300);
-            return () => clearTimeout(timeoutId);
-        }
-    }, [loading, student, sessions]);
+    // Observer removed for performance
 
     const [displaySessions, setDisplaySessions] = useState([]);
 
@@ -603,13 +581,13 @@ export default function StudentDashboard() {
 
             <main className="max-w-2xl mx-auto px-4 pt-32 pb-12">
                 {/* Under Construction Banner */}
-                <div className="bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 p-4 rounded-2xl text-center font-bold text-sm border border-amber-200 dark:border-amber-800/50 shadow-sm flex flex-col sm:flex-row items-center justify-center gap-3 mb-8 reveal">
+                <div className="bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 p-4 rounded-2xl text-center font-bold text-sm border border-amber-200 dark:border-amber-800/50 shadow-sm flex flex-col sm:flex-row items-center justify-center gap-3 mb-8 ">
                     <span className="text-2xl">🚧</span>
                     <span>ملاحظة: حساب الطالب لا يزال قيد التطوير والعمل. قد تواجه بعض النواقص في الميزات الحالية.</span>
                 </div>
 
                 {false && highestPendingBranch && (
-                    <div className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white p-4 sm:p-5 rounded-2xl md:rounded-3xl shadow-xl shadow-emerald-500/20 flex flex-col sm:flex-row items-center justify-between gap-4 mb-8 reveal border border-emerald-400/50">
+                    <div className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white p-4 sm:p-5 rounded-2xl md:rounded-3xl shadow-xl shadow-emerald-500/20 flex flex-col sm:flex-row items-center justify-between gap-4 mb-8  border border-emerald-400/50">
                         <div className="flex items-center gap-4 text-center sm:text-right flex-col sm:flex-row">
                             <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center text-3xl shrink-0 animate-bounce-subtle shadow-inner">
                                 🌟
@@ -629,7 +607,7 @@ export default function StudentDashboard() {
 
                 {/* Award Points Banner for Authorized Students */}
                 {student.canAwardPoints && (
-                    <div onClick={() => router.push('/student/points')} className="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 p-4 rounded-[2rem] border border-emerald-200 dark:border-emerald-800/50 shadow-md flex flex-col sm:flex-row items-center justify-between gap-4 mb-8 reveal hover:scale-[1.02] active:scale-95 transition-all cursor-pointer group">
+                    <div onClick={() => router.push('/student/points')} className="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 p-4 rounded-[2rem] border border-emerald-200 dark:border-emerald-800/50 shadow-md flex flex-col sm:flex-row items-center justify-between gap-4 mb-8  hover:scale-[1.02] active:scale-95 transition-all cursor-pointer group">
                         <div className="flex items-center gap-4 text-center sm:text-right flex-col sm:flex-row">
                             <div className="w-14 h-14 bg-white dark:bg-slate-800 rounded-full flex items-center justify-center text-3xl shrink-0 shadow-sm group-hover:rotate-12 transition-transform">
                                 🌟
@@ -648,7 +626,7 @@ export default function StudentDashboard() {
                 )}
 
                 {/* Hero Header */}
-                <div className={`relative overflow-hidden bg-gradient-to-br ${isKhatim ? 'from-amber-500 to-yellow-700' : 'from-emerald-600 to-teal-700'} rounded-[2.5rem] p-8 md:p-12 text-white mb-8 shadow-2xl ${isKhatim ? 'shadow-amber-100' : 'shadow-emerald-100'} reveal group`}>
+                <div className={`relative overflow-hidden bg-gradient-to-br ${isKhatim ? 'from-amber-500 to-yellow-700' : 'from-emerald-600 to-teal-700'} rounded-[2.5rem] p-8 md:p-12 text-white mb-8 shadow-2xl ${isKhatim ? 'shadow-amber-100' : 'shadow-emerald-100'}  group`}>
                     {/* Profile Settings Button */}
                     <button 
                         onClick={() => setShowProfileModal(true)}
@@ -684,7 +662,7 @@ export default function StudentDashboard() {
 
                 {/* Virtual Halaqa Link Banner */}
                 {student.halaqa?.meetingLink && student.halaqa?.meetingIsActive && (
-                    <div className="mb-10 reveal">
+                    <div className="mb-10 ">
                         <a 
                             href={student.halaqa.meetingLink}
                             target="_blank"
@@ -705,7 +683,7 @@ export default function StudentDashboard() {
                 )}
 
                 {/* Next Assignment Card (الورد القادم) - Improved Design */}
-                <div className="mb-10 reveal reveal-delay-1">
+                <div className="mb-10  ">
                     <div className="bg-[#0f172a] rounded-[3rem] p-1 shadow-2xl shadow-red-500/10 border border-red-500/20 relative group overflow-hidden">
                         <div className="absolute top-0 right-0 w-64 h-64 bg-red-500/5 blur-[100px] pointer-events-none rounded-full"></div>
                         
@@ -814,7 +792,7 @@ export default function StudentDashboard() {
                 )}
 
                 {/* Khayrukum Branches Progress */}
-                <div className="mb-10 reveal reveal-delay-2">
+                <div className="mb-10  ">
                     <div className="bg-white dark:bg-slate-900 rounded-[3rem] p-6 sm:p-8 shadow-xl border border-slate-200 dark:border-slate-800 relative overflow-hidden">
                         <div className="absolute top-0 left-0 w-64 h-64 bg-emerald-500/5 blur-[100px] pointer-events-none rounded-full"></div>
                         
@@ -875,7 +853,7 @@ export default function StudentDashboard() {
                 </div>
 
                 {/* Student Card & Points Section */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10 reveal reveal-delay-2">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10  ">
                     {/* Digital ID Card */}
                     <div className="premium-glass p-6 rounded-[2.5rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-white dark:border-slate-700 flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900 overflow-hidden relative group">
                         <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl transition-all duration-500 group-hover:bg-emerald-500/20"></div>
@@ -945,7 +923,7 @@ export default function StudentDashboard() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
                     {/* Hifz Progress Card */}
-                    <div className="premium-glass p-8 rounded-[2.5rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-white dark:border-slate-700 relative overflow-hidden reveal reveal-delay-2 flex items-center gap-6 group hover:border-emerald-500 transition-colors">
+                    <div className="premium-glass p-8 rounded-[2.5rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-white dark:border-slate-700 relative overflow-hidden   flex items-center gap-6 group hover:border-emerald-500 transition-colors">
                         {/* Circular Progress SVG */}
                         <div className="relative w-32 h-32 flex-shrink-0">
                             <svg className="w-full h-full transform -rotate-90">
@@ -1003,7 +981,7 @@ export default function StudentDashboard() {
                     </div>
 
                     {/* Review Plan Card */}
-                    <div className="premium-glass p-8 rounded-[2.5rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-white dark:border-slate-700 border-b-8 border-b-amber-500 dark:border-b-amber-600 reveal reveal-delay-3 flex flex-col justify-center group hover:border-r-8 hover:border-r-amber-500 transition-all">
+                    <div className="premium-glass p-8 rounded-[2.5rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-white dark:border-slate-700 border-b-8 border-b-amber-500 dark:border-b-amber-600   flex flex-col justify-center group hover:border-r-8 hover:border-r-amber-500 transition-all">
                         <div className="flex justify-between items-center">
                             <div>
                                 <h3 className="text-slate-400 dark:text-slate-500 font-bold text-[10px] uppercase tracking-wider mb-1">خطة المراجعة الكلية</h3>
@@ -1021,7 +999,7 @@ export default function StudentDashboard() {
 
                 {/* Khayrukum Certificates Section */}
                 {certificates && certificates.length > 0 && (
-                    <div className="mb-10 reveal reveal-delay-3 max-w-2xl mx-auto">
+                    <div className="mb-10   max-w-2xl mx-auto">
                         <div className="flex items-center gap-4 mb-6">
                             <h3 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-3">
                                 <span className="text-3xl">📜</span>
@@ -1128,7 +1106,7 @@ export default function StudentDashboard() {
 
 
                     {/* Achievement Log - Detailed View like Teacher's Recording Form */}
-                    <div className="bg-[#0f172a] rounded-[3rem] p-6 md:p-10 shadow-2xl border border-slate-800/60 mb-20 max-w-2xl mx-auto reveal reveal-delay-3 relative overflow-hidden text-right" dir="rtl">
+                    <div className="bg-[#0f172a] rounded-[3rem] p-6 md:p-10 shadow-2xl border border-slate-800/60 mb-20 max-w-2xl mx-auto   relative overflow-hidden text-right" dir="rtl">
                         <div className="absolute top-0 left-0 w-32 h-32 bg-indigo-500/5 blur-[80px] rounded-full"></div>
                         
                         <h3 className="text-xl sm:text-2xl font-black text-white mb-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative z-10 text-right">
