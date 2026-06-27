@@ -59,7 +59,10 @@ export async function GET(request) {
 
             }
 
-            where.student = { halaqaId: { in: allowedHalaqaIds } };
+            where.OR = [
+                { student: { halaqaId: { in: allowedHalaqaIds } } },
+                { family: { halaqaId: { in: allowedHalaqaIds } } }
+            ];
 
         }
         
@@ -95,12 +98,27 @@ export async function GET(request) {
             });
             const allowedStudentIds = specificAssignments.map(a => a.studentId);
 
-            where.student = {
-                OR: [
-                    { halaqaId: { in: myHalaqaIds } },
-                    { id: { in: allowedStudentIds } }
-                ]
-            };
+            const studentOrFilter = [
+                { halaqaId: { in: myHalaqaIds } },
+                { id: { in: allowedStudentIds } }
+            ];
+            
+            // If where.OR already exists (e.g. from halaqaId), we intersect them using AND
+            const currentOr = where.OR;
+            const newOr = [
+                { student: { OR: studentOrFilter } },
+                { family: { halaqaId: { in: myHalaqaIds } } }
+            ];
+            
+            if (currentOr) {
+                where.AND = [
+                    { OR: currentOr },
+                    { OR: newOr }
+                ];
+                delete where.OR;
+            } else {
+                where.OR = newOr;
+            }
         }
 
         const isAggregate = searchParams.get('aggregate') === 'true';
@@ -246,6 +264,13 @@ export async function GET(request) {
         const points = await prisma.point.findMany({
             where,
             include: {
+                family: {
+                    select: {
+                        id: true,
+                        name: true,
+                        halaqaId: true
+                    }
+                },
                 student: {
                     select: { 
                         name: true,

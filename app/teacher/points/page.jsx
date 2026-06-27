@@ -607,9 +607,9 @@ export default function TeacherPointsPage() {
                                                 <div className="flex justify-between items-center gap-4">
                                                     <div className="text-right flex-1 min-w-0">
                                                         <span className="text-lg font-black text-slate-800 dark:text-slate-200 leading-tight inline">
-                                                            {log.student.name}
+                                                            {log.student ? log.student.name : (log.family ? `(مجموعة) ${log.family.name}` : 'غير معروف')}
                                                         </span>
-                                                        {log.student.family?.name && (
+                                                        {log.student && log.student.family?.name && (
                                                             <span className="text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 px-2.5 py-1 rounded-lg ms-2 inline-flex items-center align-middle">
                                                                 {log.student.family.name}
                                                             </span>

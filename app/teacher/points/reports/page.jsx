@@ -22,6 +22,9 @@ function PointsReportsContent() {
     const [selectedCategory, setSelectedCategory] = useState('ALL');
     const [selectedScope, setSelectedScope] = useState('all');
 
+    // UI State
+    const [activeTab, setActiveTab] = useState('log'); // 'log' | 'students' | 'families'
+
     // Halaqas info
     const [myHalaqas, setMyHalaqas] = useState([]);
 
@@ -94,12 +97,8 @@ function PointsReportsContent() {
 
     const formatDate = (dateString) => {
         const d = new Date(dateString);
-        return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+        return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${d.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })}`;
     };
-
-    const totalPointsAwarded = pointsLog.reduce((sum, p) => sum + p.amount, 0);
-    const positivePoints = pointsLog.filter(p => p.amount > 0).reduce((sum, p) => sum + p.amount, 0);
-    const negativePoints = pointsLog.filter(p => p.amount < 0).reduce((sum, p) => sum + Math.abs(p.amount), 0);
 
     const getCategoryDetails = (catId) => {
         return CATEGORIES.find(c => c.id === catId) || { name: 'أخرى', icon: '📌' };
@@ -108,10 +107,50 @@ function PointsReportsContent() {
     // Filter by scope locally
     const filteredPointsLog = pointsLog.filter(p => {
         if (selectedScope === 'all') return true;
-        return p.student?.halaqa?.id === parseInt(selectedScope);
+        const scopeId = parseInt(selectedScope);
+        return (p.student?.halaqa?.id === scopeId) || (p.family?.halaqaId === scopeId);
     });
 
     const displayTotal = filteredPointsLog.reduce((sum, p) => sum + p.amount, 0);
+    const positivePoints = filteredPointsLog.filter(p => p.amount > 0).reduce((sum, p) => sum + p.amount, 0);
+    const negativePoints = filteredPointsLog.filter(p => p.amount < 0).reduce((sum, p) => sum + Math.abs(p.amount), 0);
+
+    // Compute Leaderboards
+    const studentTotals = {};
+    const familyTotals = {};
+
+    filteredPointsLog.forEach(p => {
+        // Students Leaderboard
+        if (p.student) {
+            if (!studentTotals[p.student.id]) {
+                studentTotals[p.student.id] = { id: p.student.id, name: p.student.name, halaqa: p.student.halaqa?.name, total: 0 };
+            }
+            studentTotals[p.student.id].total += p.amount;
+        }
+
+        // Families Leaderboard
+        let famId, famName, famHalaqa;
+        if (p.family) {
+            famId = p.family.id;
+            famName = p.family.name;
+        } else if (p.student && p.student.family) {
+            famId = p.student.family.id;
+            famName = p.student.family.name;
+            famHalaqa = p.student.halaqa?.name;
+        }
+
+        if (famId) {
+            if (!familyTotals[famId]) {
+                familyTotals[famId] = { id: famId, name: famName, halaqa: famHalaqa, total: 0, studentPoints: 0, familyPoints: 0 };
+            }
+            familyTotals[famId].total += p.amount;
+            if (p.family) familyTotals[famId].familyPoints += p.amount;
+            else familyTotals[famId].studentPoints += p.amount;
+        }
+    });
+
+    const studentsLeaderboard = Object.values(studentTotals).sort((a,b) => b.total - a.total);
+    const familiesLeaderboard = Object.values(familyTotals).sort((a,b) => b.total - a.total);
 
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 rtl font-noto pb-20" dir="rtl">
@@ -183,11 +222,11 @@ function PointsReportsContent() {
                                     <button
                                         key={cat.id}
                                         onClick={() => setSelectedCategory(cat.id)}
-                                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                                        className={"px-3 py-1.5 rounded-lg text-sm font-medium transition-colors " + (
                                             selectedCategory === cat.id 
-                                            ? 'bg-emerald-500 text-white' 
-                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
-                                        }`}
+                                            ? "bg-emerald-500 text-white" 
+                                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+                                        )}
                                     >
                                         {cat.icon} {cat.name}
                                     </button>
@@ -211,12 +250,30 @@ function PointsReportsContent() {
                     </div>
                 </div>
 
-                {/* Results Table */}
+                {/* Tabs */}
+                <div className="flex bg-slate-200/50 dark:bg-slate-800/50 p-1.5 rounded-2xl">
+                    <button 
+                        onClick={() => setActiveTab('log')}
+                        className={"flex-1 py-3 text-sm font-bold rounded-xl transition-all " + (activeTab === 'log' ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300')}
+                    >
+                        📝 سجل العمليات
+                    </button>
+                    <button 
+                        onClick={() => setActiveTab('students')}
+                        className={"flex-1 py-3 text-sm font-bold rounded-xl transition-all " + (activeTab === 'students' ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300')}
+                    >
+                        👤 صدارة الطلاب
+                    </button>
+                    <button 
+                        onClick={() => setActiveTab('families')}
+                        className={"flex-1 py-3 text-sm font-bold rounded-xl transition-all " + (activeTab === 'families' ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300')}
+                    >
+                        👥 صدارة الأسر
+                    </button>
+                </div>
+
+                {/* Results Container */}
                 <div className="bg-white dark:bg-slate-900 rounded-[2rem] p-6 shadow-sm border border-slate-100 dark:border-slate-800 overflow-hidden">
-                    <h2 className="text-lg font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-2">
-                        <span>📊</span> سجل النقاط المفصل
-                    </h2>
-                    
                     {loading ? (
                         <div className="py-12 flex justify-center">
                             <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
@@ -224,51 +281,118 @@ function PointsReportsContent() {
                     ) : filteredPointsLog.length === 0 ? (
                         <div className="py-12 text-center text-slate-500">
                             <div className="text-4xl mb-3">📭</div>
-                            لا توجد نقاط مسجلة في هذه الفترة
+                            لا توجد بيانات مسجلة في هذه الفترة
                         </div>
                     ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-right text-sm">
-                                <thead>
-                                    <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-500">
-                                        <th className="pb-3 px-2 font-medium">الطالب</th>
-                                        <th className="pb-3 px-2 font-medium">التصنيف</th>
-                                        <th className="pb-3 px-2 font-medium">السبب</th>
-                                        <th className="pb-3 px-2 font-medium text-center">النقاط</th>
-                                        <th className="pb-3 px-2 font-medium">التاريخ</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {filteredPointsLog.map(point => {
-                                        const catDetails = getCategoryDetails(point.category);
-                                        return (
-                                            <tr key={point.id} className="border-b border-slate-50 dark:border-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                                                <td className="py-3 px-2">
-                                                    <div className="font-bold text-slate-800 dark:text-slate-200">{point.student?.name}</div>
-                                                    <div className="text-xs text-slate-400">{point.student?.halaqa?.name}</div>
-                                                </td>
-                                                <td className="py-3 px-2">
-                                                    <span className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300">
-                                                        <span>{catDetails.icon}</span> {catDetails.name}
-                                                    </span>
-                                                </td>
-                                                <td className="py-3 px-2 text-slate-600 dark:text-slate-400 max-w-[200px] truncate" title={point.reason}>
-                                                    {point.reason}
-                                                </td>
-                                                <td className="py-3 px-2 text-center">
-                                                    <span className={`inline-flex items-center justify-center min-w-[2.5rem] px-2 py-1 rounded-lg font-bold text-sm ${point.amount > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400'}`}>
-                                                        {point.amount > 0 ? '+' : ''}{point.amount}
-                                                    </span>
-                                                </td>
-                                                <td className="py-3 px-2 text-slate-500 text-xs" dir="ltr">
-                                                    {formatDate(point.createdAt)}
-                                                </td>
+                        <>
+                            {activeTab === 'log' && (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-right text-sm">
+                                        <thead>
+                                            <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-500">
+                                                <th className="pb-3 px-2 font-medium">الاسم</th>
+                                                <th className="pb-3 px-2 font-medium">التصنيف</th>
+                                                <th className="pb-3 px-2 font-medium">السبب</th>
+                                                <th className="pb-3 px-2 font-medium text-center">النقاط</th>
+                                                <th className="pb-3 px-2 font-medium">التاريخ</th>
                                             </tr>
-                                        )
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
+                                        </thead>
+                                        <tbody>
+                                            {filteredPointsLog.map(point => {
+                                                const catDetails = getCategoryDetails(point.category);
+                                                const isFamilyPoint = !!point.family;
+                                                const entityName = point.student ? point.student.name : (point.family ? point.family.name : 'غير معروف');
+                                                const halaqaName = point.student?.halaqa?.name || point.family?.halaqa?.name;
+
+                                                return (
+                                                    <tr key={point.id} className="border-b border-slate-50 dark:border-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                                                        <td className="py-3 px-2">
+                                                            <div className="font-bold text-slate-800 dark:text-slate-200">
+                                                                {isFamilyPoint && <span className="text-xs bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400 px-1.5 py-0.5 rounded-md ml-1 inline-block align-middle">مجموعة</span>}
+                                                                {entityName}
+                                                            </div>
+                                                            {halaqaName && <div className="text-xs text-slate-400 mt-0.5">{halaqaName}</div>}
+                                                        </td>
+                                                        <td className="py-3 px-2">
+                                                            <span className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300">
+                                                                <span>{catDetails.icon}</span> {catDetails.name}
+                                                            </span>
+                                                        </td>
+                                                        <td className="py-3 px-2 text-slate-600 dark:text-slate-400 max-w-[200px] truncate" title={point.reason}>
+                                                            {point.reason}
+                                                        </td>
+                                                        <td className="py-3 px-2 text-center">
+                                                            <span className={"inline-flex items-center justify-center min-w-[2.5rem] px-2 py-1 rounded-lg font-bold text-sm " + (point.amount > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400')}>
+                                                                {point.amount > 0 ? '+' : ''}{point.amount}
+                                                            </span>
+                                                        </td>
+                                                        <td className="py-3 px-2 text-slate-500 text-xs" dir="ltr">
+                                                            {formatDate(point.createdAt)}
+                                                        </td>
+                                                    </tr>
+                                                )
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+
+                            {activeTab === 'students' && (
+                                <div className="space-y-3">
+                                    {studentsLeaderboard.length === 0 ? (
+                                        <div className="text-center py-8 text-slate-400">لا يوجد طلاب ضمن هذه التصفية</div>
+                                    ) : (
+                                        studentsLeaderboard.map((student, idx) => (
+                                            <div key={student.id} className="flex items-center p-4 bg-slate-50 dark:bg-slate-800/30 rounded-2xl border border-slate-100 dark:border-slate-800 transition-all hover:border-emerald-200 dark:hover:border-emerald-900/50">
+                                                <div className={"w-8 h-8 rounded-full flex items-center justify-center font-black text-sm shrink-0 ml-4 " + (idx === 0 ? 'bg-amber-100 text-amber-600' : idx === 1 ? 'bg-slate-200 text-slate-600' : idx === 2 ? 'bg-orange-100 text-orange-600' : 'bg-slate-100 text-slate-400')}>
+                                                    {idx + 1}
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="font-bold text-slate-800 dark:text-slate-200 truncate">{student.name}</div>
+                                                    {student.halaqa && <div className="text-xs text-slate-400">{student.halaqa}</div>}
+                                                </div>
+                                                <div className={"text-lg font-black shrink-0 " + (student.total >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
+                                                    {student.total > 0 ? '+' : ''}{student.total}
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            )}
+
+                            {activeTab === 'families' && (
+                                <div className="space-y-3">
+                                    {familiesLeaderboard.length === 0 ? (
+                                        <div className="text-center py-8 text-slate-400">لا توجد أسر ضمن هذه التصفية</div>
+                                    ) : (
+                                        familiesLeaderboard.map((fam, idx) => (
+                                            <div key={fam.id} className="flex items-center p-4 bg-slate-50 dark:bg-slate-800/30 rounded-2xl border border-slate-100 dark:border-slate-800 transition-all hover:border-indigo-200 dark:hover:border-indigo-900/50">
+                                                <div className={"w-8 h-8 rounded-full flex items-center justify-center font-black text-sm shrink-0 ml-4 " + (idx === 0 ? 'bg-amber-100 text-amber-600' : idx === 1 ? 'bg-slate-200 text-slate-600' : idx === 2 ? 'bg-orange-100 text-orange-600' : 'bg-slate-100 text-slate-400')}>
+                                                    {idx + 1}
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="font-bold text-slate-800 dark:text-slate-200 truncate">{fam.name}</div>
+                                                    {fam.halaqa && <div className="text-xs text-slate-400">{fam.halaqa}</div>}
+                                                    
+                                                    {/* Break down of points */}
+                                                    <div className="flex gap-3 mt-1.5">
+                                                        <div className="text-[10px] text-slate-500 bg-white dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
+                                                            نقاط الأفراد: <span className="font-bold text-slate-700 dark:text-slate-300">{fam.studentPoints > 0 ? '+' : ''}{fam.studentPoints}</span>
+                                                        </div>
+                                                        <div className="text-[10px] text-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 px-2 py-0.5 rounded-md border border-indigo-100 dark:border-indigo-800">
+                                                            نقاط المجموعة: <span className="font-bold text-indigo-700 dark:text-indigo-400">{fam.familyPoints > 0 ? '+' : ''}{fam.familyPoints}</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div className={"text-lg font-black shrink-0 " + (fam.total >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
+                                                    {fam.total > 0 ? '+' : ''}{fam.total}
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            )}
+                        </>
                     )}
                 </div>
 
