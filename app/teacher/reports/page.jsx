@@ -168,14 +168,10 @@ function TeacherWeeklyReportContent() {
         const fetchHalaqaInfo = async () => {
             try {
                 const targetId = paramTeacherId || user.id;
-                const res = await fetch(`/api/halaqas?t=${Date.now()}`, { cache: 'no-store' });
+                const res = await fetch(`/api/halaqas?teacherId=${targetId}`, { cache: 'no-store' });
                 if (res.ok) {
-                    const allHalaqas = await res.json();
-                    const myHalaqas = allHalaqas.filter(h =>
-                        h.teacherId === parseInt(targetId) ||
-                        (h.assistants && h.assistants.some(a => a.id === parseInt(targetId)))
-                    );
-                    if (myHalaqas.length > 0) {
+                    const myHalaqas = await res.json();
+                    if (myHalaqas && myHalaqas.length > 0) {
                         const primH = myHalaqas.find(h => h.teacherId === parseInt(targetId)) || myHalaqas[0];
                         setPrimaryHalaqaId(primH.id);
                         
