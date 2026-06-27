@@ -470,13 +470,51 @@ export default function SupervisorDashboard() {
         }
     };
 
-    // ── Logo Upload ───────────────────────────────
-    const handleLogoUpload = (e) => {
+    // ── Logo Upload to Cloudflare R2 ───────────────────────────────
+    const handleLogoUpload = async (e) => {
         const file = e.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onloadend = () => setNewHalaqa(prev => ({ ...prev, logo: reader.result }));
-            reader.readAsDataURL(file);
+        if (!file) return;
+
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+        if (!allowedTypes.includes(file.type)) {
+            toast.error('صيغة الملف غير مدعومة. يرجى اختيار صورة (JPEG, PNG, WEBP).');
+            return;
+        }
+
+        if (file.size > 2 * 1024 * 1024) {
+            toast.error('حجم الشعار يجب أن لا يتجاوز 2 ميجابايت.');
+            return;
+        }
+
+        const toastId = toast.loading('جاري رفع الشعار...');
+        try {
+            // 1. Get presigned URL
+            const presignRes = await fetch('/api/upload/presign', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filename: file.name, contentType: file.type }),
+            });
+
+            const presignData = await presignRes.json();
+            if (!presignRes.ok) throw new Error(presignData.error || 'فشل في تجهيز رفع الملف');
+
+            // 2. Upload to Cloudflare R2
+            const uploadRes = await fetch(presignData.uploadUrl, {
+                method: 'PUT',
+                body: file,
+                headers: {
+                    'Content-Type': file.type,
+                },
+            });
+
+            if (!uploadRes.ok) throw new Error('فشل في رفع الشعار');
+
+            // 3. Set URL in state
+            setNewHalaqa(prev => ({ ...prev, logo: presignData.fileUrl }));
+            toast.success('تم رفع الشعار بنجاح', { id: toastId });
+        } catch (error) {
+            console.error('Logo upload error:', error);
+            toast.error(error.message || 'حدث خطأ أثناء رفع الشعار', { id: toastId });
         }
     };
 
