@@ -13,10 +13,60 @@ export default function TeacherPointsPage() {
     const { isDarkMode } = useTheme(); // mounted no longer needed
 
     const router = useRouter();
-    const [students, setStudents] = useState([]);
-    const [families, setFamilies] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [pointsLog, setPointsLog] = useState([]);
+    const [loading, setLoading] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const uStr = localStorage.getItem('user');
+                if (uStr) {
+                    const u = JSON.parse(uStr);
+                    if (localStorage.getItem(`cached_students_${u.id}`)) return false;
+                }
+            } catch(e) {}
+        }
+        return true;
+    });
+
+    const [students, setStudents] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const uStr = localStorage.getItem('user');
+                if (uStr) {
+                    const u = JSON.parse(uStr);
+                    const cache = localStorage.getItem(`cached_students_${u.id}`);
+                    if (cache) return JSON.parse(cache);
+                }
+            } catch(e) {}
+        }
+        return [];
+    });
+
+    const [families, setFamilies] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const uStr = localStorage.getItem('user');
+                if (uStr) {
+                    const u = JSON.parse(uStr);
+                    const cache = localStorage.getItem(`cached_families_${u.id}`);
+                    if (cache) return JSON.parse(cache);
+                }
+            } catch(e) {}
+        }
+        return [];
+    });
+
+    const [pointsLog, setPointsLog] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const uStr = localStorage.getItem('user');
+                if (uStr) {
+                    const u = JSON.parse(uStr);
+                    const cache = localStorage.getItem(`cached_points_${u.id}`);
+                    if (cache) return JSON.parse(cache);
+                }
+            } catch(e) {}
+        }
+        return [];
+    });
     const [pointsData, setPointsData] = useState({ amount: 10, reason: 'حضور مبكر', category: 'ATTENDANCE' });
     const [isScanning, setIsScanning] = useState(false);
     const [mode, setMode] = useState('add'); // 'add' or 'deduct'
@@ -235,53 +285,12 @@ export default function TeacherPointsPage() {
         handleAwardPoints(studentId, student.name);
     };
 
-    const [loading, setLoading] = useState(true);
-    const [students, setStudents] = useState([]);
-    const [families, setFamilies] = useState([]);
-    const [pointsLog, setPointsLog] = useState([]);
 
-    useState(() => {
-        if (typeof window !== 'undefined') {
-            try {
-                const storedUserStr = localStorage.getItem('user');
-                if (storedUserStr) {
-                    const storedUser = JSON.parse(storedUserStr);
-                    const cachedStudents = localStorage.getItem(`cached_students_${storedUser.id}`);
-                    const cachedFamilies = localStorage.getItem(`cached_families_${storedUser.id}`);
-                    const cachedPoints = localStorage.getItem(`cached_points_${storedUser.id}`);
-                    
-                    let hasCache = false;
-                    if (cachedStudents) { setStudents(JSON.parse(cachedStudents)); hasCache = true; }
-                    if (cachedFamilies) { setFamilies(JSON.parse(cachedFamilies)); hasCache = true; }
-                    if (cachedPoints) { setPointsLog(JSON.parse(cachedPoints)); hasCache = true; }
-                    
-                    if (hasCache) setLoading(false);
-                }
-            } catch (e) {}
-        }
-    });
 
     const fetchTestData = async (isInitial = false) => {
         if (!user) return;
         
-        // Optimistic loading from cache for INSTANT display
-        if (isInitial) {
-            try {
-                const cachedStudents = localStorage.getItem(`cached_students_${user.id}`);
-                const cachedFamilies = localStorage.getItem(`cached_families_${user.id}`);
-                const cachedPoints = localStorage.getItem(`cached_points_${user.id}`);
-                
-                let hasCache = false;
-                if (cachedStudents) { setStudents(JSON.parse(cachedStudents)); hasCache = true; }
-                if (cachedFamilies) { setFamilies(JSON.parse(cachedFamilies)); hasCache = true; }
-                if (cachedPoints) { setPointsLog(JSON.parse(cachedPoints)); hasCache = true; }
-                
-                if (hasCache) setLoading(false); // Hide loading screen instantly if we have cache
-                else setLoading(true);
-            } catch (e) {
-                setLoading(true);
-            }
-        }
+        if (isInitial && students.length === 0) setLoading(true);
 
         try {
             const [res, famRes, pRes] = await Promise.all([
