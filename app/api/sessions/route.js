@@ -142,41 +142,59 @@ export async function GET(request) {
             skip: (page - 1) * limit
         });
 
-        // Calculate isExtraToday for each session
-        const sessionsWithExtraFlag = await Promise.all(sessions.map(async (s) => {
-            let isExtraToday = false;
-            if (s.isGoalAchieved) {
-                const sessionDateObj = new Date(s.date);
-                const startOfDay = new Date(sessionDateObj);
-                startOfDay.setHours(0, 0, 0, 0);
-                const endOfDay = new Date(sessionDateObj);
-                endOfDay.setHours(23, 59, 59, 999);
+        // Calculate isExtraToday in a single optimized batch query
+        let sessionsWithExtraFlag = sessions.map(s => ({ ...s, isExtraToday: false }));
+        
+        if (sessions.length > 0) {
+            const studentIds = [...new Set(sessions.map(s => s.studentId))];
+            const minDate = new Date(Math.min(...sessions.map(s => new Date(s.date))));
+            const maxDate = new Date(Math.max(...sessions.map(s => new Date(s.date))));
+            const startOfMinDate = new Date(minDate); startOfMinDate.setHours(0, 0, 0, 0);
+            const endOfMaxDate = new Date(maxDate); endOfMaxDate.setHours(23, 59, 59, 999);
 
-                const earlierSession = await prisma.session.findFirst({
-                    where: {
-                        studentId: s.studentId,
-                        isGoalAchieved: true,
-                        date: {
-                            gte: startOfDay,
-                            lte: endOfDay
-                        },
-                        OR: [
-                            { date: { lt: s.date } },
-                            { date: s.date, id: { lt: s.id } }
-                        ]
-                    },
-                    select: { id: true }
-                });
+            // Fetch all achieved sessions in the date range in a single query
+            const dailySessions = await prisma.session.findMany({
+                where: {
+                    studentId: { in: studentIds },
+                    isGoalAchieved: true,
+                    date: { gte: startOfMinDate, lte: endOfMaxDate }
+                },
+                select: { id: true, studentId: true, date: true },
+                orderBy: { date: 'asc' }
+            });
 
-                if (earlierSession) {
-                    isExtraToday = true;
+            // Group daily sessions by student and date string (YYYY-MM-DD)
+            const dailySessionsMap = new Map();
+            dailySessions.forEach(s => {
+                const dateStr = new Date(s.date).toISOString().split('T')[0];
+                const key = `${s.studentId}_${dateStr}`;
+                if (!dailySessionsMap.has(key)) {
+                    dailySessionsMap.set(key, []);
                 }
-            }
-            return {
-                ...s,
-                isExtraToday
-            };
-        }));
+                dailySessionsMap.get(key).push(s);
+            });
+
+            sessionsWithExtraFlag = sessions.map(s => {
+                let isExtraToday = false;
+                if (s.isGoalAchieved) {
+                    const dateStr = new Date(s.date).toISOString().split('T')[0];
+                    const key = `${s.studentId}_${dateStr}`;
+                    const dailyList = dailySessionsMap.get(key) || [];
+                    const sTime = new Date(s.date).getTime();
+                    const earlier = dailyList.find(other => {
+                        const otherTime = new Date(other.date).getTime();
+                        return otherTime < sTime || (otherTime === sTime && other.id < s.id);
+                    });
+                    if (earlier) {
+                        isExtraToday = true;
+                    }
+                }
+                return {
+                    ...s,
+                    isExtraToday
+                };
+            });
+        }
 
         return NextResponse.json(sessionsWithExtraFlag);
     } catch (error) {
