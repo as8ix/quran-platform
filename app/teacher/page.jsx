@@ -569,6 +569,19 @@ export default function TeacherDashboard() {
         normalizeText(student.name).includes(normalizeText(searchTerm))
     ) : [];
 
+    const anyMergedStudentMatches = mergedHalaqas.some(h => {
+        const hStudents = h.students || [];
+        return hStudents.some(student => {
+            if (searchTerm && !normalizeText(student.name).includes(normalizeText(searchTerm))) return false;
+            if (juzFilter !== 'all') {
+                if (juzFilter === 'less5') return (student.juzCount || 0) < 5;
+                if (juzFilter === '5-15') return (student.juzCount || 0) >= 5 && (student.juzCount || 0) <= 15;
+                if (juzFilter === '15-30') return (student.juzCount || 0) > 15;
+            }
+            return true;
+        });
+    });
+
     // ThemeProvider no longer blocks on mounted — guard removed
 
     
@@ -844,7 +857,7 @@ export default function TeacherDashboard() {
                             <StudentSkeleton key={i} />
                         ))}
                     </div>
-                ) : (filteredStudents.length > 0 || allMergedStudentsFromState.length > 0) ? (
+                ) : (filteredStudents.length > 0 || anyMergedStudentMatches) ? (
                     <div className="space-y-6 sm:space-y-12">
                         {/* Quranic Active Students Section */}
                         {filteredStudents.some(s => s.isInActiveEvent) && (
@@ -941,7 +954,7 @@ export default function TeacherDashboard() {
                                 return true;
                             });
 
-                            const isVisible = visibleMergedHalaqas[h.id] || false;
+                            const isVisible = visibleMergedHalaqas[h.id] || !!searchTerm;
 
                             return filteredHStudents.length > 0 ? (
                                 <div key={h.id} className={`grid transition-all duration-500 ease-in-out ${isVisible ? 'grid-rows-[1fr] opacity-100 mb-8' : 'grid-rows-[0fr] opacity-0 mb-0'}`}>
