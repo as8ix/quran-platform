@@ -73,7 +73,8 @@ export default function HalaqasSection({
 
     return (
         <>
-        <div className={`premium-glass rounded-[3rem] p-8 shadow-2xl border border-white/20 dark:border-slate-800/50 flex flex-col relative group ${loading ? '' : 'reveal reveal-delay-3'}`}>
+        <div className={`premium-glass rounded-[3rem] p-8 shadow-2xl border border-white/20 dark:border-slate-800/50 flex flex-col relative group`}>
+
             <div className="premium-glow-emerald opacity-30 group-hover:opacity-50 transition-opacity duration-700"></div>
             <div className="premium-glow-purple opacity-30 group-hover:opacity-50 transition-opacity duration-700"></div>
             <div className="relative z-10 flex flex-col h-full">

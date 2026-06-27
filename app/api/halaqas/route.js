@@ -1,7 +1,7 @@
 import { prisma } from '@/app/lib/prisma';
 import { NextResponse } from 'next/server';
 
-export const dynamic = 'force-dynamic';
+// Removed force-dynamic to allow caching
 
 export async function GET(request) {
     try {
@@ -57,7 +57,11 @@ export async function GET(request) {
             }
         });
 
-        return NextResponse.json(halaqas);
+        const response = NextResponse.json(halaqas);
+        // Cache for 60s, stale-while-revalidate for 5 minutes
+        response.headers.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+        return response;
+
     } catch (error) {
         console.error("GET Halaqas Error:", error);
         return NextResponse.json({ error: 'Failed to fetch halaqas' }, { status: 500 });

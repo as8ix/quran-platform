@@ -26,7 +26,10 @@ export async function GET(request) {
       }
     });
 
-    return NextResponse.json(teachers);
+    const response = NextResponse.json(teachers);
+    // Cache for 60s, allow stale for 5 minutes while revalidating in background
+    response.headers.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    return response;
   } catch (error) {
     console.error("GET Teachers Error:", error);
     return NextResponse.json({ error: 'Failed to fetch teachers' }, { status: 500 });

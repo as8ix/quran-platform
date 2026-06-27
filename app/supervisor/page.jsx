@@ -65,11 +65,13 @@ export default function SupervisorDashboard() {
 
 
     // ── Auth & top-level ──────────────────────────
+    // Always start as null — localStorage is read in useEffect (client-only)
     const [user, setUser] = useState(null);
     const [activeView, setActiveView] = useState('overview');
     const [isQuranicDay, setIsQuranicDay] = useState(false);
 
     // ── Data ──────────────────────────────────────
+    // Always start empty — populated from cache or API in useEffect
     const [teachers, setTeachers] = useState([]);
     const [halaqas, setHalaqas] = useState([]);
     const [students, setStudents] = useState([]);
@@ -132,40 +134,64 @@ export default function SupervisorDashboard() {
         const userObj = JSON.parse(storedUser);
         if (userObj.role !== 'SUPERVISOR') { router.push('/login'); return; }
         setUser(userObj);
-        fetchAllData();
+
+        // Read cache synchronously on the client — populate state immediately to avoid loading flash
+        try {
+            const tRaw = localStorage.getItem(`supervisor_teachers_${userObj.id}`);
+            const hRaw = localStorage.getItem(`supervisor_halaqas_${userObj.id}`);
+            const sRaw = localStorage.getItem(`supervisor_students_${userObj.id}`);
+            const hasCache = !!tRaw && !!hRaw && !!sRaw;
+
+            if (hasCache) {
+                setTeachers(JSON.parse(tRaw));
+                setHalaqas(JSON.parse(hRaw));
+                setStudents(JSON.parse(sRaw));
+                setLoading(false);
+            }
+
+            fetchAllData(!hasCache, userObj.id);
+        } catch (e) {
+            fetchAllData(true, userObj.id);
+        }
+
         checkQuranicDay();
     }, []);
 
-    useEffect(() => {
-        if (loading) return;
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('active'); });
-        }, { threshold: 0.1 });
-        const timeoutId = setTimeout(() => {
-            document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
-        }, 100);
-        return () => { observer.disconnect(); clearTimeout(timeoutId); };
-    }, [loading, activeView]);
 
     // ── Data Fetching ─────────────────────────────
-    const fetchAllData = useCallback(async () => {
-        setLoading(true);
+    const fetchAllData = useCallback(async (isInitial = false, userId) => {
+        const uid = userId ?? user?.id;
+        if (isInitial) setLoading(true);
         try {
             const [tRes, hRes, sRes] = await Promise.all([
                 fetch('/api/teachers'),
                 fetch('/api/halaqas'),
                 fetch('/api/students')
             ]);
-            if (tRes.ok) setTeachers(await tRes.json());
-            if (hRes.ok) setHalaqas(await hRes.json());
-            if (sRes.ok) setStudents(await sRes.json());
+            if (tRes.ok && hRes.ok && sRes.ok) {
+                const tData = await tRes.json();
+                const hData = await hRes.json();
+                const sData = await sRes.json();
+                
+                setTeachers(tData);
+                setHalaqas(hData);
+                setStudents(sData);
+                
+                if (uid) {
+                    try {
+                        localStorage.setItem(`supervisor_teachers_${uid}`, JSON.stringify(tData));
+                        localStorage.setItem(`supervisor_halaqas_${uid}`, JSON.stringify(hData));
+                        localStorage.setItem(`supervisor_students_${uid}`, JSON.stringify(sData));
+                    } catch (e) {}
+                }
+            }
         } catch (error) {
             console.error("Error fetching supervisor data", error);
             toast.error("فشل في تحميل البيانات");
         } finally {
-            setLoading(false);
+            if (isInitial) setLoading(false);
         }
-    }, []);
+    }, [user]);
 
     const checkQuranicDay = async () => {
         try {
@@ -473,10 +499,11 @@ export default function SupervisorDashboard() {
 
             <main className="max-w-7xl mx-auto px-4 pt-28 pb-12 md:px-6 lg:px-8">
                 {/* Header */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10 reveal">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
                     <div>
                         <h1 className="text-4xl font-black text-slate-800 dark:text-white tracking-tight flex items-center gap-3">
-                            مرحباً <span className="text-emerald-600 dark:text-emerald-400 font-amiri text-5xl">{user ? getFirstName(user.name) : 'بكم'}</span>
+                            مرحباً <span suppressHydrationWarning className="text-emerald-600 dark:text-emerald-400 font-amiri text-5xl">{user ? getFirstName(user.name) : 'بكم'}</span>
+
                         </h1>
                         <p className="text-slate-500 dark:text-slate-400 mt-2 text-lg">إدارة المعلمين والحلقات ومتابعة الإنجاز العام</p>
                     </div>
@@ -525,11 +552,12 @@ export default function SupervisorDashboard() {
                 {activeView === 'whatsapp' ? (
                     <WhatsappPortal onClose={() => setActiveView('overview')} />
                 ) : activeView === 'stats' ? (
-                    <SupervisorStats />
+                    <SupervisorStats halaqas={halaqas} />
+
                 ) : (
                     <>
                         {/* Stats Cards */}
-                        <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10 ${loading ? '' : 'reveal reveal-delay-1'}`}>
+                        <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10`}>
                             {loading ? (
                                 <>
                                     <div className="h-32 bg-slate-200 dark:bg-slate-900 rounded-[2rem] animate-pulse"></div>
@@ -709,8 +737,6 @@ export default function SupervisorDashboard() {
                 .custom-scrollbar::-webkit-scrollbar { width: 6px; }
                 .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
                 .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #1e293b; }
-                .reveal { opacity: 0; transform: translateY(30px); transition: all 0.8s cubic-bezier(0.2, 1, 0.3, 1); pointer-events: none; }
-                .reveal.active { opacity: 1; transform: translateY(0); pointer-events: auto; }
                 .premium-glass { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(20px); }
                 .dark .premium-glass { background: rgba(15, 23, 42, 0.6); }
                 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }

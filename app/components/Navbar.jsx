@@ -300,10 +300,9 @@ export default function Navbar({ userType, userName, onLogout, displayId }) {
 
                         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
                             <div className="flex flex-col items-end">
-                                <span className="font-black text-slate-700 dark:text-slate-200 hidden md:block text-sm">{userName}</span>
-                                {displayId && (
-                                    <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 hidden md:block">#{displayId}</span>
-                                )}
+                                <span suppressHydrationWarning className="font-black text-slate-700 dark:text-slate-200 hidden md:block text-sm">{userName}</span>
+                                <span suppressHydrationWarning className="text-[10px] font-bold text-slate-400 dark:text-slate-500 hidden md:block">{displayId ? `#${displayId}` : ''}</span>
+
                             </div>
 
                             {(userType === 'teacher' || userType === 'supervisor') && (

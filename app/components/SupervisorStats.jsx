@@ -4,12 +4,12 @@ import { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
 
-export default function SupervisorStats() {
+export default function SupervisorStats({ halaqas: halaqasProp = [] }) {
     const router = useRouter();
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
     const [showInfo, setShowInfo] = useState(false);
-    const [halaqas, setHalaqas] = useState([]);
+    const [halaqas, setHalaqas] = useState(halaqasProp);
 
     // Knights specific state
     const [knights, setKnights] = useState([]);
@@ -21,17 +21,11 @@ export default function SupervisorStats() {
     const fetchStats = async () => {
         setLoading(true);
         try {
-            const [res, hRes] = await Promise.all([
-                fetch('/api/supervisor/stats'),
-                fetch('/api/halaqas')
-            ]);
+            // Only fetch stats — halaqas are passed as props from parent to avoid duplicate requests
+            const res = await fetch('/api/supervisor/stats');
             if (res.ok) {
                 const data = await res.json();
                 setStats(data);
-            }
-            if (hRes.ok) {
-                const hData = await hRes.json();
-                setHalaqas(hData);
             }
         } catch (error) {
             console.error("Error fetching stats:", error);
@@ -60,6 +54,13 @@ export default function SupervisorStats() {
         fetchStats();
     }, []);
 
+    // Sync halaqas if parent passes updated prop later
+    useEffect(() => {
+        if (halaqasProp.length > 0) {
+            setHalaqas(halaqasProp);
+        }
+    }, [halaqasProp]);
+
     useEffect(() => {
         fetchKnights();
     }, [knightTab, knightTime, knightHalaqa]);
@@ -79,7 +80,8 @@ export default function SupervisorStats() {
     if (!stats) return null;
 
     return (
-        <div className="space-y-12 animate-fadeIn pb-12" dir="rtl">
+        <div className="space-y-12 pb-12" dir="rtl">
+
             <style jsx>{`
                 .custom-scrollbar::-webkit-scrollbar {
                     width: 5px;

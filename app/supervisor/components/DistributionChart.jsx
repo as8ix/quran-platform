@@ -16,7 +16,8 @@ export default function DistributionChart({ loading, students, halaqas, hoveredH
     const totalStudentsCount = students.length;
 
     return (
-        <div className={`premium-glass rounded-[3rem] p-10 shadow-2xl shadow-slate-200/50 dark:shadow-none border border-white/20 dark:border-slate-800/50 mb-12 relative group ${loading ? '' : 'reveal reveal-delay-2'}`}>
+        <div className={`premium-glass rounded-[3rem] p-10 shadow-2xl shadow-slate-200/50 dark:shadow-none border border-white/20 dark:border-slate-800/50 mb-12 relative group`}>
+
             <div className="premium-glow-emerald opacity-40 group-hover:opacity-60 transition-opacity duration-700"></div>
             <div className="premium-glow-purple opacity-40 group-hover:opacity-60 transition-opacity duration-700"></div>
             <div className="flex flex-col lg:flex-row items-center gap-12 relative z-10">

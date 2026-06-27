@@ -16,7 +16,8 @@ export default function FinancialSection({ loading, students }) {
     const currentPercentage = students.length > 0 ? Math.round((currentPaidCount / students.length) * 100) : 0;
 
     return (
-        <div className="mt-12 mb-12 reveal reveal-delay-3">
+        <div className="mt-12 mb-12">
+
             <div className="premium-glass rounded-[3.5rem] p-8 md:p-12 shadow-2xl border border-white/20 dark:border-slate-800/50 relative overflow-hidden group">
                 <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/5 rounded-full -mr-48 -mt-48 blur-3xl group-hover:bg-emerald-500/10 transition-colors duration-700"></div>
                 <div className="absolute bottom-0 left-0 w-96 h-96 bg-indigo-500/5 rounded-full -ml-48 -mb-48 blur-3xl group-hover:bg-indigo-500/10 transition-colors duration-700"></div>
