@@ -273,6 +273,27 @@ export default function FamiliesPage() {
         }
     };
 
+    const handleRenameFamily = async (familyId, currentName) => {
+        const newName = prompt(`أدخل الاسم الجديد للمجموعة "${currentName}":`, currentName);
+        if (newName && newName.trim() !== '' && newName.trim() !== currentName) {
+            try {
+                const res = await fetch(`/api/families`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: familyId, name: newName.trim() })
+                });
+                if (res.ok) {
+                    setFamilies(prev => prev.map(f => f.id === familyId ? { ...f, name: newName.trim() } : f));
+                    toast.success(`تم تعديل اسم المجموعة`);
+                } else {
+                    toast.error('فشل في تعديل الاسم');
+                }
+            } catch (err) {
+                toast.error('حدث خطأ في الاتصال');
+            }
+        }
+    };
+
     // Auto distribute unassigned students
     const handleAutoDistribute = () => {
         if (families.length === 0) {
@@ -617,16 +638,28 @@ export default function FamiliesPage() {
                                                     </p>
                                                 </div>
 
-                                                <button 
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        handleDeleteFamily(family.id, family.name);
-                                                    }}
-                                                    className="p-1.5 bg-slate-50 dark:bg-slate-950 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors border border-slate-100 dark:border-slate-800"
-                                                    title="حذف المجموعة"
-                                                >
-                                                    🗑️
-                                                </button>
+                                                <div className="flex gap-2">
+                                                    <button 
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handleRenameFamily(family.id, family.name);
+                                                        }}
+                                                        className="p-1.5 bg-slate-50 dark:bg-slate-950 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors border border-slate-100 dark:border-slate-800"
+                                                        title="إعادة التسمية"
+                                                    >
+                                                        ✏️
+                                                    </button>
+                                                    <button 
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handleDeleteFamily(family.id, family.name);
+                                                        }}
+                                                        className="p-1.5 bg-slate-50 dark:bg-slate-950 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors border border-slate-100 dark:border-slate-800"
+                                                        title="حذف المجموعة"
+                                                    >
+                                                        🗑️
+                                                    </button>
+                                                </div>
                                             </div>
 
                                             {/* Sub list of student name badges inside this family */}

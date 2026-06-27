@@ -223,3 +223,40 @@ export async function DELETE(request) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 }
+
+export async function PUT(request) {
+    try {
+        const userId = parseInt(request.headers.get('x-user-id'));
+        const role = request.headers.get('x-user-role');
+
+        const body = await request.json();
+        const { id, name } = body;
+
+        if (!id || !name) {
+            return NextResponse.json({ error: 'Family ID and name required' }, { status: 400 });
+        }
+
+        const family = await prisma.family.findUnique({
+            where: { id: parseInt(id) }
+        });
+
+        if (!family) {
+            return NextResponse.json({ error: 'Family not found' }, { status: 404 });
+        }
+
+        const isAuthorized = await checkHalaqaAccess(userId, role, family.halaqaId);
+        if (!isAuthorized) {
+            return NextResponse.json({ error: 'غير مصرح لك بتعديل أسر هذه الحلقة' }, { status: 403 });
+        }
+
+        const updatedFamily = await prisma.family.update({
+            where: { id: parseInt(id) },
+            data: { name }
+        });
+
+        return NextResponse.json(updatedFamily);
+    } catch (error) {
+        console.error("PUT Family Error:", error);
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+}
