@@ -11,6 +11,7 @@ export default function PeerPointsModal({ isOpen, onClose, halaqaId, studentId }
         { id: 'ATTENDANCE', label: 'حضور', defaultAmount: 10, defaultReason: 'حضور مبكر' },
         { id: 'PARTICIPATION', label: 'مشاركة', defaultAmount: 10, defaultReason: 'مشاركة فعالة' },
         { id: 'BEHAVIOR', label: 'سلوك', defaultAmount: 15, defaultReason: 'سلوك متميز' },
+        { id: 'MEDIA', label: 'إعلامي', defaultAmount: 15, defaultReason: 'مشاركة إعلامية' },
         { id: 'MEMORIZATION', label: 'حفظ', defaultAmount: 20, defaultReason: 'إتمام الورد' },
     ];
 

@@ -7,9 +7,28 @@ export async function GET(request) {
         const studentId = searchParams.get('studentId');
         const halaqaId = searchParams.get('halaqaId');
         const teacherId = searchParams.get('teacherId');
+        const startDateStr = searchParams.get('startDate');
+        const endDateStr = searchParams.get('endDate');
+        const category = searchParams.get('category');
 
         let where = {};
         if (studentId) where.studentId = parseInt(studentId);
+        
+        if (startDateStr && endDateStr) {
+            const startDate = new Date(startDateStr);
+            startDate.setHours(0, 0, 0, 0);
+            const endDate = new Date(endDateStr);
+            endDate.setHours(23, 59, 59, 999);
+            where.createdAt = {
+                gte: startDate,
+                lte: endDate
+            };
+        }
+
+        if (category && category !== 'ALL') {
+            where.category = category;
+        }
+
         if (halaqaId) {
 
             const parsedHalaqaId = parseInt(halaqaId);
