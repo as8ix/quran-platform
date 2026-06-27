@@ -143,17 +143,24 @@ export default function TeacherPointsPage() {
         }
     };
 
+    const shouldBeScanningRef = useRef(false);
+    const isStoppingRef = useRef(false);
+
     useEffect(() => {
+        shouldBeScanningRef.current = isScanning;
         let timeoutId;
         if (isScanning) {
             isProcessingRef.current = false;
             timeoutId = setTimeout(() => {
-                startScanner();
+                if (shouldBeScanningRef.current) {
+                    startScanner();
+                }
             }, 250);
         } else {
             stopScanner();
         }
         return () => {
+            shouldBeScanningRef.current = false;
             if (timeoutId) clearTimeout(timeoutId);
             stopScanner();
         };
@@ -235,6 +242,11 @@ export default function TeacherPointsPage() {
                 onScanSuccess
             );
 
+            if (!shouldBeScanningRef.current) {
+                console.log("Scanner started but shouldBeScanning is false. Stopping immediately.");
+                await stopScanner();
+            }
+
         } catch (err) {
             console.error("Scanner start error:", err);
             toast.error(`فشل في تشغيل الكاميرا: ${err?.message || err || 'تأكد من إعطاء الصلاحيات الكافية'}`);
@@ -244,11 +256,15 @@ export default function TeacherPointsPage() {
 
     const stopScanner = async () => {
         if (html5QrCodeRef.current && html5QrCodeRef.current.isScanning) {
+            if (isStoppingRef.current) return;
+            isStoppingRef.current = true;
             try {
                 await html5QrCodeRef.current.stop();
                 html5QrCodeRef.current.clear();
             } catch (err) {
                 console.error("Scanner stop error:", err);
+            } finally {
+                isStoppingRef.current = false;
             }
         }
     };

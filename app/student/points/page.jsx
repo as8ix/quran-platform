@@ -95,17 +95,24 @@ export default function StudentPointsPage() {
         }
     };
 
+    const shouldBeScanningRef = useRef(false);
+    const isStoppingRef = useRef(false);
+
     useEffect(() => {
+        shouldBeScanningRef.current = isScanning;
         let timeoutId;
         if (isScanning) {
             isProcessingRef.current = false;
             timeoutId = setTimeout(() => {
-                startScanner();
+                if (shouldBeScanningRef.current) {
+                    startScanner();
+                }
             }, 250);
         } else {
             stopScanner();
         }
         return () => {
+            shouldBeScanningRef.current = false;
             if (timeoutId) clearTimeout(timeoutId);
             stopScanner();
         };
@@ -151,6 +158,11 @@ export default function StudentPointsPage() {
             html5QrCodeRef.current = html5QrCode;
             await html5QrCode.start(selectedCamera.id, config, onScanSuccess);
 
+            if (!shouldBeScanningRef.current) {
+                console.log("Scanner started but shouldBeScanning is false. Stopping immediately.");
+                await stopScanner();
+            }
+
         } catch (err) {
             toast.error(`فشل تشغيل الكاميرا: ${err?.message || err}`);
             setIsScanning(false);
@@ -159,10 +171,16 @@ export default function StudentPointsPage() {
 
     const stopScanner = async () => {
         if (html5QrCodeRef.current && html5QrCodeRef.current.isScanning) {
+            if (isStoppingRef.current) return;
+            isStoppingRef.current = true;
             try {
                 await html5QrCodeRef.current.stop();
                 html5QrCodeRef.current.clear();
-            } catch (err) {}
+            } catch (err) {
+                console.error("Scanner stop error:", err);
+            } finally {
+                isStoppingRef.current = false;
+            }
         }
     };
 

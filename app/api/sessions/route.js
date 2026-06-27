@@ -221,6 +221,21 @@ export async function POST(request) {
         } = body;
 
         const targetStudentId = parseInt(studentId);
+        if (isNaN(targetStudentId)) {
+            return NextResponse.json({ error: 'Invalid studentId' }, { status: 400 });
+        }
+
+        const safeParseInt = (val) => {
+            if (val === null || val === undefined || val === '') return null;
+            const parsed = parseInt(val);
+            return isNaN(parsed) ? null : parsed;
+        };
+
+        const safeParseFloat = (val) => {
+            if (val === null || val === undefined || val === '') return 0;
+            const parsed = parseFloat(val);
+            return isNaN(parsed) ? 0 : parsed;
+        };
 
         // Security Check (HIGH-02): Only TEACHER or SUPERVISOR can create sessions
         if (role === 'STUDENT') {
@@ -237,34 +252,34 @@ export async function POST(request) {
         const session = await prisma.session.create({
             data: {
                 studentId: targetStudentId,
-                teacherId: userId,
+                teacherId: isNaN(userId) ? null : userId,
                 hifzSurah,
-                hifzFromPage: hifzFromPage ? parseInt(hifzFromPage) : null,
-                hifzToPage: hifzToPage ? parseInt(hifzToPage) : null,
-                hifzFromAyah: hifzFromAyah ? parseInt(hifzFromAyah) : null,
-                hifzToAyah: hifzToAyah ? parseInt(hifzToAyah) : null,
+                hifzFromPage: safeParseInt(hifzFromPage),
+                hifzToPage: safeParseInt(hifzToPage),
+                hifzFromAyah: safeParseInt(hifzFromAyah),
+                hifzToAyah: safeParseInt(hifzToAyah),
                 murajaahFromSurah,
-                murajaahFromAyah: murajaahFromAyah ? parseInt(murajaahFromAyah) : null,
+                murajaahFromAyah: safeParseInt(murajaahFromAyah),
                 murajaahToSurah,
-                murajaahToAyah: murajaahToAyah ? parseInt(murajaahToAyah) : null,
+                murajaahToAyah: safeParseInt(murajaahToAyah),
                 minorMurajaahFromSurah,
-                minorMurajaahFromAyah: minorMurajaahFromAyah ? parseInt(minorMurajaahFromAyah) : null,
+                minorMurajaahFromAyah: safeParseInt(minorMurajaahFromAyah),
                 minorMurajaahToSurah,
-                minorMurajaahToAyah: minorMurajaahToAyah ? parseInt(minorMurajaahToAyah) : null,
-                pagesCount: parseFloat(pagesCount) || 0,
+                minorMurajaahToAyah: safeParseInt(minorMurajaahToAyah),
+                pagesCount: safeParseFloat(pagesCount),
                 resultString,
                 notes,
-                errorsCount: parseInt(errorsCount) || 0,
-                alertsCount: parseInt(alertsCount) || 0,
-                hifzErrors: parseInt(hifzErrors) || 0,
-                hifzAlerts: parseInt(hifzAlerts) || 0,
-                hifzCleanPages: parseFloat(hifzCleanPages) || 0,
-                cleanPagesCount: parseFloat(cleanPagesCount) || 0,
-                minorErrorsCount: parseInt(minorErrorsCount) || 0,
-                minorAlertsCount: parseInt(minorAlertsCount) || 0,
-                minorCleanPagesCount: parseFloat(minorCleanPagesCount) || 0,
+                errorsCount: safeParseInt(errorsCount) || 0,
+                alertsCount: safeParseInt(alertsCount) || 0,
+                hifzErrors: safeParseInt(hifzErrors) || 0,
+                hifzAlerts: safeParseInt(hifzAlerts) || 0,
+                hifzCleanPages: safeParseFloat(hifzCleanPages),
+                cleanPagesCount: safeParseFloat(cleanPagesCount),
+                minorErrorsCount: safeParseInt(minorErrorsCount) || 0,
+                minorAlertsCount: safeParseInt(minorAlertsCount) || 0,
+                minorCleanPagesCount: safeParseFloat(minorCleanPagesCount),
                 isGoalAchieved: body.isGoalAchieved || false,
-                quranicEventId: quranicEventId ? parseInt(quranicEventId) : null,
+                quranicEventId: safeParseInt(quranicEventId),
                 date: body.sessionDate ? new Date(body.sessionDate) : new Date()
             }
         });
@@ -392,34 +407,46 @@ export async function PUT(request) {
             return NextResponse.json({ error: 'دور غير صالح' }, { status: 403 });
         }
 
+        const safeParseInt = (val) => {
+            if (val === null || val === undefined || val === '') return null;
+            const parsed = parseInt(val);
+            return isNaN(parsed) ? null : parsed;
+        };
+
+        const safeParseFloat = (val) => {
+            if (val === null || val === undefined || val === '') return 0;
+            const parsed = parseFloat(val);
+            return isNaN(parsed) ? 0 : parsed;
+        };
+
         const updateData = {};
         if (fields.hifzSurah !== undefined)                updateData.hifzSurah = fields.hifzSurah;
-        if (fields.hifzFromPage !== undefined)             updateData.hifzFromPage = fields.hifzFromPage ? parseInt(fields.hifzFromPage) : null;
-        if (fields.hifzToPage !== undefined)               updateData.hifzToPage = fields.hifzToPage ? parseInt(fields.hifzToPage) : null;
-        if (fields.hifzFromAyah !== undefined)             updateData.hifzFromAyah = fields.hifzFromAyah ? parseInt(fields.hifzFromAyah) : null;
-        if (fields.hifzToAyah !== undefined)               updateData.hifzToAyah = fields.hifzToAyah ? parseInt(fields.hifzToAyah) : null;
+        if (fields.hifzFromPage !== undefined)             updateData.hifzFromPage = safeParseInt(fields.hifzFromPage);
+        if (fields.hifzToPage !== undefined)               updateData.hifzToPage = safeParseInt(fields.hifzToPage);
+        if (fields.hifzFromAyah !== undefined)             updateData.hifzFromAyah = safeParseInt(fields.hifzFromAyah);
+        if (fields.hifzToAyah !== undefined)               updateData.hifzToAyah = safeParseInt(fields.hifzToAyah);
         if (fields.murajaahFromSurah !== undefined)        updateData.murajaahFromSurah = fields.murajaahFromSurah;
-        if (fields.murajaahFromAyah !== undefined)         updateData.murajaahFromAyah = fields.murajaahFromAyah ? parseInt(fields.murajaahFromAyah) : null;
+        if (fields.murajaahFromAyah !== undefined)         updateData.murajaahFromAyah = safeParseInt(fields.murajaahFromAyah);
         if (fields.murajaahToSurah !== undefined)          updateData.murajaahToSurah = fields.murajaahToSurah;
-        if (fields.murajaahToAyah !== undefined)           updateData.murajaahToAyah = fields.murajaahToAyah ? parseInt(fields.murajaahToAyah) : null;
+        if (fields.murajaahToAyah !== undefined)           updateData.murajaahToAyah = safeParseInt(fields.murajaahToAyah);
         if (fields.minorMurajaahFromSurah !== undefined)   updateData.minorMurajaahFromSurah = fields.minorMurajaahFromSurah;
-        if (fields.minorMurajaahFromAyah !== undefined)    updateData.minorMurajaahFromAyah = fields.minorMurajaahFromAyah ? parseInt(fields.minorMurajaahFromAyah) : null;
+        if (fields.minorMurajaahFromAyah !== undefined)    updateData.minorMurajaahFromAyah = safeParseInt(fields.minorMurajaahFromAyah);
         if (fields.minorMurajaahToSurah !== undefined)     updateData.minorMurajaahToSurah = fields.minorMurajaahToSurah;
-        if (fields.minorMurajaahToAyah !== undefined)      updateData.minorMurajaahToAyah = fields.minorMurajaahToAyah ? parseInt(fields.minorMurajaahToAyah) : null;
-        if (fields.pagesCount !== undefined)               updateData.pagesCount = parseFloat(fields.pagesCount) || 0;
+        if (fields.minorMurajaahToAyah !== undefined)      updateData.minorMurajaahToAyah = safeParseInt(fields.minorMurajaahToAyah);
+        if (fields.pagesCount !== undefined)               updateData.pagesCount = safeParseFloat(fields.pagesCount);
         if (fields.resultString !== undefined)             updateData.resultString = fields.resultString;
         if (fields.notes !== undefined)                    updateData.notes = fields.notes;
-        if (fields.errorsCount !== undefined)              updateData.errorsCount = parseInt(fields.errorsCount) || 0;
-        if (fields.alertsCount !== undefined)              updateData.alertsCount = parseInt(fields.alertsCount) || 0;
-        if (fields.cleanPagesCount !== undefined)          updateData.cleanPagesCount = parseFloat(fields.cleanPagesCount) || 0;
-        if (fields.hifzErrors !== undefined)               updateData.hifzErrors = parseInt(fields.hifzErrors) || 0;
-        if (fields.hifzAlerts !== undefined)               updateData.hifzAlerts = parseInt(fields.hifzAlerts) || 0;
-        if (fields.hifzCleanPages !== undefined)           updateData.hifzCleanPages = parseFloat(fields.hifzCleanPages) || 0;
-        if (fields.minorErrorsCount !== undefined)         updateData.minorErrorsCount = parseInt(fields.minorErrorsCount) || 0;
-        if (fields.minorAlertsCount !== undefined)         updateData.minorAlertsCount = parseInt(fields.minorAlertsCount) || 0;
-        if (fields.minorCleanPagesCount !== undefined)     updateData.minorCleanPagesCount = parseFloat(fields.minorCleanPagesCount) || 0;
+        if (fields.errorsCount !== undefined)              updateData.errorsCount = safeParseInt(fields.errorsCount) || 0;
+        if (fields.alertsCount !== undefined)              updateData.alertsCount = safeParseInt(fields.alertsCount) || 0;
+        if (fields.cleanPagesCount !== undefined)          updateData.cleanPagesCount = safeParseFloat(fields.cleanPagesCount);
+        if (fields.hifzErrors !== undefined)               updateData.hifzErrors = safeParseInt(fields.hifzErrors) || 0;
+        if (fields.hifzAlerts !== undefined)               updateData.hifzAlerts = safeParseInt(fields.hifzAlerts) || 0;
+        if (fields.hifzCleanPages !== undefined)           updateData.hifzCleanPages = safeParseFloat(fields.hifzCleanPages);
+        if (fields.minorErrorsCount !== undefined)         updateData.minorErrorsCount = safeParseInt(fields.minorErrorsCount) || 0;
+        if (fields.minorAlertsCount !== undefined)         updateData.minorAlertsCount = safeParseInt(fields.minorAlertsCount) || 0;
+        if (fields.minorCleanPagesCount !== undefined)     updateData.minorCleanPagesCount = safeParseFloat(fields.minorCleanPagesCount);
         if (fields.isGoalAchieved !== undefined)           updateData.isGoalAchieved = fields.isGoalAchieved;
-        if (fields.quranicEventId !== undefined)           updateData.quranicEventId = fields.quranicEventId ? parseInt(fields.quranicEventId) : null;
+        if (fields.quranicEventId !== undefined)           updateData.quranicEventId = safeParseInt(fields.quranicEventId);
 
         const updated = await prisma.session.update({
             where: { id: parseInt(id) },

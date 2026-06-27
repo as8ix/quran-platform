@@ -44,11 +44,7 @@ const createPrismaClient = () => {
                             if (Array.isArray(args.data)) {
                                 args.data = args.data.map(d => ({ ...d, mosqueId: parsedMosqueId }));
                             } else if (args.data) {
-                                if (operation === 'create') {
-                                    args.data.mosque = { connect: { id: parsedMosqueId } };
-                                } else {
-                                    args.data.mosqueId = parsedMosqueId;
-                                }
+                                args.data.mosqueId = parsedMosqueId;
                             }
                         }
                     }
