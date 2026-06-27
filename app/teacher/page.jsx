@@ -267,6 +267,8 @@ export default function TeacherDashboard() {
     const router = useRouter();
     const [showAddModal, setShowAddModal] = useState(false);
     const [showReportModal, setShowReportModal] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [juzFilter, setJuzFilter] = useState('all');
     const [loading, setLoading] = useState(() => {
         if (typeof window !== 'undefined') {
             try {
