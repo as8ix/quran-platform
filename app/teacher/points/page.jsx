@@ -290,7 +290,6 @@ export default function TeacherPointsPage() {
     const fetchTestData = async (isInitial = false) => {
         if (!user) return;
         
-        if (isInitial && students.length === 0) setLoading(true);
 
         try {
             const [res, famRes, pRes] = await Promise.all([

@@ -533,8 +533,6 @@ export default function TeacherDashboard() {
 
     const fetchStudents = async () => {
         if (!user) return;
-        // Only show spinner if we have NO data yet (first load with no cache)
-        if (students.length === 0) setLoading(true);
         try {
             let url = '/api/students';
             const params = new URLSearchParams();
