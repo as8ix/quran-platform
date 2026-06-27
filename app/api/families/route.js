@@ -161,7 +161,7 @@ export async function POST(request) {
         const family = await prisma.family.create({
             data: {
                 name,
-                halaqaId: parseInt(halaqaId)
+                halaqa: { connect: { id: parseInt(halaqaId) } }
             }
         });
 
