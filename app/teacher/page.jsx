@@ -979,6 +979,16 @@ export default function TeacherDashboard() {
                             {/* Merged Students Toggle Buttons */}
                             {mergedHalaqas.map(h => {
                                 const hStudents = h.students || [];
+                                const filteredHStudents = hStudents.filter(student => {
+                                    if (searchTerm && !normalizeText(student.name).includes(normalizeText(searchTerm))) return false;
+                                    if (juzFilter === 'less5') return (student.juzCount || 0) < 5;
+                                    if (juzFilter === '5-15') return (student.juzCount || 0) >= 5 && (student.juzCount || 0) <= 15;
+                                    if (juzFilter === '15-30') return (student.juzCount || 0) > 15;
+                                    return true;
+                                });
+
+                                if (filteredHStudents.length === 0) return null;
+
                                 const isVisible = visibleMergedHalaqas[h.id] || false;
                                 return (
                                     <button
@@ -991,7 +1001,7 @@ export default function TeacherDashboard() {
                                         }`}
                                     >
                                         <span>👥</span>
-                                        <span>طلاب حلقة {h.name} ({hStudents.length})</span>
+                                        <span>طلاب حلقة {h.name} ({filteredHStudents.length})</span>
                                         <svg className={`w-4 h-4 transition-transform duration-300 ${isVisible ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
                                         </svg>
