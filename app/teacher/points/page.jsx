@@ -463,8 +463,15 @@ export default function TeacherPointsPage() {
                                         لوحة الصدارة
                                     </button>
                                     <button 
+                                        onClick={() => window.location.href = `/teacher/points/reports${hId ? `?halaqaId=${hId}` : ''}`}
+                                        className="flex items-center gap-3 px-6 py-4 bg-emerald-600 dark:bg-emerald-500 text-white rounded-2xl font-black shadow-lg shadow-emerald-200 dark:shadow-none hover:bg-emerald-700 transition-all active:scale-95"
+                                    >
+                                        <span>📊</span>
+                                        تقارير النقاط
+                                    </button>
+                                    <button 
                                         onClick={() => window.location.href = `/teacher/points/families${hId ? `?halaqaId=${hId}` : ''}`}
-                                        className="flex items-center gap-3 px-6 py-4 bg-indigo-600 text-white rounded-2xl font-black shadow-lg shadow-indigo-200 transition-all active:scale-95"
+                                        className="flex items-center gap-3 px-6 py-4 bg-indigo-600 dark:bg-indigo-500 text-white rounded-2xl font-black shadow-lg shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 transition-all active:scale-95"
                                     >
                                         <span>👥</span>
                                         المجموعات والأسر
