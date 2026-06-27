@@ -11,6 +11,13 @@ import { useTheme } from '../components/ThemeProvider';
 import LoadingScreen from '../components/LoadingScreen';
 import ResetPasswordModal from '../components/ResetPasswordModal';
 import { getPendingEligibleBranches, getAlmostEligibleBranch } from '../utils/khayrukumBranches';
+import {
+    cHasStudents, cReadStudents, cSaveStudents,
+    cReadHalaqas, cSaveHalaqas,
+    cReadMergedHalaqas, cSaveMergedHalaqas,
+    cGetLastFetch, cIsFresh, CACHE_TTL,
+    cGet, cSet, cHas
+} from '../lib/teacherCache';
 
 // --- Meeting Link Modal Component ---
 const MeetingLinkModal = ({ isOpen, onClose, halaqa, onSuccess }) => {
@@ -270,43 +277,40 @@ export default function TeacherDashboard() {
     const [searchTerm, setSearchTerm] = useState('');
     const [juzFilter, setJuzFilter] = useState('all');
     const [loading, setLoading] = useState(() => {
-        if (typeof window !== 'undefined') {
-            try {
-                const uStr = localStorage.getItem('user');
-                if (uStr) {
-                    const u = JSON.parse(uStr);
-                    if (localStorage.getItem(`teacher_students_${u.id}`)) return false;
-                }
-            } catch(e) {}
-        }
+        if (typeof window === 'undefined') return true;
+        try {
+            const uStr = localStorage.getItem('user');
+            if (uStr) {
+                const u = JSON.parse(uStr);
+                if (cHasStudents(u.id)) return false; // memory or localStorage cache exists
+            }
+        } catch(e) {}
         return true;
     });
 
     const [students, setStudents] = useState(() => {
-        if (typeof window !== 'undefined') {
-            try {
-                const uStr = localStorage.getItem('user');
-                if (uStr) {
-                    const u = JSON.parse(uStr);
-                    const cache = localStorage.getItem(`teacher_students_${u.id}`);
-                    if (cache) return JSON.parse(cache);
-                }
-            } catch(e) {}
-        }
+        if (typeof window === 'undefined') return [];
+        try {
+            const uStr = localStorage.getItem('user');
+            if (uStr) {
+                const u = JSON.parse(uStr);
+                const cached = cReadStudents(u.id); // memory first, then localStorage
+                if (cached) return cached;
+            }
+        } catch(e) {}
         return [];
     });
 
     const [teacherHalaqas, setTeacherHalaqas] = useState(() => {
-        if (typeof window !== 'undefined') {
-            try {
-                const uStr = localStorage.getItem('user');
-                if (uStr) {
-                    const u = JSON.parse(uStr);
-                    const cache = localStorage.getItem(`teacher_halaqas_${u.id}`);
-                    if (cache) return JSON.parse(cache);
-                }
-            } catch(e) {}
-        }
+        if (typeof window === 'undefined') return [];
+        try {
+            const uStr = localStorage.getItem('user');
+            if (uStr) {
+                const u = JSON.parse(uStr);
+                const cached = cReadHalaqas(u.id); // memory first, then localStorage
+                if (cached) return cached;
+            }
+        } catch(e) {}
         return [];
     });
 
@@ -362,9 +366,20 @@ export default function TeacherDashboard() {
         }
         return true;
     });
-    const [isSessionsExpanded, setIsSessionsExpanded] = useState(false);
+    const [isSessionsExpanded, setIsSessionsExpanded] = useState(true);
     // Merged halaqas
-    const [mergedHalaqas, setMergedHalaqas] = useState([]); // [{ id, name, students }]
+    const [mergedHalaqas, setMergedHalaqas] = useState(() => {
+        if (typeof window === 'undefined') return [];
+        try {
+            const uStr = localStorage.getItem('user');
+            if (uStr) {
+                const u = JSON.parse(uStr);
+                const cached = cReadMergedHalaqas(u.id);
+                if (cached) return cached;
+            }
+        } catch(e) {}
+        return [];
+    }); // [{ id, name, students }]
     const [visibleMergedHalaqas, setVisibleMergedHalaqas] = useState({}); // { [id]: boolean }
     const [showRegularStudents, setShowRegularStudents] = useState(true);
     const [loadingMerged, setLoadingMerged] = useState(false);
@@ -417,27 +432,34 @@ export default function TeacherDashboard() {
     const teacherName = user ? `أهلًا ${getFirstName(user.name)} 👋` : 'أهلًا 👋';
 
     // ── Merged halaqa fetch (defined early so useEffect can reference it) ──
-    const fetchMergedStudents = async (halaqaId) => {
+    const fetchMergedStudents = async (halaqaId, userId) => {
+        const uid = userId ?? user?.id;
         setLoadingMerged(true);
         try {
             const res = await fetch(`/api/halaqas/${halaqaId}/merged-students`, { cache: 'no-store' });
             if (res.ok) {
                 const data = await res.json();
+                let listToStore = [];
                 if (data.mergedHalaqas && data.mergedHalaqas.length > 0) {
+                    listToStore = data.mergedHalaqas;
                     setMergedHalaqas(data.mergedHalaqas);
                     const initialVisible = {};
                     data.mergedHalaqas.forEach(h => { initialVisible[h.id] = false; });
                     setVisibleMergedHalaqas(initialVisible);
                 } else if (data.mergedHalaqaName) {
-                    setMergedHalaqas([{
+                    listToStore = [{
                         id: data.mergedHalaqaId,
                         name: data.mergedHalaqaName,
                         students: data.students
-                    }]);
+                    }];
+                    setMergedHalaqas(listToStore);
                     setVisibleMergedHalaqas({ [data.mergedHalaqaId]: false });
                 } else {
                     setMergedHalaqas([]);
                     setVisibleMergedHalaqas({});
+                }
+                if (uid && listToStore.length > 0) {
+                    cSaveMergedHalaqas(uid, listToStore);
                 }
             }
         } catch (err) {
@@ -450,18 +472,48 @@ export default function TeacherDashboard() {
     useEffect(() => {
         const init = async () => {
             const storedUserStr = localStorage.getItem('user');
-            if (!storedUserStr) {
-                setLoading(false);
-                return;
-            }
+            if (!storedUserStr) { setLoading(false); return; }
             const storedUser = JSON.parse(storedUserStr);
             setUser(storedUser);
 
-            // We already initialized state from cache synchronously in useState above
-            // Just update user state
-            setUser(storedUser);
+            // ── Check cache (memory first, then localStorage) ────────────────
+            const hasCache = cHasStudents(storedUser.id);
 
-            // ── STEP 2: Revalidate silently in background ────────────────────
+            if (hasCache) {
+                // ⚡ Data already in cache — instant render, revalidate silently after 1s
+                setLoading(false);
+                fetchRecentSessions(storedUser.id);
+                setTimeout(async () => {
+                    try {
+                        const params = new URLSearchParams();
+                        if (juzFilter !== 'all') params.append('juzFilter', juzFilter);
+                        params.append('teacherId', storedUser.id);
+                        const [halaqasRes, studentsRes] = await Promise.all([
+                            fetch(`/api/halaqas?teacherId=${storedUser.id}`, { cache: 'no-store' }),
+                            fetch(`/api/students?${params.toString()}`, { cache: 'no-store' })
+                        ]);
+                        if (halaqasRes.ok) {
+                            const myHalaqas = await halaqasRes.json();
+                            setTeacherHalaqas(myHalaqas);
+                            setPointsEnabled(myHalaqas.some(h => h.pointsEnabled));
+                            cSaveHalaqas(storedUser.id, myHalaqas);
+                            if (myHalaqas.length > 0) {
+                                const primaryHalaqa = myHalaqas[0];
+                                if (primaryHalaqa.mergedWith || primaryHalaqa.mergedPartners?.[0])
+                                    fetchMergedStudents(primaryHalaqa.id, storedUser.id);
+                            }
+                        }
+                        const data = await studentsRes.json();
+                        if (studentsRes.ok && Array.isArray(data)) {
+                            setStudents(data);
+                            cSaveStudents(storedUser.id, data);
+                        }
+                    } catch (_) { /* silent background revalidation */ }
+                }, 1000);
+                return;
+            }
+
+            // ── No cache or stale — fetch now ──────────────────────────
             try {
                 const params = new URLSearchParams();
                 if (juzFilter !== 'all') params.append('juzFilter', juzFilter);
@@ -478,24 +530,24 @@ export default function TeacherDashboard() {
                     const myHalaqas = await halaqasRes.json();
                     setTeacherHalaqas(myHalaqas);
                     setPointsEnabled(myHalaqas.some(h => h.pointsEnabled));
-                    try { localStorage.setItem(`teacher_halaqas_${storedUser.id}`, JSON.stringify(myHalaqas)); } catch (e) {}
+                    cSaveHalaqas(storedUser.id, myHalaqas);
                     if (myHalaqas.length > 0) {
                         const primaryHalaqa = myHalaqas[0];
-                        const hasMerge = primaryHalaqa.mergedWith || primaryHalaqa.mergedPartners?.[0];
-                        if (hasMerge) fetchMergedStudents(primaryHalaqa.id);
+                        if (primaryHalaqa.mergedWith || primaryHalaqa.mergedPartners?.[0])
+                            fetchMergedStudents(primaryHalaqa.id, storedUser.id);
                     }
                 }
 
                 const data = await studentsRes.json();
                 if (studentsRes.ok && Array.isArray(data)) {
                     setStudents(data);
-                    try { localStorage.setItem(`teacher_students_${storedUser.id}`, JSON.stringify(data)); } catch (e) {}
+                    cSaveStudents(storedUser.id, data); // save to memory + localStorage
                 } else {
                     if (students.length === 0) setStudents([]);
                     toast.error(data?.error || 'حدث خطأ أثناء تحميل الطلاب');
                 }
             } catch (error) {
-                console.error("Error fetching data:", error);
+                console.error('Error fetching data:', error);
                 if (students.length === 0) {
                     setStudents([]);
                     toast.error('حدث خطأ في الاتصال بالخادم');
@@ -544,13 +596,13 @@ export default function TeacherDashboard() {
             const data = await response.json();
             if (response.ok && Array.isArray(data)) {
                 setStudents(data);
-                try { localStorage.setItem(`teacher_students_${user.id}`, JSON.stringify(data)); } catch (e) {}
+                cSaveStudents(user.id, data); // memory + localStorage
             } else {
                 if (students.length === 0) setStudents([]);
                 toast.error(data?.error || 'حدث خطأ أثناء تحميل الطلاب');
             }
         } catch (error) {
-            console.error("Error fetching students:", error);
+            console.error('Error fetching students:', error);
             if (students.length === 0) setStudents([]);
             toast.error('حدث خطأ في الاتصال بالخادم');
         } finally {
@@ -559,9 +611,10 @@ export default function TeacherDashboard() {
     };
 
     useEffect(() => {
-        if (user) {
-            fetchStudents();
-        }
+        if (!user) return;
+        // Skip refetch on default filter if we already have cache (handled by init revalidation)
+        if (juzFilter === 'all' && cHasStudents(user.id)) return;
+        fetchStudents();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [juzFilter]);
 

@@ -7,6 +7,7 @@ import Navbar from '../../../components/Navbar';
 import BackButton from '../../../components/BackButton';
 import { useTheme } from '../../../components/ThemeProvider';
 import LoadingScreen from '../../../components/LoadingScreen';
+import { cReadStudents, cSaveStudents, cHasStudents } from '../../../lib/teacherCache';
 
 const getFirstAndLastName = (name) => {
     if (!name) return '';
@@ -18,16 +19,57 @@ const getFirstAndLastName = (name) => {
 export default function FamiliesPage() {
     const router = useRouter();
     const { isDarkMode, mounted } = useTheme();
-    const [user, setUser] = useState(null);
+    const [user, setUser] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const storedUser = localStorage.getItem('user');
+                if (storedUser) return JSON.parse(storedUser);
+            } catch (e) {}
+        }
+        return null;
+    });
     const [halaqaId, setHalaqaId] = useState(null);
     const [halaqaName, setHalaqaName] = useState('');
 
-    const [students, setStudents] = useState([]);
-    const [families, setFamilies] = useState([]);
-    const [assignments, setAssignments] = useState({}); // { studentId: familyId | null }
+    const [students, setStudents] = useState(() => {
+        if (typeof window !== 'undefined' && user?.id) {
+            const cached = cReadStudents(user.id);
+            if (cached) return cached;
+        }
+        return [];
+    });
+    const [families, setFamilies] = useState(() => {
+        if (typeof window !== 'undefined' && user?.id) {
+            try {
+                const cached = localStorage.getItem(`teacher_families_${user.id}`);
+                if (cached) return JSON.parse(cached);
+            } catch (e) {}
+        }
+        return [];
+    });
+    const [assignments, setAssignments] = useState(() => {
+        if (typeof window !== 'undefined' && user?.id) {
+            try {
+                const cachedSt = cReadStudents(user.id);
+                if (cachedSt) {
+                    const map = {};
+                    cachedSt.forEach(s => { map[s.id] = s.familyId || null; });
+                    return map;
+                }
+            } catch (e) {}
+        }
+        return {};
+    }); // { studentId: familyId | null }
     const [confirmDialog, setConfirmDialog] = useState(null); // { title: string, message: string, confirmText: string, cancelText: string, onConfirm: () => void, isDanger?: boolean } | null
 
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(() => {
+        if (typeof window !== 'undefined' && user?.id) {
+            const hasSt = cHasStudents(user.id);
+            const hasFam = !!localStorage.getItem(`teacher_families_${user.id}`);
+            if (hasSt && hasFam) return false;
+        }
+        return true;
+    });
     const [isSaving, setIsSaving] = useState(false);
     const [newFamilyName, setNewFamilyName] = useState('');
     const [searchTerm, setSearchTerm] = useState('');
@@ -55,7 +97,11 @@ export default function FamiliesPage() {
             if (hId) {
                 setHalaqaId(parseInt(hId));
                 fetchHalaqaInfo(parseInt(hId));
-                fetchData(parseInt(hId));
+                
+                const hasSt = cHasStudents(parsedUser.id);
+                const hasFam = !!localStorage.getItem(`teacher_families_${parsedUser.id}`);
+                const hasCache = hasSt && hasFam;
+                fetchData(parseInt(hId), !hasCache, parsedUser.id);
             } else {
                 toast.error('لم يتم تحديد حلقة دراسية');
                 router.push('/teacher');
@@ -95,8 +141,9 @@ export default function FamiliesPage() {
         }
     };
 
-    const fetchData = async (hId) => {
-        setLoading(true);
+    const fetchData = async (hId, isInitial = false, userId) => {
+        const uid = userId ?? user?.id;
+        if (isInitial) setLoading(true);
         try {
             // Fetch students & families
             const [stRes, famRes] = await Promise.all([
@@ -110,6 +157,10 @@ export default function FamiliesPage() {
 
                 setStudents(studentsData);
                 setFamilies(familiesData);
+                if (uid) {
+                    cSaveStudents(uid, studentsData);
+                    try { localStorage.setItem(`teacher_families_${uid}`, JSON.stringify(familiesData)); } catch(e) {}
+                }
 
                 // Build initial assignment map
                 const map = {};
@@ -124,7 +175,7 @@ export default function FamiliesPage() {
             console.error(error);
             toast.error('حدث خطأ غير متوقع');
         } finally {
-            setLoading(false);
+            if (isInitial) setLoading(false);
         }
     };
 

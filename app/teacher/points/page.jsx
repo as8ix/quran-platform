@@ -8,35 +8,27 @@ import { useTheme } from '../../components/ThemeProvider';
 import LoadingScreen from '../../components/LoadingScreen';
 import { Html5Qrcode } from 'html5-qrcode';
 import { useRouter } from 'next/navigation';
+import {
+    cHasStudents, cReadStudents, cSaveStudents,
+    cIsFresh, cGet, cSet, cHas
+} from '../../lib/teacherCache';
 
 export default function TeacherPointsPage() {
     const { isDarkMode } = useTheme(); // mounted no longer needed
 
     const router = useRouter();
-    const [loading, setLoading] = useState(() => {
-        if (typeof window !== 'undefined') {
-            try {
-                const uStr = localStorage.getItem('user');
-                if (uStr) {
-                    const u = JSON.parse(uStr);
-                    if (localStorage.getItem(`cached_students_${u.id}`)) return false;
-                }
-            } catch(e) {}
-        }
-        return true;
-    });
+    const [loading, setLoading] = useState(false);
 
     const [students, setStudents] = useState(() => {
-        if (typeof window !== 'undefined') {
-            try {
-                const uStr = localStorage.getItem('user');
-                if (uStr) {
-                    const u = JSON.parse(uStr);
-                    const cache = localStorage.getItem(`cached_students_${u.id}`);
-                    if (cache) return JSON.parse(cache);
-                }
-            } catch(e) {}
-        }
+        if (typeof window === 'undefined') return [];
+        try {
+            const uStr = localStorage.getItem('user');
+            if (uStr) {
+                const u = JSON.parse(uStr);
+                const cached = cReadStudents(u.id); // memory first, then localStorage
+                if (cached) return cached;
+            }
+        } catch(e) {}
         return [];
     });
 
@@ -46,7 +38,7 @@ export default function TeacherPointsPage() {
                 const uStr = localStorage.getItem('user');
                 if (uStr) {
                     const u = JSON.parse(uStr);
-                    const cache = localStorage.getItem(`cached_families_${u.id}`);
+                    const cache = localStorage.getItem(`teacher_families_${u.id}`);
                     if (cache) return JSON.parse(cache);
                 }
             } catch(e) {}
@@ -60,7 +52,7 @@ export default function TeacherPointsPage() {
                 const uStr = localStorage.getItem('user');
                 if (uStr) {
                     const u = JSON.parse(uStr);
-                    const cache = localStorage.getItem(`cached_points_${u.id}`);
+                    const cache = localStorage.getItem(`teacher_points_${u.id}`);
                     if (cache) return JSON.parse(cache);
                 }
             } catch(e) {}
@@ -86,20 +78,32 @@ export default function TeacherPointsPage() {
     const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
 
     useEffect(() => {
-        const storedUser = localStorage.getItem('user');
-        if (storedUser) {
-            setUser(JSON.parse(storedUser));
+        const storedUserStr = localStorage.getItem('user');
+        if (!storedUserStr) { router.push('/login'); return; }
+        const storedUser = JSON.parse(storedUserStr);
+        setUser(storedUser);
+
+        const hasCache = cHasStudents(storedUser.id); // memory OR localStorage
+        const isFresh  = cIsFresh(storedUser.id);
+
+        if (hasCache) {
+            // ⚡ Show instantly — students already in state from useState initializer
+            setLoading(false);
+            checkPointsStatus(storedUser.id);
+            if (isFresh) {
+                // Cache fresh: silent background revalidation after 3s
+                setTimeout(() => fetchTestData(false, storedUser.id), 3000);
+            } else {
+                // Cache stale: revalidate now, no loading screen
+                fetchTestData(false, storedUser.id);
+            }
         } else {
-            router.push('/login');
+            // First time — fetch with loading screen
+            setLoading(true);
+            fetchTestData(true, storedUser.id);
+            checkPointsStatus(storedUser.id);
         }
     }, []);
-
-    useEffect(() => {
-        if (user) {
-            fetchTestData(true);
-            checkPointsStatus();
-        }
-    }, [user]);
 
     useEffect(() => {
         if (user) {
@@ -117,17 +121,17 @@ export default function TeacherPointsPage() {
         }
     }, [user, isScanning]);
 
-    const checkPointsStatus = async () => {
-        if (!user) return;
+    const checkPointsStatus = async (userId) => {
+        const uid = userId ?? user?.id;
+        if (!uid) return;
         try {
             const res = await fetch(`/api/halaqas?t=${Date.now()}`);
             if (res.ok) {
                 const allHalaqas = await res.json();
-                const myHalaqas = allHalaqas.filter(h => 
-                    h.teacherId === user.id || 
-                    (h.assistants && h.assistants.some(a => a.id === user.id))
+                const myHalaqas = allHalaqas.filter(h =>
+                    h.teacherId === uid ||
+                    (h.assistants && h.assistants.some(a => a.id === uid))
                 );
-                // If any of the teacher's halaqas have points enabled, allow recording
                 const enabled = myHalaqas.some(h => h.pointsEnabled);
                 setIsPointsEnabled(enabled);
                 if (myHalaqas.length > 0) {
@@ -287,32 +291,37 @@ export default function TeacherPointsPage() {
 
 
 
-    const fetchTestData = async (isInitial = false) => {
-        if (!user) return;
+    const fetchTestData = async (isInitial = false, userId) => {
+        const uid = userId ?? user?.id;
+        if (!uid) return;
         
 
         try {
             const [res, famRes, pRes] = await Promise.all([
-                fetch(`/api/students?teacherId=${user.id}&t=${Date.now()}`),
-                fetch(`/api/families?teacherId=${user.id}&t=${Date.now()}`),
-                fetch(`/api/points?teacherId=${user.id}&t=${Date.now()}`, { cache: 'no-store' })
+                fetch(`/api/students?teacherId=${uid}&t=${Date.now()}`),
+                fetch(`/api/families?teacherId=${uid}&t=${Date.now()}`),
+                fetch(`/api/points?teacherId=${uid}&t=${Date.now()}`, { cache: 'no-store' })
             ]);
             
             if (res.ok) {
-                const data = await res.json();
+            const data = await res.json();
+            const famData = await famRes.json();
+            const pData = await pRes.json();
+
+            if (res.ok && Array.isArray(data)) {
                 setStudents(data);
-                try { localStorage.setItem(`cached_students_${user.id}`, JSON.stringify(data)); } catch (e) {}
-            }
+                cSaveStudents(uid, data); // saves to shared memory + localStorage + timestamps
+            } else if (students.length === 0) setStudents([]);
+
             if (famRes.ok) {
-                const data = await famRes.json();
-                setFamilies(data);
-                try { localStorage.setItem(`cached_families_${user.id}`, JSON.stringify(data)); } catch (e) {}
+                setFamilies(famData);
+                try { localStorage.setItem(`teacher_families_${uid}`, JSON.stringify(famData)); } catch(e) {}
             }
             if (pRes.ok) {
-                const data = await pRes.json();
-                setPointsLog(data);
-                try { localStorage.setItem(`cached_points_${user.id}`, JSON.stringify(data)); } catch (e) {}
+                setPointsLog(pData);
+                try { localStorage.setItem(`teacher_points_${uid}`, JSON.stringify(pData)); } catch(e) {}
             }
+            } // close if (res.ok)
         } catch (error) {
             console.error('Error fetching data:', error);
             toast.error('خطأ في تحديث البيانات: ' + (error?.message || 'خطأ غير معروف'));
@@ -413,7 +422,6 @@ export default function TeacherPointsPage() {
         }
     };
 
-    if (loading) return <LoadingScreen />;
 
 
     const categories = [

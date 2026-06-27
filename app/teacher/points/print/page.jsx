@@ -7,12 +7,33 @@ import Navbar from '../../../components/Navbar';
 import { useTheme } from '../../../components/ThemeProvider';
 import LoadingScreen from '../../../components/LoadingScreen';
 import BackButton from '../../../components/BackButton';
+import { cReadStudents, cSaveStudents, cHasStudents } from '../../../lib/teacherCache';
 
 export default function PrintCardsPage() {
     const router = useRouter();
     const { mounted } = useTheme();
-    const [students, setStudents] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [user] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const storedUser = localStorage.getItem('user');
+                if (storedUser) return JSON.parse(storedUser);
+            } catch (e) {}
+        }
+        return {};
+    });
+    const [students, setStudents] = useState(() => {
+        if (typeof window !== 'undefined' && user?.id) {
+            const cached = cReadStudents(user.id);
+            if (cached) return cached;
+        }
+        return [];
+    });
+    const [loading, setLoading] = useState(() => {
+        if (typeof window !== 'undefined' && user?.id) {
+            if (cHasStudents(user.id)) return false;
+        }
+        return true;
+    });
     
     // Scoped merged Halaqa states
     const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
@@ -29,7 +50,9 @@ export default function PrintCardsPage() {
 
         const params = new URLSearchParams(window.location.search);
         const halaqaId = params.get('halaqaId');
-        fetchStudents(halaqaId);
+        
+        const hasCache = user?.id ? cHasStudents(user.id) : false;
+        fetchStudents(halaqaId, !hasCache, user?.id);
         if (halaqaId) {
             fetchHalaqaInfo(parseInt(halaqaId));
         }
@@ -64,14 +87,15 @@ export default function PrintCardsPage() {
         }
     };
 
-    const fetchStudents = async (halaqaId) => {
+    const fetchStudents = async (halaqaId, isInitial = false, userId) => {
+        const uid = userId ?? user?.id;
+        if (isInitial) setLoading(true);
         try {
-            const user = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user') || '{}') : {};
             let url = '/api/students';
             if (halaqaId) {
                 url = `/api/students?halaqaId=${halaqaId}`;
-            } else if (user.role === 'TEACHER' && user.id) {
-                url = `/api/students?teacherId=${user.id}`;
+            } else if (uid) {
+                url = `/api/students?teacherId=${uid}`;
             }
             
             const res = await fetch(url);
@@ -85,17 +109,20 @@ export default function PrintCardsPage() {
                 }
                 
                 setStudents(filtered);
+                if (uid && !halaqaId) {
+                    cSaveStudents(uid, allStudents);
+                }
             }
         } catch (error) {
             console.error(error);
         } finally {
-            setLoading(false);
+            if (isInitial) setLoading(false);
         }
     };
 
     if (!mounted || loading) return <LoadingScreen message="جاري تجهيز البطاقات..." />;
 
-    const user = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user') || '{}') : {};
+
 
     // Chunk students into pages of exactly 9 cards (3x3 grid)
     const chunkArray = (arr, size) => {

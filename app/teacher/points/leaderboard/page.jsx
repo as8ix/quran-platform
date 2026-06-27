@@ -11,13 +11,43 @@ import { toast } from 'react-hot-toast';
 export default function LeaderboardPage() {
     const router = useRouter();
     const { isDarkMode, mounted } = useTheme();
-    const [leaderboard, setLeaderboard] = useState([]);
+    const [user, setUser] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const storedUser = localStorage.getItem('user');
+                if (storedUser) return JSON.parse(storedUser);
+            } catch (e) {}
+        }
+        return null;
+    });
     const [leaderboardType, setLeaderboardType] = useState('student'); // 'student' | 'family'
-    const [loading, setLoading] = useState(true);
+    const [leaderboard, setLeaderboard] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const storedUser = localStorage.getItem('user');
+                if (storedUser) {
+                    const u = JSON.parse(storedUser);
+                    const cached = localStorage.getItem(`teacher_leaderboard_student_${u.id}`);
+                    if (cached) return JSON.parse(cached);
+                }
+            } catch (e) {}
+        }
+        return [];
+    });
+    const [loading, setLoading] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const storedUser = localStorage.getItem('user');
+                if (storedUser) {
+                    const u = JSON.parse(storedUser);
+                    if (localStorage.getItem(`teacher_leaderboard_student_${u.id}`)) return false;
+                }
+            } catch (e) {}
+        }
+        return true;
+    });
     const [isSharing, setIsSharing] = useState(false);
     const topThreeRef = useRef(null);
-
-    const [user, setUser] = useState(null);
     const [halaqaName, setHalaqaName] = useState('الترتيب العام');
 
     useEffect(() => {
@@ -30,7 +60,10 @@ export default function LeaderboardPage() {
 
         const params = new URLSearchParams(window.location.search);
         const hId = params.get('halaqaId');
-        fetchLeaderboard(true, hId, 'student');
+        
+        const uid = storedUser ? JSON.parse(storedUser).id : null;
+        const hasCache = uid && localStorage.getItem(`teacher_leaderboard_student_${uid}`);
+        fetchLeaderboard(!hasCache, hId, 'student');
         
         if (hId) {
             fetchHalaqaName(hId);
@@ -59,19 +92,26 @@ export default function LeaderboardPage() {
             if (res.ok) {
                 const data = await res.json();
                 setLeaderboard(data);
+                const uid = user?.id || (typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user') || '{}').id : null);
+                if (uid) {
+                    try { localStorage.setItem(`teacher_leaderboard_${type}_${uid}`, JSON.stringify(data)); } catch(e) {}
+                }
             }
         } catch (error) {
             console.error(error);
         } finally {
             if (isInitial) setLoading(false);
         }
-    }, [leaderboardType]);
+    }, [leaderboardType, user]);
 
     const handleToggleType = (type) => {
         setLeaderboardType(type);
         const params = new URLSearchParams(window.location.search);
         const hId = params.get('halaqaId');
-        fetchLeaderboard(true, hId, type);
+        
+        const uid = user?.id;
+        const hasCache = uid && localStorage.getItem(`teacher_leaderboard_${type}_${uid}`);
+        fetchLeaderboard(!hasCache, hId, type);
     };
 
     useEffect(() => {

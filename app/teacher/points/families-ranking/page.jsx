@@ -11,9 +11,40 @@ import BackButton from '../../../components/BackButton';
 export default function FamiliesRankingPage() {
     const router = useRouter();
     const { isDarkMode, mounted } = useTheme();
-    const [families, setFamilies] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [user, setUser] = useState(null);
+    const [user, setUser] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const storedUser = localStorage.getItem('user');
+                if (storedUser) return JSON.parse(storedUser);
+            } catch (e) {}
+        }
+        return null;
+    });
+    const [families, setFamilies] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const storedUser = localStorage.getItem('user');
+                if (storedUser) {
+                    const u = JSON.parse(storedUser);
+                    const cached = localStorage.getItem(`teacher_families_ranking_${u.id}`);
+                    if (cached) return JSON.parse(cached);
+                }
+            } catch (e) {}
+        }
+        return [];
+    });
+    const [loading, setLoading] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const storedUser = localStorage.getItem('user');
+                if (storedUser) {
+                    const u = JSON.parse(storedUser);
+                    if (localStorage.getItem(`teacher_families_ranking_${u.id}`)) return false;
+                }
+            } catch (e) {}
+        }
+        return true;
+    });
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [isSharing, setIsSharing] = useState(false);
     const captureRef = useRef(null);
@@ -53,8 +84,9 @@ export default function FamiliesRankingPage() {
         if (isInitial) setLoading(true);
         try {
             const params = new URLSearchParams();
-            if (user?.id) {
-                params.append('teacherId', user.id);
+            const uid = user?.id || (typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user') || '{}').id : null);
+            if (uid) {
+                params.append('teacherId', uid);
             }
             params.append('aggregate', 'true');
             params.append('groupBy', 'family');
@@ -63,6 +95,9 @@ export default function FamiliesRankingPage() {
             if (res.ok) {
                 const data = await res.json();
                 setFamilies(data);
+                if (uid) {
+                    try { localStorage.setItem(`teacher_families_ranking_${uid}`, JSON.stringify(data)); } catch(e) {}
+                }
             }
         } catch (error) {
             console.error(error);
@@ -74,7 +109,8 @@ export default function FamiliesRankingPage() {
     useEffect(() => {
         if (!user) return;
         
-        fetchFamiliesData(true);
+        const hasCache = typeof window !== 'undefined' && localStorage.getItem(`teacher_families_ranking_${user.id}`);
+        fetchFamiliesData(!hasCache);
         
         // Refresh every 3 seconds for real-time updates
         const interval = setInterval(() => fetchFamiliesData(false), 3000);

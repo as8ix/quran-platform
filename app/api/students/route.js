@@ -152,7 +152,7 @@ export async function GET(request) {
                 where.id = parseInt(id);
             } else if (teacherId) {
                 const parsedTeacherId = parseInt(teacherId);
-                const [myHalaqas, activeEvents, specificAssignments, allActiveEventAssignments] = await Promise.all([
+                const [myHalaqas, activeEvents, specificAssignments] = await Promise.all([
                     prisma.halaqa.findMany({
                         where: {
                             OR: [
@@ -173,21 +173,16 @@ export async function GET(request) {
                     prisma.eventAssignment.findMany({
                         where: { teacherId: parsedTeacherId, event: { isActive: true } },
                         select: { studentId: true }
-                    }),
-                    prisma.eventAssignment.findMany({
-                        where: { event: { isActive: true } },
-                        select: { studentId: true }
                     })
                 ]);
 
-                myHalaqaIds = [];
-                myHalaqas.forEach(h => {
-                    myHalaqaIds.push(h.id);
-                    if (h.mergedWithId) myHalaqaIds.push(h.mergedWithId);
-                    if (h.mergedPartners) myHalaqaIds.push(...h.mergedPartners.map(p => p.id));
+                myHalaqaIds = [];
+                myHalaqas.forEach(h => {
+                    myHalaqaIds.push(h.id);
+                    if (h.mergedWithId) myHalaqaIds.push(h.mergedWithId);
+                    if (h.mergedPartners) myHalaqaIds.push(...h.mergedPartners.map(p => p.id));
                 });
                 specificIds = specificAssignments.map(a => a.studentId);
-                activeEventStudentIds = new Set(allActiveEventAssignments.map(a => a.studentId));
 
                 let allowedStudentIds = [...specificIds];
 
@@ -274,30 +269,7 @@ export async function GET(request) {
             feeStatusTerm2: true,
             joinDate: true,
             canAwardPoints: true,
-            familyId: true,
-            family: {
-                select: {
-                    id: true,
-                    name: true
-                }
-            },
-            halaqa: {
-                select: {
-                    id: true,
-                    name: true,
-                    logo: true,
-                    pointsEnabled: true,
-                    meetingLink: true,
-                    meetingIsActive: true,
-                    teacherId: true,
-                    assistants: { select: { id: true } }
-                }
-            },
-            khayrukumCertificates: {
-                select: {
-                    branchNumber: true
-                }
-            }
+            familyId: true
         };
 
         let students = await prisma.student.findMany({
@@ -315,8 +287,40 @@ export async function GET(request) {
             });
         }
 
-        // Mark guests using pre-fetched data
-        if (role === 'TEACHER' && teacherId) {
+        // Populate halaqa data in-memory to avoid heavy SQL JOINs/relations fetches
+        if (!isFull && students.length > 0) {
+            const uniqueHalaqaIds = [...new Set(students.map(s => s.halaqaId).filter(Boolean))];
+            const halaqasData = await prisma.halaqa.findMany({
+                where: { id: { in: uniqueHalaqaIds } },
+                select: {
+                    id: true,
+                    name: true,
+                    pointsEnabled: true,
+                    meetingLink: true,
+                    meetingIsActive: true,
+                    teacherId: true
+                }
+            });
+            const halaqasMap = new Map(halaqasData.map(h => [h.id, h]));
+
+            students = students.map(student => ({
+                ...student,
+                halaqa: halaqasMap.get(student.halaqaId) || null
+            }));
+        }
+
+        // Fetch active event assignments only for returned students to optimize query time
+        if (role === 'TEACHER' && teacherId && students.length > 0) {
+            const studentIds = students.map(s => s.id);
+            const activeEventAssignments = await prisma.eventAssignment.findMany({
+                where: {
+                    studentId: { in: studentIds },
+                    event: { isActive: true }
+                },
+                select: { studentId: true }
+            });
+            activeEventStudentIds = new Set(activeEventAssignments.map(a => a.studentId));
+
             students = students.map(student => {
                 const isMyHalaqa = myHalaqaIds.includes(student.halaqaId);
                 return {

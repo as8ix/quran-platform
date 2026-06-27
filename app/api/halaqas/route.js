@@ -30,7 +30,15 @@ export async function GET(request) {
 
         const halaqas = await prisma.halaqa.findMany({
             where,
-            include: {
+            select: {
+                id: true,
+                name: true,
+                teacherId: true,
+                createdAt: true,
+                pointsEnabled: true,
+                meetingLink: true,
+                meetingIsActive: true,
+                mergedWithId: true,
                 teacher: {
                     select: { id: true, name: true }
                 },

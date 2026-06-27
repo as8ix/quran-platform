@@ -9,95 +9,91 @@ datasource db {
 }
 
 model User {
-  id                  Int               @id @default(autoincrement())
-  username            String            @unique
-  password            String
-  name                String
-  role                String
-  createdAt           DateTime          @default(now())
-  displayId           Int?
-  eventAssignments    EventAssignment[]
-  teacherHalaqas      Halaqa[]          @relation("TeacherHalaqas")
-  notifications       Notification[]
-  assistantHalaqas    Halaqa[]          @relation("AssistantTeachers")
-  participatingEvents QuranicEvent[]    @relation("EventTeachers")
+  id                    Int                    @id @default(autoincrement())
+  username              String                 @unique
+  password              String
+  name                  String
+  role                  String
+  createdAt             DateTime               @default(now())
+  displayId             Int?
+  mosqueId              Int?                   @default(1)
+  eventAssignments      EventAssignment[]
+  teacherHalaqas        Halaqa[]               @relation("TeacherHalaqas")
   khayrukumCertificates KhayrukumCertificate[] @relation("TeacherCertificates")
-  sessionsRecorded    Session[]
-
-    mosqueId Int? @default(1)
-  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+  notifications         Notification[]
+  sessionsRecorded      Session[]
+  mosque                Mosque?                @relation(fields: [mosqueId], references: [id])
+  assistantHalaqas      Halaqa[]               @relation("AssistantTeachers")
+  participatingEvents   QuranicEvent[]         @relation("EventTeachers")
 
   @@index([mosqueId])
   @@index([role])
 }
 
 model Halaqa {
-  id              Int       @id @default(autoincrement())
-  name            String
-  teacherId       Int?
-  createdAt       DateTime  @default(now())
-  pointsEnabled   Boolean   @default(true)
-  logo            String?
-  meetingLink     String?
-  meetingIsActive Boolean   @default(false)
-  mergedWithId    Int?
-  teacher         User?     @relation("TeacherHalaqas", fields: [teacherId], references: [id])
-  holidays        Holiday[]
-  students        Student[]
-  assistants      User[]    @relation("AssistantTeachers")
-  families        Family[]
-  mergedWith      Halaqa?   @relation("HalaqaMerge", fields: [mergedWithId], references: [id])
-  mergedPartners  Halaqa[]  @relation("HalaqaMerge")
-  allowPeerPointsDelegation Boolean @default(false)
-
-    mosqueId Int? @default(1)
-  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+  id                        Int       @id @default(autoincrement())
+  name                      String
+  teacherId                 Int?
+  createdAt                 DateTime  @default(now())
+  pointsEnabled             Boolean   @default(true)
+  logo                      String?
+  meetingLink               String?
+  meetingIsActive           Boolean   @default(false)
+  mergedWithId              Int?
+  allowPeerPointsDelegation Boolean   @default(false)
+  mosqueId                  Int?      @default(1)
+  families                  Family[]
+  mergedWith                Halaqa?   @relation("HalaqaMerge", fields: [mergedWithId], references: [id])
+  mergedPartners            Halaqa[]  @relation("HalaqaMerge")
+  mosque                    Mosque?   @relation(fields: [mosqueId], references: [id])
+  teacher                   User?     @relation("TeacherHalaqas", fields: [teacherId], references: [id])
+  holidays                  Holiday[]
+  students                  Student[]
+  assistants                User[]    @relation("AssistantTeachers")
 
   @@index([mosqueId])
   @@index([teacherId])
 }
 
-
 model Student {
-  id                 Int               @id @default(autoincrement())
-  name               String
-  username           String            @unique
-  password           String
-  hifzProgress       String?
-  currentHifzSurahId Int?              @default(114)
-  juzCount           Float             @default(0)
-  reviewPlan         String?
-  dailyTargetPages   Float?            @default(1.0)
-  createdAt          DateTime          @default(now())
-  halaqaId           Int?
-  displayId          Int?
-  joinDate           DateTime?         @default(now())
-  nationalId         String?
-  parentPhone        String?
-  phone              String?
-  studentNotes       String?
-  updatedAt          DateTime          @default(now()) @updatedAt
-  parentPhone2       String?
-  nationality        String?
-  feeStatusSummer    String?           @default("PENDING")
-  feeStatusTerm1     String?           @default("PENDING")
-  feeStatusTerm2     String?           @default("PENDING")
-  currentHifzAyah    Int?              @default(1)
-  attendance         Attendance[]
-  eventAssignments   EventAssignment[]
-  exams              Exam[]
-  notifications      Notification[]
-  points             Point[]
-  sessions           Session[]
-  familyId           Int?
-  family             Family?           @relation(fields: [familyId], references: [id])
-  halaqa             Halaqa?           @relation(fields: [halaqaId], references: [id])
-  StudyPlanEntry     StudyPlanEntry[]
+  id                    Int                    @id @default(autoincrement())
+  name                  String
+  username              String                 @unique
+  password              String
+  hifzProgress          String?
+  currentHifzSurahId    Int?                   @default(114)
+  juzCount              Float                  @default(0)
+  reviewPlan            String?
+  dailyTargetPages      Float?                 @default(1.0)
+  createdAt             DateTime               @default(now())
+  halaqaId              Int?
+  displayId             Int?
+  joinDate              DateTime?              @default(now())
+  nationalId            String?
+  parentPhone           String?
+  phone                 String?
+  studentNotes          String?
+  updatedAt             DateTime               @default(now()) @updatedAt
+  parentPhone2          String?
+  nationality           String?
+  feeStatusSummer       String?                @default("PENDING")
+  feeStatusTerm1        String?                @default("PENDING")
+  feeStatusTerm2        String?                @default("PENDING")
+  currentHifzAyah       Int?                   @default(1)
+  familyId              Int?
+  canAwardPoints        Boolean                @default(false)
+  mosqueId              Int?                   @default(1)
+  attendance            Attendance[]
+  eventAssignments      EventAssignment[]
+  exams                 Exam[]
   khayrukumCertificates KhayrukumCertificate[]
-  canAwardPoints     Boolean           @default(false)
-
-    mosqueId Int? @default(1)
-  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+  notifications         Notification[]
+  points                Point[]
+  sessions              Session[]
+  family                Family?                @relation(fields: [familyId], references: [id])
+  halaqa                Halaqa?                @relation(fields: [halaqaId], references: [id])
+  mosque                Mosque?                @relation(fields: [mosqueId], references: [id])
+  StudyPlanEntry        StudyPlanEntry[]
 
   @@index([mosqueId])
   @@index([halaqaId])
@@ -111,10 +107,9 @@ model Point {
   reason    String
   category  String
   createdAt DateTime @default(now())
+  mosqueId  Int?     @default(1)
+  mosque    Mosque?  @relation(fields: [mosqueId], references: [id])
   student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-
-    mosqueId Int? @default(1)
-  mosque Mosque? @relation(fields: [mosqueId], references: [id])
 
   @@index([mosqueId])
   @@index([studentId])
@@ -126,10 +121,9 @@ model Attendance {
   studentId Int
   date      DateTime @default(now())
   status    String
+  mosqueId  Int?     @default(1)
+  mosque    Mosque?  @relation(fields: [mosqueId], references: [id])
   student   Student  @relation(fields: [studentId], references: [id])
-
-    mosqueId Int? @default(1)
-  mosque Mosque? @relation(fields: [mosqueId], references: [id])
 
   @@index([mosqueId])
   @@index([studentId])
@@ -170,13 +164,12 @@ model Session {
   hifzToSurah            String?
   hifzSurahEvaluations   Json?
   isFinishedSurah        Boolean       @default(false)
+  teacherId              Int?
+  mosqueId               Int?          @default(1)
+  mosque                 Mosque?       @relation(fields: [mosqueId], references: [id])
   quranicEvent           QuranicEvent? @relation(fields: [quranicEventId], references: [id])
   student                Student       @relation(fields: [studentId], references: [id])
-  teacherId              Int?
   teacher                User?         @relation(fields: [teacherId], references: [id])
-
-    mosqueId Int? @default(1)
-  mosque Mosque? @relation(fields: [mosqueId], references: [id])
 
   @@index([mosqueId])
   @@index([studentId])
@@ -194,11 +187,11 @@ model QuranicEvent {
   isActive         Boolean           @default(false)
   createdAt        DateTime          @default(now())
   allowOpenTesting Boolean           @default(false)
+  mosqueId         Int?              @default(1)
   assignments      EventAssignment[]
+  mosque           Mosque?           @relation(fields: [mosqueId], references: [id])
   sessions         Session[]
   teachers         User[]            @relation("EventTeachers")
-  mosqueId Int? @default(1)
-  mosque Mosque? @relation(fields: [mosqueId], references: [id])
 
   @@index([mosqueId])
 }
@@ -208,14 +201,13 @@ model EventAssignment {
   eventId   Int
   teacherId Int
   studentId Int
+  mosqueId  Int?         @default(1)
   event     QuranicEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  mosque    Mosque?      @relation(fields: [mosqueId], references: [id])
   student   Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
   teacher   User         @relation(fields: [teacherId], references: [id], onDelete: Cascade)
 
   @@unique([eventId, teacherId, studentId])
-    mosqueId Int? @default(1)
-  mosque Mosque? @relation(fields: [mosqueId], references: [id])
-
   @@index([mosqueId])
   @@index([studentId])
   @@index([teacherId])
@@ -234,11 +226,10 @@ model Notification {
   studentId      Int?
   senderId       Int?
   senderRole     String?
+  mosqueId       Int?     @default(1)
+  mosque         Mosque?  @relation(fields: [mosqueId], references: [id])
   student        Student? @relation(fields: [studentId], references: [id])
   user           User?    @relation(fields: [userId], references: [id])
-
-    mosqueId Int? @default(1)
-  mosque Mosque? @relation(fields: [mosqueId], references: [id])
 
   @@index([mosqueId])
   @@index([studentId])
@@ -257,10 +248,9 @@ model Exam {
   updatedAt   DateTime  @updatedAt
   grade       Float?
   notes       String?
+  mosqueId    Int?      @default(1)
+  mosque      Mosque?   @relation(fields: [mosqueId], references: [id])
   student     Student   @relation(fields: [studentId], references: [id])
-
-    mosqueId Int? @default(1)
-  mosque Mosque? @relation(fields: [mosqueId], references: [id])
 
   @@index([mosqueId])
   @@index([studentId])
@@ -273,10 +263,9 @@ model Holiday {
   endDate   DateTime
   createdAt DateTime @default(now())
   halaqaId  Int?
+  mosqueId  Int?     @default(1)
   halaqa    Halaqa?  @relation(fields: [halaqaId], references: [id])
-
-    mosqueId Int? @default(1)
-  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+  mosque    Mosque?  @relation(fields: [mosqueId], references: [id])
 
   @@index([mosqueId])
   @@index([halaqaId])
@@ -294,10 +283,9 @@ model StudyPlanEntry {
   actualDate  DateTime?
   sessionId   Int?
   toSurahId   Int?
+  mosqueId    Int?      @default(1)
+  mosque      Mosque?   @relation(fields: [mosqueId], references: [id])
   Student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
-
-    mosqueId Int? @default(1)
-  mosque Mosque? @relation(fields: [mosqueId], references: [id])
 
   @@index([mosqueId])
   @@index([studentId])
@@ -308,19 +296,17 @@ model KhayrukumCertificate {
   id           Int      @id @default(autoincrement())
   studentId    Int
   teacherId    Int?
-  title        String?
   branchNumber Int
-  examType     String   @default("حضوري")
   examDate     DateTime
   grade        Float
   fileUrl      String
   createdAt    DateTime @default(now())
-
+  title        String?
+  examType     String   @default("حضوري")
+  mosqueId     Int?     @default(1)
+  mosque       Mosque?  @relation(fields: [mosqueId], references: [id])
   student      Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  teacher      User?    @relation("TeacherCertificates", fields: [teacherId], references: [id], onDelete: SetNull)
-
-    mosqueId Int? @default(1)
-  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+  teacher      User?    @relation("TeacherCertificates", fields: [teacherId], references: [id])
 
   @@index([mosqueId])
   @@index([studentId])
@@ -331,36 +317,32 @@ model Family {
   id        Int       @id @default(autoincrement())
   name      String
   halaqaId  Int?
-  halaqa    Halaqa?   @relation(fields: [halaqaId], references: [id])
-  students  Student[]
   createdAt DateTime  @default(now())
-
-    mosqueId Int? @default(1)
-  mosque Mosque? @relation(fields: [mosqueId], references: [id])
+  mosqueId  Int?      @default(1)
+  halaqa    Halaqa?   @relation(fields: [halaqaId], references: [id])
+  mosque    Mosque?   @relation(fields: [mosqueId], references: [id])
+  students  Student[]
 
   @@index([mosqueId])
   @@index([halaqaId])
 }
 
-
-
 model Mosque {
-  id        Int      @id @default(autoincrement())
-  name      String
-  createdAt DateTime @default(now())
-
-  users                User[]
-  halaqas              Halaqa[]
-  students             Student[]
-  points               Point[]
-  attendances          Attendance[]
-  sessions             Session[]
-  quranicEvents        QuranicEvent[]
-  eventAssignments     EventAssignment[]
-  notifications        Notification[]
-  exams                Exam[]
-  holidays             Holiday[]
-  studyPlanEntries     StudyPlanEntry[]
+  id                    Int                    @id @default(autoincrement())
+  name                  String
+  createdAt             DateTime               @default(now())
+  attendances           Attendance[]
+  eventAssignments      EventAssignment[]
+  exams                 Exam[]
+  families              Family[]
+  halaqas               Halaqa[]
+  holidays              Holiday[]
   khayrukumCertificates KhayrukumCertificate[]
-  families             Family[]
+  notifications         Notification[]
+  points                Point[]
+  quranicEvents         QuranicEvent[]
+  sessions              Session[]
+  students              Student[]
+  studyPlanEntries      StudyPlanEntry[]
+  users                 User[]
 }
