@@ -196,8 +196,12 @@ export async function DELETE(request) {
             return NextResponse.json({ error: 'غير مصرح لك بحذف أسر في هذه الحلقة' }, { status: 403 });
         }
 
-        // Before deleting, Prisma will automatically set familyId of students to null due to nullable relation,
-        // but let's make sure students are disconnected.
+        // Ensure students are disconnected before deleting the family
+        await prisma.student.updateMany({
+            where: { familyId: parseInt(id) },
+            data: { familyId: null }
+        });
+
         await prisma.family.delete({
             where: { id: parseInt(id) }
         });
