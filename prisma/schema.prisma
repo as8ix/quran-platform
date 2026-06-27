@@ -102,17 +102,20 @@ model Student {
 
 model Point {
   id        Int      @id @default(autoincrement())
-  studentId Int
+  studentId Int?
+  familyId  Int?
   amount    Int
   reason    String
   category  String
   createdAt DateTime @default(now())
   mosqueId  Int?     @default(1)
   mosque    Mosque?  @relation(fields: [mosqueId], references: [id])
-  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student   Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  family    Family?  @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
   @@index([mosqueId])
   @@index([studentId])
+  @@index([familyId])
   @@index([category])
 }
 
@@ -322,6 +325,7 @@ model Family {
   halaqa    Halaqa?   @relation(fields: [halaqaId], references: [id])
   mosque    Mosque?   @relation(fields: [mosqueId], references: [id])
   students  Student[]
+  points    Point[]
 
   @@index([mosqueId])
   @@index([halaqaId])

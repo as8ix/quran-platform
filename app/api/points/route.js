@@ -293,32 +293,29 @@ export async function POST(request) {
                 return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
             }
 
-            const familyStudents = await prisma.student.findMany({
-                where: { familyId: parseInt(familyId) },
+            const family = await prisma.family.findUnique({
+                where: { id: parseInt(familyId) },
                 include: { halaqa: true }
             });
 
-            if (familyStudents.length === 0) {
-                return NextResponse.json({ error: 'لا يوجد طلاب في هذه المجموعة' }, { status: 404 });
+            if (!family) {
+                return NextResponse.json({ error: 'الأسرة غير موجودة' }, { status: 404 });
             }
 
-            // Check if points are disabled for any student's halaqa
-            if (familyStudents.some(s => s.halaqa && s.halaqa.pointsEnabled === false)) {
-                return NextResponse.json({ error: 'نشاط النقاط متوقف حالياً لبعض أو كل طلاب هذه المجموعة' }, { status: 403 });
+            if (family.halaqa && family.halaqa.pointsEnabled === false) {
+                return NextResponse.json({ error: 'نظام النقاط معطل لهذه الحلقة' }, { status: 403 });
             }
 
-            const pointsData = familyStudents.map(s => ({
-                studentId: s.id,
-                amount: parseInt(amount),
-                reason,
-                category
-            }));
-
-            const createdPoints = await prisma.point.createMany({
-                data: pointsData
+            const createdPoint = await prisma.point.create({
+                data: {
+                    familyId: parseInt(familyId),
+                    amount: parseInt(amount),
+                    reason,
+                    category
+                }
             });
 
-            return NextResponse.json({ message: 'Success', count: createdPoints.count, familyId });
+            return NextResponse.json({ message: 'Success', id: createdPoint.id, familyId });
         }
 
         // Security check: Verify if points activity is enabled for the student's halaqa

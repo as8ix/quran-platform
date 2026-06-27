@@ -160,34 +160,38 @@ export default function PrintCardsPage() {
                         </div>
                     </div>
 
-                    {mergedHalaqas.length > 0 && (
-                        <div className="flex bg-slate-200/60 p-1 rounded-2xl border border-slate-300/50 text-xs mt-6 max-w-xl mx-auto overflow-x-auto custom-scrollbar">
-                            <button 
-                                onClick={() => setPrintScope('all')}
-                                className={`flex-1 px-4 py-3 rounded-xl font-black transition-all whitespace-nowrap ${printScope === 'all' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
-                            >
-                                🗂️ الكل ({students.length})
-                            </button>
-                            <button 
-                                onClick={() => setPrintScope('my')}
-                                className={`flex-1 px-4 py-3 rounded-xl font-black transition-all whitespace-nowrap ${printScope === 'my' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
-                            >
-                                👥 طلابي ({students.filter(s => s.halaqaId === primaryHalaqaId).length})
-                            </button>
-                            {mergedHalaqas.map(h => {
-                                const cleanName = h.name.replace(/^حلقة\s*:?\s*/, '');
-                                return (
-                                    <button 
-                                        key={h.id}
-                                        onClick={() => setPrintScope(h.id)}
-                                        className={`flex-1 px-4 py-3 rounded-xl font-black transition-all whitespace-nowrap ${printScope === h.id ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
-                                    >
-                                        👥 طلاب حلقة {cleanName} ({students.filter(s => s.halaqaId === h.id).length})
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    )}
+                    {(() => {
+                        const uniqueHalaqasMap = new Map();
+                        students.forEach(s => {
+                            if (s.halaqa) uniqueHalaqasMap.set(s.halaqa.id, s.halaqa);
+                        });
+                        const networkHalaqas = Array.from(uniqueHalaqasMap.values());
+
+                        if (networkHalaqas.length <= 1) return null;
+
+                        return (
+                            <div className="flex bg-slate-200/60 p-1 rounded-2xl border border-slate-300/50 text-xs mt-6 max-w-xl mx-auto overflow-x-auto custom-scrollbar">
+                                <button 
+                                    onClick={() => setPrintScope('all')}
+                                    className={`flex-1 px-4 py-3 rounded-xl font-black transition-all whitespace-nowrap ${printScope === 'all' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+                                >
+                                    الكل ({students.length})
+                                </button>
+                                {networkHalaqas.map(h => {
+                                    const cleanName = h.name.replace(/^حلقة\s*:?\s*/, '');
+                                    return (
+                                        <button 
+                                            key={h.id}
+                                            onClick={() => setPrintScope(h.id)}
+                                            className={`flex-1 px-4 py-3 rounded-xl font-black transition-all whitespace-nowrap ${printScope === h.id ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
+                                        >
+                                            طلاب حلقة {cleanName} ({students.filter(s => s.halaqaId === h.id).length})
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        );
+                    })()}
                 </div>
             </div>
 
