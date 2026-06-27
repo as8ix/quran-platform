@@ -431,7 +431,7 @@ export default function TeacherPointsPage() {
         { id: 'CULTURAL', name: 'ثقافي', icon: '💡' },
         { id: 'SOCIAL', name: 'اجتماعي', icon: '🤝' },
         { id: 'BEHAVIOR', name: 'سلوك', icon: '⚖️' },
-        { id: 'MEDIA', name: 'إعلامي', icon: '📢' },
+        { id: 'MEDIA', name: 'إعلامي', icon: '📸' },
     ];
 
     return (
