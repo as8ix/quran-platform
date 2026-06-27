@@ -227,6 +227,7 @@ export default function TestPointsPage() {
         { id: 'CULTURAL', name: 'ثقافي', icon: '💡' },
         { id: 'SOCIAL', name: 'اجتماعي', icon: '🤝' },
         { id: 'BEHAVIOR', name: 'سلوك', icon: '⚖️' },
+        { id: 'MEDIA', name: 'إعلامي', icon: '📢' },
     ];
 
     return (
