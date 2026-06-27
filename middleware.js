@@ -4,8 +4,23 @@ import { jwtVerify } from 'jose';
 // Simple in-memory rate limiter for Edge
 const rateLimitMap = new Map();
 
+function addCorsHeaders(response, origin) {
+    response.headers.set('Access-Control-Allow-Origin', origin);
+    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-user-id, x-user-role, x-user-username, x-mosque-id');
+    response.headers.set('Access-Control-Allow-Credentials', 'true');
+    return response;
+}
+
 export async function middleware(request) {
+    const origin = request.headers.get('origin') || '*';
     const { pathname } = request.nextUrl;
+    
+    // Handle CORS preflight (OPTIONS)
+    if (request.method === 'OPTIONS') {
+        const response = new NextResponse(null, { status: 204 });
+        return addCorsHeaders(response, origin);
+    }
     
     // 1. Basic Rate Limiting for Login
     if (pathname === '/api/auth/login') {
@@ -15,7 +30,10 @@ export async function middleware(request) {
         
         const count = rateLimitMap.get(key) || 0;
         if (count >= 10) { // Max 10 attempts per minute
-            return NextResponse.json({ error: 'Too many login attempts. Please try again later.' }, { status: 429 });
+            return addCorsHeaders(
+                NextResponse.json({ error: 'Too many login attempts. Please try again later.' }, { status: 429 }),
+                origin
+            );
         }
         rateLimitMap.set(key, count + 1);
         
@@ -29,21 +47,33 @@ export async function middleware(request) {
             }
         }
         
-        return NextResponse.next();
+        return addCorsHeaders(NextResponse.next(), origin);
     }
 
     // 2. Protect API Routes (Except Auth Routes)
     if (pathname.startsWith('/api/') && !pathname.startsWith('/api/auth/')) {
-        const token = request.cookies.get('auth-token')?.value;
+        let token = request.cookies.get('auth-token')?.value;
+        if (!token) {
+            const authHeader = request.headers.get('authorization');
+            if (authHeader && authHeader.startsWith('Bearer ')) {
+                token = authHeader.substring(7);
+            }
+        }
 
         if (!token) {
-            return NextResponse.json({ error: 'Unauthorized: No token provided' }, { status: 401 });
+            return addCorsHeaders(
+                NextResponse.json({ error: 'Unauthorized: No token provided' }, { status: 401 }),
+                origin
+            );
         }
 
         // Security Check: Verify JWT_SECRET is loaded at runtime (avoids crashing build step when not set in CI/CD)
         if (!process.env.JWT_SECRET) {
             console.error('FATAL: JWT_SECRET environment variable is not set. The application cannot start securely.');
-            return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+            return addCorsHeaders(
+                NextResponse.json({ error: 'Internal Server Error' }, { status: 500 }),
+                origin
+            );
         }
 
         const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET);
@@ -59,19 +89,24 @@ export async function middleware(request) {
                 requestHeaders.set('x-mosque-id', payload.mosqueId.toString());
             }
 
-            return NextResponse.next({
+            const response = NextResponse.next({
                 request: {
                     headers: requestHeaders,
                 },
             });
+            return addCorsHeaders(response, origin);
         } catch (error) {
-            return NextResponse.json({ error: 'Unauthorized: Invalid or expired token' }, { status: 401 });
+            return addCorsHeaders(
+                NextResponse.json({ error: 'Unauthorized: Invalid or expired token' }, { status: 401 }),
+                origin
+            );
         }
     }
 
-    return NextResponse.next();
+    return addCorsHeaders(NextResponse.next(), origin);
 }
 
 export const config = {
     matcher: ['/api/:path*'],
 };
+

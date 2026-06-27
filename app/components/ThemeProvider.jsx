@@ -5,17 +5,16 @@ import { createContext, useContext, useEffect, useState } from 'react';
 const ThemeContext = createContext({
     isDarkMode: false,
     toggleDarkMode: () => { },
-    mounted: false
+    mounted: true // Default to true — no longer used to gate rendering
 });
 
 export const useTheme = () => useContext(ThemeContext);
 
 export default function ThemeProvider({ children }) {
     const [isDarkMode, setIsDarkMode] = useState(false);
-    const [mounted, setMounted] = useState(false);
 
     useEffect(() => {
-        setMounted(true);
+        // Read theme from localStorage and apply it
         const savedTheme = localStorage.getItem('theme');
         const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
@@ -43,10 +42,11 @@ export default function ThemeProvider({ children }) {
     };
 
     return (
-        <ThemeContext.Provider value={{ isDarkMode, toggleDarkMode, mounted }}>
-            <div style={{ visibility: mounted ? 'visible' : 'hidden' }}>
-                {children}
-            </div>
+        // ✅ FIXED: Children always render immediately.
+        // No longer hiding the entire app while waiting for theme hydration.
+        // Theme flash is prevented by the inline <script> in layout.jsx instead.
+        <ThemeContext.Provider value={{ isDarkMode, toggleDarkMode, mounted: true }}>
+            {children}
         </ThemeContext.Provider>
     );
 }

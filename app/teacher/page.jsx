@@ -373,6 +373,22 @@ export default function TeacherDashboard() {
             const storedUser = JSON.parse(storedUserStr);
             setUser(storedUser);
 
+            // ── STEP 1: Show cached data INSTANTLY (no waiting) ─────────────
+            try {
+                const cachedStudents = localStorage.getItem(`teacher_students_${storedUser.id}`);
+                const cachedHalaqas  = localStorage.getItem(`teacher_halaqas_${storedUser.id}`);
+                if (cachedStudents) {
+                    setStudents(JSON.parse(cachedStudents));
+                    setLoading(false); // Hide spinner immediately
+                }
+                if (cachedHalaqas) {
+                    const h = JSON.parse(cachedHalaqas);
+                    setTeacherHalaqas(h);
+                    setPointsEnabled(h.some(hq => hq.pointsEnabled));
+                }
+            } catch (e) { /* ignore parse errors */ }
+
+            // ── STEP 2: Revalidate silently in background ────────────────────
             try {
                 const params = new URLSearchParams();
                 if (juzFilter !== 'all') params.append('juzFilter', juzFilter);
@@ -389,27 +405,28 @@ export default function TeacherDashboard() {
                     const myHalaqas = await halaqasRes.json();
                     setTeacherHalaqas(myHalaqas);
                     setPointsEnabled(myHalaqas.some(h => h.pointsEnabled));
-                    // Check if any halaqa has a merged partner
+                    try { localStorage.setItem(`teacher_halaqas_${storedUser.id}`, JSON.stringify(myHalaqas)); } catch (e) {}
                     if (myHalaqas.length > 0) {
                         const primaryHalaqa = myHalaqas[0];
                         const hasMerge = primaryHalaqa.mergedWith || primaryHalaqa.mergedPartners?.[0];
-                        if (hasMerge) {
-                            fetchMergedStudents(primaryHalaqa.id);
-                        }
+                        if (hasMerge) fetchMergedStudents(primaryHalaqa.id);
                     }
                 }
 
                 const data = await studentsRes.json();
                 if (studentsRes.ok && Array.isArray(data)) {
                     setStudents(data);
+                    try { localStorage.setItem(`teacher_students_${storedUser.id}`, JSON.stringify(data)); } catch (e) {}
                 } else {
-                    setStudents([]);
+                    if (students.length === 0) setStudents([]);
                     toast.error(data?.error || 'حدث خطأ أثناء تحميل الطلاب');
                 }
             } catch (error) {
                 console.error("Error fetching data:", error);
-                setStudents([]);
-                toast.error('حدث خطأ في الاتصال بالخادم');
+                if (students.length === 0) {
+                    setStudents([]);
+                    toast.error('حدث خطأ في الاتصال بالخادم');
+                }
             } finally {
                 setLoading(false);
             }
@@ -443,7 +460,10 @@ export default function TeacherDashboard() {
 
     const fetchStudents = async () => {
         if (!user) return;
-        setLoading(true);
+        // Only show spinner if we have NO data yet (first load with no cache)
+        // After mutations (add student, attendance, etc.) update silently
+        const hasData = students.length > 0;
+        if (!hasData) setLoading(true);
         try {
             let url = '/api/students';
             const params = new URLSearchParams();
@@ -455,13 +475,14 @@ export default function TeacherDashboard() {
             const data = await response.json();
             if (response.ok && Array.isArray(data)) {
                 setStudents(data);
+                try { localStorage.setItem(`teacher_students_${user.id}`, JSON.stringify(data)); } catch (e) {}
             } else {
-                setStudents([]);
+                if (!hasData) setStudents([]);
                 toast.error(data?.error || 'حدث خطأ أثناء تحميل الطلاب');
             }
         } catch (error) {
             console.error("Error fetching students:", error);
-            setStudents([]);
+            if (!hasData) setStudents([]);
             toast.error('حدث خطأ في الاتصال بالخادم');
         } finally {
             setLoading(false);
@@ -480,7 +501,7 @@ export default function TeacherDashboard() {
         fetchRecentSessions(user.id);
         const interval = setInterval(() => {
             fetchRecentSessions(user.id);
-        }, 10000); // 10 seconds
+        }, 30000); // Reduced from 10s to 30s — less strain on weak mosque network
         return () => clearInterval(interval);
     }, [user]);
 
@@ -502,9 +523,8 @@ export default function TeacherDashboard() {
         normalizeText(student.name).includes(normalizeText(searchTerm))
     ) : [];
 
-    const { isDarkMode, mounted } = useTheme();
+    // ThemeProvider no longer blocks on mounted — guard removed
 
-    if (!mounted) return <LoadingScreen />;
     
     return (
         <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] font-noto rtl transition-colors duration-300 relative overflow-hidden" dir="rtl">

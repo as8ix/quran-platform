@@ -72,6 +72,26 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
+      <head>
+        {/* 
+          ✅ CRITICAL FIX: This inline script runs synchronously before any paint.
+          It applies the correct dark/light class instantly from localStorage,
+          eliminating the need for ThemeProvider to hide the page while waiting for useEffect.
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              try {
+                var t = localStorage.getItem('theme');
+                var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (t === 'dark' || (!t && prefersDark)) {
+                  document.documentElement.classList.add('dark');
+                }
+              } catch(e) {}
+            `,
+          }}
+        />
+      </head>
       <body className="antialiased flex flex-col min-h-screen transition-colors duration-300" suppressHydrationWarning>
         <ToasterProvider />
         <ThemeProvider>

@@ -82,7 +82,8 @@ export default function StudentDashboard() {
 
         fetchData(user.id);
 
-        // Polling for instant points updates
+        // Reduced from 3s to 30s — on weak mosque network, 3s polling causes
+        // requests to pile up and compete, making the whole page feel sluggish
         const interval = setInterval(() => {
             fetch(`/api/points?studentId=${user.id}&aggregate=true&t=${Date.now()}`, { cache: 'no-store' })
                 .then(res => res.json())
@@ -91,7 +92,7 @@ export default function StudentDashboard() {
                     setPoints(myPoints ? myPoints.totalPoints : 0);
                 })
                 .catch(e => console.error(e));
-        }, 3000);
+        }, 30000);
 
         return () => clearInterval(interval);
     }, []);
@@ -520,9 +521,7 @@ export default function StudentDashboard() {
         };
     };
 
-    const { isDarkMode, mounted } = useTheme();
-
-    if (!mounted) return <LoadingScreen />;
+    // ThemeProvider no longer blocks on mounted — guard removed
 
     if (loading && !student) {
         return (

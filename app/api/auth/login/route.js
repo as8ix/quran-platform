@@ -120,7 +120,7 @@ export async function POST(request) {
         .setExpirationTime('30d')
         .sign(JWT_SECRET);
 
-        const response = NextResponse.json(userData);
+        const response = NextResponse.json({ ...userData, token });
 
         // Set HttpOnly cookie
         response.cookies.set({

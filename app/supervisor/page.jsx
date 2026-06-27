@@ -61,7 +61,8 @@ const normalizeText = (text) => {
 // ─────────────────────────────────────────────────
 export default function SupervisorDashboard() {
     const router = useRouter();
-    const { mounted } = useTheme();
+    // ThemeProvider no longer uses mounted to block rendering
+
 
     // ── Auth & top-level ──────────────────────────
     const [user, setUser] = useState(null);
@@ -456,7 +457,7 @@ export default function SupervisorDashboard() {
     // ── Memoised counts ───────────────────────────
     const supervisorName = useMemo(() => user ? `أهلًا ${getFirstName(user.name)}` : 'أهلًا', [user]);
 
-    if (!mounted) return <LoadingScreen />;
+    // ThemeProvider no longer blocks on mounted — guard removed
 
     return (
         <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] font-noto rtl transition-colors duration-300 relative overflow-hidden" dir="rtl">

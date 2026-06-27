@@ -10,7 +10,8 @@ import { Html5Qrcode } from 'html5-qrcode';
 import { useRouter } from 'next/navigation';
 
 export default function TeacherPointsPage() {
-    const { isDarkMode, mounted } = useTheme();
+    const { isDarkMode } = useTheme(); // mounted no longer needed
+
     const router = useRouter();
     const [students, setStudents] = useState([]);
     const [families, setFamilies] = useState([]);
@@ -59,7 +60,8 @@ export default function TeacherPointsPage() {
                     .then(res => res.json())
                     .then(logs => setPointsLog(logs))
                     .catch(e => console.error(e));
-            }, 3000); // Update every 3 seconds
+            }, 30000); // Increased from 3s to 30s — reduces strain on weak mosque network
+
             
             return () => clearInterval(interval);
         }
@@ -377,7 +379,8 @@ export default function TeacherPointsPage() {
         }
     };
 
-    if (!mounted || loading) return <LoadingScreen />;
+    if (loading) return <LoadingScreen />;
+
 
     const categories = [
         { id: 'ATTENDANCE', name: 'حضور', icon: '⏰' },

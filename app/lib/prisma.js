@@ -1,7 +1,29 @@
 import { PrismaClient } from '@prisma/client';
 import { headers } from 'next/headers';
+import { cache } from 'react';
 
 const globalForPrisma = global;
+
+// ✅ KEY FIX: cache() memoizes per-request in Next.js App Router.
+// headers() is now called ONCE per HTTP request, not once per Prisma query.
+// Old behavior: 7 queries = 7 async headers() calls
+// New behavior: 7 queries = 1 async headers() call (cached)
+const getRequestContext = cache(async () => {
+    try {
+        const headersList = await headers();
+        return {
+            role:     headersList.get('x-user-role'),
+            mosqueId: headersList.get('x-mosque-id'),
+        };
+    } catch {
+        // Outside a request context (build time, scripts, etc.)
+        return { role: null, mosqueId: null };
+    }
+});
+
+const globalModels = ['Mosque', 'Subscription', 'Invoice'];
+const writeOps     = ['create', 'createMany'];
+const readWriteOps = ['findUnique', 'findFirst', 'findMany', 'count', 'update', 'updateMany', 'delete', 'deleteMany'];
 
 const createPrismaClient = () => {
     const client = new PrismaClient({ log: ['error', 'warn'] });
@@ -10,35 +32,25 @@ const createPrismaClient = () => {
         query: {
             $allModels: {
                 async $allOperations({ model, operation, args, query }) {
-                    try {
-                        // Try to extract context if we are in a Next.js request lifecycle
-                        const headersList = await headers();
-                        const role = headersList.get('x-user-role');
-                        const mosqueId = headersList.get('x-mosque-id');
+                    const { role, mosqueId } = await getRequestContext();
 
-                        // Global models that are not scoped to a mosque
-                        const globalModels = ['Mosque', 'Subscription', 'Invoice'];
+                    if (mosqueId && role !== 'DEVELOPER' && !globalModels.includes(model)) {
+                        const parsedMosqueId = parseInt(mosqueId);
+                        args = args || {};
 
-                        if (mosqueId && role !== 'DEVELOPER' && !globalModels.includes(model)) {
-                            const parsedMosqueId = parseInt(mosqueId);
-                            args = args || {};
-
-                            if (['findUnique', 'findFirst', 'findMany', 'count', 'update', 'updateMany', 'delete', 'deleteMany'].includes(operation)) {
-                                args.where = { ...args.where, mosqueId: parsedMosqueId };
-                            } else if (['create', 'createMany'].includes(operation)) {
-                                if (Array.isArray(args.data)) {
-                                    args.data = args.data.map(d => ({ ...d, mosqueId: parsedMosqueId }));
-                                } else if (args.data) {
-                                    if (operation === 'create') {
-                                        args.data.mosque = { connect: { id: parsedMosqueId } };
-                                    } else {
-                                        args.data.mosqueId = parsedMosqueId;
-                                    }
+                        if (readWriteOps.includes(operation)) {
+                            args.where = { ...args.where, mosqueId: parsedMosqueId };
+                        } else if (writeOps.includes(operation)) {
+                            if (Array.isArray(args.data)) {
+                                args.data = args.data.map(d => ({ ...d, mosqueId: parsedMosqueId }));
+                            } else if (args.data) {
+                                if (operation === 'create') {
+                                    args.data.mosque = { connect: { id: parsedMosqueId } };
+                                } else {
+                                    args.data.mosqueId = parsedMosqueId;
                                 }
                             }
                         }
-                    } catch (err) {
-                        // Execution is outside a Request context (e.g., build time, scripts, etc.), safely ignore
                     }
 
                     return query(args);
@@ -50,6 +62,12 @@ const createPrismaClient = () => {
 
 export const prisma = globalForPrisma.prisma || createPrismaClient();
 
+// In production (Docker/Hetzner) global is shared across requests — singleton persists
+// In development Next.js hot-reload creates new modules — use global to prevent duplicates
 if (process.env.NODE_ENV !== 'production') {
     globalForPrisma.prisma = prisma;
+} else {
+    // Ensure singleton in production too
+    globalForPrisma.prisma = globalForPrisma.prisma || prisma;
 }
+
