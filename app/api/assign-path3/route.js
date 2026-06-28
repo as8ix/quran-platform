@@ -8,10 +8,10 @@ export async function GET(request) {
         console.log("Starting Path 3 Assignment...");
 
         const path3Name = "المسار الثالث (أبي بن كعب)";
-        const haroun = await prisma.user.findFirst({ where: { username: 'haroun' } });
+        const haroun = await prisma.user.findFirst({ where: { username: 'Haron' } });
 
         if (!haroun) {
-            return NextResponse.json({ error: "الشيخ هارون غير موجود في النظام (username: haroun)" }, { status: 400 });
+            return NextResponse.json({ error: "الشيخ هارون غير موجود في النظام (username: Haron)" }, { status: 400 });
         }
 
         // Find or create Path 3
