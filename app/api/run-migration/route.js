@@ -6,7 +6,7 @@ const prisma = new PrismaClient();
 
 export async function GET(request) {
     try {
-        console.log("Starting Migration on LIVE Database - v3...");
+        console.log("Starting Migration on LIVE Database - v4...");
 
         // 1. Create Teachers
         const hash = await bcrypt.hash('123456', 10);
@@ -70,21 +70,31 @@ export async function GET(request) {
             await prisma.halaqa.delete({ where: { id: univ.id } });
         }
 
-        // CLEAR ALL STUDENTS FROM THESE 3 PATHS TO AVOID WEIRD STUDENTS
-        // Any student currently in these halaqas will be set to halaqaId = null (Unassigned)
+        // CLEAR ALL STUDENTS FROM THESE 3 PATHS
         await prisma.student.updateMany({
             where: { halaqaId: { in: [finalPath1.id, finalPath2.id, finalPath3.id] } },
             data: { halaqaId: null }
         });
 
-        // Now move ONLY the correct students back in
-        const path3Students = ["عبد الملك جمال", "عاصم عمرو صادق صد", "أحمد وسيم محمد غنية", "سليمان التتر"];
-        const path2Students = ["عبدالله حسن محمد الملحاني", "عبدالرحمن عبدالوهاب ابوعليان", "يوسف محمد يحيى الجدره", "أسامة هيثم صلاح الدين قصاب"];
+        // Add correct FINAL lists
         const path1Students = [
-            "عبدالاله هاني محمد عبدالله باحيدره", "عمر هاني محمد عبدالله باحيدره", "عبدالله عبدالعزيز أشير",
-            "صالح حسن باطرفي", "اسماعيل حسن ديريه ورسمه", "عبدالله فهد بن غانم", "عبدالعزيز عادل صالح بلحمر",
-            "بسام ابراهيم عيد الجهني", "محمد بدر الدين محمد الذمراني", "أحمد طاهر", "خالد هيثم صلاح الدين قصاب",
-            "عادل محمد العشيبي", "وسيم السيد", "أحمد السعداوي", "نائل محمد يونس", "رائد عبدالله زكريا حافظ", "عمر العشيبي"
+            "عبدالله حسن محمد الملحاني", "عمر عيسى", "اسماعيل حسن ديريه ورسمه", "محمد الريس", "محمد زكي خليل حمادة", 
+            "خليل زكي خليل حماده", "محمد حسين محمد محمود", "عبدالملك جمال", "زاهر خراط", "عبدالله فهد بن غانم", 
+            "مبارك الشيزري", "وسيم السيد", "أسامة هيثم صلاح الدين قصاب", "عبدالاله هاني محمد عبدالله باحيدره", 
+            "أحمد وسيم محمد غنية", "عبدالرحمن عبدالوهاب ابوعليان", "عمر هاني محمد عبدالله باحيدره", "يوسف محمد يحيى الجدره", 
+            "عبدالعزيز عادل صالح بلحمر", "محمد بدر الدين محمد الذمراني", "صالح حسن باطرفي", "رائد عبدالله زكريا حافظ", 
+            "خالد هيثم صلاح الدين قصاب", "أحمد طاهر", "عاصم عمرو صادق صدقة عبدالمنان", "أحمد عبدالمنعم", 
+            "عبدالرحمن محمد الفران", "بندر يوسف احمد الغامدي", "عمر هيثم صلاح الدين قصاب"
+        ];
+
+        const path2Students = [
+            "عادل نايف طه احمد دماري", "محمد عبدالله احمد باسودان", "يزن ماهر محمد العمودي", "أحمد طلال صالح التتر", 
+            "عزام الغامدي", "محمد خضر حمدان عبدالله", "فهد القحطاني"
+        ];
+
+        const path3Students = [
+            "أحمد السعداوي", "عبدالله جمال عبداللطيف داود", "عثمان عبده عثمان شريف", "بسام ابراهيم عيد الجهني", 
+            "نائل أشرف فوزي العناني", "الوليد المهيف", "فواز احمد محمد محنبي"
         ];
 
         const moveStudents = async (studentNames, targetHalaqaId) => {
@@ -107,7 +117,7 @@ export async function GET(request) {
 
         const authorizedStudents = [
             'عبدالله عبدالعزيز أشير', 'اسماعيل حسن ديريه ورسمه', 'عبد الملك جمال',
-            'سليمان التتر', 'عبدالرحمن عبدالوهاب ابوعليان', 'عبدالله فهد بن غانم'
+            'سليمان التتر', 'عبدالرحمن عبدالوهاب ابوعليان', 'عبدالله فهد بن غانم', 'عبدالملك جمال'
         ];
         
         await prisma.student.updateMany({
@@ -130,7 +140,7 @@ export async function GET(request) {
         await prisma.point.deleteMany({ where: { student: { halaqaId: { in: ids } } } });
         await prisma.point.deleteMany({ where: { family: { halaqaId: { in: ids } } } });
 
-        return NextResponse.json({ success: true, message: "Migration v3 completed perfectly on LIVE DB." });
+        return NextResponse.json({ success: true, message: "Migration v4 completed perfectly on LIVE DB with Final student lists." });
 
     } catch (error) {
         console.error(error);
