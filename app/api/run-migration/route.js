@@ -6,7 +6,7 @@ const prisma = new PrismaClient();
 
 export async function GET(request) {
     try {
-        console.log("Starting Migration on LIVE Database - v2...");
+        console.log("Starting Migration on LIVE Database - v3...");
 
         // 1. Create Teachers
         const hash = await bcrypt.hash('123456', 10);
@@ -21,7 +21,6 @@ export async function GET(request) {
         const amer = await prisma.user.findFirst({ where: { username: 'Amer' } });
         const haroun = await prisma.user.findFirst({ where: { username: 'haroun' } });
 
-        // Fetch all halaqas to manually find duplicates
         const allHalaqas = await prisma.halaqa.findMany();
 
         const getHalaqasByKeywords = (keywords) => {
@@ -35,13 +34,12 @@ export async function GET(request) {
 
         const unifyHalaqas = async (matches, correctName, teacherId, assistantsIds, mergedWithId) => {
             if (matches.length === 0) {
-                // Create
                 const assistantsConnect = assistantsIds.filter(id => id).map(id => ({ id }));
                 const data = { name: correctName, teacherId, mergedWithId };
                 if (assistantsConnect.length > 0) data.assistants = { connect: assistantsConnect };
-                return await prisma.halaqa.create({ data });
+                const h = await prisma.halaqa.create({ data });
+                return h;
             } else {
-                // Use the first match as the main one, update it, and delete the rest after moving students
                 const mainHalaqa = matches[0];
                 const duplicates = matches.slice(1);
 
@@ -53,7 +51,6 @@ export async function GET(request) {
 
                 for (const dup of duplicates) {
                     await prisma.student.updateMany({ where: { halaqaId: dup.id }, data: { halaqaId: mainHalaqa.id } });
-                    // delete duplicates points just in case to avoid constraint errors
                     await prisma.point.deleteMany({ where: { student: { halaqaId: dup.id } }});
                     await prisma.point.deleteMany({ where: { family: { halaqaId: dup.id } }});
                     await prisma.halaqa.delete({ where: { id: dup.id } });
@@ -66,15 +63,21 @@ export async function GET(request) {
         const finalPath2 = await unifyHalaqas(path2Matches, "المسار الثاني (عبدالله بن العباس)", amer?.id, [], finalPath1.id);
         const finalPath3 = await unifyHalaqas(path3Matches, "المسار الثالث (أبي بن كعب)", haroun?.id, [hasan?.id], finalPath1.id);
 
-        // Move remaining university students to Path 1 and delete
         for (const univ of universityMatches) {
-            await prisma.student.updateMany({ where: { halaqaId: univ.id }, data: { halaqaId: finalPath1.id } });
+            await prisma.student.updateMany({ where: { halaqaId: univ.id }, data: { halaqaId: null } });
             await prisma.point.deleteMany({ where: { student: { halaqaId: univ.id } }});
             await prisma.point.deleteMany({ where: { family: { halaqaId: univ.id } }});
             await prisma.halaqa.delete({ where: { id: univ.id } });
         }
 
-        // Move specific students to their correct paths
+        // CLEAR ALL STUDENTS FROM THESE 3 PATHS TO AVOID WEIRD STUDENTS
+        // Any student currently in these halaqas will be set to halaqaId = null (Unassigned)
+        await prisma.student.updateMany({
+            where: { halaqaId: { in: [finalPath1.id, finalPath2.id, finalPath3.id] } },
+            data: { halaqaId: null }
+        });
+
+        // Now move ONLY the correct students back in
         const path3Students = ["عبد الملك جمال", "عاصم عمرو صادق صد", "أحمد وسيم محمد غنية", "سليمان التتر"];
         const path2Students = ["عبدالله حسن محمد الملحاني", "عبدالرحمن عبدالوهاب ابوعليان", "يوسف محمد يحيى الجدره", "أسامة هيثم صلاح الدين قصاب"];
         const path1Students = [
@@ -102,7 +105,6 @@ export async function GET(request) {
         await moveStudents(path2Students, finalPath2.id);
         await moveStudents(path1Students, finalPath1.id);
 
-        // Update Permissions
         const authorizedStudents = [
             'عبدالله عبدالعزيز أشير', 'اسماعيل حسن ديريه ورسمه', 'عبد الملك جمال',
             'سليمان التتر', 'عبدالرحمن عبدالوهاب ابوعليان', 'عبدالله فهد بن غانم'
@@ -124,12 +126,11 @@ export async function GET(request) {
             }
         }
 
-        // Zero out points
         const ids = [finalPath1.id, finalPath2.id, finalPath3.id];
         await prisma.point.deleteMany({ where: { student: { halaqaId: { in: ids } } } });
         await prisma.point.deleteMany({ where: { family: { halaqaId: { in: ids } } } });
 
-        return NextResponse.json({ success: true, message: "Migration v2 completed perfectly on LIVE DB." });
+        return NextResponse.json({ success: true, message: "Migration v3 completed perfectly on LIVE DB." });
 
     } catch (error) {
         console.error(error);
