@@ -170,17 +170,19 @@ function PointsReportsContent() {
     const familiesLeaderboard = Object.values(familyTotals).sort((a,b) => b.total - a.total);
 
     return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 rtl font-noto pb-20" dir="rtl">
+        <div className="min-h-screen bg-slate-50 rtl font-noto pb-20" dir="rtl">
             {/* Header */}
             <div className="bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-8 rounded-b-[3rem] shadow-xl relative overflow-hidden mb-8">
                 <div className="absolute inset-0 bg-[url('/pattern.png')] opacity-10 mix-blend-overlay"></div>
                 <div className="max-w-4xl mx-auto relative z-10">
                     <div className="flex justify-between items-center mb-6">
-                        <button onClick={() => router.back()} className="w-10 h-10 bg-white/20 hover:bg-white/30 backdrop-blur-md rounded-2xl flex items-center justify-center transition-all">
+                        <button onClick={() => router.back()} className="w-10 h-10 bg-white/20 hover:bg-white/30 backdrop-blur-md rounded-2xl flex items-center justify-center transition-all print:hidden">
                             <span className="text-xl">➔</span>
                         </button>
                         <h1 className="text-2xl font-bold flex-1 text-center">تقارير النقاط</h1>
-                        <div className="w-10"></div>
+                        <button onClick={() => window.print()} className="w-10 h-10 bg-white/20 hover:bg-white/30 backdrop-blur-md rounded-2xl flex items-center justify-center transition-all print:hidden" title="طباعة التقرير">
+                            <span className="text-xl">🖨️</span>
+                        </button>
                     </div>
                     <p className="text-center text-emerald-100 mb-8 opacity-90">تابع توزيع النقاط على الطلاب والمجموعات بدقة</p>
                     
@@ -205,35 +207,35 @@ function PointsReportsContent() {
             <div className="max-w-4xl mx-auto px-4 space-y-6">
                 
                 {/* Filters */}
-                <div className="bg-white dark:bg-slate-900 rounded-[2rem] p-6 shadow-sm border border-slate-100 dark:border-slate-800 space-y-6">
-                    <h2 className="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-slate-100 space-y-6 print:hidden">
+                    <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
                         <span>🔍</span> تصفية التقرير
                     </h2>
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">من تاريخ</label>
+                            <label className="block text-sm font-medium text-slate-500 mb-2">من تاريخ</label>
                             <input 
                                 type="date" 
                                 value={startDate}
                                 onChange={(e) => setStartDate(e.target.value)}
-                                className="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-xl p-3 text-slate-700 dark:text-white focus:ring-2 focus:ring-emerald-500"
+                                className="w-full bg-slate-50 border-none rounded-xl p-3 text-slate-700 focus:ring-2 focus:ring-emerald-500"
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">إلى تاريخ</label>
+                            <label className="block text-sm font-medium text-slate-500 mb-2">إلى تاريخ</label>
                             <input 
                                 type="date" 
                                 value={endDate}
                                 onChange={(e) => setEndDate(e.target.value)}
-                                className="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-xl p-3 text-slate-700 dark:text-white focus:ring-2 focus:ring-emerald-500"
+                                className="w-full bg-slate-50 border-none rounded-xl p-3 text-slate-700 focus:ring-2 focus:ring-emerald-500"
                             />
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">التصنيف</label>
+                            <label className="block text-sm font-medium text-slate-500 mb-2">التصنيف</label>
                             <div className="flex flex-wrap gap-2">
                                 {CATEGORIES.map(cat => (
                                     <button
@@ -242,7 +244,7 @@ function PointsReportsContent() {
                                         className={"px-3 py-1.5 rounded-lg text-sm font-medium transition-colors " + (
                                             selectedCategory === cat.id 
                                             ? "bg-emerald-500 text-white" 
-                                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+                                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                                         )}
                                     >
                                         {cat.icon} {cat.name}
@@ -252,11 +254,11 @@ function PointsReportsContent() {
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">الحلقة</label>
+                            <label className="block text-sm font-medium text-slate-500 mb-2">الحلقة</label>
                             <select 
                                 value={selectedScope}
                                 onChange={(e) => setSelectedScope(e.target.value)}
-                                className="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-xl p-3 text-slate-700 dark:text-white focus:ring-2 focus:ring-emerald-500"
+                                className="w-full bg-slate-50 border-none rounded-xl p-3 text-slate-700 focus:ring-2 focus:ring-emerald-500"
                             >
                                 <option value="all">جميع حلقاتي</option>
                                 {myHalaqas.map(h => (
@@ -268,29 +270,29 @@ function PointsReportsContent() {
                 </div>
 
                 {/* Tabs */}
-                <div className="flex bg-slate-200/50 dark:bg-slate-800/50 p-1.5 rounded-2xl">
+                <div className="flex bg-slate-200/50 p-1.5 rounded-2xl print:hidden">
                     <button 
                         onClick={() => setActiveTab('log')}
-                        className={"flex-1 py-3 text-sm font-bold rounded-xl transition-all " + (activeTab === 'log' ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300')}
+                        className={"flex-1 py-3 text-sm font-bold rounded-xl transition-all " + (activeTab === 'log' ? 'bg-white text-emerald-600 shadow-sm' : 'text-slate-500 hover:text-slate-700:text-slate-300')}
                     >
                         📝 سجل العمليات
                     </button>
                     <button 
                         onClick={() => setActiveTab('students')}
-                        className={"flex-1 py-3 text-sm font-bold rounded-xl transition-all " + (activeTab === 'students' ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300')}
+                        className={"flex-1 py-3 text-sm font-bold rounded-xl transition-all " + (activeTab === 'students' ? 'bg-white text-emerald-600 shadow-sm' : 'text-slate-500 hover:text-slate-700:text-slate-300')}
                     >
                         👤 صدارة الطلاب
                     </button>
                     <button 
                         onClick={() => setActiveTab('families')}
-                        className={"flex-1 py-3 text-sm font-bold rounded-xl transition-all " + (activeTab === 'families' ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300')}
+                        className={"flex-1 py-3 text-sm font-bold rounded-xl transition-all " + (activeTab === 'families' ? 'bg-white text-emerald-600 shadow-sm' : 'text-slate-500 hover:text-slate-700:text-slate-300')}
                     >
                         👥 صدارة الأسر
                     </button>
                 </div>
 
                 {/* Results Container */}
-                <div className="bg-white dark:bg-slate-900 rounded-[2rem] p-6 shadow-sm border border-slate-100 dark:border-slate-800 overflow-hidden">
+                <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-slate-100 overflow-hidden print:shadow-none print:border-none print:p-0">
                     {loading ? (
                         <div className="py-12 flex justify-center">
                             <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
@@ -306,13 +308,13 @@ function PointsReportsContent() {
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-right text-sm">
                                         <thead>
-                                            <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-500">
+                                            <tr className="border-b border-slate-100 text-slate-500">
                                                 <th className="pb-3 px-2 font-medium">الاسم</th>
                                                 <th className="pb-3 px-2 font-medium">التصنيف</th>
                                                 <th className="pb-3 px-2 font-medium">السبب</th>
                                                 <th className="pb-3 px-2 font-medium text-center">النقاط</th>
                                                 <th className="pb-3 px-2 font-medium">التاريخ</th>
-                                                <th className="pb-3 px-2 font-medium text-center">إجراء</th>
+                                                <th className="pb-3 px-2 font-medium text-center print:hidden">إجراء</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -323,34 +325,34 @@ function PointsReportsContent() {
                                                 const halaqaName = point.student?.halaqa?.name || point.family?.halaqa?.name;
 
                                                 return (
-                                                    <tr key={point.id} className="border-b border-slate-50 dark:border-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                                                    <tr key={point.id} className="border-b border-slate-50 hover:bg-slate-50:bg-slate-800/50 transition-colors">
                                                         <td className="py-3 px-2">
-                                                            <div className="font-bold text-slate-800 dark:text-slate-200">
-                                                                {isFamilyPoint && <span className="text-xs bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400 px-1.5 py-0.5 rounded-md ml-1 inline-block align-middle">مجموعة</span>}
+                                                            <div className="font-bold text-slate-800">
+                                                                {isFamilyPoint && <span className="text-xs bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded-md ml-1 inline-block align-middle">مجموعة</span>}
                                                                 {entityName}
                                                             </div>
                                                             {halaqaName && <div className="text-xs text-slate-400 mt-0.5">{halaqaName}</div>}
                                                         </td>
                                                         <td className="py-3 px-2">
-                                                            <span className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300">
+                                                            <span className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 rounded-lg text-xs font-medium text-slate-600">
                                                                 <span>{catDetails.icon}</span> {catDetails.name}
                                                             </span>
                                                         </td>
-                                                        <td className="py-3 px-2 text-slate-600 dark:text-slate-400 max-w-[200px] truncate" title={point.reason}>
+                                                        <td className="py-3 px-2 text-slate-600 max-w-[200px] truncate" title={point.reason}>
                                                             {point.reason}
                                                         </td>
                                                         <td className="py-3 px-2 text-center">
-                                                            <span className={"inline-flex items-center justify-center min-w-[2.5rem] px-2 py-1 rounded-lg font-bold text-sm " + (point.amount > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400')}>
+                                                            <span className={"inline-flex items-center justify-center min-w-[2.5rem] px-2 py-1 rounded-lg font-bold text-sm " + (point.amount > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700')}>
                                                                 {point.amount > 0 ? '+' : ''}{point.amount}
                                                             </span>
                                                         </td>
                                                         <td className="py-3 px-2 text-slate-500 text-xs" dir="ltr">
                                                             {formatDate(point.createdAt)}
                                                         </td>
-                                                        <td className="py-3 px-2 text-center">
+                                                        <td className="py-3 px-2 text-center print:hidden">
                                                             <button 
                                                                 onClick={() => handleDeletePoint(point.id)}
-                                                                className="text-rose-500 hover:text-rose-700 bg-rose-50 dark:bg-rose-900/30 dark:hover:bg-rose-900/50 hover:bg-rose-100 p-1.5 rounded-lg transition-colors inline-flex justify-center items-center"
+                                                                className="text-rose-500 hover:text-rose-700 bg-rose-50:bg-rose-900/50 hover:bg-rose-100 p-1.5 rounded-lg transition-colors inline-flex justify-center items-center"
                                                                 title="حذف هذه النقاط"
                                                             >
                                                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
@@ -370,15 +372,15 @@ function PointsReportsContent() {
                                         <div className="text-center py-8 text-slate-400">لا يوجد طلاب ضمن هذه التصفية</div>
                                     ) : (
                                         studentsLeaderboard.map((student, idx) => (
-                                            <div key={student.id} className="flex items-center p-4 bg-slate-50 dark:bg-slate-800/30 rounded-2xl border border-slate-100 dark:border-slate-800 transition-all hover:border-emerald-200 dark:hover:border-emerald-900/50">
+                                            <div key={student.id} className="flex items-center p-4 bg-slate-50 rounded-2xl border border-slate-100 transition-all hover:border-emerald-200:border-emerald-900/50">
                                                 <div className={"w-8 h-8 rounded-full flex items-center justify-center font-black text-sm shrink-0 ml-4 " + (idx === 0 ? 'bg-amber-100 text-amber-600' : idx === 1 ? 'bg-slate-200 text-slate-600' : idx === 2 ? 'bg-orange-100 text-orange-600' : 'bg-slate-100 text-slate-400')}>
                                                     {idx + 1}
                                                 </div>
                                                 <div className="flex-1 min-w-0">
-                                                    <div className="font-bold text-slate-800 dark:text-slate-200 truncate">{student.name}</div>
+                                                    <div className="font-bold text-slate-800 truncate">{student.name}</div>
                                                     {student.halaqa && <div className="text-xs text-slate-400">{student.halaqa}</div>}
                                                 </div>
-                                                <div className={"text-lg font-black shrink-0 " + (student.total >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
+                                                <div className={"text-lg font-black shrink-0 " + (student.total >= 0 ? 'text-emerald-600' : 'text-rose-600')}>
                                                     {student.total > 0 ? '+' : ''}{student.total}
                                                 </div>
                                             </div>
@@ -393,25 +395,25 @@ function PointsReportsContent() {
                                         <div className="text-center py-8 text-slate-400">لا توجد أسر ضمن هذه التصفية</div>
                                     ) : (
                                         familiesLeaderboard.map((fam, idx) => (
-                                            <div key={fam.id} className="flex items-center p-4 bg-slate-50 dark:bg-slate-800/30 rounded-2xl border border-slate-100 dark:border-slate-800 transition-all hover:border-indigo-200 dark:hover:border-indigo-900/50">
+                                            <div key={fam.id} className="flex items-center p-4 bg-slate-50 rounded-2xl border border-slate-100 transition-all hover:border-indigo-200:border-indigo-900/50">
                                                 <div className={"w-8 h-8 rounded-full flex items-center justify-center font-black text-sm shrink-0 ml-4 " + (idx === 0 ? 'bg-amber-100 text-amber-600' : idx === 1 ? 'bg-slate-200 text-slate-600' : idx === 2 ? 'bg-orange-100 text-orange-600' : 'bg-slate-100 text-slate-400')}>
                                                     {idx + 1}
                                                 </div>
                                                 <div className="flex-1 min-w-0">
-                                                    <div className="font-bold text-slate-800 dark:text-slate-200 truncate">{fam.name}</div>
+                                                    <div className="font-bold text-slate-800 truncate">{fam.name}</div>
                                                     {fam.halaqa && <div className="text-xs text-slate-400">{fam.halaqa}</div>}
                                                     
                                                     {/* Break down of points */}
                                                     <div className="flex gap-3 mt-1.5">
-                                                        <div className="text-[10px] text-slate-500 bg-white dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
-                                                            نقاط الأفراد: <span className="font-bold text-slate-700 dark:text-slate-300">{fam.studentPoints > 0 ? '+' : ''}{fam.studentPoints}</span>
+                                                        <div className="text-[10px] text-slate-500 bg-white px-2 py-0.5 rounded-md border border-slate-200">
+                                                            نقاط الأفراد: <span className="font-bold text-slate-700">{fam.studentPoints > 0 ? '+' : ''}{fam.studentPoints}</span>
                                                         </div>
-                                                        <div className="text-[10px] text-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 px-2 py-0.5 rounded-md border border-indigo-100 dark:border-indigo-800">
-                                                            نقاط المجموعة: <span className="font-bold text-indigo-700 dark:text-indigo-400">{fam.familyPoints > 0 ? '+' : ''}{fam.familyPoints}</span>
+                                                        <div className="text-[10px] text-indigo-500 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100">
+                                                            نقاط المجموعة: <span className="font-bold text-indigo-700">{fam.familyPoints > 0 ? '+' : ''}{fam.familyPoints}</span>
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div className={"text-lg font-black shrink-0 " + (fam.total >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
+                                                <div className={"text-lg font-black shrink-0 " + (fam.total >= 0 ? 'text-emerald-600' : 'text-rose-600')}>
                                                     {fam.total > 0 ? '+' : ''}{fam.total}
                                                 </div>
                                             </div>
@@ -430,7 +432,7 @@ function PointsReportsContent() {
 
 export default function PointsReports() {
     return (
-        <Suspense fallback={<div className="min-h-screen bg-slate-50 dark:bg-slate-950" />}>
+        <Suspense fallback={<div className="min-h-screen bg-slate-50" />}>
             <PointsReportsContent />
         </Suspense>
     );

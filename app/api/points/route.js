@@ -269,6 +269,7 @@ export async function GET(request) {
                 },
                 student: {
                     select: { 
+                        id: true,
                         name: true,
                         family: {
                             select: {

@@ -463,13 +463,13 @@ export default function TeacherPointsPage() {
     };
 
     const categories = [
-        { id: 'ATTENDANCE', name: 'حضور', icon: '⏰' },
-        { id: 'QURAN', name: 'قرآن', icon: '📖' },
-        { id: 'SPORTS', name: 'رياضة', icon: '⚽' },
-        { id: 'CULTURAL', name: 'ثقافي', icon: '💡' },
-        { id: 'SOCIAL', name: 'اجتماعي', icon: '🤝' },
-        { id: 'BEHAVIOR', name: 'سلوك', icon: '⚖️' },
-        { id: 'MEDIA', name: 'إعلامي', icon: '📸' },
+        { id: 'ATTENDANCE', name: 'حضور', icon: '⏰', defaultReason: 'حضور مبكر' },
+        { id: 'QURAN', name: 'قرآن', icon: '📖', defaultReason: 'حفظ وتسميع' },
+        { id: 'SPORTS', name: 'رياضة', icon: '⚽', defaultReason: 'مشاركة رياضية' },
+        { id: 'CULTURAL', name: 'ثقافي', icon: '💡', defaultReason: 'مشاركة ثقافية' },
+        { id: 'SOCIAL', name: 'اجتماعي', icon: '🤝', defaultReason: 'مبادرة اجتماعية' },
+        { id: 'BEHAVIOR', name: 'سلوك', icon: '⚖️', defaultReason: 'سلوك متميز' },
+        { id: 'MEDIA', name: 'إعلامي', icon: '📸', defaultReason: 'مشاركة إعلامية' },
     ];
 
     return (
@@ -597,13 +597,22 @@ export default function TeacherPointsPage() {
                             {categories.map(c => (
                                 <button 
                                     key={c.id}
-                                    onClick={() => setPointsData({...pointsData, category: c.id})}
+                                    onClick={() => setPointsData({...pointsData, category: c.id, reason: c.defaultReason})}
                                     className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border-2 ${pointsData.category === c.id ? (mode === 'deduct' ? 'bg-rose-600 text-white border-rose-600' : 'bg-emerald-600 text-white border-emerald-600 shadow-md') : 'bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-800 text-slate-400 hover:border-emerald-200'}`}
                                 >
                                     {c.icon} {c.name}
                                 </button>
                             ))}
                         </div>
+                    </div>
+                    <div className="flex items-center gap-3 w-full mt-2">
+                        <span className="font-black text-slate-500 shrink-0">السبب:</span>
+                        <input 
+                            type="text" 
+                            className={`flex-1 px-4 py-2 bg-white dark:bg-slate-900 border-2 rounded-xl font-bold outline-none focus:ring-2 transition-all ${mode === 'deduct' ? 'text-rose-600 border-rose-100 dark:border-rose-900/30 focus:border-rose-500 ring-rose-500/20' : 'text-emerald-600 border-slate-100 dark:border-slate-800 focus:border-emerald-500 ring-emerald-500/20'}`}
+                            value={pointsData.reason}
+                            onChange={(e) => setPointsData({...pointsData, reason: e.target.value})}
+                        />
                     </div>
                 </div>
 
