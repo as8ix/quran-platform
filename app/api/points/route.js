@@ -130,15 +130,24 @@ export async function GET(request) {
                     }
                 });
 
-                const summary = await prisma.point.groupBy({
+                // Get points grouped by student
+                const studentSummary = await prisma.point.groupBy({
                     by: ['studentId', 'category'],
-                    where,
+                    where: { ...where, studentId: { not: null } },
+                    _sum: { amount: true },
+                    _count: { id: true }
+                });
+
+                // Get points grouped by family (direct family points)
+                const familySummary = await prisma.point.groupBy({
+                    by: ['familyId', 'category'],
+                    where: { ...where, familyId: { not: null }, studentId: null },
                     _sum: { amount: true },
                     _count: { id: true }
                 });
 
                 const studentPoints = {};
-                summary.forEach(item => {
+                studentSummary.forEach(item => {
                     if (!studentPoints[item.studentId]) {
                         studentPoints[item.studentId] = { totalPoints: 0, categories: {} };
                     }
@@ -147,6 +156,18 @@ export async function GET(request) {
                         studentPoints[item.studentId].categories[item.category] = 0;
                     }
                     studentPoints[item.studentId].categories[item.category] += item._sum.amount;
+                });
+                
+                const directFamilyPoints = {};
+                familySummary.forEach(item => {
+                    if (!directFamilyPoints[item.familyId]) {
+                        directFamilyPoints[item.familyId] = { totalPoints: 0, categories: {} };
+                    }
+                    directFamilyPoints[item.familyId].totalPoints += item._sum.amount;
+                    if (!directFamilyPoints[item.familyId].categories[item.category]) {
+                        directFamilyPoints[item.familyId].categories[item.category] = 0;
+                    }
+                    directFamilyPoints[item.familyId].categories[item.category] += item._sum.amount;
                 });
 
                 const familyLeaderboard = families.map(f => {
@@ -161,6 +182,15 @@ export async function GET(request) {
                             });
                         }
                     });
+                    
+                    // Add direct family points
+                    const directPts = directFamilyPoints[f.id];
+                    if (directPts) {
+                        totalPoints += directPts.totalPoints;
+                        Object.entries(directPts.categories).forEach(([cat, amt]) => {
+                            categories[cat] = (categories[cat] || 0) + amt;
+                        });
+                    }
 
                     return {
                         id: f.id,
