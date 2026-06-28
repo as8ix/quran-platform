@@ -2,7 +2,7 @@ import { prisma } from '@/app/lib/prisma';
 import { NextResponse } from 'next/server';
 import { withCache } from '@/app/lib/cache';
 
-export const revalidate = 30; // Next.js cache
+export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
     try {
