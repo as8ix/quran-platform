@@ -95,6 +95,23 @@ function PointsReportsContent() {
         }
     };
 
+    const handleDeletePoint = async (pointId) => {
+        if (!confirm('هل أنت متأكد من حذف هذه النقاط؟')) return;
+        
+        try {
+            const res = await fetch(`/api/points?pointId=${pointId}`, { method: 'DELETE' });
+            if (res.ok) {
+                toast.success('تم حذف النقاط بنجاح');
+                setPointsLog(prev => prev.filter(p => p.id !== pointId));
+                fetchReport();
+            } else {
+                toast.error('حدث خطأ أثناء حذف النقاط');
+            }
+        } catch (error) {
+            toast.error('حدث خطأ في الاتصال');
+        }
+    };
+
     const formatDate = (dateString) => {
         const d = new Date(dateString);
         return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${d.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })}`;
@@ -295,6 +312,7 @@ function PointsReportsContent() {
                                                 <th className="pb-3 px-2 font-medium">السبب</th>
                                                 <th className="pb-3 px-2 font-medium text-center">النقاط</th>
                                                 <th className="pb-3 px-2 font-medium">التاريخ</th>
+                                                <th className="pb-3 px-2 font-medium text-center">إجراء</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -328,6 +346,15 @@ function PointsReportsContent() {
                                                         </td>
                                                         <td className="py-3 px-2 text-slate-500 text-xs" dir="ltr">
                                                             {formatDate(point.createdAt)}
+                                                        </td>
+                                                        <td className="py-3 px-2 text-center">
+                                                            <button 
+                                                                onClick={() => handleDeletePoint(point.id)}
+                                                                className="text-rose-500 hover:text-rose-700 bg-rose-50 dark:bg-rose-900/30 dark:hover:bg-rose-900/50 hover:bg-rose-100 p-1.5 rounded-lg transition-colors inline-flex justify-center items-center"
+                                                                title="حذف هذه النقاط"
+                                                            >
+                                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                                            </button>
                                                         </td>
                                                     </tr>
                                                 )

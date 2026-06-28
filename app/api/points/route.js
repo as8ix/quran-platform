@@ -392,9 +392,17 @@ export async function DELETE(request) {
     try {
         const { searchParams } = new URL(request.url);
         const halaqaId = searchParams.get('halaqaId');
+        const pointId = searchParams.get('pointId');
+
+        if (pointId) {
+            await prisma.point.delete({
+                where: { id: parseInt(pointId) }
+            });
+            return NextResponse.json({ message: 'Point deleted successfully' });
+        }
 
         if (!halaqaId) {
-            return NextResponse.json({ error: 'Missing halaqaId' }, { status: 400 });
+            return NextResponse.json({ error: 'Missing halaqaId or pointId' }, { status: 400 });
         }
 
         // Delete all points for all students in this halaqa
@@ -412,6 +420,6 @@ export async function DELETE(request) {
         });
     } catch (error) {
         console.error("DELETE Point Error:", error);
-        return NextResponse.json({ error: 'Failed to reset points' }, { status: 500 });
+        return NextResponse.json({ error: 'Failed to delete points' }, { status: 500 });
     }
 }
