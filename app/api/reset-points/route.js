@@ -5,10 +5,29 @@ const prisma = new PrismaClient();
 
 export async function GET(request) {
     try {
-        // حذف جميع النقاط لجميع الطلاب والأسر في المنصة (تصفير كامل)
-        await prisma.point.deleteMany({});
+        // البحث عن المسارات الثلاثة فقط
+        const halaqas = await prisma.halaqa.findMany({
+            where: {
+                name: {
+                    in: [
+                        "المسار الأول (حذيفة بن اليمان)",
+                        "المسار الثاني (عبدالله بن العباس)",
+                        "المسار الثالث (أبي بن كعب)"
+                    ]
+                }
+            }
+        });
         
-        return NextResponse.json({ success: true, message: "تم تصفير جميع النقاط في المنصة بنجاح!" });
+        const ids = halaqas.map(h => h.id);
+
+        if (ids.length > 0) {
+            // حذف نقاط الطلاب في هذه المسارات فقط
+            await prisma.point.deleteMany({ where: { student: { halaqaId: { in: ids } } } });
+            // حذف نقاط الأسر في هذه المسارات فقط
+            await prisma.point.deleteMany({ where: { family: { halaqaId: { in: ids } } } });
+        }
+        
+        return NextResponse.json({ success: true, message: "تم تصفير النقاط للمسارات الثلاثة فقط بنجاح!" });
     } catch (error) {
         console.error("Error resetting points:", error);
         return NextResponse.json({ error: error.message }, { status: 500 });
