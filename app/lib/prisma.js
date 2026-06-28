@@ -66,13 +66,9 @@ const createPrismaClient = () => {
     });
 };
 
-export const prisma = (process.env.NODE_ENV === 'production') 
-    ? (globalForPrisma.prisma || createPrismaClient()) 
-    : createPrismaClient();
+export const prisma = globalForPrisma.prisma || createPrismaClient();
 
 if (process.env.NODE_ENV !== 'production') {
     globalForPrisma.prisma = prisma;
-} else {
-    globalForPrisma.prisma = globalForPrisma.prisma || prisma;
 }
 
