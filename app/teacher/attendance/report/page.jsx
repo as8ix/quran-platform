@@ -646,7 +646,7 @@ function TeacherAttendanceReportContent() {
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-50">
-                                        {filteredStudents.map((student, idx) => (
+                                        {scopedStudents.map((student, idx) => (
                                             <tr key={student.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/30'}>
                                                 <td className="p-4 font-bold text-slate-800 border-l border-slate-100 sticky right-0 z-10 print:static bg-inherit print:border-slate-200">
                                                     {student.name}
@@ -660,7 +660,7 @@ function TeacherAttendanceReportContent() {
                                                             <div className="flex justify-center items-center h-full min-h-[40px]">
                                                                 {statusType === 'HOLIDAY' ? (
                                                                     idx === 0 ? (
-                                                                        <div className="absolute inset-0 flex items-center justify-center z-20" style={{ height: `${filteredStudents.length * 56}px`, width: '100%' }}>
+                                                                        <div className="absolute inset-0 flex items-center justify-center z-20" style={{ height: `${scopedStudents.length * 56}px`, width: '100%' }}>
                                                                             <span className="whitespace-nowrap font-black text-slate-700 text-lg uppercase tracking-widest" style={{ transform: 'rotate(-90deg)' }}>{status.name}</span>
                                                                         </div>
                                                                     ) : null
