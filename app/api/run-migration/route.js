@@ -6,25 +6,13 @@ const prisma = new PrismaClient();
 
 export async function GET(request) {
     try {
-        console.log("Starting Migration on LIVE Database...");
+        console.log("Starting Migration on LIVE Database - v2...");
 
         // 1. Create Teachers
         const hash = await bcrypt.hash('123456', 10);
-        await prisma.user.upsert({
-            where: { username: 'issa' },
-            update: { password: hash },
-            create: { name: 'عيسى عدي', username: 'issa', password: hash, role: 'TEACHER', mosqueId: 1 }
-        });
-        await prisma.user.upsert({
-            where: { username: 'suleiman' },
-            update: { password: hash },
-            create: { name: 'سليمان التتر', username: 'suleiman', password: hash, role: 'TEACHER', mosqueId: 1 }
-        });
-        await prisma.user.upsert({
-            where: { username: 'hasan' },
-            update: { password: hash },
-            create: { name: 'حسن بابطين', username: 'hasan', password: hash, role: 'TEACHER', mosqueId: 1 }
-        });
+        await prisma.user.upsert({ where: { username: 'issa' }, update: { password: hash }, create: { name: 'عيسى عدي', username: 'issa', password: hash, role: 'TEACHER', mosqueId: 1 } });
+        await prisma.user.upsert({ where: { username: 'suleiman' }, update: { password: hash }, create: { name: 'سليمان التتر', username: 'suleiman', password: hash, role: 'TEACHER', mosqueId: 1 } });
+        await prisma.user.upsert({ where: { username: 'hasan' }, update: { password: hash }, create: { name: 'حسن بابطين', username: 'hasan', password: hash, role: 'TEACHER', mosqueId: 1 } });
 
         const issa = await prisma.user.findFirst({ where: { username: 'issa' } });
         const suleiman = await prisma.user.findFirst({ where: { username: 'suleiman' } });
@@ -33,66 +21,62 @@ export async function GET(request) {
         const amer = await prisma.user.findFirst({ where: { username: 'Amer' } });
         const haroun = await prisma.user.findFirst({ where: { username: 'haroun' } });
 
-        // 2. Rename & Create Halaqas
-        const halaqat1Name = "المسار الأول (حذيفة بن اليمان)";
-        const halaqat2Name = "المسار الثاني (عبدالله بن العباس)";
-        const halaqat3Name = "المسار الثالث (أبي بن كعب)";
+        // Fetch all halaqas to manually find duplicates
+        const allHalaqas = await prisma.halaqa.findMany();
 
-        // Try to find old Halaqa 1 (حذيفة)
-        let path1 = await prisma.halaqa.findFirst({ where: { name: { contains: 'حذيفة' } } });
-        if (path1) {
-            await prisma.halaqa.update({
-                where: { id: path1.id },
-                data: {
-                    name: halaqat1Name,
-                    teacherId: hamza?.id,
-                    assistants: { connect: [{ id: suleiman?.id }, { id: issa?.id }] }
+        const getHalaqasByKeywords = (keywords) => {
+            return allHalaqas.filter(h => keywords.some(k => h.name.includes(k)));
+        };
+
+        const path1Matches = getHalaqasByKeywords(['حذيفة']);
+        const path2Matches = getHalaqasByKeywords(['العباس']);
+        const path3Matches = getHalaqasByKeywords(['أبي بن كعب', 'ابي بن كعب']);
+        const universityMatches = getHalaqasByKeywords(['الجامعيين']);
+
+        const unifyHalaqas = async (matches, correctName, teacherId, assistantsIds, mergedWithId) => {
+            if (matches.length === 0) {
+                // Create
+                const assistantsConnect = assistantsIds.filter(id => id).map(id => ({ id }));
+                const data = { name: correctName, teacherId, mergedWithId };
+                if (assistantsConnect.length > 0) data.assistants = { connect: assistantsConnect };
+                return await prisma.halaqa.create({ data });
+            } else {
+                // Use the first match as the main one, update it, and delete the rest after moving students
+                const mainHalaqa = matches[0];
+                const duplicates = matches.slice(1);
+
+                const assistantsConnect = assistantsIds.filter(id => id).map(id => ({ id }));
+                const updateData = { name: correctName, teacherId, mergedWithId };
+                if (assistantsConnect.length > 0) updateData.assistants = { connect: assistantsConnect };
+
+                await prisma.halaqa.update({ where: { id: mainHalaqa.id }, data: updateData });
+
+                for (const dup of duplicates) {
+                    await prisma.student.updateMany({ where: { halaqaId: dup.id }, data: { halaqaId: mainHalaqa.id } });
+                    // delete duplicates points just in case to avoid constraint errors
+                    await prisma.point.deleteMany({ where: { student: { halaqaId: dup.id } }});
+                    await prisma.point.deleteMany({ where: { family: { halaqaId: dup.id } }});
+                    await prisma.halaqa.delete({ where: { id: dup.id } });
                 }
-            });
-        } else {
-            path1 = await prisma.halaqa.create({
-                data: {
-                    name: halaqat1Name,
-                    teacherId: hamza?.id,
-                    assistants: { connect: [{ id: suleiman?.id }, { id: issa?.id }] }
-                }
-            });
+                return mainHalaqa;
+            }
+        };
+
+        const finalPath1 = await unifyHalaqas(path1Matches, "المسار الأول (حذيفة بن اليمان)", hamza?.id, [suleiman?.id, issa?.id], null);
+        const finalPath2 = await unifyHalaqas(path2Matches, "المسار الثاني (عبدالله بن العباس)", amer?.id, [], finalPath1.id);
+        const finalPath3 = await unifyHalaqas(path3Matches, "المسار الثالث (أبي بن كعب)", haroun?.id, [hasan?.id], finalPath1.id);
+
+        // Move remaining university students to Path 1 and delete
+        for (const univ of universityMatches) {
+            await prisma.student.updateMany({ where: { halaqaId: univ.id }, data: { halaqaId: finalPath1.id } });
+            await prisma.point.deleteMany({ where: { student: { halaqaId: univ.id } }});
+            await prisma.point.deleteMany({ where: { family: { halaqaId: univ.id } }});
+            await prisma.halaqa.delete({ where: { id: univ.id } });
         }
 
-        let path2 = await prisma.halaqa.findFirst({ where: { name: { contains: 'العباس' } } });
-        if (!path2) {
-            path2 = await prisma.halaqa.create({
-                data: {
-                    name: halaqat2Name,
-                    teacherId: amer?.id,
-                    mergedWithId: path1.id
-                }
-            });
-        } else {
-            await prisma.halaqa.update({ where: { id: path2.id }, data: { mergedWithId: path1.id } });
-        }
-
-        let path3 = await prisma.halaqa.findFirst({ where: { name: { contains: 'أبي بن كعب' } } });
-        if (!path3) {
-            path3 = await prisma.halaqa.create({
-                data: {
-                    name: halaqat3Name,
-                    teacherId: haroun?.id,
-                    assistants: { connect: [{ id: hasan?.id }] },
-                    mergedWithId: path1.id
-                }
-            });
-        } else {
-            await prisma.halaqa.update({ where: { id: path3.id }, data: { mergedWithId: path1.id } });
-        }
-
-        // 3. Move Students
-        const path3Students = [
-            "عبد الملك جمال", "عاصم عمرو صادق صد", "أحمد وسيم محمد غنية", "سليمان التتر"
-        ];
-        const path2Students = [
-            "عبدالله حسن محمد الملحاني", "عبدالرحمن عبدالوهاب ابوعليان", "يوسف محمد يحيى الجدره", "أسامة هيثم صلاح الدين قصاب"
-        ];
+        // Move specific students to their correct paths
+        const path3Students = ["عبد الملك جمال", "عاصم عمرو صادق صد", "أحمد وسيم محمد غنية", "سليمان التتر"];
+        const path2Students = ["عبدالله حسن محمد الملحاني", "عبدالرحمن عبدالوهاب ابوعليان", "يوسف محمد يحيى الجدره", "أسامة هيثم صلاح الدين قصاب"];
         const path1Students = [
             "عبدالاله هاني محمد عبدالله باحيدره", "عمر هاني محمد عبدالله باحيدره", "عبدالله عبدالعزيز أشير",
             "صالح حسن باطرفي", "اسماعيل حسن ديريه ورسمه", "عبدالله فهد بن غانم", "عبدالعزيز عادل صالح بلحمر",
@@ -103,33 +87,29 @@ export async function GET(request) {
         const moveStudents = async (studentNames, targetHalaqaId) => {
             if (!targetHalaqaId) return;
             for (const name of studentNames) {
-                // Find student by partial match to handle exact string issues
                 let student = await prisma.student.findFirst({ where: { name } });
                 if (!student) {
                      const parts = name.split(' ');
                      student = await prisma.student.findFirst({ where: { name: { contains: parts[0] } } });
                 }
                 if (student) {
-                    await prisma.student.update({
-                        where: { id: student.id },
-                        data: { halaqaId: targetHalaqaId }
-                    });
+                    await prisma.student.update({ where: { id: student.id }, data: { halaqaId: targetHalaqaId } });
                 }
             }
         };
 
-        await moveStudents(path3Students, path3?.id);
-        await moveStudents(path2Students, path2?.id);
-        await moveStudents(path1Students, path1?.id);
+        await moveStudents(path3Students, finalPath3.id);
+        await moveStudents(path2Students, finalPath2.id);
+        await moveStudents(path1Students, finalPath1.id);
 
-        // 4. Update Permissions
+        // Update Permissions
         const authorizedStudents = [
             'عبدالله عبدالعزيز أشير', 'اسماعيل حسن ديريه ورسمه', 'عبد الملك جمال',
             'سليمان التتر', 'عبدالرحمن عبدالوهاب ابوعليان', 'عبدالله فهد بن غانم'
         ];
         
         await prisma.student.updateMany({
-            where: { halaqaId: { in: [path1.id, path2.id, path3.id] } },
+            where: { halaqaId: { in: [finalPath1.id, finalPath2.id, finalPath3.id] } },
             data: { canAwardPoints: false }
         });
 
@@ -140,35 +120,16 @@ export async function GET(request) {
                 student = await prisma.student.findFirst({ where: { name: { contains: parts[0] } } });
             }
             if (student) {
-                await prisma.student.update({
-                    where: { id: student.id },
-                    data: { canAwardPoints: true }
-                });
+                await prisma.student.update({ where: { id: student.id }, data: { canAwardPoints: true } });
             }
         }
 
-        // 5. Zero out points
-        const ids = [path1.id, path2.id, path3.id];
+        // Zero out points
+        const ids = [finalPath1.id, finalPath2.id, finalPath3.id];
         await prisma.point.deleteMany({ where: { student: { halaqaId: { in: ids } } } });
         await prisma.point.deleteMany({ where: { family: { halaqaId: { in: ids } } } });
 
-        // 6. Delete الجامعيين
-        const universityHalaqa = await prisma.halaqa.findFirst({ where: { name: { contains: 'الجامعيين' } } });
-        if (universityHalaqa) {
-            const remaining = await prisma.student.findMany({ where: { halaqaId: universityHalaqa.id } });
-            if (remaining.length === 0) {
-                await prisma.halaqa.delete({ where: { id: universityHalaqa.id } });
-            } else {
-                // Force move remaining to Path 1
-                await prisma.student.updateMany({
-                    where: { halaqaId: universityHalaqa.id },
-                    data: { halaqaId: path1.id }
-                });
-                await prisma.halaqa.delete({ where: { id: universityHalaqa.id } });
-            }
-        }
-
-        return NextResponse.json({ success: true, message: "Migration completed on LIVE DB." });
+        return NextResponse.json({ success: true, message: "Migration v2 completed perfectly on LIVE DB." });
 
     } catch (error) {
         console.error(error);
