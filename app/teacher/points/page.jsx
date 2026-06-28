@@ -111,8 +111,13 @@ export default function TeacherPointsPage() {
             const interval = setInterval(() => {
                 if (isScanning || isProcessingRef.current) return;
                 fetch(`/api/points?teacherId=${user.id}&t=${Date.now()}`, { cache: 'no-store' })
-                    .then(res => res.json())
-                    .then(logs => setPointsLog(logs))
+                    .then(res => {
+                        if (!res.ok) throw new Error('Not OK');
+                        return res.json();
+                    })
+                    .then(logs => {
+                        if (Array.isArray(logs)) setPointsLog(logs);
+                    })
                     .catch(e => console.error(e));
             }, 30000); // Increased from 3s to 30s — reduces strain on weak mosque network
 
@@ -334,8 +339,10 @@ export default function TeacherPointsPage() {
                 try { localStorage.setItem(`teacher_families_${uid}`, JSON.stringify(famData)); } catch(e) {}
             }
             if (pRes.ok) {
-                setPointsLog(pData);
-                try { localStorage.setItem(`teacher_points_${uid}`, JSON.stringify(pData)); } catch(e) {}
+                if (Array.isArray(pData)) {
+                    setPointsLog(pData);
+                    try { localStorage.setItem(`teacher_points_${uid}`, JSON.stringify(pData)); } catch(e) {}
+                }
             }
             } // close if (res.ok)
         } catch (error) {
@@ -359,7 +366,7 @@ export default function TeacherPointsPage() {
             createdAt: new Date().toISOString(),
             isOptimistic: true // marker to know it's not confirmed yet
         };
-        setPointsLog(prev => [tempLogEntry, ...prev]);
+        setPointsLog(prev => [tempLogEntry, ...(Array.isArray(prev) ? prev : [])]);
 
         try {
             const res = await fetch('/api/points', {
@@ -384,11 +391,11 @@ export default function TeacherPointsPage() {
                 const errorData = await res.json();
                 toast.error(errorData.error || 'فشل في رصد النقاط');
                 // Remove the optimistic entry if failed
-                setPointsLog(prev => prev.filter(log => log !== tempLogEntry));
+                setPointsLog(prev => (Array.isArray(prev) ? prev.filter(log => log !== tempLogEntry) : []));
             }
         } catch (error) {
             console.error(error);
-            setPointsLog(prev => prev.filter(log => log !== tempLogEntry));
+            setPointsLog(prev => (Array.isArray(prev) ? prev.filter(log => log !== tempLogEntry) : []));
         } finally {
             isProcessingRef.current = false;
         }
@@ -405,7 +412,7 @@ export default function TeacherPointsPage() {
             createdAt: new Date().toISOString(),
             isOptimistic: true
         };
-        setPointsLog(prev => [tempLogEntry, ...prev]);
+        setPointsLog(prev => [tempLogEntry, ...(Array.isArray(prev) ? prev : [])]);
         setShowFamilyModal(false);
 
         try {
@@ -429,12 +436,12 @@ export default function TeacherPointsPage() {
             } else {
                 const errorData = await res.json();
                 toast.error(errorData.error || 'فشل في تقييم المجموعة');
-                setPointsLog(prev => prev.filter(log => log !== tempLogEntry));
+                setPointsLog(prev => (Array.isArray(prev) ? prev.filter(log => log !== tempLogEntry) : []));
             }
         } catch (error) {
             console.error(error);
             toast.error('حدث خطأ في الاتصال بالخادم');
-            setPointsLog(prev => prev.filter(log => log !== tempLogEntry));
+            setPointsLog(prev => (Array.isArray(prev) ? prev.filter(log => log !== tempLogEntry) : []));
         }
     };
 
