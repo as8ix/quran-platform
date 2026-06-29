@@ -1,36 +1,321 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+<p align="center">
+  <img src="./public/full-logo-transparent.png" alt="منصة مُعِين" width="220">
+</p>
 
-## Getting Started
+<h1 align="center">منصة مُعِين | Mueen Platform</h1>
 
-First, run the development server:
+<p align="center">
+  <strong>المنصة الرقمية المتكاملة لإدارة حلقات تحفيظ القرآن الكريم والأنشطة القرآنية</strong>
+</p>
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+<p align="center">
+  <a href="https://github.com/as8ix/quran-platform/actions"><img src="https://img.shields.io/github/actions/workflow/status/as8ix/quran-platform/node.js.yml?branch=main&style=flat-square&logo=github" alt="Build Status"></a>
+  <img src="https://img.shields.io/badge/Next.js-16.1.1-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js">
+  <img src="https://img.shields.io/badge/React-19.2.3-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React">
+  <img src="https://img.shields.io/badge/Prisma-6.1.0-2D3748?style=flat-square&logo=prisma&logoColor=white" alt="Prisma">
+  <img src="https://img.shields.io/badge/PostgreSQL-15%20%7C%2018-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/Tailwind_CSS-4.2.2-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
+  <img src="https://img.shields.io/badge/Flutter-3.9.2-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter Mobile">
+  <img src="https://img.shields.io/badge/PWA-Supported-5A0FC8?style=flat-square&logo=pwa&logoColor=white" alt="PWA Support">
+</p>
+
+<p align="center">
+  <a href="#حول-المشروع">حول المشروع</a> •
+  <a href="#الميزات-الرئيسية">الميزات الرئيسية</a> •
+  <a href="#اللقطات-والشاشات">اللقطات والشاشات</a> •
+  <a href="#التقنيات-المستخدمة">التقنيات المستخدمة</a> •
+  <a href="#بنية-النظام">بنية النظام</a> •
+  <a href="#تنصيب-المشروع">تنصيب المشروع</a> •
+  <a href="#المتغيرات-البيئية">المتغيرات البيئية</a> •
+  <a href="#قاعدة-البيانات">قاعدة البيانات</a> •
+  <a href="#توثيق-الـ-api">توثيق الـ API</a> •
+  <a href="#تطبيق-الجوال">تطبيق الجوال</a> •
+  <a href="#النشر-والتشغيل">النشر والتشغيل</a>
+</p>
+
+---
+
+## حول المشروع
+
+**منصة مُعِين** هي منصة رقمية متكاملة مصممة خصيصاً لإدارة وتنظيم حلقات تحفيظ القرآن الكريم والأنشطة والمسابقات القرآنية المصاحبة لها. تسعى المنصة إلى رقمنة العمليات التقليدية واليدوية لتوفير الوقت والجهد على المعلمين والمشرفين، مع تقديم متابعة دقيقة وتفاعلية لأولياء الأمور والطلاب.
+
+تخدم المنصة أربعة أدوار رئيسية بصلاحيات مخصصة:
+1. **المشرف العام (General Supervisor):** يمتلك تحكماً كاملاً بالنظام، بما في ذلك إدارة المجموعات (Halaqas)، المعلمين، إحصائيات الفعاليات، الربط مع Google Sheets، وإعدادات نظام الواتساب التلقائي.
+2. **المعلم (Teacher):** إدارة حضور وغياب الطلاب اليومي، تسجيل وتسميع الحفظ والمراجعة، منح نقاط التحفيز، وإصدار شهادات الإنجاز.
+3. **الطالب (Student):** متابعة خطته الأكاديمية (الحفظ والمراجعة)، استعراض رصيده من النقاط، وترتيبه في لوحات الصدارة.
+4. **المطور (Developer):** أدوات تطوير متقدمة وفحوصات الأمان والاستقرار.
+
+---
+
+## الميزات الرئيسية
+
+| الميزة | الوصف | الفئة المستهدفة |
+| :--- | :--- | :--- |
+| 📊 **متابعة الحفظ والمراجعة** | تسجيل فوري للحفظ الجديد والمراجعة (الرئيسية والفرعية) مع حساب دقيق لعدد الصفحات ومستوى الجودة والأخطاء والتنبيهات. | المعلمين، الطلاب |
+| 👥 **إدارة الحلقات والطلاب** | تقسيم ذكي للطلاب في حلقات، إمكانية دمج الحلقات مؤقتاً، وتعيين معلمين مساعدين. | المشرفين، المعلمين |
+| 🏆 **نظام النقاط ولوحات الصدارة** | نظام تحفيزي متكامل يمنح نقاطاً للطلاب بناءً على حضورهم وتميزهم في التسميع، مع ترتيب فردي وعائلي (صدارة العائلات والطلاب). | الطلاب، المعلمين |
+| 💬 **إشعارات WhatsApp التلقائية** | إرسال تقارير يومية فورية لأولياء الأمور عن حالة حضور وتسميع أبنائهم عبر بوابة WhatsApp مدمجة. | أولياء الأمور، المشرفين |
+| 📜 **إصدار شهادات خيركم** | أداة لإدارة وإصدار وتوثيق شهادات اختبارات جمعية "خيركم" لتحفيظ القرآن مباشرة من المنصة. | المعلمين، الطلاب |
+| 📈 **تقارير وإحصائيات تفاعلية** | رسوم بيانية مخصصة للأداء العام، الأيام القرآنية المكثفة، ونسب الإنجاز الفردي والجماعي. | المشرفين، المعلمين |
+| 🔄 **الربط والمزامنة** | مزامنة البيانات تلقائياً مع جداول بيانات جوجل (Google Sheets) لسهولة التحليل الخارجي والتصدير. | المشرفين |
+| 📴 **دعم العمل دون اتصال (PWA)** | واجهة ويب متجاوبة تدعم التثبيت على الهاتف وتعمل بكفاءة عالية في ظروف الشبكة الضعيفة بفضل Serwist. | المعلمين، الطلاب |
+
+---
+
+## اللقطات والشاشات
+
+### لوحة تحكم المعلم (Teacher Dashboard)
+<p align="center">
+  <img src="./public/images/teacher-dashboard.png" alt="لوحة تحكم المعلم" width="85%">
+</p>
+
+### تسجيل جلسة التسميع والتقييم (Recitation Session)
+<p align="center">
+  <img src="./public/images/recording-session.png" alt="تسجيل جلسة التسميع" width="85%">
+</p>
+
+### لوحة تحكم الطالب ومتابعة النقاط (Student Dashboard)
+<p align="center">
+  <img src="./public/images/student-dashboard.png" alt="لوحة تحكم الطالب" width="85%">
+</p>
+
+---
+
+## التقنيات المستخدمة
+
+### الواجهة الأمامية والخلفية (Full-Stack)
+* **Next.js 16.1.1** (باستخدام ميزة App Router و Standalone Builds لسرعة وأمان النشر).
+* **React 19.2.3** & **React DOM 19.2.3** لسرعة البناء وحداثة المكونات.
+* **Tailwind CSS 4.2.2** لبناء واجهات عصرية ومتجاوبة بالكامل مع دعم الوضع الداكن والفاتح.
+* **Serwist 9.5.11** لتطوير الخدمة كـ Progressive Web App (PWA) لدعم العمل دون اتصال بالإنترنت.
+
+### إدارة البيانات والتخزين
+* **Prisma 6.1.0** كـ Object-Relational Mapper (ORM) قوي وآمن للتعامل مع قاعدة البيانات.
+* **PostgreSQL** لقاعدة البيانات الإنتاجية الأساسية (بما في ذلك الدعم السحابي عبر Neon.tech).
+* **Cloudflare R2** لتخزين الملفات والشهادات سحابياً عبر بروتوكول متوافق مع S3 بأداء عالٍ وبدون تكاليف نقل بيانات (No Egress Fees).
+* **ioredis 5.11.1** & **LRU Cache 11.5.1** لطبقة الكاش السريعة لتجنب الاستعلامات المتكررة لقاعدة البيانات.
+
+### التكامل والخدمات الخارجية
+* **Baileys (via @whiskeysockets/baileys 7.0.0-rc13)** لتشغيل خادم مخصص لبوابة الواتساب لإرسال الإشعارات التلقائية.
+* **Google APIs 173.0.0** لربط وتصدير البيانات لجداول بيانات جوجل (Google Sheets).
+* **jose 6.2.3** للتحقق الأمني وتوقيع الـ Tokens وصناعة الجلسات الآمنة (JWT).
+
+---
+
+## بنية النظام
+
+### هندسة البرمجيات (System Architecture)
+
+```mermaid
+flowchart TD
+    Client[📱 متصفح المستخدم / تطبيق الجوال] <-->|HTTPS / JSON / JWT| NextJS[⚡ Next.js Full-Stack App]
+    NextJS <-->|Caching Layer| Cache{Redis / InMemory LRU}
+    NextJS <-->|Prisma ORM| DB[(PostgreSQL Database)]
+    NextJS <-->|S3 SDK| R2[[☁️ Cloudflare R2 Storage]]
+    NextJS <-->|Google API| GSheets[[📊 Google Sheets Sync]]
+    NextJS <-->|HTTP API| WA[💬 WhatsApp Gateway - Baileys]
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### البوابة التلقائية للواتساب (WhatsApp Notification Flow)
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+```mermaid
+sequenceDiagram
+    participant Teacher as 👨‍🏫 المعلم
+    participant NextJS as ⚡ منصة معين
+    participant DB as 🗄️ قاعدة البيانات
+    participant WAGateway as 💬 بوابة الواتساب (Baileys)
+    participant Parent as 📱 ولي الأمر
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+    Teacher->>NextJS: تسجيل تسميع أو غياب الطالب
+    NextJS->>DB: حفظ الجلسة وتحديث النقاط
+    NextJS->>WAGateway: طلب إرسال رسالة (رقم ولي الأمر + قالب التقرير)
+    WAGateway->>Parent: إرسال الرسالة تلقائياً عبر حساب الحلقات
+```
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## تنصيب المشروع
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### المتطلبات الأساسية
+* تثبيت **Node.js v20.x** أو أحدث.
+* وجود خادم أو حساب **PostgreSQL** نشط.
+* (اختياري) **Redis** لتحسين سرعة الكاش.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### خطوات التثبيت المحلي
 
-## Deploy on Vercel
+1. **نسخ المستودع والدخول للمجلد:**
+   ```bash
+   git clone https://github.com/as8ix/quran-platform.git
+   cd quran-platform
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+2. **تثبيت الحزم والمكتبات:**
+   ```bash
+   npm install
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+3. **إعداد ملف المتغيرات البيئية:**
+   قم بنسخ ملف البيئة وكتابة الإعدادات الخاصة بك:
+   ```bash
+   cp .env.example .env
+   ```
+
+4. **تحديث وتهيئة قاعدة البيانات:**
+   قم بإنشاء الجداول في قاعدة بيانات PostgreSQL وتوليد ملفات Prisma Client:
+   ```bash
+   npx prisma generate
+   npx prisma db push
+   ```
+
+5. **ملء بيانات اختبارية (Seed):**
+   قم بتشغيل السيرفر المحلي:
+   ```bash
+   npm run dev
+   ```
+   ثم توجه بالمتصفح إلى الرابط `http://localhost:3000/api/seed` لإنشاء الحسابات التجريبية الافتراضية للبيئة المحلية:
+   * **حساب المشرف العام:** اسم المستخدم `supervisor` / كلمة المرور `123`
+   * **حساب المعلم:** اسم المستخدم `bassam` / كلمة المرور `123`
+
+---
+
+## المتغيرات البيئية
+
+تأكد من ضبط المتغيرات التالية في ملف `.env` الخاص بك للتشغيل الصحيح لجميع المميزات:
+
+| المتغير البيئي | الوصف | مثال بالقيمة |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | رابط الاتصال بقاعدة بيانات PostgreSQL السحابية أو المحلية. | `postgresql://user:pass@host:5432/dbname` |
+| `JWT_SECRET` | مفتاح التشفير السري لتوليد وتوقيع جلسات المستخدمين (JWT). | `سلسلة نصية طويلة وعشوائية` |
+| `CLOUDFLARE_R2_ACCOUNT_ID` | معرّف حساب Cloudflare الخاص بك للوصول لخدمة R2. | `968564a45be4580b8c1893b9c9e3f74d` |
+| `CLOUDFLARE_R2_ACCESS_KEY_ID` | مفتاح الوصول لـ Cloudflare R2 (Access Key). | `d962e7594065bc3644d8...` |
+| `CLOUDFLARE_R2_SECRET_ACCESS_KEY` | المفتاح السري لـ Cloudflare R2 (Secret Key). | `e8c069fbb38c0e265aab539af1...` |
+| `CLOUDFLARE_R2_BUCKET_NAME` | اسم الـ Bucket الذي سيتم رفع ملفات المرفقات والشهادات إليه. | `quran-platform-media` |
+| `CLOUDFLARE_R2_PUBLIC_URL` | الرابط العام (CDN) لاستعراض وتحميل الصور والملفات المرفوعة. | `https://pub-xxxxxx.r2.dev` |
+| `GOOGLE_SHEET_ID` | معرّف جدول بيانات جوجل (Spreadsheet ID) لمزامنة التقارير. | `1wXJf41On91BO4yRXgnkG6...` |
+| `GOOGLE_SHEET_NAME` | اسم الورقة (Tab) المخصصة للمزامنة داخل الملف. | `لوحة التحكم` |
+| `GOOGLE_APPLICATION_CREDENTIALS` | مسار ملف الـ Credentials بصيغة JSON الممنوح من Google Developer Console. | `mueen-credential-file.json` |
+| `REDIS_URL` | (اختياري) رابط الاتصال بخادم Redis لتفعيل الكاش السحابي السريع. | `redis://default:password@host:6379` |
+
+---
+
+## قاعدة البيانات
+
+تم تصميم الجداول بعلاقات تضمن استقرار وسلامة العمليات وحفظ كامل تفاصيل التقدم، هنا تفصيل هيكل البيانات العام:
+
+<details>
+<summary>📂 عرض الجداول والموديلات بالتفصيل (Database Models Schema)</summary>
+
+* **Mosque (المسجد / الفرع):** يمثل الوحدة العليا التي تنتمي إليها كافة الحلقات، المعلمين، الطلاب، النقاط، والفعاليات (يدعم تعدد الفروع).
+* **User (المستخدم / المعلم / المشرف):** يمثل الحساب الإداري أو حساب المعلم ومربوط بالحلقات التي يدرسها أو يشرف عليها.
+* **Halaqa (الحلقة):** تنتمي لمسجد ولها معلم رئيسي وتضم عدداً من الطلاب والعائلات. وتدعم دمج الحلقات المؤقت ورابط الاجتماعات الافتراضية.
+* **Student (الطالب):** الموديل الأساسي للبيانات الشخصية، الرسوم المالية، عدد الأجزاء المحفوظة، وبيانات الاتصال بأولياء الأمور.
+* **Point (النقاط):** سجل النقاط المكتسبة لكل طالب أو عائلة وتصنيفها (حضور، حفظ، أدب، مشاركة) مع تفاصيل السبب.
+* **Attendance (الحضور والغياب):** سجل يومي لحالة الطالب (حاضر، غائب، متأخر، غياب بعذر).
+* **Session (جلسة التسميع):** سجل يومي مفصل للتسميع يتضمن السورة ومن وإلى صفحة/آية، عدد الأخطاء والتنبيهات، وما إذا كان حقق هدفه اليومي.
+* **QuranicEvent (الفعاليات القرآنية):** الأيام القرآنية المكثفة والمسابقات بجدول زمني محدد وتوزيع مخصص للطلاب والمعلمين.
+* **KhayrukumCertificate (شهادات خيركم):** شهادات الطلاب الرسمية مع روابط الملفات وتاريخ الاختبار والدرجة.
+* **Family (العائلة):** يجمع الطلاب الأشقاء لتسهيل منح النقاط العائلية وعمل لوحة صدارة للعائلات.
+
+</details>
+
+---
+
+## توثيق الـ API
+
+المنصة تعتمد على واجهة برمجية موحدة وآمنة، وتتم حماية جميع المسارات بواسطة Middleware يقوم بفحص الـ JWT وحقن معطيات المستخدم في ترويسة الطلب (`x-user-id`, `x-user-role`, `x-mosque-id`).
+
+<details>
+<summary>🌐 عرض قائمة مسارات الـ API بالكامل</summary>
+
+### 🔑 المصادقة والتحقق
+* `POST /api/auth/login` - تسجيل الدخول وإنشاء الجلسة (محدود بـ 10 محاولات في الدقيقة كحماية).
+* `POST /api/auth/logout` - تسجيل الخروج وحذف الجلسة.
+* `POST /api/verify/generate` - توليد رمز تحقق مؤقت للطلاب.
+* `POST /api/verify/validate` - التحقق من الرمز المدخل لتفعيل الحساب.
+
+### 🏫 إدارة الحلقات والطلاب
+* `GET /POST /api/students` - جلب أو إضافة طلاب جدد.
+* `POST /api/students/reset-password` - إعادة تعيين كلمة مرور طالب.
+* `GET /POST /api/teachers` - جلب أو إضافة معلمين جدد.
+* `GET /POST /api/halaqas` - جلب وإدارة الحلقات.
+* `GET /api/halaqas/[id]/dashboard` - جلب إحصائيات وتقدم حلقة معينة للرسم البياني.
+* `POST /api/halaqas/[id]/meeting` - تفعيل أو تعطيل رابط البث المباشر للحلقة.
+
+### 📝 الحضور والغياب وسجلات التسميع
+* `GET /POST /api/attendance` - تسجيل وجلب الحضور والغياب اليومي للطلاب.
+* `GET /POST /api/sessions` - تسجيل وجلب تفاصيل جلسات التسميع اليومية.
+* `DELETE /api/sessions/[id]` - حذف جلسة تسميع مسجلة وتعديل رصيد النقاط والصفحات تلقائياً.
+
+### 🏆 نظام النقاط واللوحات التحفيزية
+* `GET /POST /api/points` - إدارة وسجل رصد النقاط.
+* `GET /api/points/leaderboard` - لوحة صدارة الطلاب (الأكثر نقاطاً على مستوى المسجد أو الحلقة).
+* `GET /api/points/families-ranking` - لوحة ترتيب وصدارة العائلات.
+
+### 💬 بوابة الواتساب المدمجة (WhatsApp Gateway)
+* `GET /api/whatsapp/status` - فحص حالة اتصال رقم الواتساب بالبوابة.
+* `GET /api/whatsapp/connect` - توليد رمز QR لربط رقم واتساب جديد.
+* `POST /api/whatsapp/send` - إرسال رسائل نصية أو تقارير مخصصة لرقم معين.
+* `POST /api/whatsapp/logout` - فصل الرقم المسجل من بوابة الإرسال.
+
+### 📊 المزامنة والخدمات السحابية
+* `POST /api/sheets/sync` - مزامنة البيانات بشكل يدوي وفوري مع جداول بيانات جوجل.
+* `POST /api/upload/presign` - الحصول على رابط رفع مباشر (Presigned URL) لرفع الملفات سحابياً لـ Cloudflare R2 بأمان.
+
+</details>
+
+---
+
+## تطبيق الجوال
+
+يحتوي المجلد `mobile` على تطبيق هاتف ذكي متكامل مبني باستخدام إطار العمل **Flutter** مخصص لخدمة الطلاب وأولياء الأمور والمعلمين لسهولة متابعة الحفظ والنقاط مباشرة من الهاتف.
+
+### 🛠️ البنية التقنية للتطبيق
+* **إدارة الحالة (State Management):** `flutter_riverpod` مع استخدام `riverpod_generator` لتوليد الـ Providers تلقائياً بكفاءة وأمان.
+* **المسارات والإنقلاب (Routing):** `go_router` لإدارة الصفحات والانتقال السلس.
+* **التعامل مع الشبكة:** `dio` لإجراء اتصالات سريعة مع خادم الويب وربط بيانات الـ API مع إمكانية إضافة Interceptors للتحقق من التوكين بشكل موحد.
+* **قاعدة البيانات المحلية والتحميل السريع:** `hive` و `hive_flutter` لحفظ كاش البيانات والعمل دون إنترنت، وتخزين كلمات المرور بشكل آمن عبر `flutter_secure_storage`.
+* **التصميم وتجربة المستخدم:** متوافق مع مبادئ Material Design 3، ويدعم اللغتين العربية والإنجليزية.
+
+---
+
+## النشر والتشغيل
+
+### النشر باستخدام Docker (الخيار الموصى به للمخدمات والـ VPS)
+تم إعداد ملف `Dockerfile` بنظام البناء متعدد المراحل (Multi-stage build) لتقليص الحجم الإجمالي للحاوية بشكل كبير، ويقوم بتشغيل خادمين معاً بشكل متزامن:
+1. **Next.js Web App** على المنفذ `3000`.
+2. **WhatsApp Gateway Server** (خادم الواتساب المستقل) على المنفذ `3001`.
+
+#### تشغيل الحاويات بـ Docker Compose:
+```bash
+docker-compose up -d --build
+```
+سيتكفل الملف ببناء التطبيق وتشغيل البوابات وربط المجلدات المشتركة لضمان بقاء جلسة تسجيل الدخول للواتساب (`baileys_auth`) نشطة ومحفوظة حتى بعد إعادة تشغيل الحاوية أو السيرفر.
+
+### النشر السحابي (Vercel)
+بإمكانك ربط المستودع مباشرة بـ Vercel، وتأكد فقط من إضافة متغير `DATABASE_URL` يشير إلى قاعدة بيانات PostgreSQL سحابية (مثل Neon.tech) في إعدادات المشروع على Vercel ليعمل معك الموقع فوراً.
+
+---
+
+## الأداء والأمان
+
+### ⚡ تحسينات الأداء والسرعة
+* **طبقة الكاش الذكية:** استخدام LRU cache محلي كخيار افتراضي أو خارجي باستخدام Redis لتخزين الإحصائيات المعقدة والتقارير اليومية التي تستهلك وقتاً طويلاً في الحساب لتجهيزها خلال أجزاء من الثانية.
+* **Next Standalone Mode:** يتم تجميع التطبيق في ملفات إنتاجية صغيرة جداً ومستقلة، مما يقلل استهلاك الرامات في السيرفر إلى أقل من النصف.
+* **Service Workers (PWA):** يقوم المتصفح بتنزيل الملفات الثابتة محلياً والعمل أوفلاين كلياً للمعلمين والطلاب بفضل Serwist.
+
+### 🛡️ تدابير الأمان وجودة البيانات
+* **منع هجمات التخمين:** حماية مسارات تسجيل الدخول بـ Rate Limiter صارم يمنع أكثر من 10 محاولات في الدقيقة لكل IP.
+* **حماية البيانات الحقيقية:** تم وضع بروتوكول صارم مع موانع برمجية لمنع التعديل أو الحذف العشوائي لسجلات الطلاب والتسميع التاريخية إلا بصلاحية مؤكدة من المعلم أو المشرف.
+* **ترويسات أمنية مخصصة:** تضمين HSTS، ومنع Clickjacking عن طريق تفعيل `X-Frame-Options: SAMEORIGIN` و `X-Content-Type-Options: nosniff`.
+
+---
+
+## المساهمة والرخصة
+* **المساهمة:** الباب مفتوح للمساهمة والتطوير. يرجى فتح Issue لمناقشة التعديلات المقترحة قبل إرسال Pull Request.
+* **الترخيص:** هذا المشروع متاح وفقاً لشروط رخصة الاستخدام الخاص بمجتمعات التحفيظ الشريكة، ولم يتم ترخيصه للاستخدام التجاري العام دون إذن.
+
+---
+
+<p align="center">
+  صنع بحب لخدمة كتاب الله الكريم 📖❤️
+</p>
