@@ -319,3 +319,4 @@ docker-compose up -d --build
 <p align="center">
   صنع بحب لخدمة كتاب الله الكريم 📖❤️
 </p>
+<!-- trigger redeploy -->
