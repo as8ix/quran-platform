@@ -108,23 +108,23 @@
 
 ```mermaid
 flowchart TD
-    Client[📱 متصفح المستخدم / تطبيق الجوال] <-->|HTTPS / JSON / JWT| NextJS[⚡ Next.js Full-Stack App]
-    NextJS <-->|Caching Layer| Cache{Redis / InMemory LRU}
-    NextJS <-->|Prisma ORM| DB[(PostgreSQL Database)]
-    NextJS <-->|S3 SDK| R2[[☁️ Cloudflare R2 Storage]]
-    NextJS <-->|Google API| GSheets[[📊 Google Sheets Sync]]
-    NextJS <-->|HTTP API| WA[💬 WhatsApp Gateway - Baileys]
+    Client["📱 متصفح المستخدم / تطبيق الجوال"] <-->| "HTTPS / JSON / JWT" | NextJS["⚡ Next.js Full-Stack App"]
+    NextJS <-->| "Caching Layer" | Cache{"Redis / InMemory LRU"}
+    NextJS <-->| "Prisma ORM" | DB[("PostgreSQL Database")]
+    NextJS <-->| "S3 SDK" | R2[["☁️ Cloudflare R2 Storage"]]
+    NextJS <-->| "Google API" | GSheets[["📊 Google Sheets Sync"]]
+    NextJS <-->| "HTTP API" | WA["💬 WhatsApp Gateway - Baileys"]
 ```
 
 ### البوابة التلقائية للواتساب (WhatsApp Notification Flow)
 
 ```mermaid
 sequenceDiagram
-    participant Teacher as 👨‍🏫 المعلم
-    participant NextJS as ⚡ منصة معين
-    participant DB as 🗄️ قاعدة البيانات
-    participant WAGateway as 💬 بوابة الواتساب (Baileys)
-    participant Parent as 📱 ولي الأمر
+    participant Teacher as "👨‍🏫 المعلم"
+    participant NextJS as "⚡ منصة معين"
+    participant DB as "🗄️ قاعدة البيانات"
+    participant WAGateway as "💬 بوابة الواتساب (Baileys)"
+    participant Parent as "📱 ولي الأمر"
 
     Teacher->>NextJS: تسجيل تسميع أو غياب الطالب
     NextJS->>DB: حفظ الجلسة وتحديث النقاط
