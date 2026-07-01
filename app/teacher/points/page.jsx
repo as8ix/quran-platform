@@ -534,6 +534,13 @@ export default function TeacherPointsPage() {
                                         <span>📊</span>
                                         ترتيب الاسر
                                     </button>
+                                    <button 
+                                        onClick={() => { window.location.href = `/teacher/points/pages-ranking`; }}
+                                        className="flex items-center gap-3 px-6 py-4 bg-emerald-600 text-white rounded-2xl font-black shadow-lg transition-all active:scale-95 border border-emerald-500"
+                                    >
+                                        <span>📖</span>
+                                        صدارة الصفحات
+                                    </button>
                                 </>
                             );
                         })()}
