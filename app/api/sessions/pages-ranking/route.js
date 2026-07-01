@@ -42,7 +42,8 @@ export async function GET(request) {
                     include: {
                         sessions: {
                             select: {
-                                pagesCount: true
+                                pagesCount: true,
+                                date: true
                             }
                         }
                     }
@@ -52,8 +53,15 @@ export async function GET(request) {
         
         const result = families.map(f => {
             let totalPages = 0;
+            const familyCreatedAt = f.createdAt;
             const students = f.students.map(s => {
-                const studentPages = s.sessions.reduce((sum, sess) => sum + (sess.pagesCount || 0), 0);
+                // احتسب فقط الجلسات المرصودة بعد تاريخ إنشاء الأسرة
+                const studentPages = s.sessions.reduce((sum, sess) => {
+                    if (new Date(sess.date) >= new Date(familyCreatedAt)) {
+                        return sum + (sess.pagesCount || 0);
+                    }
+                    return sum;
+                }, 0);
                 totalPages += studentPages;
                 return {
                     id: s.id,
