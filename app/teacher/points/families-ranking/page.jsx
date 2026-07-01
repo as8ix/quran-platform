@@ -47,6 +47,7 @@ export default function FamiliesRankingPage() {
     });
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [isSharing, setIsSharing] = useState(false);
+    const [isRefreshing, setIsRefreshing] = useState(false);
     const captureRef = useRef(null);
 
     useEffect(() => {
@@ -80,7 +81,7 @@ export default function FamiliesRankingPage() {
         }
     }, []);
 
-    const fetchFamiliesData = useCallback(async (isInitial = false) => {
+    const fetchFamiliesData = useCallback(async (isInitial = false, bypassCache = false) => {
         if (isInitial) setLoading(true);
         try {
             const params = new URLSearchParams();
@@ -90,8 +91,10 @@ export default function FamiliesRankingPage() {
             }
             params.append('aggregate', 'true');
             params.append('groupBy', 'family');
+            params.append('t', Date.now().toString()); // always bust HTTP cache
             
-            const res = await fetch(`/api/points?${params.toString()}&t=${Date.now()}`, { cache: 'no-store' });
+            const fetchOptions = { cache: 'no-store' };
+            const res = await fetch(`/api/points?${params.toString()}`, fetchOptions);
             if (res.ok) {
                 const data = await res.json();
                 setFamilies(data);
@@ -105,6 +108,38 @@ export default function FamiliesRankingPage() {
             if (isInitial) setLoading(false);
         }
     }, [user]);
+
+    // Force refresh: clears ALL caches (localStorage + Service Worker) then re-fetches
+    const forceRefresh = useCallback(async () => {
+        setIsRefreshing(true);
+        const toastId = toast.loading('جاري مسح الكاش وتحديث البيانات...');
+        try {
+            // 1. Clear localStorage cache for this page
+            const uid = user?.id || (typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user') || '{}').id : null);
+            if (uid) {
+                try { localStorage.removeItem(`teacher_families_ranking_${uid}`); } catch(e) {}
+            }
+
+            // 2. Clear Service Worker caches (api-live-cache & api-cache)
+            if ('caches' in window) {
+                const cacheNames = await caches.keys();
+                await Promise.all(
+                    cacheNames
+                        .filter(name => name.includes('api'))
+                        .map(name => caches.delete(name))
+                );
+            }
+
+            // 3. Re-fetch fresh data
+            await fetchFamiliesData(false, true);
+            toast.success('تم تحديث البيانات بنجاح! ✅', { id: toastId });
+        } catch (err) {
+            console.error('Force refresh error:', err);
+            toast.error('حدث خطأ أثناء التحديث', { id: toastId });
+        } finally {
+            setIsRefreshing(false);
+        }
+    }, [user, fetchFamiliesData]);
 
     useEffect(() => {
         if (!user) return;
@@ -192,6 +227,21 @@ export default function FamiliesRankingPage() {
                                     حفظ كصورة
                                 </button>
                             )}
+                            <button
+                                onClick={forceRefresh}
+                                disabled={isRefreshing}
+                                title="مسح الكاش وتحديث النقاط من قاعدة البيانات مباشرة"
+                                className={`flex items-center gap-2 px-6 py-3 rounded-2xl font-black shadow-lg transition-all active:scale-95 border ${
+                                    isRefreshing
+                                        ? 'bg-slate-200 dark:bg-slate-700 text-slate-400 border-slate-300 dark:border-slate-600 cursor-not-allowed'
+                                        : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-500 shadow-emerald-200 dark:shadow-none'
+                                }`}
+                            >
+                                <span className={isRefreshing ? 'animate-spin inline-block' : ''}>
+                                    {isRefreshing ? '⏳' : '🔄'}
+                                </span>
+                                {isRefreshing ? 'جاري التحديث...' : 'تحديث جبري'}
+                            </button>
                             <button 
                                 onClick={toggleFullscreen}
                                 className="flex items-center gap-2 px-6 py-3 bg-slate-800 dark:bg-slate-800 text-white rounded-2xl font-black shadow-lg transition-all active:scale-95 border border-slate-700"
