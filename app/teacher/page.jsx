@@ -328,6 +328,20 @@ export default function TeacherDashboard() {
         return false;
     });
 
+    const [wheelEnabled, setWheelEnabled] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const uStr = localStorage.getItem('user');
+                if (uStr) {
+                    const u = JSON.parse(uStr);
+                    const cache = localStorage.getItem(`teacher_halaqas_${u.id}`);
+                    if (cache) return JSON.parse(cache).some(hq => hq.wheelEnabled !== false);
+                }
+            } catch(e) {}
+        }
+        return true; // default enabled
+    });
+
     const [user, setUser] = useState(() => {
         if (typeof window !== 'undefined') {
             try {
@@ -496,6 +510,7 @@ export default function TeacherDashboard() {
                             const myHalaqas = await halaqasRes.json();
                             setTeacherHalaqas(myHalaqas);
                             setPointsEnabled(myHalaqas.some(h => h.pointsEnabled));
+                            setWheelEnabled(myHalaqas.some(h => h.wheelEnabled !== false));
                             cSaveHalaqas(storedUser.id, myHalaqas);
                             if (myHalaqas.length > 0) {
                                 const primaryHalaqa = myHalaqas[0];
@@ -530,6 +545,7 @@ export default function TeacherDashboard() {
                     const myHalaqas = await halaqasRes.json();
                     setTeacherHalaqas(myHalaqas);
                     setPointsEnabled(myHalaqas.some(h => h.pointsEnabled));
+                    setWheelEnabled(myHalaqas.some(h => h.wheelEnabled !== false));
                     cSaveHalaqas(storedUser.id, myHalaqas);
                     if (myHalaqas.length > 0) {
                         const primaryHalaqa = myHalaqas[0];
@@ -569,6 +585,7 @@ export default function TeacherDashboard() {
                 const myHalaqas = await res.json();
                 setTeacherHalaqas(myHalaqas);
                 setPointsEnabled(myHalaqas.some(h => h.pointsEnabled));
+                setWheelEnabled(myHalaqas.some(h => h.wheelEnabled !== false));
                 if (myHalaqas.length > 0) {
                     const primaryHalaqa = myHalaqas[0];
                     if (primaryHalaqa.mergedWith || primaryHalaqa.mergedPartners?.[0]) {
@@ -685,10 +702,10 @@ export default function TeacherDashboard() {
                             )}
                         </p>
                     </div>
-                    <div className="flex flex-wrap gap-3">
+                    <div className="flex flex-nowrap overflow-x-auto pb-2 gap-3 custom-scrollbar">
                         <button
                             onClick={() => router.push('/teacher/attendance')}
-                            className="flex items-center gap-2 px-6 py-3 bg-emerald-50 dark:bg-emerald-900/30 border-2 border-emerald-100 dark:border-emerald-800 rounded-2xl font-bold text-emerald-600 dark:text-emerald-400 hover:border-emerald-400 hover:text-emerald-700 transition-all shadow-sm active:scale-95"
+                            className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-emerald-50 dark:bg-emerald-900/30 border-2 border-emerald-100 dark:border-emerald-800 rounded-2xl font-bold text-emerald-600 dark:text-emerald-400 hover:border-emerald-400 hover:text-emerald-700 transition-all shadow-sm active:scale-95"
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
@@ -703,21 +720,21 @@ export default function TeacherDashboard() {
                                 }
                                 setShowMeetingModal(true);
                             }}
-                            className="flex items-center gap-2 px-6 py-3 bg-sky-50 dark:bg-sky-900/30 border-2 border-sky-100 dark:border-sky-800 rounded-2xl font-bold text-sky-600 dark:text-sky-400 hover:border-sky-400 hover:text-sky-700 transition-all shadow-sm active:scale-95"
+                            className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-sky-50 dark:bg-sky-900/30 border-2 border-sky-100 dark:border-sky-800 rounded-2xl font-bold text-sky-600 dark:text-sky-400 hover:border-sky-400 hover:text-sky-700 transition-all shadow-sm active:scale-95"
                         >
                             <span className="text-xl">📹</span>
                             الحلقة الافتراضية
                         </button>
                         <button
                             onClick={() => router.push('/teacher/certificates')}
-                            className="flex items-center gap-2 px-6 py-3 bg-sky-50 dark:bg-sky-900/30 border-2 border-sky-100 dark:border-sky-800 rounded-2xl font-bold text-sky-600 dark:text-sky-400 hover:border-sky-400 hover:text-sky-700 transition-all shadow-sm active:scale-95"
+                            className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-sky-50 dark:bg-sky-900/30 border-2 border-sky-100 dark:border-sky-800 rounded-2xl font-bold text-sky-600 dark:text-sky-400 hover:border-sky-400 hover:text-sky-700 transition-all shadow-sm active:scale-95"
                         >
                             <span className="text-xl">📜</span>
                             شهادات خيركم
                         </button>
                         <button
                             onClick={() => setShowReportModal(true)}
-                            className="flex items-center gap-2 px-6 py-3 bg-indigo-50 dark:bg-indigo-900/30 border-2 border-indigo-100 dark:border-indigo-800 rounded-2xl font-bold text-indigo-600 dark:text-indigo-400 hover:border-indigo-400 hover:text-indigo-700 transition-all shadow-sm active:scale-95"
+                            className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-indigo-50 dark:bg-indigo-900/30 border-2 border-indigo-100 dark:border-indigo-800 rounded-2xl font-bold text-indigo-600 dark:text-indigo-400 hover:border-indigo-400 hover:text-indigo-700 transition-all shadow-sm active:scale-95"
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -727,10 +744,19 @@ export default function TeacherDashboard() {
                         {pointsEnabled && (
                             <button
                                 onClick={() => router.push('/teacher/points')}
-                                className="flex items-center gap-2 px-6 py-3 bg-amber-50 dark:bg-amber-900/30 border-2 border-amber-100 dark:border-amber-800 rounded-2xl font-bold text-amber-600 dark:text-amber-500 hover:border-amber-400 hover:text-amber-700 transition-all shadow-sm active:scale-95"
+                                className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-amber-50 dark:bg-amber-900/30 border-2 border-amber-100 dark:border-amber-800 rounded-2xl font-bold text-amber-600 dark:text-amber-500 hover:border-amber-400 hover:text-amber-700 transition-all shadow-sm active:scale-95"
                             >
                                 <span>🪙</span>
                                 رصد النقاط
+                            </button>
+                        )}
+                        {wheelEnabled && (
+                            <button
+                                onClick={() => router.push(`/teacher/wheel?halaqaId=${teacherHalaqas[0]?.id}`)}
+                                className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-emerald-50 dark:bg-emerald-900/30 border-2 border-emerald-100 dark:border-emerald-800 rounded-2xl font-bold text-emerald-600 dark:text-emerald-400 hover:border-emerald-400 hover:text-emerald-700 transition-all shadow-sm active:scale-95"
+                            >
+                                <span>🎡</span>
+                                عجلة الأسماء
                             </button>
                         )}
                         <button

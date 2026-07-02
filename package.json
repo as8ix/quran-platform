@@ -34,8 +34,11 @@
     "qrcode": "^1.5.4",
     "qrcode.react": "^4.2.0",
     "react": "19.2.3",
+    "react-confetti": "^6.4.0",
     "react-dom": "19.2.3",
     "react-hot-toast": "^2.6.0",
+    "react-use": "^17.6.1",
+    "react-use-window-size": "^1.0.1",
     "serwist": "^9.5.11",
     "xlsx": "^0.18.5"
   },

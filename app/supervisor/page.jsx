@@ -420,6 +420,22 @@ export default function SupervisorDashboard() {
         } catch { toast.error('حدث خطأ في الاتصال'); } finally { setTogglingId(null); }
     };
 
+    const handleToggleWheel = async (halaqaId, currentStatus) => {
+        const enabled = currentStatus !== false; // default true if undefined
+        setTogglingId(`wheel-${halaqaId}`);
+        try {
+            const res = await fetch('/api/halaqas', {
+                method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: halaqaId, wheelEnabled: !enabled })
+            });
+            if (res.ok) {
+                setHalaqas(prev => prev.map(h => h.id === halaqaId ? { ...h, wheelEnabled: !enabled } : h));
+                setSelectedHalaqaForSettings(prev => prev ? { ...prev, wheelEnabled: !enabled } : null);
+                toast.success(!enabled ? 'تم تفعيل عجلة الأسماء للحلقة 🎡' : 'تم إخفاء عجلة الأسماء عن المعلم', { icon: !enabled ? '✅' : '🛑' });
+            } else { const d = await res.json(); toast.error(d.error || 'فشل في التحديث'); }
+        } catch { toast.error('حدث خطأ في الاتصال'); } finally { setTogglingId(null); }
+    };
+
     const handleResetHalaqaPoints = useCallback((halaqaId) => {
         toast((t) => (
             <div className="premium-glass p-6 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-800 flex flex-col gap-4 min-w-[300px]">
@@ -743,6 +759,7 @@ export default function SupervisorDashboard() {
                 isResetting={isResetting}
                 onTogglePoints={handleTogglePoints}
                 onToggleDelegation={handleToggleDelegation}
+                onToggleWheel={handleToggleWheel}
                 onResetPoints={handleResetHalaqaPoints}
             />
 

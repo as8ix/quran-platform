@@ -8,6 +8,7 @@ export default function HalaqaSettingsModal({
     isResetting,
     onTogglePoints,
     onToggleDelegation,
+    onToggleWheel,
     onResetPoints,
 }) {
     if (!show || !selectedHalaqa) return null;
@@ -25,7 +26,7 @@ export default function HalaqaSettingsModal({
                         <button onClick={onClose} className="w-10 h-10 flex items-center justify-center bg-white/10 rounded-2xl hover:bg-white/20 transition-all">✕</button>
                     </div>
                 </div>
-                <div className="p-8 space-y-6">
+                <div className="p-8 space-y-6 max-h-[60vh] overflow-y-auto custom-scrollbar">
                     <div className="flex items-center justify-between p-6 bg-slate-50 dark:bg-slate-800/50 rounded-3xl border border-slate-100 dark:border-slate-800 transition-all group hover:border-emerald-500/30">
                         <div className="flex items-center gap-4">
                             <div className="w-12 h-12 bg-emerald-500/10 text-emerald-600 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">🪙</div>
@@ -83,6 +84,29 @@ export default function HalaqaSettingsModal({
                                 </button>
                                 <span className={`text-[9px] font-black uppercase tracking-tighter ${selectedHalaqa.allowPeerPointsDelegation ? 'text-emerald-500' : 'text-slate-400'}`}>
                                     {selectedHalaqa.allowPeerPointsDelegation ? 'مفعل' : 'تفعيل'}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center justify-between p-6 bg-slate-50 dark:bg-slate-800/50 rounded-3xl border border-slate-100 dark:border-slate-800 transition-all group hover:border-indigo-500/30">
+                        <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 bg-indigo-500/10 text-indigo-600 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">🎡</div>
+                            <div>
+                                <h4 className="font-black text-slate-800 dark:text-white">عجلة الأسماء</h4>
+                                <p className="text-slate-500 dark:text-slate-400 text-xs font-bold mt-0.5">يُظهر للمعلم أداة عجلة الأسماء العشوائية</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-5 mr-4">
+                            <div className="flex flex-col items-center gap-1.5">
+                                <button
+                                    onClick={() => onToggleWheel(selectedHalaqa.id, selectedHalaqa.wheelEnabled)}
+                                    className={`w-12 h-7 rounded-full transition-all relative ${selectedHalaqa.wheelEnabled !== false ? 'bg-indigo-500 shadow-lg shadow-indigo-500/20' : 'bg-slate-300 dark:bg-slate-700'}`}
+                                >
+                                    <div className={`absolute top-0.5 w-6 h-6 bg-white rounded-full transition-all ${selectedHalaqa.wheelEnabled !== false ? 'right-5.5' : 'right-0.5 shadow-sm'}`}></div>
+                                </button>
+                                <span className={`text-[9px] font-black uppercase tracking-tighter ${selectedHalaqa.wheelEnabled !== false ? 'text-indigo-500' : 'text-slate-400'}`}>
+                                    {selectedHalaqa.wheelEnabled !== false ? 'مفعل' : 'تفعيل'}
                                 </span>
                             </div>
                         </div>

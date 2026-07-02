@@ -118,7 +118,7 @@ export async function PUT(request) {
         }
 
         const body = await request.json();
-        const { id, name, teacherId, assistantTeacherIds, pointsEnabled, logo, allowPeerPointsDelegation } = body;
+        const { id, name, teacherId, assistantTeacherIds, pointsEnabled, logo, allowPeerPointsDelegation, wheelEnabled } = body;
 
         const data = {};
         if (name !== undefined) data.name = name;
@@ -126,6 +126,7 @@ export async function PUT(request) {
         if (pointsEnabled !== undefined) data.pointsEnabled = pointsEnabled;
         if (logo !== undefined) data.logo = logo;
         if (allowPeerPointsDelegation !== undefined) data.allowPeerPointsDelegation = allowPeerPointsDelegation;
+        if (wheelEnabled !== undefined) data.wheelEnabled = wheelEnabled;
 
         // Handle halaqa merging
         if ('mergedWithId' in body) {
