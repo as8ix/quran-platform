@@ -138,7 +138,7 @@ export async function POST(request) {
     } catch (error) {
         console.error('Login error:', error);
         return NextResponse.json(
-            { error: 'حدث خطأ أثناء تسجيل الدخول' },
+            { error: `حدث خطأ أثناء تسجيل الدخول: ${error.message}` },
             { status: 500 }
         );
     }
