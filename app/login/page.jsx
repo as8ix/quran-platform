@@ -1,13 +1,25 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useTheme } from '../components/ThemeProvider';
 import LoadingScreen from '../components/LoadingScreen';
 
 export default function LoginPage() {
+    return (
+        <Suspense fallback={<LoadingScreen />}>
+            <LoginForm />
+        </Suspense>
+    );
+}
+
+function LoginForm() {
     const router = useRouter();
-    const [selectedRole, setSelectedRole] = useState('student');
+    const searchParams = useSearchParams();
+    const nfcStudentId = searchParams.get('studentId');
+    const isFromNFC = searchParams.get('nfc') === '1';
+
+    const [selectedRole, setSelectedRole] = useState(isFromNFC ? 'student' : 'student');
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [notification, setNotification] = useState(null);
@@ -88,8 +100,12 @@ export default function LoginPage() {
                 showNotification('✓ تم تسجيل الدخول بنجاح', 'success');
                 localStorage.setItem('user', JSON.stringify(data));
                 
-                // الانتقال الفوري بدون تأخير 500ms
-                router.push(`/${data.role.toLowerCase()}`);
+                // إذا جاء من NFC → أعد التوجيه للطالب
+                if (isFromNFC && nfcStudentId && data.role?.toUpperCase() === 'STUDENT') {
+                    router.push('/student');
+                } else {
+                    router.push(`/${data.role.toLowerCase()}`);
+                }
             } else {
                 showNotification(`✕ ${data.error}`, 'error');
                 setIsSubmitting(false);
@@ -156,6 +172,17 @@ export default function LoginPage() {
                             <img src="/logo-text-dark.png" alt="منصة مُعِين - المنصة الرقمية لإدارة حلقات التحفيظ" className="h-14 md:h-16 mx-auto mb-2 object-contain hidden dark:block" />
                             <p className="text-slate-400 dark:text-slate-500 text-xs mt-1">نحو حفظ متقن وإنجاز مستمر</p>
                         </div>
+
+                        {/* بنر NFC */}
+                        {isFromNFC && (
+                            <div className="mb-6 p-4 bg-violet-50 dark:bg-violet-900/20 border border-violet-300 dark:border-violet-600 rounded-2xl flex items-center gap-3">
+                                <span className="text-2xl">📶</span>
+                                <div>
+                                    <p className="font-black text-violet-700 dark:text-violet-300 text-sm">مسح بطاقة NFC</p>
+                                    <p className="text-violet-600 dark:text-violet-400 text-xs mt-0.5">سجّل دخولك لعرض بياناتك</p>
+                                </div>
+                            </div>
+                        )}
 
                         {/* Role Selector */}
                         <div className="grid grid-cols-3 gap-3 mb-6">

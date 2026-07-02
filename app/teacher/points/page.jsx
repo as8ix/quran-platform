@@ -76,6 +76,47 @@ export default function TeacherPointsPage() {
 
     const [isPointsEnabled, setIsPointsEnabled] = useState(true);
     const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
+    const [isNFCMode, setIsNFCMode] = useState(() => {
+        if (typeof window === 'undefined') return false;
+        try {
+            const nfc = sessionStorage.getItem('nfc_mode');
+            return nfc ? JSON.parse(nfc).active === true : false;
+        } catch { return false; }
+    });
+
+    const toggleNFCMode = () => {
+        if (!isPointsEnabled) return;
+        if (isNFCMode) {
+            sessionStorage.removeItem('nfc_mode');
+            setIsNFCMode(false);
+        } else {
+            const config = {
+                active: true,
+                teacherId: user?.id,
+                amount: pointsData.amount,
+                reason: pointsData.reason,
+                category: pointsData.category,
+                mode
+            };
+            sessionStorage.setItem('nfc_mode', JSON.stringify(config));
+            setIsNFCMode(true);
+        }
+    };
+
+    // تحديث إعدادات NFC عند تغيير إعدادات النقاط
+    useEffect(() => {
+        if (isNFCMode && user) {
+            const config = {
+                active: true,
+                teacherId: user.id,
+                amount: pointsData.amount,
+                reason: pointsData.reason,
+                category: pointsData.category,
+                mode
+            };
+            sessionStorage.setItem('nfc_mode', JSON.stringify(config));
+        }
+    }, [pointsData, mode, isNFCMode, user]);
 
     useEffect(() => {
         const storedUserStr = localStorage.getItem('user');
@@ -552,6 +593,20 @@ export default function TeacherPointsPage() {
                             <span className="text-2xl">{!isPointsEnabled ? '🔒' : (isScanning ? '🛑' : '📷')}</span>
                             {!isPointsEnabled ? 'النشاط متوقف حالياً' : (isScanning ? 'إغلاق الكاميرا' : 'فتح الكاميرا للرصد')}
                         </button>
+                        <button
+                            onClick={toggleNFCMode}
+                            disabled={!isPointsEnabled}
+                            className={`flex items-center gap-3 px-8 py-4 rounded-2xl font-black transition-all shadow-xl active:scale-95 ${
+                                !isPointsEnabled
+                                    ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                                    : isNFCMode
+                                        ? 'bg-violet-600 text-white shadow-violet-300 ring-4 ring-violet-400 animate-pulse'
+                                        : 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300 border-2 border-violet-400'
+                            }`}
+                        >
+                            <span className="text-2xl">📶</span>
+                            {isNFCMode ? 'إيقاف وضع NFC' : 'تفعيل وضع NFC'}
+                        </button>
                         <button 
                             onClick={() => isPointsEnabled && setShowFamilyModal(true)}
                             disabled={!isPointsEnabled}
@@ -562,6 +617,25 @@ export default function TeacherPointsPage() {
                         </button>
                     </div>
                 </div>
+
+                {/* بنر وضع NFC المفعّل */}
+                {isNFCMode && isPointsEnabled && (
+                    <div className="mb-6 p-5 bg-violet-50 dark:bg-violet-900/20 border-2 border-violet-500/40 rounded-3xl flex items-center gap-5">
+                        <div className="w-14 h-14 bg-violet-600 text-white rounded-2xl flex items-center justify-center text-3xl shrink-0 animate-pulse">📶</div>
+                        <div className="flex-1">
+                            <h3 className="text-lg font-black text-violet-700 dark:text-violet-300">وضع رصد NFC مفعّل</h3>
+                            <p className="text-sm text-violet-600 dark:text-violet-400 mt-0.5">
+                                قرّب أي بطاقة NFC لرصد <span className="font-black">{pointsData.amount} نقطة</span> — {pointsData.reason}
+                            </p>
+                        </div>
+                        <button
+                            onClick={toggleNFCMode}
+                            className="px-4 py-2 bg-violet-600 text-white rounded-xl font-bold text-sm hover:bg-violet-700 transition-all shrink-0"
+                        >
+                            إيقاف
+                        </button>
+                    </div>
+                )}
 
                 {!isPointsEnabled && (
                     <div className="mb-8 p-6 bg-rose-50 dark:bg-rose-900/20 border-2 border-rose-500/30 rounded-3xl flex items-center gap-6 animate-pulse">

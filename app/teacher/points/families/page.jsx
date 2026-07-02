@@ -273,6 +273,25 @@ export default function FamiliesPage() {
         }
     };
 
+    // Update family name on blur
+    const handleUpdateFamilyName = async (familyId, newName) => {
+        if (!newName.trim()) return;
+        try {
+            const res = await fetch('/api/families', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: familyId, name: newName })
+            });
+            if (!res.ok) {
+                toast.error('فشل في تحديث اسم المجموعة');
+            } else {
+                toast.success('تم تحديث اسم المجموعة', { duration: 1000, icon: '✏️' });
+            }
+        } catch (err) {
+            toast.error('حدث خطأ أثناء التحديث');
+        }
+    };
+
 
 
     // Auto distribute unassigned students
@@ -618,6 +637,12 @@ export default function FamiliesPage() {
                                                         value={family.name}
                                                         onChange={(e) => {
                                                             setFamilies(prev => prev.map(f => f.id === family.id ? { ...f, name: e.target.value } : f));
+                                                        }}
+                                                        onBlur={() => handleUpdateFamilyName(family.id, family.name)}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === 'Enter') {
+                                                                e.target.blur(); // Triggers onBlur
+                                                            }
                                                         }}
                                                         onClick={(e) => e.stopPropagation()}
                                                         className="font-black text-slate-800 dark:text-slate-100 text-base leading-tight bg-transparent border-b-2 border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-0 w-full max-w-[200px] transition-colors"
