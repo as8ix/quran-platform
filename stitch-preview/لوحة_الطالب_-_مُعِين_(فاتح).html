@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>معين | لوحة التحكم</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "inverse-on-surface": "#ecf1ff",
+                    "error-container": "#ffdad6",
+                    "surface": "#f9f9ff",
+                    "surface-container-high": "#dee8ff",
+                    "primary-fixed": "#9ff4ca",
+                    "on-error-container": "#93000a",
+                    "surface-bright": "#f9f9ff",
+                    "background": "#f9f9ff",
+                    "on-secondary": "#ffffff",
+                    "surface-container-highest": "#d8e3fb",
+                    "quran-green-deep": "#065F46",
+                    "outline-muted": "#6D7A72",
+                    "surface-variant": "#d8e3fb",
+                    "on-background": "#111c2d",
+                    "secondary-fixed": "#eaddff",
+                    "sand-accent": "#FEF3C7",
+                    "primary": "#004f35",
+                    "on-primary-container": "#91e5bc",
+                    "on-surface-variant": "#3f4943",
+                    "on-secondary-container": "#fffbff",
+                    "on-tertiary-fixed": "#2a1700",
+                    "on-primary-fixed-variant": "#005237",
+                    "outline": "#6f7a72",
+                    "on-error": "#ffffff",
+                    "on-primary-fixed": "#002114",
+                    "primary-fixed-dim": "#83d7ae",
+                    "on-surface": "#111c2d",
+                    "tertiary-container": "#825100",
+                    "error": "#ba1a1a",
+                    "outline-variant": "#bec9c1",
+                    "on-secondary-fixed": "#25005a",
+                    "tertiary-fixed-dim": "#fcba66",
+                    "on-tertiary-fixed-variant": "#653e00",
+                    "on-primary": "#ffffff",
+                    "secondary-container": "#8a4cfc",
+                    "nfc-purple": "#7C3AED",
+                    "surface-container": "#e7eeff",
+                    "secondary": "#712ae2",
+                    "on-secondary-fixed-variant": "#5a00c6",
+                    "secondary-fixed-dim": "#d2bbff",
+                    "primary-container": "#006948",
+                    "inverse-surface": "#263143",
+                    "surface-container-lowest": "#ffffff",
+                    "surface-light": "#F8FAFC",
+                    "tertiary": "#623c00",
+                    "tertiary-fixed": "#ffddb8",
+                    "surface-container-low": "#f0f3ff",
+                    "surface-tint": "#076c4b",
+                    "on-tertiary-container": "#ffcb8f",
+                    "on-tertiary": "#ffffff",
+                    "surface-dim": "#cfdaf2",
+                    "inverse-primary": "#83d7ae"
+            },
+            "borderRadius": {
+                    "DEFAULT": "1rem",
+                    "lg": "2rem",
+                    "xl": "3rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "margin-mobile": "16px",
+                    "margin-desktop": "40px",
+                    "base": "8px",
+                    "gutter": "24px",
+                    "container-max": "1280px"
+            },
+            "fontFamily": {
+                    "headline-lg": ["Noto Sans Arabic"],
+                    "body-md": ["Noto Sans Arabic"],
+                    "body-lg": ["Noto Sans Arabic"],
+                    "label-sm": ["Noto Sans Arabic"],
+                    "display-lg": ["Noto Sans Arabic"],
+                    "headline-lg-mobile": ["Noto Sans Arabic"],
+                    "title-md": ["Noto Sans Arabic"]
+            },
+            "fontSize": {
+                    "headline-lg": ["32px", {"lineHeight": "1.2", "fontWeight": "600"}],
+                    "body-md": ["16px", {"lineHeight": "1.5", "fontWeight": "400"}],
+                    "body-lg": ["18px", {"lineHeight": "1.6", "fontWeight": "400"}],
+                    "label-sm": ["13px", {"lineHeight": "1", "letterSpacing": "0.05em", "fontWeight": "500"}],
+                    "display-lg": ["48px", {"lineHeight": "1.1", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                    "headline-lg-mobile": ["24px", {"lineHeight": "1.2", "fontWeight": "600"}],
+                    "title-md": ["20px", {"lineHeight": "1.4", "fontWeight": "600"}]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        body {
+            font-family: 'Noto Sans Arabic', sans-serif;
+            background-color: #f9f9ff;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+
+        .active-nav-indicator {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #bec9c1;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="bg-surface text-on-surface min-h-screen pb-24 md:pb-0 md:pt-20">
+<!-- Top App Bar -->
+<header class="fixed top-0 w-full z-50 bg-white/70 dark:bg-on-background/70 backdrop-blur-xl border-b border-white/30 shadow-sm flex flex-row-reverse justify-between items-center px-margin-mobile md:px-margin-desktop w-full h-16">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary text-2xl active:scale-95 transition-transform cursor-pointer">notifications</span>
+<div class="w-10 h-10 rounded-full overflow-hidden border-2 border-primary-fixed">
+<img class="w-full h-full object-cover" data-alt="A professional profile portrait of a young man named Salman, smiling warmly with a serene expression. He is wearing a traditional white thobe, set against a soft-focus library background filled with leather-bound books. The lighting is bright and natural, reflecting a clean, light-mode aesthetic consistent with a scholarly dashboard." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAxNBalJ2eHdm8Q-dJ3g4UMGuP1XSun7cf1XMtsdBbwWoZivZwjWOuBSmnzZM8pt_itPSfSh-k95Toe7RN2MDH-nLQbf7raDtZiW5hoS9qIN4clnfTUqoP-q5VoltcuJDXQfj29g8_yibbx7K-FAc6fhQ0zIgEbSh-pJI51un4E5fQM5kWwEkaE1rLFhFp-6yxNmHP13fsEJx3B3cMTjiVtZaLuaBA-4xmPvNnqmK4yB_HUvyUc_yktyfyvRUis84HR8QdJ8WUakYja"/>
+</div>
+</div>
+<div class="flex items-center">
+<img alt="Mueen Logo" class="h-8 object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD8DNwukYUo6MkWoVyxOn-Va_c8XwkPhVTXzuY83mdGvxMoLy140fxjKZZGyCchBhTCpEUYdWMYxNqGIMbC5f6GeuOrbk2vcVbipxJBU_z3TDa_WLVGKVoxBafJw89JHjURRINmehG3nXq7LavMbhIHWTX1fs-nffUemfLrzlEd7nKkdlLTl3zVXXhYPMCbV9ygUQRiX3xhr6nMK2nwvGTAv0oHLYvfdoAgcY6noyL9qgkieL0YZPt_ulqQus4tx_1a-E-LkxEhJBG3"/>
+</div>
+<button class="md:hidden">
+<span class="material-symbols-outlined text-primary text-2xl">menu</span>
+</button>
+</header>
+<main class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop mt-20 md:mt-8 space-y-gutter">
+<!-- Welcome Hero Section -->
+<section class="relative overflow-hidden rounded-lg shadow-xl bg-primary text-on-primary p-6 md:p-10 flex flex-col md:flex-row justify-between items-center">
+<!-- Animated Background Placeholder -->
+<div class="absolute inset-0 opacity-20 pointer-events-none">
+
+</div>
+<div class="relative z-10 space-y-4 text-center md:text-right w-full md:w-2/3">
+<h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg">أهلاً بك، سلمان</h1>
+<p class="font-body-lg text-body-lg opacity-90 max-w-xl">واصل رحلتك المباركة في حفظ كتاب الله. "خيركم من تعلم القرآن وعلمه".</p>
+<div class="flex flex-wrap gap-4 justify-center md:justify-start pt-4">
+<div class="bg-white/20 backdrop-blur-md rounded-xl p-4 flex flex-col items-center min-w-[120px]">
+<span class="font-display-lg text-display-lg leading-none">30</span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider">جزءاً مكتمل</span>
+</div>
+<div class="bg-white/20 backdrop-blur-md rounded-xl p-4 flex flex-col items-center min-w-[120px]">
+<span class="font-display-lg text-display-lg leading-none">12</span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider">وسام إنجاز</span>
+</div>
+</div>
+</div>
+<div class="relative z-10 mt-8 md:mt-0 w-full md:w-1/3 flex justify-center">
+<div class="relative w-48 h-48 md:w-64 md:h-64">
+<!-- Progress Circle -->
+<svg class="w-full h-full -rotate-90" viewbox="0 0 100 100">
+<circle cx="50" cy="50" fill="none" r="45" stroke="rgba(255,255,255,0.1)" stroke-width="8"></circle>
+<circle class="text-primary-fixed" cx="50" cy="50" fill="none" r="45" stroke="currentColor" stroke-dasharray="283" stroke-dashoffset="0" stroke-width="8"></circle>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+<span class="font-headline-lg text-headline-lg">100%</span>
+<span class="font-label-sm text-label-sm">ختمة كاملة</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Bento Content Grid -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter">
+<!-- Revision Plan Section -->
+<div class="lg:col-span-2 space-y-6">
+<div class="flex items-center justify-between">
+<h2 class="font-title-md text-title-md text-primary flex items-center gap-2">
+<span class="material-symbols-outlined">menu_book</span>
+                        خطة المراجعة اليومية
+                    </h2>
+<button class="text-primary font-label-sm text-label-sm flex items-center gap-1 hover:underline">
+                        عرض الكل
+                        <span class="material-symbols-outlined text-sm">arrow_back</span>
+</button>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<!-- Revision Card 1 -->
+<div class="glass-card rounded-lg p-6 flex items-start gap-4 hover:shadow-md transition-shadow cursor-pointer group">
+<div class="w-12 h-12 rounded-full bg-sand-accent flex items-center justify-center text-quran-green-deep">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">history</span>
+</div>
+<div class="space-y-1">
+<h3 class="font-title-md text-title-md text-on-surface">سورة البقرة</h3>
+<p class="text-outline-muted font-body-md text-body-md">من الآية 1 إلى 50</p>
+<div class="flex items-center gap-2 pt-2">
+<span class="bg-primary-fixed text-on-primary-fixed px-2 py-0.5 rounded-full text-[10px] font-bold">عالية الأولوية</span>
+<span class="text-outline-muted text-[12px]">مدة المراجعة: 20 د</span>
+</div>
+</div>
+<span class="material-symbols-outlined mr-auto text-outline-variant group-hover:text-primary transition-colors">play_circle</span>
+</div>
+<!-- Revision Card 2 -->
+<div class="glass-card rounded-lg p-6 flex items-start gap-4 hover:shadow-md transition-shadow cursor-pointer group">
+<div class="w-12 h-12 rounded-full bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">star</span>
+</div>
+<div class="space-y-1">
+<h3 class="font-title-md text-title-md text-on-surface">سورة آل عمران</h3>
+<p class="text-outline-muted font-body-md text-body-md">تثبيت الأرباع الأخيرة</p>
+<div class="flex items-center gap-2 pt-2">
+<span class="bg-surface-container-high text-on-surface-variant px-2 py-0.5 rounded-full text-[10px] font-bold">مجدولة</span>
+<span class="text-outline-muted text-[12px]">مدة المراجعة: 15 د</span>
+</div>
+</div>
+<span class="material-symbols-outlined mr-auto text-outline-variant group-hover:text-primary transition-colors">play_circle</span>
+</div>
+</div>
+<!-- Featured Teacher Card (NFC Banner Style) -->
+<div class="bg-nfc-purple/10 border border-nfc-purple/20 rounded-lg p-6 relative overflow-hidden group cursor-pointer">
+<div class="absolute top-0 left-0 w-32 h-32 bg-nfc-purple/20 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2"></div>
+<div class="relative z-10 flex flex-row-reverse justify-between items-center">
+<div class="flex items-center gap-4">
+<div class="w-16 h-16 rounded-full border-4 border-white shadow-lg overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="A portrait of a distinguished elderly Quran teacher with a well-groomed white beard, wearing a traditional brown bisht and white ghutra. He is looking at the camera with a kind and encouraging smile. The lighting is soft and golden, suggesting a high-status and serene environment, perfect for a mentorship dashboard." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBaTya3QXTLePOBKZvOyhP7Cn0belY-1mGFxXdMCIpNOTcOehBOLX_JHpqKH_oWX4OVeXuZ3Bkfiq_zkOoPS9BWAEGy03emk0-w-Wst5c4ABhbnmW3pyt67IKFjmngHJHfcYogEtQ16dzIBAzYgiiaZAL-7GmKwnEee48aAhQ9RzBEDC5snFxn5nuH7AqzSiPLEayBiOj9nKz1JGv9nNBEUqqIZL6dMSpJdv5lPY1obMETQa1n9_urH_V7Sb3NOTxPS-O6CtloSGlP7"/>
+</div>
+<div class="text-right">
+<h4 class="font-title-md text-title-md text-nfc-purple">حلقة الشيخ محمد العامري</h4>
+<p class="text-on-surface-variant font-body-md text-body-md">تبدأ بعد 30 دقيقة • تصحيح تلاوة</p>
+</div>
+</div>
+<button class="bg-nfc-purple text-white px-6 py-2 rounded-full font-label-sm text-label-sm shadow-xl active:scale-95 transition-transform">
+                            انضم الآن
+                        </button>
+</div>
+</div>
+</div>
+<!-- Achievement Log Timeline -->
+<div class="lg:col-span-1 space-y-6">
+<h2 class="font-title-md text-title-md text-primary flex items-center gap-2">
+<span class="material-symbols-outlined">emoji_events</span>
+                    سجل الإنجازات
+                </h2>
+<div class="glass-card rounded-lg p-6 h-full relative overflow-hidden">
+<div class="absolute right-8 top-10 bottom-10 w-[2px] bg-outline-variant/30"></div>
+<div class="space-y-8 relative z-10">
+<!-- Timeline Item 1 -->
+<div class="relative pr-10">
+<div class="absolute right-[-4px] top-1 w-3 h-3 rounded-full bg-primary ring-4 ring-white"></div>
+<div class="space-y-1">
+<span class="text-[12px] font-bold text-primary">اليوم • 10:30 ص</span>
+<p class="font-body-md text-body-md text-on-surface">إتمام مراجعة الجزء الأول كاملاً</p>
+<p class="text-[12px] text-outline-muted">تم التقييم بواسطة الشيخ علي</p>
+</div>
+</div>
+<!-- Timeline Item 2 -->
+<div class="relative pr-10">
+<div class="absolute right-[-4px] top-1 w-3 h-3 rounded-full bg-primary/40 ring-4 ring-white"></div>
+<div class="space-y-1">
+<span class="text-[12px] font-bold text-outline-muted">أمس • 08:15 م</span>
+<p class="font-body-md text-body-md text-on-surface">الحصول على وسام "المواظب الأسبوعي"</p>
+<div class="flex gap-1 pt-2">
+<span class="material-symbols-outlined text-sand-accent text-xl" style="font-variation-settings: 'FILL' 1;">workspace_premium</span>
+<span class="material-symbols-outlined text-sand-accent text-xl" style="font-variation-settings: 'FILL' 1;">workspace_premium</span>
+</div>
+</div>
+</div>
+<!-- Timeline Item 3 -->
+<div class="relative pr-10">
+<div class="absolute right-[-4px] top-1 w-3 h-3 rounded-full bg-primary/40 ring-4 ring-white"></div>
+<div class="space-y-1">
+<span class="text-[12px] font-bold text-outline-muted">الأحد • 09:00 ص</span>
+<p class="font-body-md text-body-md text-on-surface">تجاوز اختبار سورة النساء بتقدير ممتاز</p>
+</div>
+</div>
+<!-- Timeline Item 4 -->
+<div class="relative pr-10">
+<div class="absolute right-[-4px] top-1 w-3 h-3 rounded-full bg-primary/20 ring-4 ring-white"></div>
+<div class="space-y-1">
+<span class="text-[12px] font-bold text-outline-muted">السبت • 04:30 م</span>
+<p class="font-body-md text-body-md text-on-surface">بداية خطة الحفظ المكثف</p>
+</div>
+</div>
+</div>
+<div class="mt-8 pt-6 border-t border-outline-variant/30 text-center">
+<button class="text-primary font-bold hover:scale-105 transition-transform">عرض السجل الكامل</button>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Bottom Navigation Bar (Mobile only) -->
+<nav class="md:hidden fixed bottom-0 left-0 w-full z-50 flex flex-row-reverse justify-around items-center px-4 py-3 pb-safe bg-white/70 backdrop-blur-xl border-t border-white/30 shadow-lg rounded-t-lg">
+<!-- Dashboard (Active) -->
+<a class="flex flex-col items-center justify-center bg-primary text-on-primary rounded-xl px-4 py-1 active:scale-90 transition-transform duration-200" href="#">
+<span class="material-symbols-outlined">home</span>
+<span class="font-label-sm text-label-sm">الرئيسية</span>
+</a>
+<!-- Achievements -->
+<a class="flex flex-col items-center justify-center text-outline-muted px-4 py-1 active:scale-90 transition-transform duration-200" href="#">
+<span class="material-symbols-outlined">emoji_events</span>
+<span class="font-label-sm text-label-sm">الإنجازات</span>
+</a>
+<!-- Circles -->
+<a class="flex flex-col items-center justify-center text-outline-muted px-4 py-1 active:scale-90 transition-transform duration-200" href="#">
+<span class="material-symbols-outlined">group</span>
+<span class="font-label-sm text-label-sm">الحلقات</span>
+</a>
+<!-- Profile -->
+<a class="flex flex-col items-center justify-center text-outline-muted px-4 py-1 active:scale-90 transition-transform duration-200" href="#">
+<span class="material-symbols-outlined">person</span>
+<span class="font-label-sm text-label-sm">الملف</span>
+</a>
+</nav>
+<!-- Side Navigation for Desktop -->
+<aside class="hidden md:flex fixed right-0 top-16 bottom-0 w-20 flex-col items-center py-10 space-y-8 bg-white/30 backdrop-blur-md border-l border-white/20">
+<a class="w-12 h-12 rounded-xl bg-primary text-on-primary flex items-center justify-center shadow-lg active:scale-95 transition-transform" href="#" title="الرئيسية">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">home</span>
+</a>
+<a class="w-12 h-12 rounded-xl text-outline-muted hover:bg-white/50 flex items-center justify-center transition-all" href="#" title="الإنجازات">
+<span class="material-symbols-outlined">emoji_events</span>
+</a>
+<a class="w-12 h-12 rounded-xl text-outline-muted hover:bg-white/50 flex items-center justify-center transition-all" href="#" title="الحلقات">
+<span class="material-symbols-outlined">group</span>
+</a>
+<a class="w-12 h-12 rounded-xl text-outline-muted hover:bg-white/50 flex items-center justify-center transition-all" href="#" title="الملف">
+<span class="material-symbols-outlined">person</span>
+</a>
+<div class="mt-auto pb-6">
+<a class="w-12 h-12 rounded-xl text-error hover:bg-error/10 flex items-center justify-center transition-all" href="#" title="خروج">
+<span class="material-symbols-outlined">logout</span>
+</a>
+</div>
+</aside>
+<script>
+        // Micro-interaction: Active state scaling
+        document.querySelectorAll('button, a').forEach(el => {
+            el.addEventListener('mousedown', () => {
+                el.classList.add('scale-95');
+            });
+            el.addEventListener('mouseup', () => {
+                el.classList.remove('scale-95');
+            });
+            el.addEventListener('mouseleave', () => {
+                el.classList.remove('scale-95');
+            });
+        });
+
+        // Simple Dashboard greeting update based on time
+        const greetingEl = document.querySelector('h1');
+        const hour = new Date().getHours();
+        if (hour >= 18) greetingEl.textContent = 'مساء الخير، سلمان';
+        else if (hour >= 12) greetingEl.textContent = 'طاب يومك، سلمان';
+    </script>
+</body></html>

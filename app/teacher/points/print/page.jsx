@@ -39,6 +39,7 @@ export default function PrintCardsPage() {
     const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
     const [mergedHalaqas, setMergedHalaqas] = useState([]);
     const [printScope, setPrintScope] = useState('all'); // 'all' | 'my' | <halaqaId>
+    const [selectedStudentIds, setSelectedStudentIds] = useState(new Set());
 
     useEffect(() => {
         // Force light mode on this page
@@ -137,7 +138,11 @@ export default function PrintCardsPage() {
         return student.halaqaId === printScope;
     });
 
-    const studentPages = chunkArray(displayedStudents, 9);
+    const finalStudentsToPrint = selectedStudentIds.size > 0 
+        ? displayedStudents.filter(s => selectedStudentIds.has(s.id)) 
+        : displayedStudents;
+
+    const studentPages = chunkArray(finalStudentsToPrint, 9);
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900 rtl font-noto" dir="rtl">
@@ -192,6 +197,40 @@ export default function PrintCardsPage() {
                             </div>
                         );
                     })()}
+
+                    {/* أزرار تحديد الطلاب */}
+                    {displayedStudents.length > 0 && (
+                        <div className="mt-6 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                            <div className="flex justify-between items-center mb-4">
+                                <h2 className="text-sm font-bold text-slate-700">تحديد طلاب معينين للطباعة (اختياري)</h2>
+                                <button 
+                                    onClick={() => setSelectedStudentIds(new Set())}
+                                    className="text-xs text-rose-500 hover:text-rose-700 font-bold px-3 py-1 bg-rose-50 rounded-lg"
+                                >
+                                    إلغاء التحديد
+                                </button>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                {displayedStudents.map(student => {
+                                    const isSelected = selectedStudentIds.has(student.id);
+                                    return (
+                                        <button
+                                            key={student.id}
+                                            onClick={() => {
+                                                const newSet = new Set(selectedStudentIds);
+                                                if (isSelected) newSet.delete(student.id);
+                                                else newSet.add(student.id);
+                                                setSelectedStudentIds(newSet);
+                                            }}
+                                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${isSelected ? 'bg-emerald-600 text-white border-emerald-600 shadow-md' : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-emerald-400'}`}
+                                        >
+                                            {student.name.split(' ').slice(0,2).join(' ')}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
 

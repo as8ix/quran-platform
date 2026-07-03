@@ -1,0 +1,33 @@
+{
+  "name": "projects/14047480297713854951",
+  "projectId": "14047480297713854951",
+  "title": "Mueen Mobile App",
+  "visibility": "PUBLIC",
+  "projectType": "PROJECT_DESIGN",
+  "origin": "STITCH",
+  "deviceType": "MOBILE",
+  "designTheme": {
+    "colorMode": "LIGHT",
+    "font": "NOTO_SANS_ARABIC",
+    "roundness": "ROUND_EIGHT",
+    "customColor": "#059669"
+  },
+  "screens": {
+    "attendance": {
+      "id": "16b3d0899ddb405695e2779667f74e1d",
+      "sourceScreen": "projects/14047480297713854951/screens/16b3d0899ddb405695e2779667f74e1d",
+      "x": 0,
+      "y": 0,
+      "width": 780,
+      "height": 1922
+    },
+    "student_details": {
+      "id": "584ac918eb4b4e15bf796102701e1aef",
+      "sourceScreen": "projects/14047480297713854951/screens/584ac918eb4b4e15bf796102701e1aef",
+      "x": 800,
+      "y": 0,
+      "width": 1036,
+      "height": 2050
+    }
+  }
+}

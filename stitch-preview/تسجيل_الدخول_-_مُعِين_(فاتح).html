@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>معين | تسجيل الدخول</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "inverse-on-surface": "#ecf1ff",
+                    "error-container": "#ffdad6",
+                    "surface": "#f9f9ff",
+                    "surface-container-high": "#dee8ff",
+                    "primary-fixed": "#9ff4ca",
+                    "on-error-container": "#93000a",
+                    "surface-bright": "#f9f9ff",
+                    "background": "#f9f9ff",
+                    "on-secondary": "#ffffff",
+                    "surface-container-highest": "#d8e3fb",
+                    "quran-green-deep": "#065F46",
+                    "outline-muted": "#6D7A72",
+                    "surface-variant": "#d8e3fb",
+                    "on-background": "#111c2d",
+                    "secondary-fixed": "#eaddff",
+                    "sand-accent": "#FEF3C7",
+                    "primary": "#004f35",
+                    "on-primary-container": "#91e5bc",
+                    "on-secondary-container": "#fffbff",
+                    "on-tertiary-fixed": "#2a1700",
+                    "on-primary-fixed-variant": "#005237",
+                    "outline": "#6f7a72",
+                    "on-error": "#ffffff",
+                    "on-primary-fixed": "#002114",
+                    "primary-fixed-dim": "#83d7ae",
+                    "on-surface": "#111c2d",
+                    "tertiary-container": "#825100",
+                    "error": "#ba1a1a",
+                    "outline-variant": "#bec9c1",
+                    "on-secondary-fixed": "#25005a",
+                    "tertiary-fixed-dim": "#fcba66",
+                    "on-tertiary-fixed-variant": "#653e00",
+                    "on-primary": "#ffffff",
+                    "secondary-container": "#8a4cfc",
+                    "nfc-purple": "#7C3AED",
+                    "surface-container": "#e7eeff",
+                    "secondary": "#712ae2",
+                    "on-secondary-fixed-variant": "#5a00c6",
+                    "secondary-fixed-dim": "#d2bbff",
+                    "primary-container": "#006948",
+                    "inverse-surface": "#263143",
+                    "surface-container-lowest": "#ffffff",
+                    "surface-light": "#F8FAFC",
+                    "tertiary": "#623c00",
+                    "tertiary-fixed": "#ffddb8",
+                    "surface-container-low": "#f0f3ff",
+                    "surface-tint": "#076c4b",
+                    "on-tertiary-container": "#ffcb8f",
+                    "on-tertiary": "#ffffff",
+                    "surface-dim": "#cfdaf2",
+                    "inverse-primary": "#83d7ae"
+            },
+            "borderRadius": {
+                    "DEFAULT": "1rem",
+                    "lg": "2rem",
+                    "xl": "3rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "margin-mobile": "16px",
+                    "margin-desktop": "40px",
+                    "base": "8px",
+                    "gutter": "24px",
+                    "container-max": "1280px"
+            },
+            "fontFamily": {
+                    "headline-lg": ["Noto Sans Arabic"],
+                    "body-md": ["Noto Sans Arabic"],
+                    "body-lg": ["Noto Sans Arabic"],
+                    "label-sm": ["Noto Sans Arabic"],
+                    "display-lg": ["Noto Sans Arabic"],
+                    "headline-lg-mobile": ["Noto Sans Arabic"],
+                    "title-md": ["Noto Sans Arabic"]
+            },
+            "fontSize": {
+                    "headline-lg": ["32px", {"lineHeight": "1.2", "fontWeight": "600"}],
+                    "body-md": ["16px", {"lineHeight": "1.5", "fontWeight": "400"}],
+                    "body-lg": ["18px", {"lineHeight": "1.6", "fontWeight": "400"}],
+                    "label-sm": ["13px", {"lineHeight": "1", "letterSpacing": "0.05em", "fontWeight": "500"}],
+                    "display-lg": ["48px", {"lineHeight": "1.1", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                    "headline-lg-mobile": ["24px", {"lineHeight": "1.2", "fontWeight": "600"}],
+                    "title-md": ["20px", {"lineHeight": "1.4", "fontWeight": "600"}]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        body {
+            font-family: 'Noto Sans Arabic', sans-serif;
+            background-color: #f9f9ff;
+            overflow-x: hidden;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .nfc-gradient {
+            background: linear-gradient(135deg, #7C3AED 0%, #a78bfa 100%);
+        }
+        .active-role {
+            background-color: #004f35;
+            color: white;
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(0, 79, 53, 0.2);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-margin-mobile">
+<!-- Atmospheric Background Decoration -->
+<div class="fixed inset-0 -z-10 overflow-hidden">
+<div class="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full bg-primary-fixed/20 blur-[120px]"></div>
+<div class="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-nfc-purple/10 blur-[120px]"></div>
+</div>
+<!-- Main Content Container (Mobile-first width) -->
+<main class="w-full max-w-[448px] flex flex-col items-center">
+<!-- Logo Section -->
+<div class="mb-gutter">
+<img alt="Mueen Logo" class="w-full h-full object-contain relative z-10" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD8DNwukYUo6MkWoVyxOn-Va_c8XwkPhVTXzuY83mdGvxMoLy140fxjKZZGyCchBhTCpEUYdWMYxNqGIMbC5f6GeuOrbk2vcVbipxJBU_z3TDa_WLVGKVoxBafJw89JHjURRINmehG3nXq7LavMbhIHWTX1fs-nffUemfLrzlEd7nKkdlLTl3zVXXhYPMCbV9ygUQRiX3xhr6nMK2nwvGTAv0oHLYvfdoAgcY6noyL9qgkieL0YZPt_ulqQus4tx_1a-E-LkxEhJBG3"/>
+</div>
+<!-- Role Selector -->
+<div class="w-full mb-gutter">
+<p class="text-center font-label-sm text-label-sm text-outline-muted mb-base">اختر دورك</p>
+<div class="glass-card rounded-lg p-1 flex flex-row gap-1">
+<button class="role-btn flex-1 py-3 px-2 rounded-lg font-title-md text-label-sm transition-all duration-300 active-role" onclick="selectRole(this)">
+                    طالب
+                </button>
+<button class="role-btn flex-1 py-3 px-2 rounded-lg font-title-md text-label-sm transition-all duration-300 text-on-surface-variant hover:bg-surface-variant/30" onclick="selectRole(this)">
+                    معلم
+                </button>
+<button class="role-btn flex-1 py-3 px-2 rounded-lg font-title-md text-label-sm transition-all duration-300 text-on-surface-variant hover:bg-surface-variant/30" onclick="selectRole(this)">
+                    مشرف
+                </button>
+</div>
+</div>
+<!-- Login Form Card -->
+<section class="glass-card w-full p-6 rounded-lg shadow-sm">
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-primary mb-gutter text-center">تسجيل الدخول</h1>
+<form class="space-y-gutter" onsubmit="return false;">
+<!-- Username Field -->
+<div class="space-y-base">
+<label class="block font-label-sm text-label-sm text-outline px-1">اسم المستخدم</label>
+<div class="relative group">
+<input class="w-full h-14 pr-12 pl-4 rounded-xl border-none glass-card bg-white/50 focus:ring-2 focus:ring-primary transition-all font-body-md text-body-md" placeholder="أدخل اسم المستخدم" type="text"/>
+<span class="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors" data-icon="person">person</span>
+</div>
+</div>
+<!-- Password Field -->
+<div class="space-y-base">
+<label class="block font-label-sm text-label-sm text-outline px-1">كلمة المرور</label>
+<div class="relative group">
+<input class="w-full h-14 pr-12 pl-4 rounded-xl border-none glass-card bg-white/50 focus:ring-2 focus:ring-primary transition-all font-body-md text-body-md" placeholder="••••••••" type="password"/>
+<span class="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors" data-icon="lock">lock</span>
+</div>
+<div class="text-left px-1">
+<a class="text-primary font-label-sm text-label-sm hover:underline" href="#">نسيت كلمة المرور؟</a>
+</div>
+</div>
+<!-- Main Login Button -->
+<button class="w-full h-14 bg-primary text-on-primary rounded-xl font-title-md text-title-md shadow-xl active:scale-95 transition-all duration-200 mt-4">
+                    دخول
+                </button>
+</form>
+</section>
+<!-- NFC Scanner Divider -->
+<div class="w-full flex items-center gap-4 my-gutter opacity-40">
+<div class="h-[1px] flex-1 bg-outline"></div>
+<span class="font-label-sm text-label-sm text-outline">أو عبر بطاقة التعريف</span>
+<div class="h-[1px] flex-1 bg-outline"></div>
+</div>
+<!-- NFC Banner -->
+<button class="w-full nfc-gradient p-6 rounded-lg shadow-lg relative overflow-hidden active:scale-95 transition-transform duration-200 group">
+<!-- Animated Glow Effect -->
+<div class="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+<div class="flex items-center justify-between relative z-10">
+<div class="text-right">
+<h3 class="text-white font-title-md text-title-md">المسح عبر NFC</h3>
+<p class="text-white/80 font-label-sm text-label-sm">قرب بطاقتك من الهاتف للدخول السريع</p>
+</div>
+<div class="w-14 h-14 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center">
+<span class="material-symbols-outlined text-white text-3xl" data-icon="nfc" style="font-variation-settings: 'FILL' 1;">nfc</span>
+</div>
+</div>
+<!-- Stylized Waves Background -->
+<svg class="absolute bottom-0 right-0 w-32 h-32 text-white/5" viewbox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+<path d="M44.7,-76.4C58.1,-69.2,69.2,-58.1,77.3,-44.7C85.4,-31.3,90.5,-15.7,89.3,-0.7C88.1,14.3,80.6,28.6,71.5,41.1C62.4,53.6,51.7,64.2,38.9,71.8C26.1,79.4,13,84.1,-0.6,85.1C-14.2,86.1,-28.4,83.4,-41.1,75.8C-53.8,68.2,-65,55.7,-73,41.4C-81,27.1,-85.8,11,-85.4,-5.2C-85,-21.4,-79.4,-37.7,-69.5,-51C-59.6,-64.3,-45.4,-74.6,-30.7,-81C-16,-87.4,-0.8,-89.9,14.4,-87.4C29.6,-84.9,44.7,-77.3,44.7,-76.4Z" fill="currentColor" transform="translate(100 100)"></path>
+</svg>
+</button>
+</main>
+<script>
+        function selectRole(element) {
+            // Remove active classes from all buttons
+            const buttons = document.querySelectorAll('.role-btn');
+            buttons.forEach(btn => {
+                btn.classList.remove('active-role');
+                btn.classList.add('text-on-surface-variant');
+                btn.classList.add('hover:bg-surface-variant/30');
+            });
+
+            // Add active classes to selected button
+            element.classList.add('active-role');
+            element.classList.remove('text-on-surface-variant');
+            element.classList.remove('hover:bg-surface-variant/30');
+            
+            // Haptic feedback simulation
+            if (window.navigator && window.navigator.vibrate) {
+                window.navigator.vibrate(10);
+            }
+        }
+
+        // Add visual interest to inputs on focus
+        const inputs = document.querySelectorAll('input');
+        inputs.forEach(input => {
+            input.addEventListener('focus', () => {
+                input.parentElement.closest('.glass-card').style.boxShadow = '0 10px 25px -5px rgba(0, 79, 53, 0.1)';
+            });
+            input.addEventListener('blur', () => {
+                input.parentElement.closest('.glass-card').style.boxShadow = 'none';
+            });
+        });
+    </script>
+</body></html>

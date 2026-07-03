@@ -1,0 +1,362 @@
+<!DOCTYPE html><html dir="rtl" lang="ar"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>منصة مُعِين | لوحة المعلم</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@100..900&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "on-primary-container": "#f5fff7",
+                    "surface-container-lowest": "#ffffff",
+                    "inverse-primary": "#68dba9",
+                    "on-tertiary-container": "#fffbff",
+                    "surface-tint": "#006c4a",
+                    "tertiary-container": "#a36700",
+                    "outline": "#6d7a72",
+                    "surface-variant": "#d8e3fb",
+                    "surface-container": "#e7eeff",
+                    "on-primary": "#ffffff",
+                    "on-tertiary": "#ffffff",
+                    "primary-container": "#00855d",
+                    "achievement-gold": "#FFD700",
+                    "primary-fixed": "#85f8c4",
+                    "surface": "#f9f9ff",
+                    "on-surface": "#111c2d",
+                    "on-secondary-container": "#006f66",
+                    "on-error": "#ffffff",
+                    "inverse-on-surface": "#ecf1ff",
+                    "secondary-container": "#86f2e4",
+                    "on-primary-fixed-variant": "#005137",
+                    "secondary": "#006a61",
+                    "secondary-fixed-dim": "#6bd8cb",
+                    "outline-variant": "#bccac0",
+                    "tertiary-fixed": "#ffddb8",
+                    "on-surface-variant": "#3d4a42",
+                    "surface-background": "#F8FAFC",
+                    "on-secondary": "#ffffff",
+                    "surface-container-low": "#f0f3ff",
+                    "primary-fixed-dim": "#68dba9",
+                    "error": "#ba1a1a",
+                    "on-error-container": "#93000a",
+                    "on-tertiary-fixed": "#2a1700",
+                    "on-secondary-fixed": "#00201d",
+                    "error-container": "#ffdad6",
+                    "surface-container-highest": "#d8e3fb",
+                    "inverse-surface": "#263143",
+                    "on-background": "#111c2d",
+                    "surface-bright": "#f9f9ff",
+                    "secondary-fixed": "#89f5e7",
+                    "whatsapp-green": "#25D366",
+                    "surface-container-high": "#dee8ff",
+                    "on-secondary-fixed-variant": "#005049",
+                    "primary": "#006948",
+                    "surface-dim": "#cfdaf2",
+                    "error-red": "#EF4444",
+                    "tertiary-fixed-dim": "#ffb95f",
+                    "background": "#f9f9ff",
+                    "on-tertiary-fixed-variant": "#653e00",
+                    "on-primary-fixed": "#002114",
+                    "tertiary": "#825100"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "touch-target-min": "48px",
+                    "gutter": "16px",
+                    "container-margin": "1rem",
+                    "card-gap": "1rem",
+                    "section-padding": "2rem"
+            },
+            "fontFamily": {
+                    "body-lg": ["Noto Sans Arabic"],
+                    "display-hero": ["Noto Sans Arabic"],
+                    "label-sm": ["Noto Sans Arabic"],
+                    "label-md": ["Noto Sans Arabic"],
+                    "headline-lg": ["Noto Sans Arabic"],
+                    "body-md": ["Noto Sans Arabic"],
+                    "display-hero-mobile": ["Noto Sans Arabic"],
+                    "headline-md": ["Noto Sans Arabic"]
+            },
+            "fontSize": {
+                    "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                    "display-hero": ["32px", {"lineHeight": "48px", "fontWeight": "700"}],
+                    "label-sm": ["12px", {"lineHeight": "16px", "fontWeight": "500"}],
+                    "label-md": ["14px", {"lineHeight": "20px", "fontWeight": "500"}],
+                    "headline-lg": ["24px", {"lineHeight": "36px", "fontWeight": "700"}],
+                    "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                    "display-hero-mobile": ["28px", {"lineHeight": "40px", "fontWeight": "700"}],
+                    "headline-md": ["20px", {"lineHeight": "30px", "fontWeight": "600"}]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            display: inline-block;
+            line-height: 1;
+            text-transform: none;
+            letter-spacing: normal;
+            word-wrap: normal;
+            white-space: nowrap;
+            direction: ltr;
+        }
+        body {
+            font-family: 'Noto Sans Arabic', sans-serif;
+            background-color: #F8FAFC;
+        }
+        .tonal-layer {
+            background-color: #FFFFFF;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px -1px rgba(0, 0, 0, 0.02);
+        }
+        .progress-indicator {
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        @media (max-width: 768px) {
+            .mobile-safe-area {
+                padding-bottom: 80px;
+            }
+        }
+    </style>
+</head>
+<body class="text-on-surface">
+<header class="bg-surface sticky top-0 z-40 flex justify-between items-center px-container-margin py-4 w-full">
+<div class="flex items-center gap-4">
+<div class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="A professional headshot of a friendly Middle Eastern teacher in a bright, modern office setting with Islamic calligraphy art on the wall. The lighting is soft and natural, emphasizing a supportive and dignified atmosphere consistent with a premium Quranic education platform." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCnY1pZqLd2ThfHdz-h4A7TcL5rcHGQ6iXL-vbEhC2hgKXGGZqro3WhDDZLPZ9WTyZLkc1hoqrwQDtcCP_ZTCOE9zuW5nvGkRqXiGiz_293ZMw6MJgRL7sxGNC6xTpcBICSFo2nsRoKn1SHO1nPEqyz7aHSm_pXW_iYNjuxZ_Yqclo0YBP7fPKMRht-l7cqsFU7o51YCjXOGZmKdwxP9xKk59At3SYiCDsEcQ4lft9WIcrVnQiSaw3A_InFgzf4BPsR9wwdnmW6EpmX">
+</div>
+<div class="hidden md:block">
+<p class="font-label-sm text-label-sm text-on-surface-variant">أهلاً أستاذ بسام 👋</p>
+</div>
+</div>
+<div class="h-12 md:h-16 flex items-center">
+  <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuCS2f9smN1P0OzmzVQ1Y-7Xx6eBCxkzpC6KFDr-7wD1bhlRdznqMQSH5E2eSVrffGHmLsQVNV9QFiGVToOEbn0qQZUTMByREvKwYACL5ZTW71W7JE2SwWa0fU1jpfe6zMSOH0X6qfrp_0k7t3cAqaSVGd96iarYhYV1igMi4oJPs_9xBdu_SVaifM4Nf9sqnysdo4Pg0zbGwBFC3zHxdPA51DwnTKOs4icZfCzhJuebQ6v2HSpYEw1TVx8ygmr2RiXRUNdFTX1pIoIM" alt="منصة مُعِين" class="h-full w-auto object-contain">
+</div>
+<div class="flex items-center gap-3">
+<button class="p-2 relative hover:opacity-80 transition-all active:scale-95">
+<span class="material-symbols-outlined text-on-surface-variant">notifications</span>
+<span class="absolute top-1 right-1 w-2 h-2 bg-error rounded-full"></span>
+</button>
+<button class="bg-error text-on-error px-4 py-1.5 rounded-lg font-label-md text-label-md active:scale-95 transition-transform">
+                خروج
+            </button>
+</div>
+</header>
+<main class="max-w-7xl mx-auto px-container-margin py-8 mobile-safe-area">
+<section class="mb-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
+<div>
+<h2 class="font-display-hero-mobile md:font-display-hero text-display-hero-mobile md:text-display-hero text-primary mb-2">مرحباً بك، يا أستاذ!</h2>
+<p class="font-body-md text-body-md text-on-surface-variant">لديك 4 طلاب مسجلين في حلقتك</p>
+</div>
+<div class="flex flex-wrap gap-3 w-full md:w-auto">
+<button class="flex-1 md:flex-none flex items-center justify-center gap-2 bg-surface-container-lowest border border-outline-variant text-on-surface-variant px-5 py-3 rounded-xl font-label-md text-label-md hover:bg-surface-container transition-colors">
+<span class="material-symbols-outlined">calendar_today</span>
+                    كشف الحضور
+                </button>
+<button class="flex-1 md:flex-none flex items-center justify-center gap-2 bg-primary text-on-primary px-5 py-3 rounded-xl font-label-md text-label-md hover:opacity-90 active:scale-95 transition-all">
+<span class="material-symbols-outlined">person_add</span>
+                    إضافة طالب
+                </button>
+<button class="flex-none flex items-center justify-center bg-secondary text-on-secondary p-3 rounded-xl hover:opacity-90 active:scale-95 transition-all">
+<span class="material-symbols-outlined">campaign</span>
+</button>
+</div>
+</section>
+<section class="tonal-layer rounded-3xl p-6 mb-8 transition-all duration-500 opacity-100 translate-y-0">
+<div class="flex flex-col md:flex-row items-center gap-6">
+<div class="relative flex-1 w-full">
+<span class="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-outline">search</span>
+<input class="w-full pr-12 pl-4 py-3 bg-surface-container-low border-none rounded-2xl focus:ring-2 focus:ring-primary text-body-md" placeholder="ابحث باسم الطالب هنا..." type="text">
+</div>
+<div class="flex items-center gap-2 bg-surface-container-low p-1.5 rounded-2xl w-full md:w-auto">
+<button class="px-6 py-2 rounded-xl text-label-md font-label-md bg-white shadow-sm text-primary">الكل</button>
+<button class="px-6 py-2 rounded-xl text-label-md font-label-md text-on-surface-variant hover:bg-white/50">أقل من 5</button>
+<button class="px-6 py-2 rounded-xl text-label-md font-label-md text-on-surface-variant hover:bg-white/50">5 - 15</button>
+<button class="px-6 py-2 rounded-xl text-label-md font-label-md text-on-surface-variant hover:bg-white/50">15 - 30</button>
+</div>
+</div>
+</section>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+<div class="tonal-layer p-6 rounded-[2rem] flex flex-col relative group hover:shadow-lg transition-shadow transition-all duration-500 opacity-100 translate-y-0">
+<div class="absolute top-6 left-6 text-outline-variant font-label-sm text-label-sm">ID:#3</div>
+<div class="flex items-center gap-4 mb-6">
+<div class="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center text-primary font-bold text-2xl">
+                        س
+                    </div>
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface">سلمان</h3>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">وصل إلى: البقرة</p>
+</div>
+</div>
+<div class="mt-auto">
+<div class="flex justify-between items-center mb-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant">إجمالي الحفظ</span>
+<span class="font-label-md text-label-md text-primary font-bold">30 جزء</span>
+</div>
+<div class="w-full bg-primary-container/20 h-2 rounded-full overflow-hidden mb-6">
+<div class="progress-indicator bg-primary h-full w-full rounded-full"></div>
+</div>
+<button class="w-full flex items-center justify-center gap-2 text-primary font-label-md text-label-md py-2 hover:bg-primary/5 rounded-xl transition-colors">
+                        تسجيل التسميع
+                        <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+</button>
+</div>
+</div>
+<div class="tonal-layer p-6 rounded-[2rem] flex flex-col relative group hover:shadow-lg transition-shadow transition-all duration-500 opacity-100 translate-y-0">
+<div class="absolute top-6 left-6 text-outline-variant font-label-sm text-label-sm">ID:#2</div>
+<div class="flex items-center gap-4 mb-6">
+<div class="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center text-primary font-bold text-2xl">
+                        م
+                    </div>
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface">محمد</h3>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">وصل إلى: البقرة</p>
+</div>
+</div>
+<div class="mt-auto">
+<div class="flex justify-between items-center mb-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant">إجمالي الحفظ</span>
+<span class="font-label-md text-label-md text-primary font-bold">30 جزء</span>
+</div>
+<div class="w-full bg-primary-container/20 h-2 rounded-full overflow-hidden mb-6">
+<div class="progress-indicator bg-primary h-full w-full rounded-full"></div>
+</div>
+<button class="w-full flex items-center justify-center gap-2 text-primary font-label-md text-label-md py-2 hover:bg-primary/5 rounded-xl transition-colors">
+                        تسجيل التسميع
+                        <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+</button>
+</div>
+</div>
+<div class="tonal-layer p-6 rounded-[2rem] flex flex-col relative group hover:shadow-lg transition-shadow transition-all duration-500 opacity-100 translate-y-0">
+<div class="absolute top-6 left-6 text-outline-variant font-label-sm text-label-sm">ID:#5</div>
+<div class="flex items-center gap-4 mb-6">
+<div class="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center text-primary font-bold text-2xl">
+                        ن
+                    </div>
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface">نشأت</h3>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">وصل إلى: الفتح</p>
+</div>
+</div>
+<div class="mt-auto">
+<div class="flex justify-between items-center mb-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant">إجمالي الحفظ</span>
+<span class="font-label-md text-label-md text-primary font-bold">5 جزء</span>
+</div>
+<div class="w-full bg-primary-container/20 h-2 rounded-full overflow-hidden mb-6">
+<div class="progress-indicator bg-primary h-full w-[16%] rounded-full"></div>
+</div>
+<button class="w-full flex items-center justify-center gap-2 text-primary font-label-md text-label-md py-2 hover:bg-primary/5 rounded-xl transition-colors">
+                        تسجيل التسميع
+                        <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+</button>
+</div>
+</div>
+<div class="tonal-layer p-6 rounded-[2rem] flex flex-col relative group hover:shadow-lg transition-shadow transition-all duration-500 opacity-100 translate-y-0">
+<div class="absolute top-6 left-6 text-outline-variant font-label-sm text-label-sm">ID:#4</div>
+<div class="flex items-center gap-4 mb-6">
+<div class="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center text-primary font-bold text-2xl">
+                        ي
+                    </div>
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface">ياسر</h3>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">وصل إلى: الكهف</p>
+</div>
+</div>
+<div class="mt-auto">
+<div class="flex justify-between items-center mb-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant">إجمالي الحفظ</span>
+<span class="font-label-md text-label-md text-primary font-bold">16 جزء</span>
+</div>
+<div class="w-full bg-primary-container/20 h-2 rounded-full overflow-hidden mb-6">
+<div class="progress-indicator bg-primary h-full w-[53%] rounded-full"></div>
+</div>
+<button class="w-full flex items-center justify-center gap-2 text-primary font-label-md text-label-md py-2 hover:bg-primary/5 rounded-xl transition-colors">
+                        تسجيل التسميع
+                        <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+</button>
+</div>
+</div>
+<div class="border-2 border-dashed border-outline-variant p-6 rounded-[2rem] flex flex-col items-center justify-center min-h-[250px] group cursor-pointer hover:border-primary/50 transition-colors">
+<div class="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center text-outline-variant group-hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-4xl">add</span>
+</div>
+<p class="font-headline-md text-headline-md text-on-surface-variant mt-4 group-hover:text-primary transition-colors">إضافة طالب جديد</p>
+</div>
+</div>
+</main>
+<nav class="md:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 pb-safe pt-2 bg-surface-container rounded-t-xl shadow-lg">
+<button class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-full px-4 py-1 transition-transform active:scale-90">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="font-label-sm text-label-sm mt-0.5">الرئيسية</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-1 hover:bg-surface-variant/50 transition-transform active:scale-90">
+<span class="material-symbols-outlined" data-icon="trending_up">trending_up</span>
+<span class="font-label-sm text-label-sm mt-0.5">الإنجاز</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-1 hover:bg-surface-variant/50 transition-transform active:scale-90">
+<span class="material-symbols-outlined" data-icon="group_work">group_work</span>
+<span class="font-label-sm text-label-sm mt-0.5">الحلقات</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-1 hover:bg-surface-variant/50 transition-transform active:scale-90">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span class="font-label-sm text-label-sm mt-0.5">الحساب</span>
+</button>
+</nav>
+<div class="hidden md:flex fixed right-0 top-0 h-full w-20 flex-col items-center py-8 bg-surface-container border-l border-outline-variant z-50">
+<div class="w-12 h-12 bg-primary rounded-2xl flex items-center justify-center text-white mb-10">
+<span class="material-symbols-outlined text-3xl">menu_book</span>
+</div>
+<div class="flex flex-col gap-6">
+<button class="p-3 rounded-2xl bg-primary-container text-white"><span class="material-symbols-outlined">grid_view</span></button>
+<button class="p-3 rounded-2xl text-on-surface-variant hover:bg-surface-variant transition-colors"><span class="material-symbols-outlined">analytics</span></button>
+<button class="p-3 rounded-2xl text-on-surface-variant hover:bg-surface-variant transition-colors"><span class="material-symbols-outlined">menu_book</span></button>
+<button class="p-3 rounded-2xl text-on-surface-variant hover:bg-surface-variant transition-colors"><span class="material-symbols-outlined">settings</span></button>
+</div>
+<div class="mt-auto">
+<button class="p-3 rounded-2xl text-error hover:bg-error-container/20 transition-colors"><span class="material-symbols-outlined">logout</span></button>
+</div>
+</div>
+<script>
+        document.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const icon = btn.querySelector('.material-symbols-outlined');
+                if (icon) {
+                    icon.classList.add('scale-125');
+                    setTimeout(() => icon.classList.remove('scale-125'), 200);
+                }
+            });
+        });
+
+        const observerOptions = {
+            threshold: 0.1
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('opacity-100', 'translate-y-0');
+                    entry.target.classList.remove('opacity-0', 'translate-y-4');
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.tonal-layer').forEach(card => {
+            card.classList.add('transition-all', 'duration-500', 'opacity-0', 'translate-y-4');
+            observer.observe(card);
+        });
+    </script>
+
+
+</body></html>
