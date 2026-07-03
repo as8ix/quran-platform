@@ -41,15 +41,12 @@ const createPrismaClient = () => {
                         if (readWriteOps.includes(operation)) {
                             args.where = { ...args.where, mosqueId: parsedMosqueId };
                         } else if (writeOps.includes(operation)) {
-                            // Use mosque: { connect } for models with mosque relation
-                            // (mosqueId scalar field cannot be used directly when mosque relation is defined)
-                            const mosqueConnect = { mosque: { connect: { id: parsedMosqueId } } };
-                            const injectMosque = (d) => ({ ...d, ...mosqueConnect });
+                            const injectMosque = (d) => ({ ...d, mosqueId: parsedMosqueId });
 
                             if (Array.isArray(args.data)) {
                                 args.data = args.data.map(injectMosque);
                             } else if (args.data) {
-                                args.data.mosque = { connect: { id: parsedMosqueId } };
+                                args.data.mosqueId = parsedMosqueId;
                             }
                         }
                     }
