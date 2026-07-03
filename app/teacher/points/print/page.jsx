@@ -40,6 +40,7 @@ export default function PrintCardsPage() {
     const [mergedHalaqas, setMergedHalaqas] = useState([]);
     const [printScope, setPrintScope] = useState('all'); // 'all' | 'my' | <halaqaId>
     const [selectedStudentIds, setSelectedStudentIds] = useState(new Set());
+    const [isSelectionOpen, setIsSelectionOpen] = useState(false);
 
     useEffect(() => {
         // Force light mode on this page
@@ -200,35 +201,55 @@ export default function PrintCardsPage() {
 
                     {/* أزرار تحديد الطلاب */}
                     {displayedStudents.length > 0 && (
-                        <div className="mt-6 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                            <div className="flex justify-between items-center mb-4">
-                                <h2 className="text-sm font-bold text-slate-700">تحديد طلاب معينين للطباعة (اختياري)</h2>
-                                <button 
-                                    onClick={() => setSelectedStudentIds(new Set())}
-                                    className="text-xs text-rose-500 hover:text-rose-700 font-bold px-3 py-1 bg-rose-50 rounded-lg"
-                                >
-                                    إلغاء التحديد
-                                </button>
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                                {displayedStudents.map(student => {
-                                    const isSelected = selectedStudentIds.has(student.id);
-                                    return (
-                                        <button
-                                            key={student.id}
-                                            onClick={() => {
-                                                const newSet = new Set(selectedStudentIds);
-                                                if (isSelected) newSet.delete(student.id);
-                                                else newSet.add(student.id);
-                                                setSelectedStudentIds(newSet);
-                                            }}
-                                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${isSelected ? 'bg-emerald-600 text-white border-emerald-600 shadow-md' : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-emerald-400'}`}
+                        <div className="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                            <button 
+                                onClick={() => setIsSelectionOpen(!isSelectionOpen)}
+                                className="w-full flex justify-between items-center p-4 bg-slate-50 hover:bg-slate-100 transition-colors"
+                            >
+                                <h2 className="text-sm font-bold text-slate-700 flex items-center gap-2">
+                                    <span>تحديد طلاب معينين للطباعة (اختياري)</span>
+                                    {selectedStudentIds.size > 0 && (
+                                        <span className="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full text-xs">
+                                            {selectedStudentIds.size} محدد
+                                        </span>
+                                    )}
+                                </h2>
+                                <span className="text-slate-400 font-bold transition-transform duration-300" style={{ transform: isSelectionOpen ? 'rotate(180deg)' : 'none' }}>
+                                    ▼
+                                </span>
+                            </button>
+                            
+                            {isSelectionOpen && (
+                                <div className="p-4 border-t border-slate-100">
+                                    <div className="flex justify-end mb-4">
+                                        <button 
+                                            onClick={() => setSelectedStudentIds(new Set())}
+                                            className="text-xs text-rose-500 hover:text-rose-700 font-bold px-3 py-1 bg-rose-50 rounded-lg"
                                         >
-                                            {student.name.split(' ').slice(0,2).join(' ')}
+                                            إلغاء التحديد
                                         </button>
-                                    );
-                                })}
-                            </div>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                        {displayedStudents.map(student => {
+                                            const isSelected = selectedStudentIds.has(student.id);
+                                            return (
+                                                <button
+                                                    key={student.id}
+                                                    onClick={() => {
+                                                        const newSet = new Set(selectedStudentIds);
+                                                        if (isSelected) newSet.delete(student.id);
+                                                        else newSet.add(student.id);
+                                                        setSelectedStudentIds(newSet);
+                                                    }}
+                                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${isSelected ? 'bg-emerald-600 text-white border-emerald-600 shadow-md' : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-emerald-400'}`}
+                                                >
+                                                    {student.name.split(' ').slice(0,2).join(' ')}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>
@@ -243,7 +264,7 @@ export default function PrintCardsPage() {
                                 <div className="bg-slate-900 p-2 flex items-center justify-between">
                                     <div className="flex items-center gap-1.5">
                                         <div className="w-7 h-7 flex items-center justify-center flex-shrink-0">
-                                            <img src="/logo.svg" className="max-w-full max-h-full object-contain" alt="logo" />
+                                            <img src="/logo-dark.png" className="max-w-full max-h-full object-contain" alt="logo" />
                                         </div>
                                         <div className="h-4 flex items-center">
                                             <img src="/logo-text-dark.png" className="h-full object-contain" alt="logo-text" />
