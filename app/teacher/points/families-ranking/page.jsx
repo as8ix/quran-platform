@@ -311,33 +311,37 @@ export default function FamiliesRankingPage() {
                                 <div className="p-4 bg-white dark:bg-slate-900 relative">
                                     <h3 className="text-sm font-bold text-slate-400 mb-3 px-2">أعضاء الأسرة ({family.students.length}):</h3>
                                     <div className="space-y-2 min-h-[300px]">
-                                        {family.students
-                                            .sort((a, b) => b.totalPoints - a.totalPoints)
-                                            .slice(currentPage * STUDENTS_PER_PAGE, (currentPage + 1) * STUDENTS_PER_PAGE)
-                                            .map((student) => (
-                                            <div key={student.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 animate-fade-in">
-                                                <span className="font-bold text-slate-700 dark:text-slate-200 truncate pr-2 flex-1 min-w-0 text-right" title={student.name}>
-                                                    {(() => {
-                                                        if (!student.name) return '';
-                                                        const exceptions = ['عبدالله صالح بن غانم', 'عبدالله فهد بن غانم'];
-                                                        if (exceptions.some(e => student.name.includes(e))) return student.name;
-                                                        
-                                                        const parts = student.name.trim().split(/\s+/);
-                                                        if (parts.length <= 3) return student.name;
-                                                        
-                                                        // Handle names that have "بن" as part of the last name (e.g. بن غانم)
-                                                        if (parts[parts.length - 2] === 'بن' || parts[parts.length - 2] === 'ابن') {
-                                                            return `${parts[0]} ${parts[1]} ${parts[parts.length - 2]} ${parts[parts.length - 1]}`;
-                                                        }
-                                                        
-                                                        return `${parts[0]} ${parts[1]} ${parts[parts.length - 1]}`;
-                                                    })()}
-                                                </span>
-                                                <span className="font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-1 rounded-lg text-sm shrink-0">
-                                                    {student.totalPoints}
-                                                </span>
-                                            </div>
-                                        ))}
+                                        {(() => {
+                                            const familyTotalPages = Math.ceil(family.students.length / STUDENTS_PER_PAGE) || 1;
+                                            const familyCurrentPage = currentPage % familyTotalPages;
+                                            return family.students
+                                                .sort((a, b) => b.totalPoints - a.totalPoints)
+                                                .slice(familyCurrentPage * STUDENTS_PER_PAGE, (familyCurrentPage + 1) * STUDENTS_PER_PAGE)
+                                                .map((student) => (
+                                                <div key={student.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 animate-fade-in">
+                                                    <span className="font-bold text-slate-700 dark:text-slate-200 truncate pr-2 flex-1 min-w-0 text-right" title={student.name}>
+                                                        {(() => {
+                                                            if (!student.name) return '';
+                                                            const exceptions = ['عبدالله صالح بن غانم', 'عبدالله فهد بن غانم'];
+                                                            if (exceptions.some(e => student.name.includes(e))) return student.name;
+                                                            
+                                                            const parts = student.name.trim().split(/\s+/);
+                                                            if (parts.length <= 3) return student.name;
+                                                            
+                                                            // Handle names that have "بن" as part of the last name (e.g. بن غانم)
+                                                            if (parts[parts.length - 2] === 'بن' || parts[parts.length - 2] === 'ابن') {
+                                                                return `${parts[0]} ${parts[1]} ${parts[parts.length - 2]} ${parts[parts.length - 1]}`;
+                                                            }
+                                                            
+                                                            return `${parts[0]} ${parts[1]} ${parts[parts.length - 1]}`;
+                                                        })()}
+                                                    </span>
+                                                    <span className="font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-1 rounded-lg text-sm shrink-0">
+                                                        {student.totalPoints}
+                                                    </span>
+                                                </div>
+                                            ));
+                                        })()}
                                     </div>
                                     {totalPages > 1 && !isSharing && (
                                         <div className="flex justify-center gap-1.5 mt-4 pb-2">

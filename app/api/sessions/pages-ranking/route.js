@@ -12,25 +12,38 @@ export async function GET(request) {
         let myHalaqaIds = [];
         
         if (teacherId) {
-            const myHalaqas = await prisma.halaqa.findMany({
-                where: {
-                    OR: [
-                        { teacherId: parseInt(teacherId) },
-                        { assistants: { some: { id: parseInt(teacherId) } } }
-                    ]
-                },
-                select: {
-                    id: true,
-                    mergedWithId: true,
-                    mergedPartners: { select: { id: true } }
-                }
+            const userObj = await prisma.user.findUnique({
+                where: { id: parseInt(teacherId) },
+                select: { role: true, mosqueId: true }
             });
-            
-            myHalaqas.forEach(h => {
-                myHalaqaIds.push(h.id);
-                if (h.mergedWithId) myHalaqaIds.push(h.mergedWithId);
-                if (h.mergedPartners) myHalaqaIds.push(...h.mergedPartners.map(p => p.id));
-            });
+
+            if (userObj?.role === 'SUPERVISOR') {
+                const mosqueHalaqas = await prisma.halaqa.findMany({
+                    where: { mosqueId: userObj.mosqueId },
+                    select: { id: true }
+                });
+                myHalaqaIds = mosqueHalaqas.map(h => h.id);
+            } else {
+                const myHalaqas = await prisma.halaqa.findMany({
+                    where: {
+                        OR: [
+                            { teacherId: parseInt(teacherId) },
+                            { assistants: { some: { id: parseInt(teacherId) } } }
+                        ]
+                    },
+                    select: {
+                        id: true,
+                        mergedWithId: true,
+                        mergedPartners: { select: { id: true } }
+                    }
+                });
+                
+                myHalaqas.forEach(h => {
+                    myHalaqaIds.push(h.id);
+                    if (h.mergedWithId) myHalaqaIds.push(h.mergedWithId);
+                    if (h.mergedPartners) myHalaqaIds.push(...h.mergedPartners.map(p => p.id));
+                });
+            }
             
             familyWhere.halaqaId = { in: myHalaqaIds };
         }
