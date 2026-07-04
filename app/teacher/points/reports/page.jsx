@@ -173,7 +173,7 @@ function PointsReportsContent() {
         <div className="min-h-screen bg-slate-50 rtl font-noto pb-20" dir="rtl">
             {/* Header */}
             <div className="bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-8 rounded-b-[3rem] shadow-xl relative overflow-hidden mb-8">
-                <div className="absolute inset-0 bg-[url('/pattern.png')] opacity-10 mix-blend-overlay"></div>
+                <div className="absolute inset-0 opacity-10 mix-blend-overlay" style={{backgroundImage: "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.3) 1px, transparent 0)", backgroundSize: "24px 24px"}}></div>
                 <div className="max-w-4xl mx-auto relative z-10">
                     <div className="flex justify-between items-center mb-6">
                         <button onClick={() => router.back()} className="w-10 h-10 bg-white/20 hover:bg-white/30 backdrop-blur-md rounded-2xl flex items-center justify-center transition-all print:hidden">
