@@ -200,7 +200,7 @@ export default function PagesRankingPage() {
 
     return (
         <div className={`min-h-screen bg-slate-50 dark:bg-slate-950 rtl font-noto ${isFullscreen ? 'p-8' : 'pb-20 pt-32 px-4'} relative overflow-hidden`} dir="rtl">
-            {!isFullscreen && <Navbar userType={user?.role === 'SUPERVISOR' ? 'supervisor' : 'teacher'} userName="صدارة الصفحات للأسر" />}
+            {!isFullscreen && <Navbar userType={user?.role === 'SUPERVISOR' ? 'supervisor' : 'teacher'} userName={user?.name || ''} />}
 
             <div className="fixed inset-0 pointer-events-none overflow-hidden opacity-30 dark:opacity-40">
                 <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-indigo-500 rounded-full blur-[150px] animate-pulse-slow"></div>
