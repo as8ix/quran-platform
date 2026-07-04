@@ -335,7 +335,7 @@ export async function POST(request) {
         };
 
         if (targetHalaqaId) {
-          newStudentData.halaqaId = targetHalaqaId;
+          newStudentData.halaqa = { connect: { id: targetHalaqaId } };
         }
 
         const newStudent = await prisma.student.create({

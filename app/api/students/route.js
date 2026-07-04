@@ -390,6 +390,7 @@ export async function POST(request) {
                 reviewPlan,
                 dailyTargetPages: parseFloat(body.dailyTargetPages) || 1.0,
                 halaqa: body.halaqaId ? { connect: { id: parseInt(body.halaqaId) } } : undefined,
+                mosque: { connect: { id: parseInt(body.mosqueId) || 1 } },
                 phone: body.phone,
                 parentPhone: body.parentPhone,
                 parentPhone2: body.parentPhone2,
