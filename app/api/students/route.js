@@ -284,7 +284,8 @@ export async function GET(request) {
             feeStatusTerm2: true,
             joinDate: true,
             canAwardPoints: true,
-            familyId: true
+            familyId: true,
+            avatar: true
         };
 
         let students = await prisma.student.findMany({
