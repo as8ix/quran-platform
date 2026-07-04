@@ -55,7 +55,8 @@ export async function POST(request) {
                 username: student.username,
                 role: 'STUDENT',
                 halaqaId: student.halaqaId,
-                mosqueId: student.mosqueId
+                mosqueId: student.mosqueId,
+                avatar: student.avatar || null
             };
         } else {
             // Otherwise check User table (Teacher/Supervisor)
@@ -105,7 +106,8 @@ export async function POST(request) {
                 username: user.username,
                 role: user.role,
                 halaqaId,
-                mosqueId: user.mosqueId
+                mosqueId: user.mosqueId,
+                avatar: user.avatar || null
             };
         }
 
