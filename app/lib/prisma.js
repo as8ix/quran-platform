@@ -41,12 +41,19 @@ const createPrismaClient = () => {
                         if (readWriteOps.includes(operation)) {
                             args.where = { ...args.where, mosqueId: parsedMosqueId };
                         } else if (writeOps.includes(operation)) {
-                            const injectMosque = (d) => ({ ...d, mosqueId: parsedMosqueId });
+                            const injectMosque = (d) => {
+                                // If mosque relation connect is already specified, remove conflicting mosqueId
+                                if (d.mosque) {
+                                    const { mosqueId: _m, ...rest } = d;
+                                    return rest;
+                                }
+                                return { ...d, mosque: { connect: { id: parsedMosqueId } } };
+                            };
 
                             if (Array.isArray(args.data)) {
                                 args.data = args.data.map(injectMosque);
                             } else if (args.data) {
-                                args.data.mosqueId = parsedMosqueId;
+                                args.data = injectMosque(args.data);
                             }
                         }
                     }
