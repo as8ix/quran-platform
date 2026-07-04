@@ -758,7 +758,12 @@ export default function TeacherPointsPage() {
                                                         )}
                                                     </div>
                                                 </div>
-                                                <div className="text-[10px] text-slate-400 font-bold italic">{log.reason} - {new Date(log.createdAt).toLocaleTimeString('ar-SA')}</div>
+                                                <div className="text-[10px] text-slate-400 font-bold italic mt-1">
+                                                    {log.reason} - {new Date(log.createdAt).toLocaleTimeString('ar-SA')}
+                                                    <span className="ms-2 px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded-md">
+                                                        الراصد: {log.teacher ? log.teacher.name.split(' ')[0] : (log.observerStudent ? log.observerStudent.name.split(' ')[0] : 'النظام')}
+                                                    </span>
+                                                </div>
                                             </div>
                                         </div>
                                     )) : (

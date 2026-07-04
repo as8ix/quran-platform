@@ -313,6 +313,7 @@ function PointsReportsContent() {
                                                 <th className="pb-3 px-2 font-medium">التصنيف</th>
                                                 <th className="pb-3 px-2 font-medium">السبب</th>
                                                 <th className="pb-3 px-2 font-medium text-center">النقاط</th>
+                                                <th className="pb-3 px-2 font-medium text-center">الراصد</th>
                                                 <th className="pb-3 px-2 font-medium">التاريخ</th>
                                                 <th className="pb-3 px-2 font-medium text-center print:hidden">إجراء</th>
                                             </tr>
@@ -345,6 +346,9 @@ function PointsReportsContent() {
                                                             <span className={"inline-flex items-center justify-center min-w-[2.5rem] px-2 py-1 rounded-lg font-bold text-sm " + (point.amount > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700')}>
                                                                 {point.amount > 0 ? '+' : ''}{point.amount}
                                                             </span>
+                                                        </td>
+                                                        <td className="py-3 px-2 text-center text-slate-500 font-medium truncate max-w-[100px]" title={point.teacher?.name || point.observerStudent?.name || 'النظام'}>
+                                                            {point.teacher ? point.teacher.name.split(' ')[0] : (point.observerStudent ? point.observerStudent.name.split(' ')[0] : 'النظام')}
                                                         </td>
                                                         <td className="py-3 px-2 text-slate-500 text-xs" dir="ltr">
                                                             {formatDate(point.createdAt)}

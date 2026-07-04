@@ -287,6 +287,12 @@ export async function GET(request) {
                             }
                         }
                     }
+                },
+                teacher: {
+                    select: { name: true }
+                },
+                observerStudent: {
+                    select: { name: true }
                 }
             },
             orderBy: { createdAt: 'desc' },
@@ -335,7 +341,8 @@ export async function POST(request) {
                     familyId: parseInt(familyId),
                     amount: parseInt(amount),
                     reason,
-                    category
+                    category,
+                    ...(role === 'TEACHER' || role === 'SUPERVISOR' ? { teacherId: userId } : {})
                 }
             });
 
@@ -380,7 +387,9 @@ export async function POST(request) {
                 studentId: parseInt(studentId),
                 amount: parseInt(amount),
                 reason,
-                category
+                category,
+                ...(role === 'TEACHER' || role === 'SUPERVISOR' ? { teacherId: userId } : {}),
+                ...(role === 'STUDENT' ? { observerStudentId: userId } : {})
             }
         });
 

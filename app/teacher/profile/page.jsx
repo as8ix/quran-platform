@@ -1,12 +1,14 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import Navbar from '../../components/Navbar';
 import BackButton from '../../components/BackButton';
 import { useTheme } from '../../components/ThemeProvider';
 import LoadingScreen from '../../components/LoadingScreen';
+import Cropper from 'react-easy-crop';
+import getCroppedImg from '../../utils/cropImage';
 
 export default function TeacherProfilePage() {
     const router = useRouter();
@@ -20,6 +22,124 @@ export default function TeacherProfilePage() {
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
+
+    // Avatar Cropping states
+    const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+    const fileInputRef = useRef(null);
+    const [imageToCrop, setImageToCrop] = useState(null);
+    const [crop, setCrop] = useState({ x: 0, y: 0 });
+    const [zoom, setZoom] = useState(1);
+    const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
+    const [isCropping, setIsCropping] = useState(false);
+
+    const handleAvatarSelection = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const isImage = file.type.startsWith('image/') || /\.(jpg|jpeg|png|webp|gif)$/i.test(file.name);
+        if (!isImage) {
+            toast.error('يرجى اختيار ملف صورة (JPG, PNG, WEBP, GIF).');
+            if (fileInputRef.current) fileInputRef.current.value = '';
+            return;
+        }
+        
+        if (file.size > 2 * 1024 * 1024) {
+            toast.error('حجم الصورة يجب أن لا يتجاوز 2 ميجابايت.');
+            if (fileInputRef.current) fileInputRef.current.value = '';
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.addEventListener('load', () => {
+            setImageToCrop(reader.result);
+            setIsCropping(true);
+        });
+        reader.readAsDataURL(file);
+    };
+
+    const onCropComplete = (croppedArea, croppedAreaPixels) => {
+        setCroppedAreaPixels(croppedAreaPixels);
+    };
+
+    const handleUploadCroppedImage = async () => {
+        if (!imageToCrop || !croppedAreaPixels) return;
+        
+        setIsUploadingAvatar(true);
+        setIsCropping(false);
+
+        try {
+            const croppedImageBlob = await getCroppedImg(imageToCrop, croppedAreaPixels);
+            if (!croppedImageBlob) throw new Error('فشل في قص الصورة');
+
+            const file = new File([croppedImageBlob], `avatar-${Date.now()}.jpg`, { type: 'image/jpeg' });
+            const contentType = 'image/jpeg';
+            
+            const urlRes = await fetch('/api/upload-url', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filename: file.name, contentType })
+            });
+
+            if (!urlRes.ok) throw new Error('فشل في الحصول على رابط الرفع.');
+            
+            const { uploadUrl, publicUrl } = await urlRes.json();
+
+            const uploadRes = await fetch(uploadUrl, {
+                method: 'PUT',
+                body: file,
+                headers: {
+                    'Content-Type': contentType
+                }
+            });
+
+            if (!uploadRes.ok) throw new Error('فشل في رفع الصورة لـ Cloudflare.');
+
+            const updateRes = await fetch('/api/profile', {
+                method: 'PUT',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'x-user-id': user.id.toString(),
+                    'x-user-role': user.role
+                },
+                body: JSON.stringify({ id: user.id, avatar: publicUrl })
+            });
+
+            if (!updateRes.ok) {
+                const errorText = await updateRes.text();
+                throw new Error(`Server returned: ${updateRes.status} ${errorText}`);
+            }
+
+            const updatedUser = await updateRes.json();
+            const newUser = { ...user, avatar: updatedUser.avatar };
+            localStorage.setItem('user', JSON.stringify(newUser));
+            setUser(newUser);
+            toast.success('تم رفع الصورة الشخصية بنجاح!');
+
+        } catch (error) {
+            console.error('Upload error:', error);
+            toast((t) => (
+                <div className="flex flex-col gap-2">
+                    <span className="font-bold text-red-600">حدث خطأ أثناء حفظ الصورة</span>
+                    <span className="text-sm text-slate-700 dark:text-slate-200 break-words max-w-[250px]" dir="ltr">
+                        {error.message.substring(0, 100)}{error.message.length > 100 ? '...' : ''}
+                    </span>
+                    <button 
+                        onClick={() => {
+                            navigator.clipboard.writeText(error.message);
+                            toast.success('تم النسخ بنجاح!', { id: t.id });
+                        }}
+                        className="bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-white px-3 py-1 rounded-md text-xs font-bold self-end transition-colors"
+                    >
+                        نسخ التفاصيل 📋
+                    </button>
+                </div>
+            ), { duration: 10000 });
+        } finally {
+            setIsUploadingAvatar(false);
+            setImageToCrop(null);
+            if (fileInputRef.current) fileInputRef.current.value = '';
+        }
+    };
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
@@ -86,8 +206,12 @@ export default function TeacherProfilePage() {
                 <BackButton href="/teacher" text="رجوع للوحة التحكم" className="mb-8" />
                 <div className="premium-glass p-8 rounded-[3rem] shadow-2xl border border-white/20 dark:border-slate-800/50">
                     <div className="flex items-center gap-4 mb-10 pb-6 border-b border-slate-100 dark:border-slate-800">
-                        <div className="w-16 h-16 bg-emerald-600 text-white rounded-2xl flex items-center justify-center text-3xl font-black shadow-lg shadow-emerald-200 dark:shadow-none">
-                            👤
+                        <div className="w-16 h-16 bg-emerald-600 text-white rounded-2xl flex items-center justify-center text-3xl font-black shadow-lg shadow-emerald-200 dark:shadow-none overflow-hidden">
+                            {user?.avatar ? (
+                                <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                            ) : (
+                                '👤'
+                            )}
                         </div>
                         <div>
                             <h1 className="text-3xl font-black text-slate-800 dark:text-white">إعدادات الحساب</h1>
@@ -96,6 +220,38 @@ export default function TeacherProfilePage() {
                     </div>
 
                     <form onSubmit={handleUpdateProfile} className="space-y-8">
+                        {/* Avatar Section */}
+                        <div className="flex flex-col items-center justify-center mb-8">
+                            <div className="relative group cursor-pointer" onClick={() => !isUploadingAvatar && fileInputRef.current?.click()}>
+                                <div className="w-32 h-32 bg-emerald-600 text-white rounded-full flex items-center justify-center text-5xl font-black shadow-lg shadow-emerald-200 dark:shadow-none overflow-hidden border-4 border-slate-100 dark:border-slate-800 group-hover:border-emerald-400 transition-all">
+                                    {user?.avatar ? (
+                                        <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                                    ) : (
+                                        '👤'
+                                    )}
+                                </div>
+                                <div className="absolute inset-0 bg-black/40 rounded-full flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <span className="text-white text-xs font-bold bg-black/60 px-3 py-1.5 rounded-full">
+                                        تغيير الصورة
+                                    </span>
+                                </div>
+                                {isUploadingAvatar && (
+                                    <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center">
+                                        <div className="w-8 h-8 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
+                                    </div>
+                                )}
+                                <input
+                                    type="file"
+                                    ref={fileInputRef}
+                                    className="hidden"
+                                    accept="image/jpeg,image/png,image/webp,image/gif"
+                                    onChange={handleAvatarSelection}
+                                    disabled={isUploadingAvatar}
+                                />
+                            </div>
+                            <p className="text-slate-500 dark:text-slate-400 font-bold text-xs mt-3">اضغط على الدائرة لتغيير صورتك</p>
+                        </div>
+
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                             <div>
                                 <label className="block text-sm font-black text-slate-500 dark:text-slate-400 mb-3 mr-1">الاسم الكامل</label>
@@ -202,6 +358,61 @@ export default function TeacherProfilePage() {
                     </form>
                 </div>
             </main>
+
+            {/* Image Cropper Modal */}
+            {isCropping && imageToCrop && (
+                <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-in fade-in duration-300">
+                    <div className="bg-white dark:bg-slate-900 w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl flex flex-col h-[80vh] max-h-[600px]">
+                        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50">
+                            <h3 className="font-black text-lg text-slate-800 dark:text-white">وزن الصورة الشخصية</h3>
+                            <button onClick={() => { setIsCropping(false); setImageToCrop(null); }} className="p-2 bg-slate-200 dark:bg-slate-800 rounded-full hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors">
+                                <svg className="w-5 h-5 text-slate-600 dark:text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        
+                        <div className="relative flex-1 bg-black w-full h-full">
+                            <Cropper
+                                image={imageToCrop}
+                                crop={crop}
+                                zoom={zoom}
+                                aspect={1}
+                                cropShape="round"
+                                showGrid={false}
+                                onCropChange={setCrop}
+                                onCropComplete={onCropComplete}
+                                onZoomChange={setZoom}
+                            />
+                        </div>
+                        
+                        <div className="p-6 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-800">
+                            <div className="flex flex-col gap-4">
+                                <div className="flex items-center gap-4">
+                                    <span className="text-sm font-bold text-slate-500">تصغير</span>
+                                    <input
+                                        type="range"
+                                        value={zoom}
+                                        min={1}
+                                        max={3}
+                                        step={0.1}
+                                        aria-labelledby="Zoom"
+                                        onChange={(e) => setZoom(e.target.value)}
+                                        className="w-full accent-emerald-500"
+                                    />
+                                    <span className="text-sm font-bold text-slate-500">تكبير</span>
+                                </div>
+                                <button
+                                    onClick={handleUploadCroppedImage}
+                                    className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl transition-all"
+                                >
+                                    حفظ واعتماد الصورة
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

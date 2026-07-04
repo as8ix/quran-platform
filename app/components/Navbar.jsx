@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { useTheme } from './ThemeProvider';
@@ -17,6 +17,22 @@ export default function Navbar({ userType, userName, onLogout, displayId }) {
         developer: 'لوحة المطور'
     };
 
+    const displayGreeting = useMemo(() => {
+        if (!userName) return '';
+        
+        // Clean the string to get just the first name
+        let cleanName = userName
+            .replace(/أهلًا|أهلاً|أستاذ|👋/g, '')
+            .trim();
+        
+        const firstName = cleanName.split(' ')[0] || userName;
+        
+        if (userType === 'teacher' || userType === 'supervisor') {
+            return `أهلًا أستاذ ${firstName} 👋`;
+        }
+        return `أهلًا ${firstName} 👋`;
+    }, [userName, userType]);
+
     const [notifications, setNotifications] = useState([]);
     const [showNotifications, setShowNotifications] = useState(false);
     const [isClosing, setIsClosing] = useState(false);
@@ -26,12 +42,14 @@ export default function Navbar({ userType, userName, onLogout, displayId }) {
     const notificationRef = useRef(null);
 
     const [pointsEnabled, setPointsEnabled] = useState(true);
+    const [currentUser, setCurrentUser] = useState(null);
 
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
         if (storedUser) {
             const user = JSON.parse(storedUser);
+            setCurrentUser(user);
 
             // Initial fetch
             fetchNotifications(user);
@@ -201,27 +219,7 @@ export default function Navbar({ userType, userName, onLogout, displayId }) {
                         </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 sm:gap-6 shrink-0">
-                        {/* Theme Toggle */}
-                        <button
-                            onClick={toggleDarkMode}
-                            className="p-1.5 sm:p-2.5 rounded-xl sm:rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-amber-400 hover:scale-110 transition-all duration-300 min-w-[32px] sm:min-w-[40px] flex items-center justify-center border border-black/5 dark:border-white/5 shadow-sm shrink-0"
-                            title={isDarkMode ? 'الوضع الفاتح' : 'الوضع الداكن'}
-                        >
-                            {!mounted ? (
-                                <div className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-slate-300 dark:border-slate-600 border-t-transparent rounded-full animate-spin"></div>
-                            ) : isDarkMode ? (
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 sm:w-5 sm:h-5">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
-                                </svg>
-                            ) : (
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 sm:w-5 sm:h-5">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M21.752 15.002A9.718 9.718 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
-                                </svg>
-                            )}
-                        </button>
-
-                        {/* Notifications Bell */}
+                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">                        {/* Notifications Bell */}
                         <div className="relative shrink-0" ref={notificationRef}>
                             <button
                                 onClick={toggleNotifications}
@@ -298,25 +296,46 @@ export default function Navbar({ userType, userName, onLogout, displayId }) {
                             )}
                         </div>
 
+                        {/* Theme Toggle */}
+                        <button
+                            onClick={toggleDarkMode}
+                            className="p-1.5 sm:p-2.5 rounded-xl sm:rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-amber-400 hover:scale-110 transition-all duration-300 min-w-[32px] sm:min-w-[40px] flex items-center justify-center border border-black/5 dark:border-white/5 shadow-sm shrink-0"
+                            title={isDarkMode ? 'الوضع الفاتح' : 'الوضع الداكن'}
+                        >
+                            {!mounted ? (
+                                <div className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-slate-300 dark:border-slate-600 border-t-transparent rounded-full animate-spin"></div>
+                            ) : isDarkMode ? (
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 sm:w-5 sm:h-5">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
+                                </svg>
+                            ) : (
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 sm:w-5 sm:h-5">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M21.752 15.002A9.718 9.718 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
+                                </svg>
+                            )}
+                        </button>
+
                         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-                            <div className="flex flex-col items-end">
-                                <span suppressHydrationWarning className="font-black text-slate-700 dark:text-slate-200 hidden md:block text-sm">{userName}</span>
-                                <span suppressHydrationWarning className="text-[10px] font-bold text-slate-400 dark:text-slate-500 hidden md:block">{displayId ? `#${displayId}` : ''}</span>
-
-                            </div>
-
                             {(userType === 'teacher' || userType === 'supervisor') && (
                                 <button
                                     onClick={() => router.push(`/${userType}/profile`)}
-                                    className="p-1.5 sm:p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-emerald-600 transition-all shadow-sm border border-black/5 dark:border-white/5 shrink-0"
+                                    className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:border-emerald-500 transition-all shadow-sm border-2 border-transparent shrink-0 overflow-hidden flex items-center justify-center p-0 relative"
                                     title="إعدادات الحساب"
                                 >
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 0 1 0 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 0 1 0-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281Z" />
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                                    </svg>
+                                    {currentUser?.avatar ? (
+                                        <img src={currentUser.avatar} alt="Profile" className="w-full h-full object-cover" />
+                                    ) : (
+                                        <span className="text-xl">👤</span>
+                                    )}
+                                    <div className="absolute inset-0 bg-black/10 opacity-0 hover:opacity-100 transition-opacity"></div>
                                 </button>
                             )}
+
+
+                            <div className="flex flex-col items-start">
+                                <span suppressHydrationWarning className="font-black text-slate-700 dark:text-slate-200 hidden md:block text-sm">{displayGreeting}</span>
+                                <span suppressHydrationWarning className="text-[10px] font-bold text-slate-400 dark:text-slate-500 hidden md:block">{displayId ? `#${displayId}` : ''}</span>
+                            </div>
                             <button
                                 onClick={() => {
                                     localStorage.removeItem('user');

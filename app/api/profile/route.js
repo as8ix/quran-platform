@@ -12,7 +12,7 @@ export async function PUT(request) {
     }
 
     const body = await request.json();
-    const { name, username, password } = body;
+    const { name, username, password, avatar } = body;
 
     // Check if username is taken by another user
     if (username) {
@@ -30,13 +30,14 @@ export async function PUT(request) {
     const updateData = {};
     if (name) updateData.name = name;
     if (username) updateData.username = username;
+    if (avatar !== undefined) updateData.avatar = avatar;
     // SECURITY FIX (HIGH-01): Hash password with bcrypt — never store plaintext
     if (password) updateData.password = await bcrypt.hash(password, 10);
 
     const user = await prisma.user.update({
       where: { id: authenticatedUserId },
       data: updateData,
-      select: { id: true, name: true, username: true, role: true, displayId: true }
+      select: { id: true, name: true, username: true, role: true, displayId: true, avatar: true }
     });
 
     return NextResponse.json(user);

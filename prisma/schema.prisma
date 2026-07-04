@@ -16,6 +16,7 @@ model User {
   role                  String
   createdAt             DateTime               @default(now())
   displayId             Int?
+  avatar                String?
   mosqueId              Int?                   @default(1)
   eventAssignments      EventAssignment[]
   teacherHalaqas        Halaqa[]               @relation("TeacherHalaqas")
@@ -25,6 +26,7 @@ model User {
   mosque                Mosque?                @relation(fields: [mosqueId], references: [id])
   assistantHalaqas      Halaqa[]               @relation("AssistantTeachers")
   participatingEvents   QuranicEvent[]         @relation("EventTeachers")
+  pointsGiven           Point[]                @relation("TeacherPoints")
 
   @@index([mosqueId])
   @@index([role])
@@ -91,6 +93,7 @@ model Student {
   khayrukumCertificates KhayrukumCertificate[]
   notifications         Notification[]
   points                Point[]
+  pointsGiven           Point[]                @relation("StudentPointsGiven")
   sessions              Session[]
   family                Family?                @relation(fields: [familyId], references: [id])
   halaqa                Halaqa?                @relation(fields: [halaqaId], references: [id])
@@ -111,9 +114,13 @@ model Point {
   category  String
   createdAt DateTime @default(now())
   mosqueId  Int?     @default(1)
+  teacherId Int?
+  observerStudentId Int?
   mosque    Mosque?  @relation(fields: [mosqueId], references: [id])
   student   Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
   family    Family?  @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  teacher   User?    @relation("TeacherPoints", fields: [teacherId], references: [id])
+  observerStudent Student? @relation("StudentPointsGiven", fields: [observerStudentId], references: [id])
 
   @@index([mosqueId])
   @@index([studentId])

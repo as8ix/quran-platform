@@ -443,7 +443,7 @@ export default function TeacherDashboard() {
         }
     };
 
-    const teacherName = user ? `أهلًا ${getFirstName(user.name)} 👋` : 'أهلًا 👋';
+    const teacherName = user ? `أهلًا أستاذ ${getFirstName(user.name)} 👋` : 'أهلًا أستاذ 👋';
 
     // ── Merged halaqa fetch (defined early so useEffect can reference it) ──
     const fetchMergedStudents = async (halaqaId, userId) => {
