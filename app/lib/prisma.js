@@ -42,12 +42,9 @@ const createPrismaClient = () => {
                             args.where = { ...args.where, mosqueId: parsedMosqueId };
                         } else if (writeOps.includes(operation)) {
                             const injectMosque = (d) => {
-                                // If mosque relation connect is already specified, remove conflicting mosqueId
-                                if (d.mosque) {
-                                    const { mosqueId: _m, ...rest } = d;
-                                    return rest;
-                                }
-                                return { ...d, mosque: { connect: { id: parsedMosqueId } } };
+                                // Skip if mosque is already set (via relation or scalar)
+                                if (d.mosque || d.mosqueId !== undefined) return d;
+                                return { ...d, mosqueId: parsedMosqueId };
                             };
 
                             if (Array.isArray(args.data)) {
