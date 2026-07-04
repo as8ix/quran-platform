@@ -290,9 +290,9 @@ export default function PagesRankingPage() {
                             <p className="text-slate-500 dark:text-slate-400">لم يتم تسجيل جلسات تسميع لأعضاء الأسر بعد.</p>
                         </div>
                     ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 w-full">
+                        <div className="flex flex-wrap justify-center gap-6 w-full">
                             {families.map((family, index) => (
-                                <div key={family.id} className={`bg-white dark:bg-slate-900 rounded-[2rem] border-2 border-slate-200 dark:border-slate-800 overflow-hidden transition-all ${!isSharing ? 'premium-glass shadow-xl hover:shadow-2xl hover:-translate-y-1' : ''}`}>
+                                <div key={family.id} className={`w-full md:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] min-w-[280px] max-w-sm bg-white dark:bg-slate-900 rounded-[2rem] border-2 border-slate-200 dark:border-slate-800 overflow-hidden transition-all ${!isSharing ? 'premium-glass shadow-xl hover:shadow-2xl hover:-translate-y-1' : ''}`}>
                                     <div className={`p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between ${index === 0 ? 'bg-amber-50 dark:bg-amber-900/20' : index === 1 ? 'bg-slate-100 dark:bg-slate-800/50' : index === 2 ? 'bg-orange-50 dark:bg-orange-900/20' : 'bg-indigo-50 dark:bg-indigo-900/20'}`}>
                                         <h2 className="text-2xl font-black text-slate-800 dark:text-white truncate" title={family.name}>
                                             {family.name}
