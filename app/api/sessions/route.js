@@ -33,13 +33,28 @@ async function checkTeacherAccess(teacherId, studentId) {
         }
     });
 
+    // Collect all halaqa IDs in the teacher's merge network
+    const networkIds = new Set();
     for (const h of teacherHalaqas) {
-        if (h.id === student.halaqaId) return true;
-        if (h.mergedWithId === student.halaqaId) return true;
-        if (h.mergedPartners?.some(p => p.id === student.halaqaId)) return true;
+        networkIds.add(h.id);
+        if (h.mergedWithId) networkIds.add(h.mergedWithId);
+        if (h.mergedPartners) h.mergedPartners.forEach(p => networkIds.add(p.id));
     }
 
-    return false;
+    // Also fetch siblings from parent halaqas
+    const mergedWithIds = teacherHalaqas.filter(h => h.mergedWithId).map(h => h.mergedWithId);
+    if (mergedWithIds.length > 0) {
+        const parentHalaqas = await prisma.halaqa.findMany({
+            where: { id: { in: mergedWithIds } },
+            select: { id: true, mergedPartners: { select: { id: true } } }
+        });
+        for (const p of parentHalaqas) {
+            networkIds.add(p.id);
+            if (p.mergedPartners) p.mergedPartners.forEach(mp => networkIds.add(mp.id));
+        }
+    }
+
+    return networkIds.has(student.halaqaId);
 }
 
 export async function GET(request) {
