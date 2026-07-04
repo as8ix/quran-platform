@@ -83,6 +83,7 @@ model Student {
   currentHifzAyah       Int?                   @default(1)
   familyId              Int?
   canAwardPoints        Boolean                @default(false)
+  avatar                String?
   mosqueId              Int?                   @default(1)
   attendance            Attendance[]
   eventAssignments      EventAssignment[]

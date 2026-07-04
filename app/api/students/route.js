@@ -402,12 +402,31 @@ export async function PUT(request) {
     try {
         const userId = parseInt(request.headers.get('x-user-id'));
         const role = request.headers.get('x-user-role');
-        if (role !== 'SUPERVISOR' && role !== 'TEACHER') {
+        
+        if (role !== 'SUPERVISOR' && role !== 'TEACHER' && role !== 'STUDENT') {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
         }
 
         const body = await request.json();
-        const { id, name, username, password, hifzProgress, currentHifzSurahId, juzCount, reviewPlan, halaqaId, feeStatusTerm1, feeStatusTerm2, feeStatusSummer, canAwardPoints } = body;
+        
+        // If the user is a STUDENT, they can only update their own avatar
+        if (role === 'STUDENT') {
+            if (parseInt(body.id) !== userId) {
+                 return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+            }
+            if (body.avatar !== undefined) {
+                 const updatedStudent = await prisma.student.update({
+                     where: { id: userId },
+                     data: { avatar: body.avatar }
+                 });
+                 const { password: _pw, ...studentWithoutPassword } = updatedStudent;
+                 return NextResponse.json(studentWithoutPassword);
+            } else {
+                 return NextResponse.json({ error: 'Students can only update their avatar' }, { status: 400 });
+            }
+        }
+
+        const { id, name, username, password, hifzProgress, currentHifzSurahId, juzCount, reviewPlan, halaqaId, feeStatusTerm1, feeStatusTerm2, feeStatusSummer, canAwardPoints, avatar } = body;
 
         if (!id) return NextResponse.json({ error: 'Student ID required' }, { status: 400 });
 

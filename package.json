@@ -36,6 +36,7 @@
     "react": "19.2.3",
     "react-confetti": "^6.4.0",
     "react-dom": "19.2.3",
+    "react-easy-crop": "^6.1.0",
     "react-hot-toast": "^2.6.0",
     "react-use": "^17.6.1",
     "react-use-window-size": "^1.0.1",

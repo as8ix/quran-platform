@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '../components/Navbar';
 import { formatHijri } from '../utils/dateUtils';
@@ -13,6 +13,9 @@ import { QRCodeSVG } from 'qrcode.react';
 import ViewKhayrukumCertificateModal from '../components/ViewKhayrukumCertificateModal';
 import { KHAYRUKUM_BRANCHES, getPendingEligibleBranches } from '../utils/khayrukumBranches';
 import PeerPointsModal from '../components/PeerPointsModal';
+import Cropper from 'react-easy-crop';
+import getCroppedImg from '../utils/cropImage';
+import { toast } from 'react-hot-toast';
 
 export default function StudentDashboard() {
     const router = useRouter();
@@ -21,11 +24,124 @@ export default function StudentDashboard() {
     const [holidays, setHolidays] = useState([]);
     const [points, setPoints] = useState(0);
     const [loading, setLoading] = useState(true);
+    const [attendanceLog, setAttendanceLog] = useState([]);
     const [showProfileModal, setShowProfileModal] = useState(false);
     const [certificates, setCertificates] = useState([]);
     const [selectedCertificate, setSelectedCertificate] = useState(null);
     const [currentCertIndex, setCurrentCertIndex] = useState(0);
     const [showPeerPointsModal, setShowPeerPointsModal] = useState(false);
+    const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+    const fileInputRef = useRef(null);
+    const [imageToCrop, setImageToCrop] = useState(null);
+    const [crop, setCrop] = useState({ x: 0, y: 0 });
+    const [zoom, setZoom] = useState(1);
+    const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
+    const [isCropping, setIsCropping] = useState(false);
+
+    const handleAvatarSelection = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const isImage = file.type.startsWith('image/') || /\.(jpg|jpeg|png|webp|gif)$/i.test(file.name);
+        if (!isImage) {
+            toast.error('يرجى اختيار ملف صورة (JPG, PNG, WEBP, GIF).');
+            if (fileInputRef.current) fileInputRef.current.value = '';
+            return;
+        }
+        
+        if (file.size > 2 * 1024 * 1024) {
+            toast.error('حجم الصورة يجب أن لا يتجاوز 2 ميجابايت.');
+            if (fileInputRef.current) fileInputRef.current.value = '';
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.addEventListener('load', () => {
+            setImageToCrop(reader.result);
+            setIsCropping(true);
+        });
+        reader.readAsDataURL(file);
+    };
+
+    const onCropComplete = (croppedArea, croppedAreaPixels) => {
+        setCroppedAreaPixels(croppedAreaPixels);
+    };
+
+    const handleUploadCroppedImage = async () => {
+        if (!imageToCrop || !croppedAreaPixels) return;
+        
+        setIsUploadingAvatar(true);
+        setIsCropping(false);
+
+        try {
+            const croppedImageBlob = await getCroppedImg(imageToCrop, croppedAreaPixels);
+            if (!croppedImageBlob) throw new Error('فشل في قص الصورة');
+
+            const file = new File([croppedImageBlob], `avatar-${Date.now()}.jpg`, { type: 'image/jpeg' });
+            const contentType = 'image/jpeg';
+            
+            const urlRes = await fetch('/api/upload-url', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filename: file.name, contentType })
+            });
+
+            if (!urlRes.ok) throw new Error('فشل في الحصول على رابط الرفع.');
+            
+            const { uploadUrl, publicUrl } = await urlRes.json();
+
+            const uploadRes = await fetch(uploadUrl, {
+                method: 'PUT',
+                body: file,
+                headers: {
+                    'Content-Type': contentType
+                }
+            });
+
+            if (!uploadRes.ok) throw new Error('فشل في رفع الصورة.');
+
+            const updateRes = await fetch('/api/students', {
+                method: 'PUT',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'x-user-id': student.id.toString(),
+                    'x-user-role': 'STUDENT'
+                },
+                body: JSON.stringify({ id: student.id, avatar: publicUrl })
+            });
+
+            if (!updateRes.ok) {
+                const errorText = await updateRes.text();
+                throw new Error(`فشل في حفظ الصورة. Server returned: ${updateRes.status} ${errorText}`);
+            }
+            setStudent({ ...student, avatar: publicUrl });
+            toast.success('تم رفع الصورة الشخصية بنجاح!');
+
+        } catch (error) {
+            console.error('Upload error:', error);
+            toast((t) => (
+                <div className="flex flex-col gap-2">
+                    <span className="font-bold text-red-600">حدث خطأ أثناء حفظ الصورة</span>
+                    <span className="text-sm text-slate-700 dark:text-slate-200 break-words max-w-[250px]" dir="ltr">
+                        {error.message.substring(0, 100)}{error.message.length > 100 ? '...' : ''}
+                    </span>
+                    <button 
+                        onClick={() => {
+                            navigator.clipboard.writeText(error.message);
+                            toast.success('تم النسخ بنجاح!', { id: t.id });
+                        }}
+                        className="bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-white px-3 py-1 rounded-md text-xs font-bold self-end transition-colors"
+                    >
+                        نسخ التفاصيل 📋
+                    </button>
+                </div>
+            ), { duration: 10000 });
+        } finally {
+            setIsUploadingAvatar(false);
+            setImageToCrop(null);
+            if (fileInputRef.current) fileInputRef.current.value = '';
+        }
+    };
 
     const getFirstName = (fullName) => {
         if (!fullName) return '';
@@ -101,19 +217,19 @@ export default function StudentDashboard() {
 
     const [displaySessions, setDisplaySessions] = useState([]);
 
-    const fetchData = async (id) => {
+        const fetchData = async (id) => {
         try {
-            const [studentRes, sessionsRes, holidaysRes, pointsRes, certsRes] = await Promise.all([
+            const [studentRes, sessionsRes, holidaysRes, pointsRes, certsRes, attendanceRes] = await Promise.all([
                 fetch(`/api/students?id=${id}&full=true`),
                 fetch(`/api/sessions?studentId=${id}`),
                 fetch(`/api/holidays`),
                 fetch(`/api/points?studentId=${id}&aggregate=true`),
-                fetch(`/api/certificates?studentId=${id}`)
+                fetch(`/api/certificates?studentId=${id}`),
+                fetch(`/api/attendance?studentId=${id}`)
             ]);
             
             if (studentRes.ok) {
                 const studentData = await studentRes.json();
-                // API returns array with one student or the student object directly
                 const myData = Array.isArray(studentData) ? studentData.find(s => s.id === id || s.id === parseInt(id)) : studentData;
                 if (myData && !myData.error) setStudent(myData);
             }
@@ -130,22 +246,22 @@ export default function StudentDashboard() {
             
             if (certsRes.ok) {
                 const certsData = await certsRes.json();
-                // Sort by highest branch number first
                 const sortedCerts = (certsData || []).sort((a, b) => parseInt(b.branchNumber) - parseInt(a.branchNumber));
                 setCertificates(sortedCerts);
-                setCurrentCertIndex(0); // Default to the highest branch
+                setCurrentCertIndex(0);
+            }
+            
+            if (attendanceRes && attendanceRes.ok) {
+                const attendanceData = await attendanceRes.json();
+                setAttendanceLog(attendanceData || []);
             }
             
             if (sessionsRes.ok) {
                 const rawSessions = await sessionsRes.json();
-                
-                // Sort all sessions by date desc for logic
                 const sortedAll = [...rawSessions].sort((a, b) => new Date(b.date) - new Date(a.date));
-                setSessions(sortedAll); // Used for intelligence
+                setSessions(sortedAll);
                 
-                // Filter sessions for DISPLAY LOG: show last 20 sessions instead of just this week
                 const filtered = sortedAll.slice(0, 20);
-
                 setDisplaySessions(filtered);
             }
         } catch (error) {
@@ -562,6 +678,46 @@ export default function StudentDashboard() {
         );
     }
 
+    const calculateStreak = () => {
+        if (!attendanceLog || !sessions) return 0;
+        
+        const attendedDates = attendanceLog
+            .filter(a => a.status === 'حاضر')
+            .map(a => new Date(a.date).toDateString());
+            
+        const sessionDates = sessions
+            .map(s => new Date(s.date).toDateString());
+            
+        const validDates = [...new Set(attendedDates.filter(d => sessionDates.includes(d)))]
+            .sort((a, b) => new Date(b) - new Date(a));
+            
+        if (validDates.length === 0) return 0;
+        
+        let streak = 0;
+        let today = new Date();
+        today.setHours(0, 0, 0, 0);
+        
+        let currentDate = new Date(today);
+        
+        for (let i = 0; i < 90; i++) {
+            let dateStr = currentDate.toDateString();
+            let dayOfWeek = currentDate.getDay();
+            // Weekends: Thursday (4), Friday (5), Saturday (6)
+            let isWeekend = dayOfWeek === 4 || dayOfWeek === 5 || dayOfWeek === 6; 
+            
+            if (validDates.includes(dateStr)) {
+                streak++;
+            } else if (!isWeekend) {
+                if (i !== 0) {
+                    break;
+                }
+            }
+            currentDate.setDate(currentDate.getDate() - 1);
+        }
+        
+        return streak;
+    };
+
     const isKhatim = student.juzCount === 30;
     
     const pendingBranches = getPendingEligibleBranches(student.juzCount, student.currentHifzSurahId, certificates);
@@ -577,6 +733,62 @@ export default function StudentDashboard() {
                     onClose={() => setShowProfileModal(false)} 
                     onUpdate={(updated) => setStudent(updated)} 
                 />
+            )}
+
+            {isCropping && imageToCrop && (
+                <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4">
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md overflow-hidden flex flex-col h-[500px]">
+                        <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-800">
+                            <h3 className="font-bold">تعديل الصورة الشخصية</h3>
+                            <button onClick={() => { setIsCropping(false); setImageToCrop(null); if(fileInputRef.current) fileInputRef.current.value = ''; }} className="text-slate-500 hover:text-red-500">
+                                ✖
+                            </button>
+                        </div>
+                        <div className="relative flex-1 bg-slate-900">
+                            <Cropper
+                                image={imageToCrop}
+                                crop={crop}
+                                zoom={zoom}
+                                aspect={1}
+                                cropShape="round"
+                                showGrid={false}
+                                onCropChange={setCrop}
+                                onCropComplete={onCropComplete}
+                                onZoomChange={setZoom}
+                            />
+                        </div>
+                        <div className="p-4 bg-slate-50 dark:bg-slate-800 space-y-4">
+                            <div className="flex items-center gap-4">
+                                <span className="text-sm">🔍</span>
+                                <input
+                                    type="range"
+                                    value={zoom}
+                                    min={1}
+                                    max={3}
+                                    step={0.1}
+                                    aria-labelledby="Zoom"
+                                    onChange={(e) => setZoom(e.target.value)}
+                                    className="flex-1 w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer"
+                                />
+                            </div>
+                            <div className="flex gap-3">
+                                <button
+                                    onClick={handleUploadCroppedImage}
+                                    disabled={isUploadingAvatar}
+                                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-xl font-bold transition-colors disabled:opacity-50"
+                                >
+                                    {isUploadingAvatar ? 'جاري الرفع...' : 'حفظ واعتماد'}
+                                </button>
+                                <button
+                                    onClick={() => { setIsCropping(false); setImageToCrop(null); if(fileInputRef.current) fileInputRef.current.value = ''; }}
+                                    className="px-6 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 rounded-xl font-bold transition-colors"
+                                >
+                                    إلغاء
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             )}
 
             <main className="max-w-2xl mx-auto px-4 pt-32 pb-12">
@@ -644,8 +856,35 @@ export default function StudentDashboard() {
                     </div>
                     <div className="relative z-10 text-center md:text-right">
                         <div className="flex flex-col md:flex-row items-center gap-6 mb-4">
-                            <div className="w-20 h-20 bg-white/20 backdrop-blur-md rounded-3xl flex items-center justify-center text-4xl shadow-inner border border-white/20 animate-bounce-subtle">
-                                {isKhatim ? '👑' : '🌟'}
+                            <input 
+                                type="file" 
+                                ref={fileInputRef} 
+                                onChange={handleAvatarSelection} 
+                                accept="image/*" 
+                                className="hidden" 
+                            />
+                            <div 
+                                onClick={() => fileInputRef.current?.click()}
+                                className="w-24 h-24 bg-white/20 backdrop-blur-md rounded-[2rem] flex items-center justify-center text-4xl shadow-inner border-2 border-white/40 cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105 hover:bg-white/30 relative group"
+                                title="تغيير الصورة الشخصية"
+                            >
+                                {isUploadingAvatar ? (
+                                    <div className="w-8 h-8 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                ) : student.avatar ? (
+                                    <>
+                                        <img src={student.avatar} alt={student.name} className="w-full h-full object-cover" />
+                                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <span className="text-white text-xs font-bold">تغيير</span>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        {isKhatim ? '👑' : '🌟'}
+                                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <span className="text-white text-xs font-bold">إضافة صورة</span>
+                                        </div>
+                                    </>
+                                )}
                             </div>
                             <div>
                                 <h1 className="text-4xl md:text-5xl font-black tracking-tight">
@@ -656,7 +895,67 @@ export default function StudentDashboard() {
                                 </p>
                             </div>
                         </div>
-                        <h2 className="text-xl md:text-2xl font-bold bg-white/10 inline-block px-4 py-2 rounded-xl border border-white/10">{student.name}</h2>
+                        <div className="flex flex-col sm:flex-row items-center gap-3 justify-center md:justify-end mt-6">
+                            <h2 className="text-xl md:text-2xl font-bold bg-white/10 px-5 py-2.5 rounded-2xl border border-white/20 shadow-sm backdrop-blur-md">{student.name}</h2>
+                            {(() => {
+                                const streak = calculateStreak();
+                                
+                                const formatDays = (count) => {
+                                    if (count === 0) return "0 يوم";
+                                    if (count === 1) return "يوم واحد";
+                                    if (count === 2) return "يومان";
+                                    if (count >= 3 && count <= 10) return `${count} أيام`;
+                                    if (count >= 11 && count <= 99) return `${count} يومًا`;
+                                    return `${count} يوم`;
+                                };
+                                
+                                let textColor, textSecondary, borderColor, filterStyle, label, sizeClass;
+                                
+                                if (streak >= 12) {
+                                    // 3 Weeks (12 days) - Large Blue Fire
+                                    textColor = "text-sky-600"; textSecondary = "text-sky-500/80"; borderColor = "border-sky-100";
+                                    filterStyle = { filter: 'hue-rotate(210deg) saturate(1.5)' };
+                                    label = "مواظبة 3 أسابيع";
+                                    sizeClass = "w-14 h-14";
+                                } else if (streak >= 8) {
+                                    // 2 Weeks (8 days) - Medium Red Fire
+                                    textColor = "text-red-600"; textSecondary = "text-red-500/80"; borderColor = "border-red-100";
+                                    filterStyle = { filter: 'hue-rotate(330deg) saturate(1.5)' };
+                                    label = "مواظبة أسبوعين";
+                                    sizeClass = "w-12 h-12";
+                                } else if (streak >= 4) {
+                                    // 1 Week (4 days) - Small Yellow Fire
+                                    textColor = "text-amber-500"; textSecondary = "text-amber-500/80"; borderColor = "border-amber-100";
+                                    filterStyle = { filter: 'hue-rotate(30deg) brightness(1.1)' };
+                                    label = "مواظبة أسبوع";
+                                    sizeClass = "w-10 h-10";
+                                } else if (streak > 0) {
+                                    // Less than a week
+                                    textColor = "text-amber-500"; textSecondary = "text-amber-500/80"; borderColor = "border-amber-100";
+                                    filterStyle = { filter: 'hue-rotate(30deg) brightness(1.1)' };
+                                    label = "بداية الأسبوع";
+                                    sizeClass = "w-8 h-8";
+                                } else {
+                                    // Streak Broken / 0 Days
+                                    textColor = "text-slate-400"; textSecondary = "text-slate-400/80"; borderColor = "border-slate-200/50";
+                                    filterStyle = { filter: 'grayscale(1) opacity(0.6)' };
+                                    label = "انطفأت الشعلة";
+                                    sizeClass = "w-8 h-8";
+                                }
+
+                                return (
+                                    <div className={`flex items-center gap-3 bg-white px-4 py-2 rounded-2xl shadow-xl shadow-black/5 border ${borderColor} animate-in fade-in zoom-in duration-500`}>
+                                        <div className={`${sizeClass} -ml-2 -my-1 transition-all duration-500`}>
+                                            <img src="/fire-animated.webp" alt="نار" className="w-full h-full object-contain drop-shadow-sm" style={filterStyle} />
+                                        </div>
+                                        <div className="text-right">
+                                            <span className={`block text-lg font-black ${textColor} leading-none`}>{formatDays(streak)}</span>
+                                            <span className={`block text-[11px] font-bold ${textSecondary} leading-none mt-1`}>{label}</span>
+                                        </div>
+                                    </div>
+                                );
+                            })()}
+                        </div>
                     </div>
                 </div>
 
