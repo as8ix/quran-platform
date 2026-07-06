@@ -23,6 +23,12 @@ export async function GET(request) {
                 username: true,
                 role: true,
                 createdAt: true,
+                mosque: {
+                    select: {
+                        id: true,
+                        name: true
+                    }
+                },
                 _count: {
                     select: {
                         teacherHalaqas: true,
@@ -45,7 +51,7 @@ export async function POST(request) {
 
     try {
         const body = await request.json();
-        const { name, username, password, role } = body;
+        const { name, username, password, role, mosqueId } = body;
 
         if (!name || !username || !password || !role) {
             return NextResponse.json({ error: 'جميع الحقول مطلوبة' }, { status: 400 });
@@ -74,14 +80,16 @@ export async function POST(request) {
                 username,
                 password: hashedPassword,
                 role: role.toUpperCase(),
-                displayId: nextDisplayId
+                displayId: nextDisplayId,
+                mosqueId: mosqueId ? parseInt(mosqueId) : 1
             },
             select: {
                 id: true,
                 name: true,
                 username: true,
                 role: true,
-                displayId: true
+                displayId: true,
+                mosque: { select: { id: true, name: true } }
             }
         });
 
@@ -99,7 +107,7 @@ export async function PUT(request) {
 
     try {
         const body = await request.json();
-        const { id, name, username, password, role } = body;
+        const { id, name, username, password, role, mosqueId } = body;
 
         if (!id) {
             return NextResponse.json({ error: 'ID required' }, { status: 400 });
@@ -122,6 +130,7 @@ export async function PUT(request) {
         if (username) updateData.username = username;
         if (password) updateData.password = await bcrypt.hash(password, 10);
         if (role) updateData.role = role.toUpperCase();
+        if (mosqueId) updateData.mosqueId = parseInt(mosqueId);
 
         const updatedUser = await prisma.user.update({
             where: { id: parseInt(id) },
@@ -131,7 +140,8 @@ export async function PUT(request) {
                 name: true,
                 username: true,
                 role: true,
-                displayId: true
+                displayId: true,
+                mosque: { select: { id: true, name: true } }
             }
         });
 

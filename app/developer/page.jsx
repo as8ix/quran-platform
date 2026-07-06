@@ -19,6 +19,7 @@ export default function DeveloperDashboard() {
     const [user, setUser] = useState(null);
     const [stats, setStats] = useState({ studentsCount: 0, teachersCount: 0, totalJuz: 0, halaqatCount: 0 });
     const [users, setUsers] = useState([]);
+    const [mosques, setMosques] = useState([]);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [deletingId, setDeletingId] = useState(null);
@@ -101,7 +102,7 @@ export default function DeveloperDashboard() {
     const [showUserModal, setShowUserModal] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [editUserId, setEditUserId] = useState(null);
-    const [newUser, setNewUser] = useState({ name: '', username: '', password: '', role: 'SUPERVISOR' });
+    const [newUser, setNewUser] = useState({ name: '', username: '', password: '', role: 'SUPERVISOR', mosqueId: '' });
 
     // Reset password modal state
     const [resetModalConfig, setResetModalConfig] = useState({ isOpen: false, targetId: null, targetName: '', role: '' });
@@ -119,12 +120,14 @@ export default function DeveloperDashboard() {
     const fetchAllData = useCallback(async () => {
         setLoading(true);
         try {
-            const [statsRes, usersRes] = await Promise.all([
+            const [statsRes, usersRes, mosquesRes] = await Promise.all([
                 fetch('/api/stats'),
-                fetch('/api/developer/users')
+                fetch('/api/developer/users'),
+                fetch('/api/developer/mosques')
             ]);
             if (statsRes.ok) setStats(await statsRes.json());
             if (usersRes.ok) setUsers(await usersRes.json());
+            if (mosquesRes.ok) setMosques(await mosquesRes.json());
         } catch (error) {
             console.error("Error fetching developer data:", error);
             toast.error("فشل في تحميل البيانات");
@@ -217,7 +220,7 @@ export default function DeveloperDashboard() {
             if (res.ok) {
                 toast.success(isEditing ? 'تم تعديل الحساب بنجاح' : 'تم إضافة الحساب بنجاح');
                 setShowUserModal(false);
-                setNewUser({ name: '', username: '', password: '', role: 'SUPERVISOR' });
+                setNewUser({ name: '', username: '', password: '', role: 'SUPERVISOR', mosqueId: '' });
                 setIsEditing(false);
                 setEditUserId(null);
                 fetchAllData();
@@ -237,7 +240,8 @@ export default function DeveloperDashboard() {
             name: targetUser.name,
             username: targetUser.username,
             password: '',
-            role: targetUser.role
+            role: targetUser.role,
+            mosqueId: targetUser.mosque?.id || ''
         });
         setIsEditing(true);
         setEditUserId(targetUser.id);
@@ -717,7 +721,7 @@ export default function DeveloperDashboard() {
                                             onClick={() => {
                                                 setIsEditing(false);
                                                 setEditUserId(null);
-                                                setNewUser({ name: '', username: '', password: '', role: 'SUPERVISOR' });
+                                                setNewUser({ name: '', username: '', password: '', role: 'SUPERVISOR', mosqueId: '' });
                                                 setShowUserModal(true);
                                             }}
                                             className="flex items-center gap-2 px-6 py-3 bg-blue-600 dark:bg-blue-500 text-white rounded-2xl font-bold shadow-lg shadow-blue-200 dark:shadow-none hover:bg-blue-700 transition-all active:scale-95"
@@ -773,6 +777,7 @@ export default function DeveloperDashboard() {
                                                         <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 text-sm">
                                                             <th className="pb-4 font-bold">الاسم</th>
                                                             <th className="pb-4 font-bold">اسم المستخدم</th>
+                                                            <th className="pb-4 font-bold">المسجد</th>
                                                             <th className="pb-4 font-bold">الدور والصلاحيات</th>
                                                             <th className="pb-4 font-bold">تاريخ الإنشاء</th>
                                                             <th className="pb-4 font-bold text-center">العمليات والتحكم</th>
@@ -791,6 +796,9 @@ export default function DeveloperDashboard() {
                                                                     {targetUser.name}
                                                                 </td>
                                                                 <td className="py-4 font-semibold text-slate-500 dark:text-slate-400">{targetUser.username}</td>
+                                                                <td className="py-4 font-bold text-slate-700 dark:text-slate-300 text-sm">
+                                                                    🕌 {targetUser.mosque?.name || 'غير محدد'}
+                                                                </td>
                                                                 <td className="py-4">
                                                                     <span className={`px-3 py-1 rounded-full text-xs font-bold ${
                                                                         targetUser.role === 'DEVELOPER' ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-400' :
@@ -1186,6 +1194,20 @@ export default function DeveloperDashboard() {
                                 >
                                     <option value="SUPERVISOR">مشرف عام (Supervisor)</option>
                                     <option value="TEACHER">معلم (Teacher)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">المسجد / الجهة</label>
+                                <select 
+                                    value={newUser.mosqueId}
+                                    onChange={(e) => setNewUser({...newUser, mosqueId: e.target.value})}
+                                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-xl focus:border-blue-500 outline-none transition-all font-bold"
+                                    required
+                                >
+                                    <option value="" disabled>-- اختر المسجد --</option>
+                                    {mosques.map(m => (
+                                        <option key={m.id} value={m.id}>{m.name}</option>
+                                    ))}
                                 </select>
                             </div>
 

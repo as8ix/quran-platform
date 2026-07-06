@@ -380,7 +380,7 @@ export default function TeacherDashboard() {
         }
         return true;
     });
-    const [isSessionsExpanded, setIsSessionsExpanded] = useState(true);
+    const [isSessionsExpanded, setIsSessionsExpanded] = useState(false);
     // Merged halaqas
     const [mergedHalaqas, setMergedHalaqas] = useState(() => {
         if (typeof window === 'undefined') return [];

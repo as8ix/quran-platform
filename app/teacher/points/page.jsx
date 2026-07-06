@@ -67,6 +67,7 @@ export default function TeacherPointsPage() {
     const isProcessingRef = useRef(false);
     const successAudioRef = useRef(null);
     const [showFamilyModal, setShowFamilyModal] = useState(false);
+    const [isLogOpen, setIsLogOpen] = useState(false);
 
     // Preload audio for faster feedback
     useEffect(() => {
@@ -724,12 +725,22 @@ export default function TeacherPointsPage() {
 
                     {!isScanning && (
                         <div className="space-y-6">
-                            <div className="premium-glass p-8 rounded-[3rem] border border-slate-100 dark:border-slate-800 shadow-2xl">
-                                <h2 className="text-2xl font-black text-slate-800 dark:text-white mb-8 flex items-center gap-3">
-                                    <span className="w-12 h-12 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center text-2xl">📜</span> 
-                                    آخر عمليات الرصد لطلابك
-                                </h2>
-                                <div className="space-y-4 max-h-[500px] overflow-y-auto custom-scrollbar">
+                            <div className="premium-glass p-8 rounded-[3rem] border border-slate-100 dark:border-slate-800 shadow-2xl transition-all duration-300">
+                                <button 
+                                    onClick={() => setIsLogOpen(!isLogOpen)}
+                                    className={`w-full text-2xl font-black text-slate-800 dark:text-white flex items-center justify-between ${isLogOpen ? 'mb-8' : 'mb-0'} group outline-none`}
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <span className="w-12 h-12 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">📜</span> 
+                                        <span>آخر عمليات الرصد لطلابك</span>
+                                    </div>
+                                    <div className={`w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-sm transition-transform duration-300 ${isLogOpen ? 'rotate-180' : ''}`}>
+                                        ▼
+                                    </div>
+                                </button>
+                                
+                                {isLogOpen && (
+                                    <div className="space-y-4 max-h-[500px] overflow-y-auto custom-scrollbar animate-in slide-in-from-top-4 fade-in duration-300">
                                     {pointsLog.length > 0 ? pointsLog.map((log, i) => (
                                         <div key={i} className="p-5 bg-white/50 dark:bg-slate-900/50 rounded-3xl border border-slate-100 dark:border-slate-800 flex items-center gap-5">
                                             <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-2xl">
@@ -773,7 +784,8 @@ export default function TeacherPointsPage() {
                                     )) : (
                                         <div className="text-center py-10 text-slate-400 font-bold">لا يوجد عمليات رصد مسجلة مؤخراً</div>
                                     )}
-                                </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     )}
@@ -816,26 +828,28 @@ export default function TeacherPointsPage() {
                         </div>
 
                         {families.length === 0 ? (
-                            <div className="text-center py-8 text-slate-500">
+                            <div className="text-center py-8 text-slate-500 font-bold">
                                 لا توجد مجموعات مسجلة حالياً
                             </div>
                         ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 max-h-64 overflow-y-auto pr-2 custom-scrollbar">
+                            <div className={`grid gap-4 max-h-[60vh] overflow-y-auto p-1 custom-scrollbar ${families.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
                                 {families.map(family => (
                                     <button
                                         key={family.id}
                                         onClick={() => handleAwardFamilyPoints(family.id, family.name)}
-                                        className={`relative flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all hover:-translate-y-1 aspect-square ${mode === 'deduct' ? 'bg-rose-50 dark:bg-rose-900/10 border-rose-100 dark:border-rose-800 hover:border-rose-500 shadow-sm shadow-rose-500/10' : 'bg-emerald-50 dark:bg-emerald-900/10 border-emerald-100 dark:border-emerald-800 hover:border-emerald-500 shadow-sm shadow-emerald-500/10'}`}
+                                        className={`group relative flex items-center gap-4 p-4 rounded-3xl border-2 transition-all hover:scale-[1.02] active:scale-95 ${mode === 'deduct' ? 'bg-rose-50 dark:bg-rose-900/20 border-rose-100 dark:border-rose-800/50 hover:border-rose-500 shadow-sm' : 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-100 dark:border-emerald-800/50 hover:border-emerald-500 shadow-sm'}`}
                                     >
-                                        <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-3 ${mode === 'deduct' ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-600' : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600'}`}>
-                                            <span className="text-xl">👥</span>
+                                        <div className={`w-14 h-14 shrink-0 rounded-2xl flex items-center justify-center shadow-inner transition-transform group-hover:rotate-6 ${mode === 'deduct' ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-600' : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600'}`}>
+                                            <span className="text-2xl">👥</span>
                                         </div>
-                                        <span className={`font-black text-center mb-2 line-clamp-1 ${mode === 'deduct' ? 'text-rose-800 dark:text-rose-300' : 'text-emerald-800 dark:text-emerald-300'}`}>
-                                            {family.name}
-                                        </span>
-                                        <span className="text-sm bg-white dark:bg-slate-800 px-3 py-1 rounded-full font-bold shadow-sm">
-                                            {mode === 'deduct' ? '-' : '+'}{pointsData.amount}
-                                        </span>
+                                        <div className="flex-1 text-right min-w-0">
+                                            <span className={`block font-black text-base sm:text-lg mb-1 truncate transition-colors ${mode === 'deduct' ? 'text-rose-800 dark:text-rose-300' : 'text-emerald-800 dark:text-emerald-300'}`}>
+                                                {family.name}
+                                            </span>
+                                            <span className={`inline-block px-3 py-1 text-xs font-black rounded-lg shadow-sm border ${mode === 'deduct' ? 'bg-white dark:bg-slate-800 text-rose-600 border-rose-100 dark:border-rose-800' : 'bg-white dark:bg-slate-800 text-emerald-600 border-emerald-100 dark:border-emerald-800'}`}>
+                                                {mode === 'deduct' ? '-' : '+'}{pointsData.amount} نقطة
+                                            </span>
+                                        </div>
                                     </button>
                                 ))}
                             </div>
