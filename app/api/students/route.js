@@ -427,20 +427,44 @@ export async function PUT(request) {
 
         const body = await request.json();
         
-        // If the user is a STUDENT, they can only update their own avatar
+        // If the user is a STUDENT, they can update their avatar, name, username, and password
         if (role === 'STUDENT') {
             if (parseInt(body.id) !== userId) {
                  return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
             }
-            if (body.avatar !== undefined) {
-                 const updatedStudent = await prisma.student.update({
-                     where: { id: userId },
-                     data: { avatar: body.avatar }
-                 });
-                 const { password: _pw, ...studentWithoutPassword } = updatedStudent;
-                 return NextResponse.json(studentWithoutPassword);
+
+            const updateData = {};
+            if (body.avatar !== undefined) updateData.avatar = body.avatar;
+            if (body.name !== undefined) updateData.name = body.name;
+            
+            if (body.username !== undefined) {
+                // شرط يكون ثلاثي وحروف إنجليزية (أو أرقام)
+                if (!/^[a-zA-Z0-9]{3,}$/.test(body.username)) {
+                    return NextResponse.json({ error: 'اسم المستخدم يجب أن يكون 3 أحرف على الأقل، وحروف إنجليزية أو أرقام فقط' }, { status: 400 });
+                }
+                updateData.username = body.username.toLowerCase();
+            }
+            
+            if (body.password !== undefined && body.password.trim() !== '') {
+                updateData.password = await bcrypt.hash(body.password, 10);
+            }
+
+            if (Object.keys(updateData).length > 0) {
+                try {
+                     const updatedStudent = await prisma.student.update({
+                         where: { id: userId },
+                         data: updateData
+                     });
+                     const { password: _pw, ...studentWithoutPassword } = updatedStudent;
+                     return NextResponse.json(studentWithoutPassword);
+                } catch(err) {
+                     if (err.code === 'P2002') {
+                         return NextResponse.json({ error: 'اسم المستخدم هذا مسجل مسبقاً، يرجى اختيار اسم آخر' }, { status: 400 });
+                     }
+                     throw err;
+                }
             } else {
-                 return NextResponse.json({ error: 'Students can only update their avatar' }, { status: 400 });
+                 return NextResponse.json({ error: 'لا يوجد بيانات لتحديثها' }, { status: 400 });
             }
         }
 
