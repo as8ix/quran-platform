@@ -79,7 +79,7 @@ export default function TeacherPointsPage() {
     const [isNFCMode, setIsNFCMode] = useState(() => {
         if (typeof window === 'undefined') return false;
         try {
-            const nfc = sessionStorage.getItem('nfc_mode');
+            const nfc = localStorage.getItem('nfc_mode');
             return nfc ? JSON.parse(nfc).active === true : false;
         } catch { return false; }
     });
@@ -87,7 +87,7 @@ export default function TeacherPointsPage() {
     const toggleNFCMode = () => {
         if (!isPointsEnabled) return;
         if (isNFCMode) {
-            sessionStorage.removeItem('nfc_mode');
+            localStorage.removeItem('nfc_mode');
             setIsNFCMode(false);
         } else {
             const config = {
@@ -98,7 +98,7 @@ export default function TeacherPointsPage() {
                 category: pointsData.category,
                 mode
             };
-            sessionStorage.setItem('nfc_mode', JSON.stringify(config));
+            localStorage.setItem('nfc_mode', JSON.stringify(config));
             setIsNFCMode(true);
         }
     };
@@ -114,7 +114,7 @@ export default function TeacherPointsPage() {
                 category: pointsData.category,
                 mode
             };
-            sessionStorage.setItem('nfc_mode', JSON.stringify(config));
+            localStorage.setItem('nfc_mode', JSON.stringify(config));
         }
     }, [pointsData, mode, isNFCMode, user]);
 

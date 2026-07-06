@@ -88,10 +88,25 @@ function NFCHandler() {
             if (role === 'TEACHER' || role === 'SUPERVISOR' || role === 'DEVELOPER') {
 
                 // تحقق من وضع رصد النقاط بالـ NFC
-                const nfcModeStr = typeof window !== 'undefined' ? sessionStorage.getItem('nfc_mode') : null;
+                const nfcModeStr = typeof window !== 'undefined' ? localStorage.getItem('nfc_mode') : null;
                 if (nfcModeStr) {
                     const nfcConfig = JSON.parse(nfcModeStr);
                     if (nfcConfig.active) {
+                        // لمنع التكرار عند إعادة تحميل الصفحة (10 ثواني)
+                        const lastAwardStr = localStorage.getItem(`nfc_last_award_${studentId}`);
+                        if (lastAwardStr) {
+                            const lastAward = parseInt(lastAwardStr);
+                            if (Date.now() - lastAward < 10000) {
+                                setStatus('error');
+                                setMessage('تم رصد النقاط لهذا الطالب للتو (منع التكرار).');
+                                setTimeout(() => {
+                                    try { window.close(); } catch(e) {}
+                                    router.push('/teacher/points');
+                                }, 2000);
+                                return;
+                            }
+                        }
+
                         // 🔴 وضع رصد النقاط
                         setStatus('awarding');
                         setMessage(`جاري رصد النقاط لـ ${student.name}...`);
@@ -112,6 +127,7 @@ function NFCHandler() {
                         });
 
                         if (res.ok) {
+                            localStorage.setItem(`nfc_last_award_${studentId}`, Date.now().toString());
                             setAwardedPoints(finalAmount);
                             setStatus('success');
                             setMessage(
@@ -119,9 +135,17 @@ function NFCHandler() {
                                     ? `تم رصد ${finalAmount} نقطة بنجاح ✅`
                                     : `تم خصم ${Math.abs(finalAmount)} نقطة 📉`
                             );
-                            // العودة لصفحة النقاط بعد ثانيتين
-                            const returnUrl = nfcConfig.returnUrl || '/teacher/points';
-                            setTimeout(() => router.push(returnUrl), 2000);
+                            
+                            // محاولة إغلاق الصفحة (النافذة الجديدة) أو العودة
+                            setTimeout(() => {
+                                try {
+                                    // إذا تم فتح الرابط في تبويب جديد بواسطة النظام، قد ينجح الإغلاق
+                                    window.close();
+                                } catch(e) {}
+                                
+                                const returnUrl = nfcConfig.returnUrl || '/teacher/points';
+                                router.push(returnUrl);
+                            }, 2000);
                         } else {
                             const err = await res.json();
                             setStatus('error');
@@ -132,7 +156,7 @@ function NFCHandler() {
                 }
 
                 // تحقق من وضع تسجيل الجلسة
-                const sessionModeStr = typeof window !== 'undefined' ? sessionStorage.getItem('nfc_session_mode') : null;
+                const sessionModeStr = typeof window !== 'undefined' ? localStorage.getItem('nfc_session_mode') : null;
                 if (sessionModeStr) {
                     const sessionConfig = JSON.parse(sessionModeStr);
                     if (sessionConfig.active) {
