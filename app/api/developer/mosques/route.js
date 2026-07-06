@@ -25,3 +25,29 @@ export async function GET(request) {
         return NextResponse.json({ error: 'Failed to fetch mosques' }, { status: 500 });
     }
 }
+
+export async function POST(request) {
+    if (!isDeveloper(request)) {
+        return NextResponse.json({ error: 'Unauthorized: Developer access required' }, { status: 403 });
+    }
+
+    try {
+        const body = await request.json();
+        const { name } = body;
+
+        if (!name) {
+            return NextResponse.json({ error: 'اسم المسجد مطلوب' }, { status: 400 });
+        }
+
+        const newMosque = await prisma.mosque.create({
+            data: {
+                name
+            }
+        });
+
+        return NextResponse.json(newMosque);
+    } catch (error) {
+        console.error("POST Developer Mosque Error:", error);
+        return NextResponse.json({ error: 'فشل في إضافة المسجد' }, { status: 500 });
+    }
+}

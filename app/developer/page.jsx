@@ -302,50 +302,69 @@ export default function DeveloperDashboard() {
         }
     };
 
-    const handleAddSubscription = (e) => {
+    const handleAddSubscription = async (e) => {
         e.preventDefault();
-        if (!newSub.name || !newSub.contactPhone) {
-            toast.error("الرجاء مراجعة البيانات المدخلة");
+        if (!newSub.name) {
+            toast.error("الرجاء مراجعة البيانات المدخلة (اسم المسجد مطلوب)");
             return;
         }
-        const newId = subscriptions.length + 1;
-        const fee = getPlanFee(newSub.plan);
-        const nextRenewal = new Date();
-        nextRenewal.setMonth(nextRenewal.getMonth() + 1);
-        const renewalStr = nextRenewal.toISOString().split('T')[0];
 
-        const createdSub = {
-            id: newId,
-            name: newSub.name,
-            neighborhood: newSub.neighborhood,
-            plan: newSub.plan,
-            fee,
-            status: newSub.status,
-            renewalDate: renewalStr,
-            contactPhone: newSub.contactPhone
-        };
+        try {
+            const res = await fetch('/api/developer/mosques', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: newSub.name })
+            });
 
-        setSubscriptions([...subscriptions, createdSub]);
+            if (res.ok) {
+                const createdMosque = await res.json();
+                setMosques([...mosques, createdMosque]);
+                
+                // Keep the fake subscriptions state updated just for UI demonstration of the finance tab if needed
+                const newId = subscriptions.length + 1;
+                const fee = getPlanFee(newSub.plan);
+                const nextRenewal = new Date();
+                nextRenewal.setMonth(nextRenewal.getMonth() + 1);
+                const renewalStr = nextRenewal.toISOString().split('T')[0];
 
-        // Auto-generate invoice if active
-        if (newSub.status === 'ACTIVE') {
-            const invoiceId = `INV-2026-${String(invoices.length + 1).padStart(3, '0')}`;
-            const newInvoice = {
-                id: invoiceId,
-                subscriptionId: newId,
-                mosqueName: newSub.name,
-                plan: newSub.plan,
-                amount: fee,
-                date: new Date().toISOString().split('T')[0],
-                dueDate: renewalStr,
-                status: 'PAID'
-            };
-            setInvoices([newInvoice, ...invoices]);
+                const createdSub = {
+                    id: newId,
+                    name: newSub.name,
+                    neighborhood: newSub.neighborhood,
+                    plan: newSub.plan,
+                    fee,
+                    status: newSub.status,
+                    renewalDate: renewalStr,
+                    contactPhone: newSub.contactPhone
+                };
+
+                setSubscriptions([...subscriptions, createdSub]);
+
+                if (newSub.status === 'ACTIVE') {
+                    const invoiceId = `INV-2026-${String(invoices.length + 1).padStart(3, '0')}`;
+                    const newInvoice = {
+                        id: invoiceId,
+                        subscriptionId: newId,
+                        mosqueName: newSub.name,
+                        plan: newSub.plan,
+                        amount: fee,
+                        date: new Date().toISOString().split('T')[0],
+                        dueDate: renewalStr,
+                        status: 'PAID'
+                    };
+                    setInvoices([newInvoice, ...invoices]);
+                }
+
+                setShowSubModal(false);
+                setNewSub({ name: '', neighborhood: 'حي السلامة', plan: 'Advanced', status: 'ACTIVE', contactPhone: '' });
+                toast.success("تم إضافة المسجد بنجاح!");
+            } else {
+                const data = await res.json();
+                toast.error(data.error || 'خطأ أثناء إضافة المسجد');
+            }
+        } catch (error) {
+            toast.error('حدث خطأ في الاتصال بالسيرفر');
         }
-
-        setShowSubModal(false);
-        setNewSub({ name: '', neighborhood: 'حي السلامة', plan: 'Advanced', status: 'ACTIVE', contactPhone: '' });
-        toast.success("تم إضافة الاشتراك الجديد بنجاح!");
     };
 
     const handleCreatePromoCode = (e) => {
