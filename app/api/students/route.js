@@ -285,7 +285,8 @@ export async function GET(request) {
             joinDate: true,
             canAwardPoints: true,
             familyId: true,
-            avatar: true
+            avatar: true,
+            nfcUid: true
         };
 
         let students = await prisma.student.findMany({

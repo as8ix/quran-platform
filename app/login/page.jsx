@@ -19,12 +19,13 @@ function LoginForm() {
     const nfcStudentId = searchParams.get('studentId');
     const isFromNFC = searchParams.get('nfc') === '1';
 
-    const [selectedRole, setSelectedRole] = useState(isFromNFC ? 'student' : 'student');
+    const [selectedRole, setSelectedRole] = useState('student');
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [notification, setNotification] = useState(null);
     const [checkingAuth, setCheckingAuth] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [nfcAutoLoggingIn, setNfcAutoLoggingIn] = useState(false);
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
@@ -32,9 +33,15 @@ function LoginForm() {
             if (storedUser) {
                 const user = JSON.parse(storedUser);
                 router.push(`/${user.role.toLowerCase()}`);
+                return;
             } else {
                 setCheckingAuth(false);
             }
+        }
+
+        // اذا جاء من NFC وعنده studentId → سجّله دخول تلقائياً
+        if (isFromNFC && nfcStudentId) {
+            handleNFCAutoLogin(nfcStudentId);
         }
 
         // Scroll reveal observer
@@ -46,8 +53,6 @@ function LoginForm() {
             });
         }, { threshold: 0.1 });
 
-        // Observe elements with .reveal class
-        // Use timeout to ensure elements are rendered
         const timeoutId = setTimeout(() => {
             document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
         }, 100);
@@ -67,6 +72,29 @@ function LoginForm() {
     const showNotification = (message, type = 'info') => {
         setNotification({ message, type });
         setTimeout(() => setNotification(null), 3000);
+    };
+
+    // تسجيل دخول تلقائي عن طريق NFC (للطلاب فقط)
+    const handleNFCAutoLogin = async (studentId) => {
+        setNfcAutoLoggingIn(true);
+        try {
+            const res = await fetch(`/api/auth/nfc-login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ studentId: parseInt(studentId) }),
+            });
+            const data = await res.json();
+            if (res.ok) {
+                localStorage.setItem('user', JSON.stringify(data));
+                showNotification(`✓ أهلاً ${data.name}!`, 'success');
+                setTimeout(() => router.push('/student'), 800);
+            } else {
+                // فشل التسجيل التلقائي → أبقِه على صفحة الدخول العادية
+                setNfcAutoLoggingIn(false);
+            }
+        } catch (e) {
+            setNfcAutoLoggingIn(false);
+        }
     };
 
     const handleLogin = async (e) => {
@@ -120,6 +148,29 @@ function LoginForm() {
 
     if (!mounted || checkingAuth) {
         return <LoadingScreen />;
+    }
+
+    // شاشة تسجيل الدخول التلقائي عبر NFC
+    if (nfcAutoLoggingIn) {
+        return (
+            <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6" dir="rtl">
+                <div className="flex flex-col items-center gap-6 text-center">
+                    <div className="w-28 h-28 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center shadow-2xl animate-pulse">
+                        <span className="text-5xl">📶</span>
+                    </div>
+                    <div className="text-white">
+                        <p className="text-2xl font-black mb-2">جاري تسجيل الدخول...</p>
+                        <p className="text-slate-400">تم التعرف على البطاقة</p>
+                    </div>
+                    <div className="w-48 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div className="h-full bg-violet-500 rounded-full" style={{ animation: 'progress 1s ease-in-out forwards' }} />
+                    </div>
+                    <style jsx>{`
+                        @keyframes progress { from { width: 0% } to { width: 100% } }
+                    `}</style>
+                </div>
+            </div>
+        );
     }
 
     return (

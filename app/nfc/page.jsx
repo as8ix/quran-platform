@@ -14,6 +14,12 @@ function NFCHandler() {
 
     useEffect(() => {
         const studentId = searchParams.get('id');
+        const uid = searchParams.get('uid');
+
+        if (uid) {
+            handleNFCByUid(uid);
+            return;
+        }
 
         if (!studentId || isNaN(parseInt(studentId))) {
             setStatus('error');
@@ -24,9 +30,27 @@ function NFCHandler() {
         handleNFC(parseInt(studentId));
     }, []);
 
+    // بحث عن الطالب بالـ UID ثم تنفيذ المنطق
+    const handleNFCByUid = async (uid) => {
+        try {
+            const res = await fetch(`/api/nfc?uid=${encodeURIComponent(uid)}`, { cache: 'no-store' });
+            if (!res.ok) {
+                setStatus('error');
+                setMessage('هذه البطاقة غير مربوطة بأي طالب بعد');
+                return;
+            }
+            const student = await res.json();
+            await handleNFC(student.id);
+        } catch (e) {
+            console.error('NFC UID lookup error:', e);
+            setStatus('error');
+            setMessage('حدث خطأ في قراءة البطاقة');
+        }
+    };
+
     const handleNFC = async (studentId) => {
         try {
-            // 1. التحقق من وجود الطالب
+            // 1. جلب بيانات الطالب
             const studentRes = await fetch(`/api/students/${studentId}`, { cache: 'no-store' });
             if (!studentRes.ok) {
                 setStatus('error');
@@ -40,33 +64,35 @@ function NFCHandler() {
             const userStr = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
             const user = userStr ? JSON.parse(userStr) : null;
 
+            // ===== حالة 1: غير مسجّل دخول =====
             if (!user) {
-                // لا يوجد session → صفحة تسجيل الدخول مع تحديد الطالب
                 setStatus('redirecting');
-                setMessage(`مرحباً! سجّل دخولك لعرض بياناتك`);
+                setMessage('جاري الانتقال لتسجيل الدخول...');
                 setTimeout(() => {
                     router.push(`/login?nfc=1&studentId=${studentId}`);
-                }, 1200);
+                }, 1000);
                 return;
             }
 
             const role = user.role?.toUpperCase();
 
+            // ===== حالة 2: طالب مسجّل =====
             if (role === 'STUDENT') {
-                // طالب → صفحته الرئيسية
                 setStatus('redirecting');
                 setMessage('جاري الانتقال للوحتك...');
                 setTimeout(() => router.push('/student'), 800);
                 return;
             }
 
+            // ===== حالة 3: معلم / مشرف =====
             if (role === 'TEACHER' || role === 'SUPERVISOR' || role === 'DEVELOPER') {
-                // تحقق من وضع رصد NFC
+
+                // تحقق من وضع رصد النقاط بالـ NFC
                 const nfcModeStr = typeof window !== 'undefined' ? sessionStorage.getItem('nfc_mode') : null;
                 if (nfcModeStr) {
                     const nfcConfig = JSON.parse(nfcModeStr);
                     if (nfcConfig.active) {
-                        // 🔴 وضع رصد NFC — رصد النقاط فوراً
+                        // 🔴 وضع رصد النقاط
                         setStatus('awarding');
                         setMessage(`جاري رصد النقاط لـ ${student.name}...`);
 
@@ -94,7 +120,8 @@ function NFCHandler() {
                                     : `تم خصم ${Math.abs(finalAmount)} نقطة 📉`
                             );
                             // العودة لصفحة النقاط بعد ثانيتين
-                            setTimeout(() => router.push('/teacher/points'), 2000);
+                            const returnUrl = nfcConfig.returnUrl || '/teacher/points';
+                            setTimeout(() => router.push(returnUrl), 2000);
                         } else {
                             const err = await res.json();
                             setStatus('error');
@@ -104,10 +131,23 @@ function NFCHandler() {
                     }
                 }
 
-                // معلم بدون وضع NFC → صفحة الطالب
+                // تحقق من وضع تسجيل الجلسة
+                const sessionModeStr = typeof window !== 'undefined' ? sessionStorage.getItem('nfc_session_mode') : null;
+                if (sessionModeStr) {
+                    const sessionConfig = JSON.parse(sessionModeStr);
+                    if (sessionConfig.active) {
+                        // 📝 وضع تسجيل الجلسة — افتح الطالب مباشرة في صفحة الجلسات
+                        setStatus('redirecting');
+                        setMessage(`فتح ملف ${student.name} لتسجيل الجلسة...`);
+                        setTimeout(() => router.push(`/teacher/student/${studentId}?session=new`), 800);
+                        return;
+                    }
+                }
+
+                // معلم في وضعه الطبيعي → فتح صفحة الطالب
                 setStatus('redirecting');
-                setMessage(`جاري عرض ملف ${student.name}...`);
-                setTimeout(() => router.push(`/teacher/student-details?id=${studentId}`), 800);
+                setMessage(`جاري فتح ملف ${student.name}...`);
+                setTimeout(() => router.push(`/teacher/student/${studentId}`), 800);
             }
 
         } catch (e) {
