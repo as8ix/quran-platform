@@ -5,7 +5,8 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request, { params }) {
     try {
-        const studentId = parseInt(params.id);
+        const resolvedParams = await params;
+        const studentId = parseInt(resolvedParams.id);
         if (isNaN(studentId)) {
             return NextResponse.json({ error: 'معرّف غير صالح' }, { status: 400 });
         }
