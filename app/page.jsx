@@ -271,7 +271,7 @@ export default async function LandingPage() {
                 <div className="absolute -inset-4 bg-gradient-to-br from-emerald-400/20 to-teal-400/20 rounded-[3rem] blur-2xl"></div>
                 <div className="relative bg-gradient-to-br from-emerald-600 to-teal-700 rounded-[2.5rem] p-10 md:p-14 text-center shadow-2xl shadow-emerald-500/20">
                   <div className="text-7xl md:text-8xl mb-6">📖</div>
-                  <h3 className="font-amiri text-3xl md:text-4xl font-black text-white mb-3">
+                  <h3 className="font-amiri text-3xl md:text-4xl font-black text-white mb-3 leading-relaxed md:leading-[1.6]">
                     ﴿ خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ ﴾
                   </h3>
                   <p className="text-emerald-100 text-lg font-bold mt-4">رواه البخاري</p>
@@ -340,7 +340,7 @@ export default async function LandingPage() {
                 رؤيتنا
               </h3>
               <p className="text-lg md:text-xl text-slate-600 dark:text-slate-400 leading-relaxed max-w-4xl mx-auto">
-                أن تصبح منصة مُعِين المرجع الرقمي الأول لحلقات القرآن الكريم في العالم العربي، من خلال تقديم تجربة تقنية استثنائية تجمع بين سهولة الاستخدام وعمق الميزات — لنُعين كل معلم ومشرف وطالب على تحقيق أهدافه في حفظ كتاب الله.
+                أن تصبح منصة مُعِين المرجع الرقمي الأول لحلقات القرآن الكريم، من خلال تقديم تجربة تقنية استثنائية تجمع بين سهولة الاستخدام وعمق الميزات — لنُعين كل معلم ومشرف وطالب على تحقيق أهدافه في حفظ كتاب الله.
               </p>
             </div>
           </div>
@@ -461,10 +461,18 @@ export default async function LandingPage() {
             {pricingPlans.map((plan, index) => (
               <div
                 key={index}
-                className={`relative group reveal rounded-[2.5rem] ${plan.bgCard} border-2 ${plan.borderColor} shadow-lg hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2 flex flex-col ${index === 1 ? 'md:scale-105 md:z-10' : ''}`}
+                className={`relative group reveal rounded-[2.5rem] ${plan.bgCard} border-2 ${plan.borderColor} shadow-lg hover:shadow-2xl transition-all duration-500 transform flex flex-col overflow-hidden ${index === 1 ? 'md:scale-105 md:z-10' : ''}`}
                 style={{ transitionDelay: `${index * 150}ms` }}
               >
-                {/* Badge */}
+                {/* Overlay for individual card (no backdrop-blur to prevent navbar overlap bug) */}
+                <div className="absolute inset-0 z-20 rounded-[2.5rem] flex items-center justify-center bg-white/80 dark:bg-slate-950/80">
+                  <div className="bg-slate-900 dark:bg-slate-800 text-white px-6 py-3 rounded-2xl font-black text-xl shadow-2xl border border-slate-700 transform -rotate-3">
+                    مرحلة التطوير 🚧
+                  </div>
+                </div>
+
+                {/* Card Content (blurred out) */}
+                <div className="p-8 md:p-10 flex flex-col flex-1 opacity-50 pointer-events-none select-none blur-[2px]">
                 {plan.badge && (
                   <div className={`absolute -top-4 left-1/2 -translate-x-1/2 px-6 py-2 bg-gradient-to-r ${plan.color} text-white rounded-full text-sm font-black shadow-lg whitespace-nowrap`}>
                     {plan.badge}
@@ -537,10 +545,10 @@ export default async function LandingPage() {
                     <span>🎁 ابدأ تجربة مجانية 14 يوماً</span>
                   </a>
                 </div>
+                </div>
               </div>
             ))}
           </div>
-
 
         </div>
       </section>
