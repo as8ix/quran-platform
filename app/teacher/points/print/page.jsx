@@ -41,6 +41,16 @@ export default function PrintCardsPage() {
     const [printScope, setPrintScope] = useState('all'); // 'all' | 'my' | <halaqaId>
     const [selectedStudentIds, setSelectedStudentIds] = useState(new Set());
     const [isSelectionOpen, setIsSelectionOpen] = useState(false);
+    const [cardColor, setCardColor] = useState('bg-slate-900');
+
+    const CARD_COLORS = [
+        { id: 'slate', class: 'bg-slate-900', label: 'أسود داكن' },
+        { id: 'emerald', class: 'bg-emerald-600', label: 'أخضر زمردي' },
+        { id: 'indigo', class: 'bg-indigo-600', label: 'أزرق نيلي' },
+        { id: 'rose', class: 'bg-rose-600', label: 'أحمر وردي' },
+        { id: 'amber', class: 'bg-amber-500', label: 'أصفر كهرماني' },
+        { id: 'sky', class: 'bg-sky-600', label: 'أزرق سماوي' },
+    ];
 
     useEffect(() => {
         // Force light mode on this page
@@ -156,7 +166,17 @@ export default function PrintCardsPage() {
                             <h1 className="text-3xl font-black mb-2">بطاقات الطلاب الذكية 💳</h1>
                             <p className="font-bold opacity-90">جاهزة للطباعة والقص واستخدامها في نظام النقاط</p>
                         </div>
-                        <div className="flex gap-4">
+                        <div className="flex gap-4 items-center">
+                            <div className="flex bg-black/10 p-1 rounded-xl">
+                                {CARD_COLORS.map(color => (
+                                    <button
+                                        key={color.id}
+                                        onClick={() => setCardColor(color.class)}
+                                        title={color.label}
+                                        className={`w-8 h-8 rounded-lg mx-0.5 border-2 transition-all ${color.class} ${cardColor === color.class ? 'border-white scale-110 shadow-lg' : 'border-transparent opacity-70 hover:opacity-100'}`}
+                                    />
+                                ))}
+                            </div>
                             <button 
                                 onClick={() => window.print()}
                                 className="bg-white text-emerald-600 px-6 py-3 rounded-xl font-black shadow-lg hover:scale-105 transition-all flex items-center gap-2"
@@ -261,7 +281,7 @@ export default function PrintCardsPage() {
                         {pageStudents.map(student => (
                             <div key={student.id} className="card-container relative overflow-hidden bg-white border border-slate-200 rounded-2xl shadow-sm print:shadow-none">
                                 {/* Card Header */}
-                                <div className="bg-slate-900 p-2 flex items-center justify-between">
+                                <div className={`${cardColor} p-2 flex items-center justify-between`}>
                                     <div className="flex items-center gap-1.5">
                                         <div className="w-7 h-7 flex items-center justify-center flex-shrink-0">
                                             <img src="/logo-dark.png" className="max-w-full max-h-full object-contain" alt="logo" />
