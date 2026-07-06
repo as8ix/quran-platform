@@ -37,6 +37,7 @@ export default function StudentDashboard() {
     const [zoom, setZoom] = useState(1);
     const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
     const [isCropping, setIsCropping] = useState(false);
+    const [showStreakInfoModal, setShowStreakInfoModal] = useState(false);
 
     const handleAvatarSelection = async (e) => {
         const file = e.target.files?.[0];
@@ -944,14 +945,17 @@ export default function StudentDashboard() {
                                 }
 
                                 return (
-                                    <div className={`flex items-center gap-3 bg-white px-4 py-2 rounded-2xl shadow-xl shadow-black/5 border ${borderColor} animate-in fade-in zoom-in duration-500`}>
+                                    <div className={`flex items-center gap-3 bg-white px-4 py-2 rounded-2xl shadow-xl shadow-black/5 border ${borderColor} animate-in fade-in zoom-in duration-500 relative cursor-pointer`} onClick={() => setShowStreakInfoModal(true)}>
                                         <div className={`${sizeClass} -ml-2 -my-1 transition-all duration-500`}>
                                             <img src="/fire-animated.webp" alt="نار" className="w-full h-full object-contain drop-shadow-sm" style={filterStyle} />
                                         </div>
-                                        <div className="text-right">
+                                        <div className="text-right pl-6">
                                             <span className={`block text-lg font-black ${textColor} leading-none`}>{formatDays(streak)}</span>
                                             <span className={`block text-[11px] font-bold ${textSecondary} leading-none mt-1`}>{label}</span>
                                         </div>
+                                        <button className="absolute top-2 left-2 w-5 h-5 bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 rounded-full flex items-center justify-center text-[10px] font-black transition-colors">
+                                            i
+                                        </button>
                                     </div>
                                 );
                             })()}
@@ -1615,6 +1619,63 @@ export default function StudentDashboard() {
                         </div>
                     </div>
             </main>
+
+            {showStreakInfoModal && (
+                <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-300">
+                    <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] w-full max-w-md overflow-hidden shadow-2xl relative">
+                        <button onClick={() => setShowStreakInfoModal(false)} className="absolute top-4 left-4 w-10 h-10 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 rounded-full flex items-center justify-center text-lg font-black transition-colors z-10">
+                            ✕
+                        </button>
+                        <div className="p-8 pb-6 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-slate-800 dark:to-slate-900 border-b border-amber-100 dark:border-slate-800 text-center relative overflow-hidden">
+                            <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 blur-3xl rounded-full"></div>
+                            <div className="w-20 h-20 mx-auto mb-4 bg-white dark:bg-slate-800 rounded-3xl flex items-center justify-center shadow-lg border border-amber-200 dark:border-slate-700 relative z-10">
+                                <span className="text-4xl">🔥</span>
+                            </div>
+                            <h3 className="font-black text-2xl text-slate-900 dark:text-white relative z-10">شعلة المواظبة</h3>
+                            <p className="text-sm font-bold text-slate-500 mt-2 relative z-10">حافظ على حضورك وتسميعك يومياً لتزيد من قوة الشعلة!</p>
+                        </div>
+                        <div className="p-6 space-y-4 max-h-[50vh] overflow-y-auto custom-scrollbar">
+                            <div className="flex items-center gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700">
+                                <div className="w-12 h-12 shrink-0"><img src="/fire-animated.webp" alt="نار" className="w-full h-full object-contain drop-shadow-sm" style={{ filter: 'hue-rotate(30deg) brightness(1.1)' }} /></div>
+                                <div className="text-right">
+                                    <h4 className="font-black text-amber-500 text-sm">بداية الأسبوع</h4>
+                                    <p className="text-[11px] font-bold text-slate-500 leading-tight mt-1">من يوم إلى 3 أيام مواظبة.</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700">
+                                <div className="w-12 h-12 shrink-0"><img src="/fire-animated.webp" alt="نار" className="w-full h-full object-contain drop-shadow-sm" style={{ filter: 'hue-rotate(330deg) saturate(1.5)' }} /></div>
+                                <div className="text-right">
+                                    <h4 className="font-black text-red-500 text-sm">مواظبة أسبوعين</h4>
+                                    <p className="text-[11px] font-bold text-slate-500 leading-tight mt-1">من 8 أيام مواظبة فأكثر.</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700">
+                                <div className="w-12 h-12 shrink-0"><img src="/fire-animated.webp" alt="نار" className="w-full h-full object-contain drop-shadow-sm" style={{ filter: 'hue-rotate(210deg) saturate(1.5)' }} /></div>
+                                <div className="text-right">
+                                    <h4 className="font-black text-sky-500 text-sm">مواظبة 3 أسابيع (الأسطورة)</h4>
+                                    <p className="text-[11px] font-bold text-slate-500 leading-tight mt-1">12 يوماً مواظبة فأكثر!</p>
+                                </div>
+                            </div>
+                            
+                            <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-right">
+                                <h4 className="font-black text-sm text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2 justify-end">
+                                    كيف تعمل؟ 💡
+                                </h4>
+                                <ul className="text-[12px] font-bold text-slate-500 space-y-3 list-disc list-inside">
+                                    <li>تزيد الشعلة يومياً عند <span className="text-emerald-500">حضورك وتسميعك</span> في الحلقة.</li>
+                                    <li>أيام الإجازات الأسبوعية (الخميس، الجمعة، السبت) <span className="text-sky-500">لا تقطع</span> الشعلة.</li>
+                                    <li>الغياب ليوم واحد يؤدي إلى <span className="text-red-500">انطفاء الشعلة</span> والعودة للصفر!</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div className="p-4 bg-slate-50 dark:bg-slate-800 border-t border-slate-100 dark:border-slate-700">
+                            <button onClick={() => setShowStreakInfoModal(false)} className="w-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 py-3.5 rounded-xl font-black transition-all active:scale-95 shadow-lg">
+                                فهمت ذلك!
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

@@ -668,8 +668,12 @@ export default function TeacherPointsPage() {
                         <input 
                             type="number" 
                             className={`w-20 px-4 py-2 bg-white dark:bg-slate-900 border-2 rounded-xl font-black text-center outline-none focus:ring-2 transition-all ${mode === 'deduct' ? 'text-rose-600 border-rose-100 dark:border-rose-900/30 focus:border-rose-500 ring-rose-500/20' : 'text-emerald-600 border-slate-100 dark:border-slate-800 focus:border-emerald-500 ring-emerald-500/20'}`}
-                            value={pointsData.amount}
-                            onChange={(e) => setPointsData({...pointsData, amount: Math.abs(parseInt(e.target.value) || 0)})}
+                            value={pointsData.amount === '' ? '' : pointsData.amount}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setPointsData({...pointsData, amount: val === '' ? '' : Math.abs(parseInt(val) || 0)});
+                            }}
+                            onFocus={(e) => e.target.select()}
                         />
                     </div>
                     <div className="flex items-center gap-3">
