@@ -432,7 +432,11 @@ export default function StudentReportPage() {
                                     <tr className="hover:bg-slate-50/50 transition-colors">
                                         <td className="p-6 font-bold text-slate-800 text-right">
                                             {student.name}
-                                            <div className="text-[10px] text-slate-400 font-normal mt-1">{student.hifzProgress || 'بداية الحفظ'}</div>
+                                            <div className="text-[10px] text-slate-400 font-normal mt-1">
+                                                {student.hifzProgress || 'بداية الحفظ'}
+                                                {student.currentHifzPage ? ` - صفحة ${student.currentHifzPage}` : ''}
+                                                {student.currentHifzAyah ? ` - آية ${student.currentHifzAyah}` : ''}
+                                            </div>
                                         </td>
                                         <td className="p-4 border-r border-slate-50"><span className="inline-flex items-center justify-center min-w-[2.5rem] h-10 px-3 bg-emerald-50 text-emerald-700 font-black rounded-xl text-lg">{attStats.present}</span></td>
                                         <td className="p-4 border-r border-slate-50"><span className={`inline-flex items-center justify-center min-w-[2.5rem] h-10 px-3 font-black rounded-xl text-lg ${attStats.absent > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-300'}`}>{attStats.absent > 0 ? attStats.absent : '—'}</span></td>

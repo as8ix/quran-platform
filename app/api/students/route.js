@@ -365,7 +365,7 @@ export async function POST(request) {
         }
 
         const body = await request.json();
-        const { name, username, password, hifzProgress, currentHifzSurahId, juzCount, reviewPlan, feeStatusTerm1, feeStatusTerm2, feeStatusSummer, canAwardPoints } = body;
+        const { name, username, password, hifzProgress, currentHifzSurahId, juzCount, reviewPlan, feeStatusTerm1, feeStatusTerm2, feeStatusSummer, canAwardPoints, currentHifzPage, currentHifzAyah } = body;
 
         // Get next displayId
         const lastStudent = await prisma.student.findFirst({
@@ -387,6 +387,8 @@ export async function POST(request) {
                 password: hashedPassword,
                 hifzProgress: hifzProgress || 'الفاتحة',
                 currentHifzSurahId: parseInt(currentHifzSurahId) || 1,
+                currentHifzPage: currentHifzPage ? parseInt(currentHifzPage) : null,
+                currentHifzAyah: currentHifzAyah ? parseInt(currentHifzAyah) : null,
                 juzCount: parseFloat(juzCount) || 0,
                 reviewPlan,
                 dailyTargetPages: parseFloat(body.dailyTargetPages) || 1.0,
@@ -468,7 +470,7 @@ export async function PUT(request) {
             }
         }
 
-        const { id, name, username, password, hifzProgress, currentHifzSurahId, juzCount, reviewPlan, halaqaId, feeStatusTerm1, feeStatusTerm2, feeStatusSummer, canAwardPoints, avatar } = body;
+        const { id, name, username, password, hifzProgress, currentHifzSurahId, juzCount, reviewPlan, halaqaId, feeStatusTerm1, feeStatusTerm2, feeStatusSummer, canAwardPoints, avatar, currentHifzPage, currentHifzAyah } = body;
 
         if (!id) return NextResponse.json({ error: 'Student ID required' }, { status: 400 });
 
@@ -490,6 +492,8 @@ export async function PUT(request) {
                 ...(password ? { password: await bcrypt.hash(password, 10) } : {}),
                 hifzProgress,
                 currentHifzSurahId: parseInt(currentHifzSurahId) || 1,
+                currentHifzPage: currentHifzPage ? parseInt(currentHifzPage) : null,
+                currentHifzAyah: currentHifzAyah ? parseInt(currentHifzAyah) : null,
                 juzCount: parseInt(juzCount) || 0,
                 reviewPlan,
                 dailyTargetPages: parseFloat(body.dailyTargetPages) || 1.0,

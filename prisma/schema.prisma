@@ -83,6 +83,7 @@ model Student {
   feeStatusTerm1        String?                @default("PENDING")
   feeStatusTerm2        String?                @default("PENDING")
   currentHifzAyah       Int?                   @default(1)
+  currentHifzPage       Int?
   familyId              Int?
   canAwardPoints        Boolean                @default(false)
   avatar                String?

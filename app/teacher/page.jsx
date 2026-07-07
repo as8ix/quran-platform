@@ -228,7 +228,11 @@ const StudentCard = ({ student, router, displayName, onResetPassword }) => {
             </p>
         )}
         <p className="text-slate-500 dark:text-slate-400 text-[11px] sm:text-sm mb-4 sm:mb-6 font-medium line-clamp-1 italic relative z-10">
-            وصل إلى: <span className="text-emerald-600 dark:text-emerald-500 font-bold">{student.hifzProgress || 'بداية الحفظ'}</span>
+            وصل إلى: <span className="text-emerald-600 dark:text-emerald-500 font-bold">
+                {student.hifzProgress || 'بداية الحفظ'}
+                {student.currentHifzPage ? ` - صفحة ${student.currentHifzPage}` : ''}
+                {student.currentHifzAyah ? ` - آية ${student.currentHifzAyah}` : ''}
+            </span>
         </p>
 
         <div className="space-y-3 sm:space-y-4 mb-5 sm:mb-8 bg-white/30 dark:bg-slate-950/40 p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-white/20 dark:border-slate-800/50 relative z-10">

@@ -307,7 +307,11 @@ export default function StudentQuranPlanPage() {
                             </div>
                             <div>
                                 <h1 className="text-2xl font-black text-slate-800 dark:text-white">الخطة القرآنية للطالب</h1>
-                                <p className="text-sm font-bold text-slate-500 dark:text-slate-400 mt-1">الطالب: {student.name} • {student.hifzProgress || 'بداية الحفظ'}</p>
+                                <p className="text-sm font-bold text-slate-500 dark:text-slate-400 mt-1">
+                                    الطالب: {student.name} • {student.hifzProgress || 'بداية الحفظ'}
+                                    {student.currentHifzPage ? ` • صفحة ${student.currentHifzPage}` : ''}
+                                    {student.currentHifzAyah ? ` • آية ${student.currentHifzAyah}` : ''}
+                                </p>
                             </div>
                         </div>
                         <div className="flex gap-3">

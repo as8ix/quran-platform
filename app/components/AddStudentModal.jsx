@@ -2,12 +2,15 @@ import { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import { quranData } from '../data/quranData';
 import { nationalities } from '../data/nationalities';
+import { getSurahPages } from '../utils/quranUtils';
 
 export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaqaId }) {
     const [name, setName] = useState('');
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [hifzProgress, setHifzProgress] = useState('');
+    const [currentHifzPage, setCurrentHifzPage] = useState('');
+    const [currentHifzAyah, setCurrentHifzAyah] = useState('');
     const [juzCount, setJuzCount] = useState(0);
     const [reviewPlan, setReviewPlan] = useState('');
     const [dailyTargetPages, setDailyTargetPages] = useState('1');
@@ -32,6 +35,7 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
     const [userRole, setUserRole] = useState(null);
     const [allHalaqas, setAllHalaqas] = useState([]);
     const [selectedHalaqaId, setSelectedHalaqaId] = useState('');
+    const [isAyahDropdownOpen, setIsAyahDropdownOpen] = useState(false);
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
@@ -59,6 +63,8 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
             setUsername(student.username || '');
             setPassword(student.password || '');
             setHifzProgress(student.hifzProgress || '');
+            setCurrentHifzPage(student.currentHifzPage || '');
+            setCurrentHifzAyah(student.currentHifzAyah || '');
             setJuzCount(student.juzCount || 0);
             setReviewPlan(student.reviewPlan || '');
             const target = String(student.dailyTargetPages || '1');
@@ -88,6 +94,8 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
             setUsername('');
             setPassword('');
             setHifzProgress('');
+            setCurrentHifzPage('');
+            setCurrentHifzAyah('');
             setJuzCount(0);
             setReviewPlan('');
             setDailyTargetPages('1');
@@ -123,6 +131,8 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
 
     const handleSurahChange = (surahName) => {
         setHifzProgress(surahName);
+        setCurrentHifzPage('');
+        setCurrentHifzAyah('');
         const surah = quranData.find(s => s.name === surahName);
         if (surah) {
             // Calculate exact juz based on pages (604 pages total)
@@ -139,7 +149,6 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
             return;
         }
 
-        const selectedSurah = quranData.find(s => s.name === hifzProgress);
         const method = student ? 'PUT' : 'POST';
         const bodyData = {
             name,
@@ -147,6 +156,8 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
             password,
             hifzProgress: hifzProgress || 'الفاتحة',
             currentHifzSurahId: selectedSurah ? selectedSurah.id : 1,
+            currentHifzPage: currentHifzPage ? parseInt(currentHifzPage) : null,
+            currentHifzAyah: currentHifzAyah ? parseInt(currentHifzAyah) : null,
             juzCount: parseInt(juzCount) || 0,
             reviewPlan,
             dailyTargetPages: parseFloat(dailyTargetPages),
@@ -192,6 +203,9 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
             setLoading(false);
         }
     };
+
+    const selectedSurah = quranData.find(s => s.name === hifzProgress);
+    const allowedPages = selectedSurah ? getSurahPages(selectedSurah.id) : [];
 
     return (
         <div
@@ -314,6 +328,87 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
                                     value={juzCount}
                                     onChange={(e) => setJuzCount(e.target.value)}
                                 />
+                            </div>
+                        </div>
+
+                        {/* Optional Page and Ayah Inputs (Animated) */}
+                        <div className={`grid grid-cols-2 gap-4 transition-all duration-500 ease-in-out ${hifzProgress ? 'max-h-40 opacity-100 mt-4' : 'max-h-0 opacity-0 mt-0'} ${isAyahDropdownOpen ? 'overflow-visible' : 'overflow-hidden'}`}>
+                            <div>
+                                <label className="block text-sm font-bold text-slate-500 dark:text-slate-400 mb-2 mr-1">رقم الصفحة (اختياري)</label>
+                                <div className="relative">
+                                    <select
+                                        className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-900 border-2 border-transparent focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-800 rounded-xl transition-all outline-none appearance-none dark:text-white font-bold cursor-pointer text-center"
+                                        value={currentHifzPage}
+                                        onChange={(e) => setCurrentHifzPage(e.target.value)}
+                                    >
+                                        <option value="" className="dark:bg-slate-800">اختر الصفحة...</option>
+                                        {allowedPages.map(p => (
+                                            <option key={p} value={p} className="dark:bg-slate-800">صفحة {p}</option>
+                                        ))}
+                                    </select>
+                                    <div className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-slate-500 dark:text-slate-400 mb-2 mr-1">رقم الآية (اختياري)</label>
+                                <div className="relative">
+                                    <div
+                                        className="w-full flex items-center justify-between px-4 py-3 bg-slate-50 dark:bg-slate-900 border-2 border-transparent focus-within:border-emerald-500 focus-within:bg-white dark:focus-within:bg-slate-800 rounded-xl transition-all"
+                                        onClick={() => {
+                                            if (selectedSurah) setIsAyahDropdownOpen(!isAyahDropdownOpen);
+                                        }}
+                                    >
+                                        <input
+                                            type="number"
+                                            className="w-full bg-transparent outline-none dark:text-white font-bold text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                            placeholder="اختر أو اكتب..."
+                                            value={currentHifzAyah}
+                                            onChange={(e) => {
+                                                let val = e.target.value;
+                                                if (val !== '') {
+                                                    const parsed = parseInt(val);
+                                                    const maxAyahs = selectedSurah ? selectedSurah.ayahs : 286;
+                                                    if (parsed > maxAyahs) {
+                                                        val = maxAyahs;
+                                                    } else {
+                                                        val = parsed;
+                                                    }
+                                                }
+                                                setCurrentHifzAyah(val);
+                                            }}
+                                            disabled={!selectedSurah}
+                                        />
+                                        <div className="text-slate-400 cursor-pointer pl-1">
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                            </svg>
+                                        </div>
+                                    </div>
+                                    
+                                    {isAyahDropdownOpen && selectedSurah && (
+                                        <>
+                                            <div className="fixed inset-0 z-40" onClick={() => setIsAyahDropdownOpen(false)}></div>
+                                            <div className="absolute z-50 left-0 right-0 mt-2 max-h-48 overflow-y-auto custom-scrollbar bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl shadow-xl py-2">
+                                                {Array.from({ length: selectedSurah.ayahs }, (_, i) => i + 1).map(a => (
+                                                    <div
+                                                        key={a}
+                                                        className="px-4 py-2 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 cursor-pointer font-bold text-center dark:text-white transition-colors"
+                                                        onClick={() => {
+                                                            setCurrentHifzAyah(a);
+                                                            setIsAyahDropdownOpen(false);
+                                                        }}
+                                                    >
+                                                        آية {a}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
                             </div>
                         </div>
 
