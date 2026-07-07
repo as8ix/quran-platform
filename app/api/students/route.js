@@ -444,7 +444,7 @@ export async function PUT(request) {
                 if (!/^[a-zA-Z0-9]{3,}$/.test(body.username)) {
                     return NextResponse.json({ error: 'اسم المستخدم يجب أن يكون 3 أحرف على الأقل، وحروف إنجليزية أو أرقام فقط' }, { status: 400 });
                 }
-                updateData.username = body.username.toLowerCase();
+                updateData.username = body.username;
             }
             
             if (body.password !== undefined && body.password.trim() !== '') {
