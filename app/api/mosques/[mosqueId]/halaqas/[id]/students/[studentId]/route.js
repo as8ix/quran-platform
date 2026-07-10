@@ -1,4 +1,4 @@
-import { GET as flatGet, PUT as flatPut, DELETE as flatDelete } from '@/app/api/students/[id]/route';
+import { GET as flatGet, PUT as flatPut, DELETE as flatDelete } from '@/app/api_backup_flat/students/[id]/route';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
 

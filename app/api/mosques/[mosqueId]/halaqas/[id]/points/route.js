@@ -1,4 +1,4 @@
-import { GET as flatGet, DELETE as flatDelete, POST as flatPost } from '@/app/api/points/route';
+import { GET as flatGet, DELETE as flatDelete, POST as flatPost } from '@/app/api_backup_flat/points/route';
 
 export async function GET(request, { params }) {
     const { id } = await params;

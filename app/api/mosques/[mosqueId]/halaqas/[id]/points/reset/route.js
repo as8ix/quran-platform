@@ -1,4 +1,4 @@
-import { POST as flatPost } from '@/app/api/reset-points/route';
+import { POST as flatPost } from '@/app/api_backup_flat/reset-points/route';
 
 export async function POST(request, { params }) {
     const { id } = await params;
