@@ -79,7 +79,7 @@ export default function PrintCardsPage() {
 
     const fetchHalaqaInfo = async (hId) => {
         try {
-            const res = await fetch(`/api/halaqas?id=${hId}`);
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas?id=${hId}`);
             if (res.ok) {
                 const data = await res.json();
                 if (data.length > 0) {
@@ -105,7 +105,7 @@ export default function PrintCardsPage() {
         try {
             let url = '/api/students';
             if (halaqaId) {
-                url = `/api/halaqas/${halaqaId}/students`;
+                url = `/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${halaqaId}/students`;
             } else if (uid) {
                 url = `/api/students?teacherId=${uid}`;
             }

@@ -63,13 +63,13 @@ export default function StudentReportPage() {
             }
 
             if (found && found.halaqaId) {
-                const historyRes = await fetch(`/api/halaqas/${found.halaqaId}/students/${id}/sessions`);
+                const historyRes = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${found.halaqaId}/students/${id}/sessions`);
                 if (historyRes.ok) {
                     const historyData = await historyRes.json();
                     setHistory(historyData);
                 }
 
-                const attendanceRes = await fetch(`/api/halaqas/${found.halaqaId}/students/${id}/attendance`);
+                const attendanceRes = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${found.halaqaId}/students/${id}/attendance`);
                 if (attendanceRes.ok) {
                     const attendanceData = await attendanceRes.json();
                     setAttendance(attendanceData);

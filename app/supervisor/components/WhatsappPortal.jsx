@@ -66,7 +66,7 @@ export default function WhatsappPortal({ onClose }) {
 
     const fetchHalaqas = async () => {
         try {
-            const res = await fetch('/api/halaqas');
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas`);
             if (res.ok) {
                 setHalaqas(await res.json());
             }

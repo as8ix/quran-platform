@@ -243,7 +243,7 @@ function SupervisorAttendanceReportContent() {
 
                 // Find teacher's halaqaId
                 let currentTeacherHalaqaId = null;
-                const halaqasRes = await fetch(`/api/halaqas?t=${Date.now()}`, { cache: 'no-store' });
+                const halaqasRes = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas?t=${Date.now()}`, { cache: 'no-store' });
                 if (halaqasRes.ok) {
                     const allHalaqas = await halaqasRes.json();
                     const myHalaqas = allHalaqas.filter(h =>
@@ -264,7 +264,7 @@ function SupervisorAttendanceReportContent() {
                 studentsUrl += (studentsUrl.includes('?') ? '&' : '?') + tParam;
 
                 const attendanceUrl = currentTeacherHalaqaId 
-                    ? `/api/halaqas/${currentTeacherHalaqaId}/attendance?startDate=${startStr}&endDate=${endStr}&${tParam}`
+                    ? `/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${currentTeacherHalaqaId}/attendance?startDate=${startStr}&endDate=${endStr}&${tParam}`
                     : `/api/attendance?startDate=${startStr}&endDate=${endStr}&${tParam}`;
 
                 const [studentsRes, attendanceRes, holidaysRes] = await Promise.all([

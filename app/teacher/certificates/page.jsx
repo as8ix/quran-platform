@@ -42,7 +42,7 @@ export default function CertificatesPage() {
             setLoading(true);
             try {
                 let currentTeacherHalaqaId = null;
-                const halaqasRes = await fetch(`/api/halaqas?teacherId=${user.id}`);
+                const halaqasRes = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas?teacherId=${user.id}`);
                 if (halaqasRes.ok) {
                     const myHalaqas = await halaqasRes.json();
                     if (myHalaqas.length > 0) {

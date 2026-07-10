@@ -47,7 +47,7 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
 
     useEffect(() => {
         if (userRole) {
-            fetch('/api/halaqas')
+            fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas`)
                 .then(res => res.json())
                 .then(data => {
                     if (Array.isArray(data)) setAllHalaqas(data);

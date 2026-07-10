@@ -191,7 +191,7 @@ export default function TestPointsPage() {
             
             // Fallback to flat API if halaqaId is missing
             const endpoint = halaqaId 
-                ? `/api/halaqas/${halaqaId}/points` 
+                ? `/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${halaqaId}/points` 
                 : '/api/points';
                 
             const res = await fetch(endpoint, {

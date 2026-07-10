@@ -21,7 +21,7 @@ export default function HalaqaDashboardModal({ isOpen, onClose, halaqa }) {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`/api/halaqas/${halaqa.id}/dashboard?period=${period}`);
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${halaqa.id}/dashboard?period=${period}`);
             if (res.ok) {
                 const result = await res.json();
                 setData(result);

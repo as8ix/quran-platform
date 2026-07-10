@@ -165,7 +165,7 @@ export default function SupervisorDashboard() {
         try {
             const [tRes, hRes, sRes] = await Promise.all([
                 fetch('/api/teachers'),
-                fetch('/api/halaqas'),
+                fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas`),
                 fetch('/api/students')
             ]);
             if (tRes.ok && hRes.ok && sRes.ok) {
@@ -259,7 +259,7 @@ export default function SupervisorDashboard() {
         e.preventDefault();
         setSubmitting(true);
         try {
-            const url = '/api/halaqas';
+            const url = `/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas`;
             const method = isEditingHalaqa ? 'PUT' : 'POST';
             const body = isEditingHalaqa ? { ...newHalaqa, id: editHalaqaId } : newHalaqa;
             const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -306,7 +306,7 @@ export default function SupervisorDashboard() {
     const performDeleteHalaqa = async (id) => {
         setDeletingId(`halaqa-${id}`);
         try {
-            const res = await fetch(`/api/halaqas?id=${id}`, { method: 'DELETE' });
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas?id=${id}`, { method: 'DELETE' });
             if (res.ok) { toast.success('تم حذف الحلقة بنجاح'); fetchAllData(); }
             else toast.error('حدث خطأ أثناء الحذف');
         } catch { toast.error('حدث خطأ أثناء الحذف'); } finally { setDeletingId(null); }
@@ -314,7 +314,7 @@ export default function SupervisorDashboard() {
 
     const handleMergeHalaqa = async (halaqaId, mergeWithId) => {
         try {
-            const res = await fetch('/api/halaqas', {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id: halaqaId, mergedWithId: mergeWithId })
@@ -337,7 +337,7 @@ export default function SupervisorDashboard() {
         setLoadingStudents(true);
         setSelectedHalaqaStudents([]);
         try {
-            const res = await fetch(`/api/halaqas/${halaqa.id}/students`);
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${halaqa.id}/students`);
             if (res.ok) setSelectedHalaqaStudents(await res.json());
             else toast.error('فشل في جلب الطلاب');
         } catch { toast.error('خطأ في الاتصال'); } finally { setLoadingStudents(false); }
@@ -393,7 +393,7 @@ export default function SupervisorDashboard() {
     const handleTogglePoints = async (halaqaId, currentStatus) => {
         setTogglingId(`points-${halaqaId}`);
         try {
-            const res = await fetch('/api/halaqas', {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas`, {
                 method: 'PUT', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id: halaqaId, pointsEnabled: !currentStatus })
             });
@@ -408,7 +408,7 @@ export default function SupervisorDashboard() {
     const handleToggleDelegation = async (halaqaId, currentStatus) => {
         setTogglingId(`delegation-${halaqaId}`);
         try {
-            const res = await fetch('/api/halaqas', {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas`, {
                 method: 'PUT', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id: halaqaId, allowPeerPointsDelegation: !currentStatus })
             });
@@ -424,7 +424,7 @@ export default function SupervisorDashboard() {
         const enabled = currentStatus !== false; // default true if undefined
         setTogglingId(`wheel-${halaqaId}`);
         try {
-            const res = await fetch('/api/halaqas', {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas`, {
                 method: 'PUT', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id: halaqaId, wheelEnabled: !enabled })
             });
@@ -447,7 +447,7 @@ export default function SupervisorDashboard() {
                     <button onClick={async () => {
                         toast.dismiss(t.id); setIsResetting(true);
                         try {
-                            const res = await fetch(`/api/halaqas/${halaqaId}/points`, { method: 'DELETE' });
+                            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${halaqaId}/points`, { method: 'DELETE' });
                             if (res.ok) { const d = await res.json(); toast.success(`تم تصفير النقاط بنجاح (حذف ${d.count} نقطة)`); fetchAllData(); }
                             else toast.error('فشل تصفير النقاط');
                         } catch { toast.error('خطأ في الاتصال'); } finally { setIsResetting(false); }

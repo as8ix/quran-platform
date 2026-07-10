@@ -81,7 +81,7 @@ export default function Navbar({ userType, userName, onLogout, displayId }) {
 
     const checkPointsStatus = async (user) => {
         try {
-            const res = await fetch('/api/halaqas');
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas`);
             if (res.ok) {
                 const halaqas = await res.json();
                 const myHalaqas = halaqas.filter(h =>

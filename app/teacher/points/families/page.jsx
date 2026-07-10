@@ -114,8 +114,8 @@ export default function FamiliesPage() {
     const fetchHalaqaInfo = async (hId) => {
         try {
             const [infoRes, mergedRes] = await Promise.all([
-                fetch(`/api/halaqas?id=${hId}`, { cache: 'no-store' }),
-                fetch(`/api/halaqas/${hId}/merged-students`, { cache: 'no-store' })
+                fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas?id=${hId}`, { cache: 'no-store' }),
+                fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${hId}/merged-students`, { cache: 'no-store' })
             ]);
 
             if (infoRes.ok) {
@@ -147,8 +147,8 @@ export default function FamiliesPage() {
         try {
             // Fetch students & families
             const [stRes, famRes] = await Promise.all([
-                fetch(`/api/halaqas/${hId}/students?t=${Date.now()}`),
-                fetch(`/api/halaqas/${hId}/families?t=${Date.now()}`)
+                fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${hId}/students?t=${Date.now()}`),
+                fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${hId}/families?t=${Date.now()}`)
             ]);
 
             if (stRes.ok && famRes.ok) {
@@ -213,7 +213,7 @@ export default function FamiliesPage() {
         if (!newFamilyName.trim()) return;
 
         try {
-            const res = await fetch('/api/families', {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/families`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -250,7 +250,7 @@ export default function FamiliesPage() {
     // Actual execution of family deletion
     const executeDeleteFamily = async (familyId, name) => {
         try {
-            const res = await fetch(`/api/families?id=${familyId}`, {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/families?id=${familyId}`, {
                 method: 'DELETE'
             });
 
@@ -277,7 +277,7 @@ export default function FamiliesPage() {
     const handleUpdateFamilyName = async (familyId, newName) => {
         if (!newName.trim()) return;
         try {
-            const res = await fetch('/api/families', {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/families`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id: familyId, name: newName })
@@ -347,7 +347,7 @@ export default function FamiliesPage() {
     const handleSaveAssignments = async () => {
         setIsSaving(true);
         try {
-            const res = await fetch('/api/families/assign', {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/families/assign`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

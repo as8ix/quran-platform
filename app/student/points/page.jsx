@@ -67,7 +67,7 @@ export default function StudentPointsPage() {
         if (user && user.halaqaId) {
             const interval = setInterval(() => {
                 if (isScanning || isProcessingRef.current) return;
-                fetch(`/api/halaqas/${user.halaqaId}/points?t=${Date.now()}`, { cache: 'no-store' })
+                fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${user.halaqaId}/points?t=${Date.now()}`, { cache: 'no-store' })
                     .then(res => res.json())
                     .then(logs => {
                         if (Array.isArray(logs)) setPointsLog(logs);
@@ -82,7 +82,7 @@ export default function StudentPointsPage() {
     const checkPointsStatus = async () => {
         if (!user || !user.halaqaId) return;
         try {
-            const res = await fetch(`/api/halaqas?id=${user.halaqaId}&t=${Date.now()}`);
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas?id=${user.halaqaId}&t=${Date.now()}`);
             if (res.ok) {
                 const halaqas = await res.json();
                 if (Array.isArray(halaqas) && halaqas.length > 0) {
@@ -219,9 +219,9 @@ export default function StudentPointsPage() {
         if (!user || !user.halaqaId) return;
         if (isInitial) setLoading(true);
         try {
-            const res = await fetch(`/api/halaqas/${user.halaqaId}/students?t=${Date.now()}`);
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${user.halaqaId}/students?t=${Date.now()}`);
             if (res.ok) setStudents(await res.json());
-            const pRes = await fetch(`/api/halaqas/${user.halaqaId}/points?t=${Date.now()}`, { cache: 'no-store' });
+            const pRes = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${user.halaqaId}/points?t=${Date.now()}`, { cache: 'no-store' });
             if (pRes.ok) setPointsLog(await pRes.json());
         } catch (error) {
             toast.error('خطأ في جلب البيانات');
@@ -244,7 +244,7 @@ export default function StudentPointsPage() {
         setPointsLog(prev => [tempLogEntry, ...prev]);
 
         try {
-            const res = await fetch(`/api/halaqas/${user.halaqaId}/points`, {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${user.halaqaId}/points`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ studentId, ...pointsData, amount: finalAmount })

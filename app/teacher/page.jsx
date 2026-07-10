@@ -37,7 +37,7 @@ const MeetingLinkModal = ({ isOpen, onClose, halaqa, onSuccess }) => {
     const handleSave = async () => {
         setSaving(true);
         try {
-            const res = await fetch(`/api/halaqas/${halaqa.id}/meeting`, {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${halaqa.id}/meeting`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ meetingLink: link, meetingIsActive: isActive })
@@ -454,7 +454,7 @@ export default function TeacherDashboard() {
         const uid = userId ?? user?.id;
         setLoadingMerged(true);
         try {
-            const res = await fetch(`/api/halaqas/${halaqaId}/merged-students`, { cache: 'no-store' });
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${halaqaId}/merged-students`, { cache: 'no-store' });
             if (res.ok) {
                 const data = await res.json();
                 let listToStore = [];
@@ -507,7 +507,7 @@ export default function TeacherDashboard() {
                         if (juzFilter !== 'all') params.append('juzFilter', juzFilter);
                         params.append('teacherId', storedUser.id);
                         const [halaqasRes, studentsRes] = await Promise.all([
-                            fetch(`/api/halaqas?teacherId=${storedUser.id}`, { cache: 'no-store' }),
+                            fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas?teacherId=${storedUser.id}`, { cache: 'no-store' }),
                             fetch(`/api/students?${params.toString()}`, { cache: 'no-store' })
                         ]);
                         if (halaqasRes.ok) {
@@ -541,7 +541,7 @@ export default function TeacherDashboard() {
                 fetchRecentSessions(storedUser.id);
 
                 const [halaqasRes, studentsRes] = await Promise.all([
-                    fetch(`/api/halaqas?teacherId=${storedUser.id}`, { cache: 'no-store' }),
+                    fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas?teacherId=${storedUser.id}`, { cache: 'no-store' }),
                     fetch(`/api/students?${params.toString()}`, { cache: 'no-store' })
                 ]);
 
@@ -584,7 +584,7 @@ export default function TeacherDashboard() {
     const fetchHalaqas = async () => {
         if (!user) return;
         try {
-            const res = await fetch(`/api/halaqas?teacherId=${user.id}`);
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas?teacherId=${user.id}`);
             if (res.ok) {
                 const myHalaqas = await res.json();
                 setTeacherHalaqas(myHalaqas);

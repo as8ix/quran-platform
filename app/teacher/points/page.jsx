@@ -172,7 +172,7 @@ export default function TeacherPointsPage() {
         const uid = userId ?? user?.id;
         if (!uid) return;
         try {
-            const res = await fetch(`/api/halaqas?t=${Date.now()}`);
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas?t=${Date.now()}`);
             if (res.ok) {
                 const allHalaqas = await res.json();
                 const myHalaqas = allHalaqas.filter(h =>
@@ -362,7 +362,7 @@ export default function TeacherPointsPage() {
         try {
             const [res, famRes, pRes] = await Promise.all([
                 fetch(`/api/students?teacherId=${uid}&t=${Date.now()}`),
-                fetch(`/api/families?teacherId=${uid}&t=${Date.now()}`),
+                fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/families?teacherId=${uid}&t=${Date.now()}`),
                 fetch(`/api/points?teacherId=${uid}&t=${Date.now()}`, { cache: 'no-store' })
             ]);
             
@@ -414,7 +414,7 @@ export default function TeacherPointsPage() {
         const halaqaId = student ? student.halaqaId : (primaryHalaqaId || user?.halaqaId);
 
         try {
-            const res = await fetch(`/api/halaqas/${halaqaId}/points`, {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${halaqaId}/points`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -464,7 +464,7 @@ export default function TeacherPointsPage() {
         const halaqaId = family ? family.halaqaId : (primaryHalaqaId || user?.halaqaId);
 
         try {
-            const res = await fetch(`/api/halaqas/${halaqaId}/points`, {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${halaqaId}/points`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -499,7 +499,7 @@ export default function TeacherPointsPage() {
         const halaqaId = primaryHalaqaId || user?.halaqaId;
         
         try {
-            const res = await fetch(`/api/halaqas/${halaqaId}/points?pointId=${pointId}`, { method: 'DELETE' });
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${halaqaId}/points?pointId=${pointId}`, { method: 'DELETE' });
             if (res.ok) {
                 toast.success('تم حذف النقاط بنجاح');
                 setPointsLog(prev => Array.isArray(prev) ? prev.filter(p => p.id !== pointId) : []);

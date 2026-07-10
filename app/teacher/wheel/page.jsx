@@ -62,9 +62,9 @@ export default function WheelPage() {
     const fetchData = async (hId) => {
         try {
             const [stRes, famRes, mergedRes] = await Promise.all([
-                fetch(`/api/halaqas/${hId}/students?t=${Date.now()}`),
-                fetch(`/api/halaqas/${hId}/families?t=${Date.now()}`),
-                fetch(`/api/halaqas/${hId}/merged-students`, { cache: 'no-store' })
+                fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${hId}/students?t=${Date.now()}`),
+                fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${hId}/families?t=${Date.now()}`),
+                fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${hId}/merged-students`, { cache: 'no-store' })
             ]);
 
             let mergedList = [];
@@ -117,8 +117,8 @@ export default function WheelPage() {
     const fetchMergedHalaqaData = async (mhId) => {
         try {
             const [stRes, famRes] = await Promise.all([
-                fetch(`/api/halaqas/${mhId}/students?t=${Date.now()}`),
-                fetch(`/api/halaqas/${mhId}/families?t=${Date.now()}`)
+                fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${mhId}/students?t=${Date.now()}`),
+                fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${mhId}/families?t=${Date.now()}`)
             ]);
             if (stRes.ok && famRes.ok) {
                 const studentsData = await stRes.json();

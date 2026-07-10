@@ -201,7 +201,7 @@ export default function StudentDetailsPage() {
 
     const fetchExams = async (halaqaId) => {
         try {
-            const res = await fetch(`/api/halaqas/${halaqaId}/students/${studentId}/exams`);
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${halaqaId}/students/${studentId}/exams`);
             if (res.ok) {
                 setExams(await res.json());
             }
@@ -211,7 +211,7 @@ export default function StudentDetailsPage() {
     const handleScheduleExam = async () => {
         if (!selectedExam || !student?.halaqaId) return;
         try {
-            const res = await fetch(`/api/halaqas/${student.halaqaId}/students/${studentId}/exams`, {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${student.halaqaId}/students/${studentId}/exams`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -232,7 +232,7 @@ export default function StudentDetailsPage() {
     const handleCompleteExam = async (examId) => {
         if (!confirm('هل أنت متأكد من اكتمال هذا الاختبار (اجتياز)؟') || !student?.halaqaId) return;
         try {
-            const res = await fetch(`/api/halaqas/${student.halaqaId}/students/${studentId}/exams`, {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${student.halaqaId}/students/${studentId}/exams`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -508,7 +508,7 @@ export default function StudentDetailsPage() {
 
     const fetchHistory = async (halaqaId) => {
         try {
-            const response = await fetch(`/api/halaqas/${halaqaId}/students/${studentId}/sessions`);
+            const response = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${halaqaId}/students/${studentId}/sessions`);
             if (response.ok) {
                 const data = await response.json();
                 setHistory(data);
@@ -965,7 +965,7 @@ export default function StudentDetailsPage() {
             const isGoalAchieved = hifzMet && reviewMet;
 
             const method = editingSessionId ? 'PUT' : 'POST';
-            const endpoint = `/api/halaqas/${student.halaqaId}/students/${studentId}/sessions`;
+            const endpoint = `/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${student.halaqaId}/students/${studentId}/sessions`;
 
             const response = await fetch(endpoint, {
                 method: method,
@@ -1125,7 +1125,7 @@ export default function StudentDetailsPage() {
         if (!sessionToDelete) return;
 
         try {
-            const res = await fetch(`/api/halaqas/${student.halaqaId}/students/${studentId}/sessions?id=${sessionToDelete}`, { method: 'DELETE' });
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${student.halaqaId}/students/${studentId}/sessions?id=${sessionToDelete}`, { method: 'DELETE' });
             if (res.ok) {
                 toast.success('تم حذف الجلسة بنجاح');
                 fetchHistory(student.halaqaId);

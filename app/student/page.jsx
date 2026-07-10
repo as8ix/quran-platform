@@ -204,7 +204,7 @@ export default function StudentDashboard() {
         const interval = setInterval(() => {
             const hId = user.halaqaId;
             const endpoint = hId 
-                ? `/api/halaqas/${hId}/students/${user.id}/points?aggregate=true&t=${Date.now()}`
+                ? `/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${hId}/students/${user.id}/points?aggregate=true&t=${Date.now()}`
                 : `/api/points?studentId=${user.id}&aggregate=true&t=${Date.now()}`;
                 
             fetch(endpoint, { cache: 'no-store' })
@@ -237,11 +237,11 @@ export default function StudentDashboard() {
                 const hId = studentData.halaqaId;
                 
                 const [sessionsRes, holidaysRes, pointsRes, certsRes, attendanceRes] = await Promise.all([
-                    fetch(`/api/halaqas/${hId}/students/${id}/sessions`),
+                    fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${hId}/students/${id}/sessions`),
                     fetch(`/api/holidays`),
-                    fetch(`/api/halaqas/${hId}/students/${id}/points?aggregate=true`),
+                    fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${hId}/students/${id}/points?aggregate=true`),
                     fetch(`/api/certificates?studentId=${id}`),
-                    fetch(`/api/halaqas/${hId}/students/${id}/attendance`)
+                    fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${hId}/students/${id}/attendance`)
                 ]);
             
             if (holidaysRes.ok) {

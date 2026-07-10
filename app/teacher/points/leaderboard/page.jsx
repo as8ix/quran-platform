@@ -72,7 +72,7 @@ export default function LeaderboardPage() {
 
     const fetchHalaqaName = async (id) => {
         try {
-            const res = await fetch(`/api/halaqas?id=${id}`);
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas?id=${id}`);
             if (res.ok) {
                 const halaqas = await res.json();
                 if (halaqas.length > 0) setHalaqaName(halaqas[0].name);

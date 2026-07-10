@@ -84,7 +84,7 @@ export default function StudentQuranPlanPage() {
 
             if (found && found.halaqaId) {
                 // Fetch current plan entries
-                const planRes = await fetch(`/api/halaqas/${found.halaqaId}/students/${id}/plans`);
+                const planRes = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${found.halaqaId}/students/${id}/plans`);
                 if (planRes.ok) {
                     const data = await planRes.json();
                     setPlanEntries(data);
@@ -122,7 +122,7 @@ export default function StudentQuranPlanPage() {
         }, 1200);
 
         try {
-            const res = await fetch(`/api/halaqas/${student.halaqaId}/students/${id}/plans`, {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${student.halaqaId}/students/${id}/plans`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -164,7 +164,7 @@ export default function StudentQuranPlanPage() {
         setClearing(true);
         const toastId = toast.loading('جاري مسح وحذف الخطة القرآنية...');
         try {
-            const res = await fetch(`/api/halaqas/${student.halaqaId}/students/${id}/plans?clearAll=true`, {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${student.halaqaId}/students/${id}/plans?clearAll=true`, {
                 method: 'DELETE'
             });
 
@@ -184,7 +184,7 @@ export default function StudentQuranPlanPage() {
 
     const handleDeleteEntry = async (entryId) => {
         try {
-            const res = await fetch(`/api/halaqas/${student.halaqaId}/students/${id}/plans?id=${entryId}`, {
+            const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${student.halaqaId}/students/${id}/plans?id=${entryId}`, {
                 method: 'DELETE'
             });
 
@@ -206,7 +206,7 @@ export default function StudentQuranPlanPage() {
         }
         try {
             const deletePromises = entryIds.map(entryId => 
-                fetch(`/api/halaqas/${student.halaqaId}/students/${id}/plans?id=${entryId}`, { method: 'DELETE' })
+                fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${student.halaqaId}/students/${id}/plans?id=${entryId}`, { method: 'DELETE' })
             );
             await Promise.all(deletePromises);
             toast.success('تم حذف جدول اليوم بنجاح');

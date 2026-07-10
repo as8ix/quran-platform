@@ -168,7 +168,7 @@ function TeacherWeeklyReportContent() {
         const fetchHalaqaInfo = async () => {
             try {
                 const targetId = paramTeacherId || user.id;
-                const res = await fetch(`/api/halaqas?teacherId=${targetId}`, { cache: 'no-store' });
+                const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas?teacherId=${targetId}`, { cache: 'no-store' });
                 if (res.ok) {
                     const myHalaqas = await res.json();
                     if (myHalaqas && myHalaqas.length > 0) {
@@ -176,7 +176,7 @@ function TeacherWeeklyReportContent() {
                         setPrimaryHalaqaId(primH.id);
                         
                         // Fetch merged halaqas
-                        const mergedRes = await fetch(`/api/halaqas/${primH.id}/merged-students`, { cache: 'no-store' });
+                        const mergedRes = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${primH.id}/merged-students`, { cache: 'no-store' });
                         if (mergedRes.ok) {
                             const data = await mergedRes.json();
                             if (data.mergedHalaqas && data.mergedHalaqas.length > 0) {

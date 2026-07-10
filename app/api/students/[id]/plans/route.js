@@ -1,39 +1,25 @@
-import { GET as flatGet, POST as flatPost, PUT as flatPut, DELETE as flatDelete } from '@/app/api/students/plan/route';
+import { GET as flatGet, DELETE as flatDelete, POST as flatPost } from '@/app/api/students/plan/route';
 
 export async function GET(request, { params }) {
-    const { id } = await params;
+    const { id: studentId } = await params;
     const url = new URL(request.url);
-    url.searchParams.set('studentId', id);
+    url.searchParams.set('studentId', studentId);
     const newRequest = new Request(url, request);
     return flatGet(newRequest);
 }
 
+export async function DELETE(request, { params }) {
+    const { id: studentId } = await params;
+    const url = new URL(request.url);
+    url.searchParams.set('studentId', studentId);
+    const newRequest = new Request(url, request);
+    return flatDelete(newRequest);
+}
+
 export async function POST(request, { params }) {
-    const { id } = await params;
-    const body = await request.json();
-    body.studentId = id;
-    
-    const newRequest = new Request(request.url, {
-        method: 'POST',
-        headers: request.headers,
-        body: JSON.stringify(body)
-    });
+    const { id: studentId } = await params;
+    const url = new URL(request.url);
+    url.searchParams.set('studentId', studentId);
+    const newRequest = new Request(url, request);
     return flatPost(newRequest);
-}
-
-export async function PUT(request, { params }) {
-    const { id } = await params;
-    const body = await request.json();
-    body.studentId = id;
-    
-    const newRequest = new Request(request.url, {
-        method: 'PUT',
-        headers: request.headers,
-        body: JSON.stringify(body)
-    });
-    return flatPut(newRequest);
-}
-
-export async function DELETE(request) {
-    return flatDelete(request);
 }

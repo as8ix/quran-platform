@@ -56,7 +56,7 @@ function PointsReportsContent() {
         if (!user) return;
         const fetchHalaqaInfo = async () => {
             try {
-                const res = await fetch(`/api/halaqas?teacherId=${user.id}`);
+                const res = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas?teacherId=${user.id}`);
                 if (res.ok) {
                     const halaqas = await res.json();
                     setMyHalaqas(halaqas);

@@ -54,7 +54,7 @@ export default function AttendancePage() {
             try {
                 let currentTeacherHalaqaId = null;
 
-                const halaqasRes = await fetch(`/api/halaqas?teacherId=${user.id}`, { cache: 'no-store' });
+                const halaqasRes = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas?teacherId=${user.id}`, { cache: 'no-store' });
                 if (halaqasRes.ok) {
                     const myHalaqas = await halaqasRes.json();
                     if (myHalaqas.length > 0) {
@@ -63,7 +63,7 @@ export default function AttendancePage() {
                         setPrimaryHalaqaId(primaryHalaqa.id);
                         
                         // Fetch merged halaqas
-                        const mergedRes = await fetch(`/api/halaqas/${primaryHalaqa.id}/merged-students`, { cache: 'no-store' });
+                        const mergedRes = await fetch(`/api/mosques/${(typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('user'))?.mosqueId : null) || '1'}/halaqas/${primaryHalaqa.id}/merged-students`, { cache: 'no-store' });
                         if (mergedRes.ok) {
                             const data = await mergedRes.json();
                             if (data.mergedHalaqas && data.mergedHalaqas.length > 0) {
