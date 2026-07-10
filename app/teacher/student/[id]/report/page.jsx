@@ -62,16 +62,18 @@ export default function StudentReportPage() {
                 toast.error('حدث خطأ أثناء جلب بيانات الطالب');
             }
 
-            const historyRes = await fetch(`/api/sessions?studentId=${id}`);
-            if (historyRes.ok) {
-                const historyData = await historyRes.json();
-                setHistory(historyData);
-            }
+            if (found && found.halaqaId) {
+                const historyRes = await fetch(`/api/halaqas/${found.halaqaId}/students/${id}/sessions`);
+                if (historyRes.ok) {
+                    const historyData = await historyRes.json();
+                    setHistory(historyData);
+                }
 
-            const attendanceRes = await fetch(`/api/attendance?studentId=${id}`);
-            if (attendanceRes.ok) {
-                const attendanceData = await attendanceRes.json();
-                setAttendance(attendanceData);
+                const attendanceRes = await fetch(`/api/halaqas/${found.halaqaId}/students/${id}/attendance`);
+                if (attendanceRes.ok) {
+                    const attendanceData = await attendanceRes.json();
+                    setAttendance(attendanceData);
+                }
             }
         } catch (error) {
             console.error(error);

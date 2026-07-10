@@ -82,11 +82,13 @@ export default function StudentQuranPlanPage() {
                 toast.error('حدث خطأ في جلب بيانات الطالب');
             }
 
-            // Fetch current plan entries
-            const planRes = await fetch(`/api/students/plan?studentId=${id}`);
-            if (planRes.ok) {
-                const data = await planRes.json();
-                setPlanEntries(data);
+            if (found && found.halaqaId) {
+                // Fetch current plan entries
+                const planRes = await fetch(`/api/halaqas/${found.halaqaId}/students/${id}/plans`);
+                if (planRes.ok) {
+                    const data = await planRes.json();
+                    setPlanEntries(data);
+                }
             }
         } catch (error) {
             console.error(error);
@@ -120,12 +122,11 @@ export default function StudentQuranPlanPage() {
         }, 1200);
 
         try {
-            const res = await fetch('/api/students/plan', {
+            const res = await fetch(`/api/halaqas/${student.halaqaId}/students/${id}/plans`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     action: 'generate',
-                    studentId: id,
                     startSurahId,
                     endSurahId,
                     dailyPages,
@@ -163,7 +164,7 @@ export default function StudentQuranPlanPage() {
         setClearing(true);
         const toastId = toast.loading('جاري مسح وحذف الخطة القرآنية...');
         try {
-            const res = await fetch(`/api/students/plan?studentId=${id}&clearAll=true`, {
+            const res = await fetch(`/api/halaqas/${student.halaqaId}/students/${id}/plans?clearAll=true`, {
                 method: 'DELETE'
             });
 
@@ -183,7 +184,7 @@ export default function StudentQuranPlanPage() {
 
     const handleDeleteEntry = async (entryId) => {
         try {
-            const res = await fetch(`/api/students/plan?id=${entryId}`, {
+            const res = await fetch(`/api/halaqas/${student.halaqaId}/students/${id}/plans?id=${entryId}`, {
                 method: 'DELETE'
             });
 
@@ -205,7 +206,7 @@ export default function StudentQuranPlanPage() {
         }
         try {
             const deletePromises = entryIds.map(entryId => 
-                fetch(`/api/students/plan?id=${entryId}`, { method: 'DELETE' })
+                fetch(`/api/halaqas/${student.halaqaId}/students/${id}/plans?id=${entryId}`, { method: 'DELETE' })
             );
             await Promise.all(deletePromises);
             toast.success('تم حذف جدول اليوم بنجاح');

@@ -164,7 +164,7 @@ export default function TestPointsPage() {
         const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2358/2358-preview.mp3');
         audio.play().catch(e => {});
 
-        handleAwardPoints(studentId, student.name);
+        handleAwardPoints(studentId, student.name, student.halaqaId);
     };
 
     const fetchTestData = async (isInitial = false) => {
@@ -185,10 +185,16 @@ export default function TestPointsPage() {
         }
     };
 
-    const handleAwardPoints = async (studentId, studentName = '') => {
+    const handleAwardPoints = async (studentId, studentName = '', halaqaId) => {
         try {
             const finalAmount = mode === 'deduct' ? -Math.abs(pointsData.amount) : Math.abs(pointsData.amount);
-            const res = await fetch('/api/points', {
+            
+            // Fallback to flat API if halaqaId is missing
+            const endpoint = halaqaId 
+                ? `/api/halaqas/${halaqaId}/points` 
+                : '/api/points';
+                
+            const res = await fetch(endpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

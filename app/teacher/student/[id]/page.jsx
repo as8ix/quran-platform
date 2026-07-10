@@ -182,9 +182,15 @@ export default function StudentDetailsPage() {
         }
         if (!studentId) return;
         fetchStudent();
-        fetchHistory();
         fetchActiveEvent();
     }, [studentId]);
+
+    useEffect(() => {
+        if (student?.halaqaId) {
+            fetchHistory(student.halaqaId);
+            fetchExams(student.halaqaId);
+        }
+    }, [student?.halaqaId]);
 
     // Exam State
     const [exams, setExams] = useState([]);
@@ -193,19 +199,19 @@ export default function StudentDetailsPage() {
     const [examDate, setExamDate] = useState('');
     const [examTime, setExamTime] = useState('');
 
-    // const fetchExams = async () => {
-    //     try {
-    //         const res = await fetch(`/api/exams?studentId=${studentId}`);
-    //         if (res.ok) {
-    //             setExams(await res.json());
-    //         }
-    //     } catch (e) { console.error(e); }
-    // };
+    const fetchExams = async (halaqaId) => {
+        try {
+            const res = await fetch(`/api/halaqas/${halaqaId}/students/${studentId}/exams`);
+            if (res.ok) {
+                setExams(await res.json());
+            }
+        } catch (e) { console.error(e); }
+    };
 
     const handleScheduleExam = async () => {
-        if (!selectedExam) return;
+        if (!selectedExam || !student?.halaqaId) return;
         try {
-            const res = await fetch('/api/exams', {
+            const res = await fetch(`/api/halaqas/${student.halaqaId}/students/${studentId}/exams`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -224,9 +230,9 @@ export default function StudentDetailsPage() {
     };
 
     const handleCompleteExam = async (examId) => {
-        if (!confirm('هل أنت متأكد من اكتمال هذا الاختبار (اجتياز)؟')) return;
+        if (!confirm('هل أنت متأكد من اكتمال هذا الاختبار (اجتياز)؟') || !student?.halaqaId) return;
         try {
-            const res = await fetch('/api/exams', {
+            const res = await fetch(`/api/halaqas/${student.halaqaId}/students/${studentId}/exams`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -500,9 +506,9 @@ export default function StudentDetailsPage() {
         } catch (e) { console.error(e); }
     };
 
-    const fetchHistory = async () => {
+    const fetchHistory = async (halaqaId) => {
         try {
-            const response = await fetch(`/api/sessions?studentId=${studentId}`);
+            const response = await fetch(`/api/halaqas/${halaqaId}/students/${studentId}/sessions`);
             if (response.ok) {
                 const data = await response.json();
                 setHistory(data);
@@ -959,7 +965,7 @@ export default function StudentDetailsPage() {
             const isGoalAchieved = hifzMet && reviewMet;
 
             const method = editingSessionId ? 'PUT' : 'POST';
-            const endpoint = editingSessionId ? `/api/sessions/${editingSessionId}` : '/api/sessions';
+            const endpoint = `/api/halaqas/${student.halaqaId}/students/${studentId}/sessions`;
 
             const response = await fetch(endpoint, {
                 method: method,
@@ -1033,7 +1039,7 @@ export default function StudentDetailsPage() {
                     }
                 }
                 fetchStudent();
-                fetchHistory();
+                fetchHistory(student.halaqaId);
             }
         } catch (error) {
             toast.error('خطأ في الحفظ');
@@ -1119,10 +1125,10 @@ export default function StudentDetailsPage() {
         if (!sessionToDelete) return;
 
         try {
-            const res = await fetch(`/api/sessions/${sessionToDelete}`, { method: 'DELETE' });
+            const res = await fetch(`/api/halaqas/${student.halaqaId}/students/${studentId}/sessions?id=${sessionToDelete}`, { method: 'DELETE' });
             if (res.ok) {
                 toast.success('تم حذف الجلسة بنجاح');
-                fetchHistory();
+                fetchHistory(student.halaqaId);
                 fetchStudent();
             } else {
                 toast.error('حدث خطأ أثناء الحذف');

@@ -263,9 +263,13 @@ function SupervisorAttendanceReportContent() {
                 const tParam = `t=${Date.now()}`;
                 studentsUrl += (studentsUrl.includes('?') ? '&' : '?') + tParam;
 
+                const attendanceUrl = currentTeacherHalaqaId 
+                    ? `/api/halaqas/${currentTeacherHalaqaId}/attendance?startDate=${startStr}&endDate=${endStr}&${tParam}`
+                    : `/api/attendance?startDate=${startStr}&endDate=${endStr}&${tParam}`;
+
                 const [studentsRes, attendanceRes, holidaysRes] = await Promise.all([
                     fetch(studentsUrl, { cache: 'no-store' }),
-                    fetch(`/api/attendance?startDate=${startStr}&endDate=${endStr}&${tParam}`, { cache: 'no-store' }),
+                    fetch(attendanceUrl, { cache: 'no-store' }),
                     fetch(`/api/holidays?${tParam}`, { cache: 'no-store' })
                 ]);
 

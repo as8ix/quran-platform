@@ -147,8 +147,8 @@ export default function FamiliesPage() {
         try {
             // Fetch students & families
             const [stRes, famRes] = await Promise.all([
-                fetch(`/api/students?halaqaId=${hId}&t=${Date.now()}`),
-                fetch(`/api/families?halaqaId=${hId}&t=${Date.now()}`)
+                fetch(`/api/halaqas/${hId}/students?t=${Date.now()}`),
+                fetch(`/api/halaqas/${hId}/families?t=${Date.now()}`)
             ]);
 
             if (stRes.ok && famRes.ok) {

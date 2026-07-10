@@ -20,7 +20,7 @@ export default function PeerPointsModal({ isOpen, onClose, halaqaId, studentId }
         const fetchStudents = async () => {
             setLoading(true);
             try {
-                const res = await fetch(`/api/students?halaqaId=${halaqaId}`);
+                const res = await fetch(`/api/halaqas/${halaqaId}/students`);
                 if (res.ok) {
                     let data = await res.json();
                     // Filter out the calling student so they can't award points to themselves

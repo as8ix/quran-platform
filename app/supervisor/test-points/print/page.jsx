@@ -44,7 +44,7 @@ export default function PrintCardsPage() {
 
     const fetchStudents = async (halaqaId) => {
         try {
-            const url = halaqaId ? `/api/students?halaqaId=${halaqaId}` : '/api/students';
+            const url = halaqaId ? `/api/halaqas/${halaqaId}/students` : '/api/students';
             const res = await fetch(url);
             if (res.ok) {
                 const allStudents = await res.json();

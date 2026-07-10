@@ -11,12 +11,40 @@ export async function GET(request) {
         return NextResponse.json({ error: 'Unauthorized: Developer access required' }, { status: 403 });
     }
 
+    const { searchParams } = new URL(request.url);
+    const details = searchParams.get('details') === 'true';
+
     try {
         const mosques = await prisma.mosque.findMany({
             orderBy: { id: 'asc' },
-            select: {
+            select: details ? {
                 id: true,
-                name: true
+                name: true,
+                halaqas: {
+                    select: { 
+                        id: true, 
+                        name: true, 
+                        teacherId: true,
+                        students: {
+                            select: { id: true, name: true, username: true }
+                        },
+                        mergedPartners: {
+                            select: { id: true, name: true }
+                        }
+                    }
+                },
+                users: {
+                    select: { id: true, name: true, role: true, username: true }
+                },
+                _count: {
+                    select: { students: true, halaqas: true, users: true }
+                }
+            } : {
+                id: true,
+                name: true,
+                _count: {
+                    select: { students: true, halaqas: true, users: true }
+                }
             }
         });
         return NextResponse.json(mosques);

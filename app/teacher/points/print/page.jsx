@@ -105,7 +105,7 @@ export default function PrintCardsPage() {
         try {
             let url = '/api/students';
             if (halaqaId) {
-                url = `/api/students?halaqaId=${halaqaId}`;
+                url = `/api/halaqas/${halaqaId}/students`;
             } else if (uid) {
                 url = `/api/students?teacherId=${uid}`;
             }

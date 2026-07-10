@@ -202,7 +202,12 @@ export default function StudentDashboard() {
         // Reduced from 3s to 30s — on weak mosque network, 3s polling causes
         // requests to pile up and compete, making the whole page feel sluggish
         const interval = setInterval(() => {
-            fetch(`/api/points?studentId=${user.id}&aggregate=true&t=${Date.now()}`, { cache: 'no-store' })
+            const hId = user.halaqaId;
+            const endpoint = hId 
+                ? `/api/halaqas/${hId}/students/${user.id}/points?aggregate=true&t=${Date.now()}`
+                : `/api/points?studentId=${user.id}&aggregate=true&t=${Date.now()}`;
+                
+            fetch(endpoint, { cache: 'no-store' })
                 .then(res => res.json())
                 .then(pointsData => {
                     const myPoints = pointsData.find(p => p.id === user.id || p.id === parseInt(user.id));
@@ -220,20 +225,24 @@ export default function StudentDashboard() {
 
         const fetchData = async (id) => {
         try {
-            const [studentRes, sessionsRes, holidaysRes, pointsRes, certsRes, attendanceRes] = await Promise.all([
-                fetch(`/api/students?id=${id}&full=true`),
-                fetch(`/api/sessions?studentId=${id}`),
-                fetch(`/api/holidays`),
-                fetch(`/api/points?studentId=${id}&aggregate=true`),
-                fetch(`/api/certificates?studentId=${id}`),
-                fetch(`/api/attendance?studentId=${id}`)
-            ]);
-            
+            const studentRes = await fetch(`/api/students?id=${id}&full=true`);
+            let studentData = null;
             if (studentRes.ok) {
-                const studentData = await studentRes.json();
-                const myData = Array.isArray(studentData) ? studentData.find(s => s.id === id || s.id === parseInt(id)) : studentData;
-                if (myData && !myData.error) setStudent(myData);
+                const data = await studentRes.json();
+                studentData = Array.isArray(data) ? data.find(s => s.id === id || s.id === parseInt(id)) : data;
+                if (studentData && !studentData.error) setStudent(studentData);
             }
+            
+            if (studentData && !studentData.error) {
+                const hId = studentData.halaqaId;
+                
+                const [sessionsRes, holidaysRes, pointsRes, certsRes, attendanceRes] = await Promise.all([
+                    fetch(`/api/halaqas/${hId}/students/${id}/sessions`),
+                    fetch(`/api/holidays`),
+                    fetch(`/api/halaqas/${hId}/students/${id}/points?aggregate=true`),
+                    fetch(`/api/certificates?studentId=${id}`),
+                    fetch(`/api/halaqas/${hId}/students/${id}/attendance`)
+                ]);
             
             if (holidaysRes.ok) {
                 setHolidays(await holidaysRes.json());
@@ -265,6 +274,7 @@ export default function StudentDashboard() {
                 const filtered = sortedAll.slice(0, 20);
                 setDisplaySessions(filtered);
             }
+            } // End of if (studentData)
         } catch (error) {
             console.error("Error fetching data", error);
         } finally {

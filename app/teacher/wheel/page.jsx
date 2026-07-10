@@ -62,8 +62,8 @@ export default function WheelPage() {
     const fetchData = async (hId) => {
         try {
             const [stRes, famRes, mergedRes] = await Promise.all([
-                fetch(`/api/students?halaqaId=${hId}&t=${Date.now()}`),
-                fetch(`/api/families?halaqaId=${hId}&t=${Date.now()}`),
+                fetch(`/api/halaqas/${hId}/students?t=${Date.now()}`),
+                fetch(`/api/halaqas/${hId}/families?t=${Date.now()}`),
                 fetch(`/api/halaqas/${hId}/merged-students`, { cache: 'no-store' })
             ]);
 
@@ -117,8 +117,8 @@ export default function WheelPage() {
     const fetchMergedHalaqaData = async (mhId) => {
         try {
             const [stRes, famRes] = await Promise.all([
-                fetch(`/api/students?halaqaId=${mhId}&t=${Date.now()}`),
-                fetch(`/api/families?halaqaId=${mhId}&t=${Date.now()}`)
+                fetch(`/api/halaqas/${mhId}/students?t=${Date.now()}`),
+                fetch(`/api/halaqas/${mhId}/families?t=${Date.now()}`)
             ]);
             if (stRes.ok && famRes.ok) {
                 const studentsData = await stRes.json();

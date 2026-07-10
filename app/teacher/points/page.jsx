@@ -410,8 +410,11 @@ export default function TeacherPointsPage() {
         };
         setPointsLog(prev => [tempLogEntry, ...(Array.isArray(prev) ? prev : [])]);
 
+        const student = students.find(s => s.id === studentId);
+        const halaqaId = student ? student.halaqaId : (primaryHalaqaId || user?.halaqaId);
+
         try {
-            const res = await fetch('/api/points', {
+            const res = await fetch(`/api/halaqas/${halaqaId}/points`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -457,8 +460,11 @@ export default function TeacherPointsPage() {
         setPointsLog(prev => [tempLogEntry, ...(Array.isArray(prev) ? prev : [])]);
         setShowFamilyModal(false);
 
+        const family = families.find(f => f.id === familyId);
+        const halaqaId = family ? family.halaqaId : (primaryHalaqaId || user?.halaqaId);
+
         try {
-            const res = await fetch('/api/points', {
+            const res = await fetch(`/api/halaqas/${halaqaId}/points`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -490,8 +496,10 @@ export default function TeacherPointsPage() {
     const handleDeletePoint = async (pointId) => {
         if (!confirm('هل أنت متأكد من حذف هذه النقاط؟')) return;
         
+        const halaqaId = primaryHalaqaId || user?.halaqaId;
+        
         try {
-            const res = await fetch(`/api/points?pointId=${pointId}`, { method: 'DELETE' });
+            const res = await fetch(`/api/halaqas/${halaqaId}/points?pointId=${pointId}`, { method: 'DELETE' });
             if (res.ok) {
                 toast.success('تم حذف النقاط بنجاح');
                 setPointsLog(prev => Array.isArray(prev) ? prev.filter(p => p.id !== pointId) : []);

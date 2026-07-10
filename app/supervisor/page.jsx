@@ -337,7 +337,7 @@ export default function SupervisorDashboard() {
         setLoadingStudents(true);
         setSelectedHalaqaStudents([]);
         try {
-            const res = await fetch(`/api/students?halaqaId=${halaqa.id}`);
+            const res = await fetch(`/api/halaqas/${halaqa.id}/students`);
             if (res.ok) setSelectedHalaqaStudents(await res.json());
             else toast.error('فشل في جلب الطلاب');
         } catch { toast.error('خطأ في الاتصال'); } finally { setLoadingStudents(false); }
@@ -447,7 +447,7 @@ export default function SupervisorDashboard() {
                     <button onClick={async () => {
                         toast.dismiss(t.id); setIsResetting(true);
                         try {
-                            const res = await fetch(`/api/points?halaqaId=${halaqaId}`, { method: 'DELETE' });
+                            const res = await fetch(`/api/halaqas/${halaqaId}/points`, { method: 'DELETE' });
                             if (res.ok) { const d = await res.json(); toast.success(`تم تصفير النقاط بنجاح (حذف ${d.count} نقطة)`); fetchAllData(); }
                             else toast.error('فشل تصفير النقاط');
                         } catch { toast.error('خطأ في الاتصال'); } finally { setIsResetting(false); }
