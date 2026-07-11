@@ -311,7 +311,7 @@ function TeacherAttendanceReportContent() {
         const today = new Date().toISOString().split('T')[0];
         if (dateIso > today) return 'NONE';
 
-        return 'PRESENT';
+        return 'NONE';
     };
 
     // Filter out students not in the chosen scope

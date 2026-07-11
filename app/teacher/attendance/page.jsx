@@ -151,7 +151,7 @@ export default function AttendancePage() {
                 const newMap = {};
                 
                 // Default based on holiday status
-                const defaultStatus = isDateHoliday ? 'HOLIDAY' : 'PRESENT';
+                const defaultStatus = isDateHoliday ? 'HOLIDAY' : 'NONE';
                 currentStudents.forEach(s => newMap[s.id] = defaultStatus);
 
                 data.forEach(record => {
@@ -173,11 +173,13 @@ export default function AttendancePage() {
     const saveAttendance = async () => {
         setSaving(true);
         try {
-            const attendanceData = Object.entries(attendance).map(([id, status]) => ({
-                studentId: parseInt(id),
-                status,
-                date
-            }));
+            const attendanceData = Object.entries(attendance)
+                .filter(([id, status]) => status !== 'NONE' && status !== 'HOLIDAY')
+                .map(([id, status]) => ({
+                    studentId: parseInt(id),
+                    status,
+                    date
+                }));
 
             const response = await fetch('/api/attendance', {
                 method: 'POST',

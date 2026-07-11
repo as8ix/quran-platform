@@ -112,8 +112,12 @@ export default function TeachersSection({
                             <div key={teacher.id} className="group p-6 bg-white/50 dark:bg-slate-900/40 backdrop-blur-md rounded-[2.5rem] border-2 border-slate-100 dark:border-slate-800 hover:border-emerald-500 transition-all duration-500 relative">
                                 <div className="flex flex-col sm:flex-row justify-between items-center gap-6 relative z-10">
                                     <div className="flex items-center gap-5 w-full sm:w-auto">
-                                        <div className="w-16 h-16 bg-slate-50 dark:bg-slate-800/50 border-2 border-slate-100 dark:border-slate-800 rounded-2xl flex items-center justify-center text-2xl font-black text-slate-700 dark:text-white shadow-sm group-hover:scale-105 transition-transform duration-500 shrink-0">
-                                            {teacher.name.charAt(0)}
+                                        <div className="w-16 h-16 bg-slate-50 dark:bg-slate-800/50 border-2 border-slate-100 dark:border-slate-800 rounded-2xl flex items-center justify-center text-2xl font-black text-slate-700 dark:text-white shadow-sm group-hover:scale-105 transition-transform duration-500 shrink-0 overflow-hidden">
+                                            {teacher.avatar ? (
+                                                <img loading="lazy" decoding="async" src={teacher.avatar} alt={teacher.name} className="w-full h-full object-cover" />
+                                            ) : (
+                                                teacher.name.charAt(0)
+                                            )}
                                         </div>
                                         <div className="text-right flex-1 min-w-0">
                                             <h3 className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white mb-2 leading-tight tracking-tight break-words">

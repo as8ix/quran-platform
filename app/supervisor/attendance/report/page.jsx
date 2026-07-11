@@ -299,7 +299,7 @@ function SupervisorAttendanceReportContent() {
         const today = new Date().toISOString().split('T')[0];
         if (dateIso > today) return 'NONE';
 
-        return 'PRESENT';
+        return 'NONE';
     };
 
     const getStats = () => {

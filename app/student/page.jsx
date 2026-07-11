@@ -31,6 +31,7 @@ export default function StudentDashboard() {
     const [currentCertIndex, setCurrentCertIndex] = useState(0);
     const [showPeerPointsModal, setShowPeerPointsModal] = useState(false);
     const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+    const [showAvatarModal, setShowAvatarModal] = useState(false);
     const fileInputRef = useRef(null);
     const [imageToCrop, setImageToCrop] = useState(null);
     const [crop, setCrop] = useState({ x: 0, y: 0 });
@@ -49,7 +50,7 @@ export default function StudentDashboard() {
             if (fileInputRef.current) fileInputRef.current.value = '';
             return;
         }
-        
+
         if (file.size > 2 * 1024 * 1024) {
             toast.error('حجم الصورة يجب أن لا يتجاوز 2 ميجابايت.');
             if (fileInputRef.current) fileInputRef.current.value = '';
@@ -70,7 +71,7 @@ export default function StudentDashboard() {
 
     const handleUploadCroppedImage = async () => {
         if (!imageToCrop || !croppedAreaPixels) return;
-        
+
         setIsUploadingAvatar(true);
         setIsCropping(false);
 
@@ -80,7 +81,7 @@ export default function StudentDashboard() {
 
             const file = new File([croppedImageBlob], `avatar-${Date.now()}.jpg`, { type: 'image/jpeg' });
             const contentType = 'image/jpeg';
-            
+
             const urlRes = await fetch('/api/upload-url', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -88,7 +89,7 @@ export default function StudentDashboard() {
             });
 
             if (!urlRes.ok) throw new Error('فشل في الحصول على رابط الرفع.');
-            
+
             const { uploadUrl, publicUrl } = await urlRes.json();
 
             const uploadRes = await fetch(uploadUrl, {
@@ -103,7 +104,7 @@ export default function StudentDashboard() {
 
             const updateRes = await fetch('/api/students', {
                 method: 'PUT',
-                headers: { 
+                headers: {
                     'Content-Type': 'application/json',
                     'x-user-id': student.id.toString(),
                     'x-user-role': 'STUDENT'
@@ -126,7 +127,7 @@ export default function StudentDashboard() {
                     <span className="text-sm text-slate-700 dark:text-slate-200 break-words max-w-[250px]" dir="ltr">
                         {error.message.substring(0, 100)}{error.message.length > 100 ? '...' : ''}
                     </span>
-                    <button 
+                    <button
                         onClick={() => {
                             navigator.clipboard.writeText(error.message);
                             toast.success('تم النسخ بنجاح!', { id: t.id });
@@ -141,6 +142,28 @@ export default function StudentDashboard() {
             setIsUploadingAvatar(false);
             setImageToCrop(null);
             if (fileInputRef.current) fileInputRef.current.value = '';
+        }
+    };
+
+    const handleRemoveAvatar = async () => {
+        try {
+            const updateRes = await fetch('/api/students', {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-user-id': student.id.toString(),
+                    'x-user-role': 'STUDENT'
+                },
+                body: JSON.stringify({ id: student.id, avatar: null })
+            });
+
+            if (!updateRes.ok) throw new Error('فشل في حذف الصورة.');
+
+            setStudent({ ...student, avatar: null });
+            setShowAvatarModal(false);
+            toast.success('تم حذف الصورة بنجاح.');
+        } catch (error) {
+            toast.error(error.message);
         }
     };
 
@@ -168,9 +191,9 @@ export default function StudentDashboard() {
         const plan = planStr.trim();
         const arabicToEn = (s) => s.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
         const match = plan.match(/([\d\u0660-\u0669]+(\.[\d\u0660-\u0669]+)?)/);
-        
+
         if (match) return parseFloat(arabicToEn(match[0]));
-        
+
         if (plan === 'جزء' || plan === 'الجزء') return 20;
         if (plan === 'جزئين' || plan === 'الجزئين') return 40;
         if (plan.includes('ثلاث')) return 60;
@@ -218,7 +241,7 @@ export default function StudentDashboard() {
 
     const [displaySessions, setDisplaySessions] = useState([]);
 
-        const fetchData = async (id) => {
+    const fetchData = async (id) => {
         try {
             const [studentRes, sessionsRes, holidaysRes, pointsRes, certsRes, attendanceRes] = await Promise.all([
                 fetch(`/api/students?id=${id}&full=true`),
@@ -228,13 +251,13 @@ export default function StudentDashboard() {
                 fetch(`/api/certificates?studentId=${id}`),
                 fetch(`/api/attendance?studentId=${id}`)
             ]);
-            
+
             if (studentRes.ok) {
                 const studentData = await studentRes.json();
                 const myData = Array.isArray(studentData) ? studentData.find(s => s.id === id || s.id === parseInt(id)) : studentData;
                 if (myData && !myData.error) setStudent(myData);
             }
-            
+
             if (holidaysRes.ok) {
                 setHolidays(await holidaysRes.json());
             }
@@ -244,24 +267,24 @@ export default function StudentDashboard() {
                 const myPoints = pointsData.find(p => p.id === id || p.id === parseInt(id));
                 setPoints(myPoints ? myPoints.totalPoints : 0);
             }
-            
+
             if (certsRes.ok) {
                 const certsData = await certsRes.json();
                 const sortedCerts = (certsData || []).sort((a, b) => parseInt(b.branchNumber) - parseInt(a.branchNumber));
                 setCertificates(sortedCerts);
                 setCurrentCertIndex(0);
             }
-            
+
             if (attendanceRes && attendanceRes.ok) {
                 const attendanceData = await attendanceRes.json();
                 setAttendanceLog(attendanceData || []);
             }
-            
+
             if (sessionsRes.ok) {
                 const rawSessions = await sessionsRes.json();
                 const sortedAll = [...rawSessions].sort((a, b) => new Date(b.date) - new Date(a.date));
                 setSessions(sortedAll);
-                
+
                 const filtered = sortedAll.slice(0, 20);
                 setDisplaySessions(filtered);
             }
@@ -291,7 +314,7 @@ export default function StudentDashboard() {
         if (!surah) return [];
         const nextSurah = quranData.find(s => s.id === surahId + 1);
         let endPage = nextSurah ? nextSurah.startPage : 604;
-        
+
         if (pageAyahMap && pageAyahMap[endPage]) {
             if (!pageAyahMap[endPage][surahId]) {
                 endPage = endPage - 1;
@@ -335,7 +358,7 @@ export default function StudentDashboard() {
 
             if (allowedPages.includes(nextPage)) {
                 hifzFromPage = nextPage;
-                
+
                 // Get Start Ayah for nextPage
                 if (pageAyahMap && pageAyahMap[nextPage] && pageAyahMap[nextPage][currentSurahId]) {
                     const pageData = pageAyahMap[nextPage][currentSurahId];
@@ -345,12 +368,12 @@ export default function StudentDashboard() {
                 // Calculate ToPage based on target
                 const target = student.dailyTargetPages || 1;
                 let potentialToPage = (hifzDirection === 'ASC') ? hifzFromPage + (Math.ceil(target) - 1) : hifzFromPage - (Math.ceil(target) - 1);
-                
+
                 const lastAllowed = allowedPages[allowedPages.length - 1];
                 const firstAllowed = allowedPages[0];
                 if (hifzDirection === 'ASC' && potentialToPage > lastAllowed) potentialToPage = lastAllowed;
                 if (hifzDirection === 'DESC' && potentialToPage < firstAllowed) potentialToPage = firstAllowed;
-                
+
                 hifzToPage = potentialToPage;
 
                 // Get End Ayah for hifzToPage
@@ -375,7 +398,7 @@ export default function StudentDashboard() {
             let potentialToPage = hifzFromPage + (Math.ceil(target) - 1);
             const lastAllowed = allowedPages[allowedPages.length - 1];
             if (potentialToPage > lastAllowed) potentialToPage = lastAllowed;
-            
+
             hifzToPage = potentialToPage;
 
             // Set From/To Ayahs
@@ -408,14 +431,14 @@ export default function StudentDashboard() {
         const lastReviewSurah = quranData.find(s => s.name === lastReviewSurahName) || quranData[0];
         const lastReviewFromSurahName = latestSessionOverall?.murajaahFromSurah || lastReviewSurahName;
         const lastReviewFromSurah = quranData.find(s => s.name === lastReviewFromSurahName) || lastReviewSurah;
-        
+
         let rStartSurah, rEndSurah, rStartPage, rEndPage;
         let reviewFromAyah = 1, reviewToAyah = 1;
         let reviewGoal = '';
-        
+
         if (student.reviewPlan?.includes('جزء')) {
             const currentJuzIdx = juzData.findIndex(j => j.startPage > (lastReviewSurah.startPage || 1)) - 1;
-            
+
             let targetIncrement = 1;
             if (student.reviewPlan.includes('نصف')) targetIncrement = 0.5;
             else if (student.reviewPlan.includes('ربع')) targetIncrement = 0.25;
@@ -443,7 +466,7 @@ export default function StudentDashboard() {
                     targetJuzIdx = mDirection === 'DESC' ? currentJuzIdx - 1 : currentJuzIdx + 1;
                 }
             }
-            
+
             if (targetJuzIdx < 0) targetJuzIdx = 0;
             if (targetJuzIdx > 29) targetJuzIdx = 29;
 
@@ -462,13 +485,13 @@ export default function StudentDashboard() {
             } else {
                 const endJuzIdx = Math.max(0, Math.min(29, mDirection === 'DESC' ? targetJuzIdx + Math.floor(targetIncrement) - 1 : targetJuzIdx - Math.floor(targetIncrement) + 1));
                 const endJuzEndPage = (juzData[endJuzIdx + 1]?.startPage || 605) - 1;
-                
+
                 rStartSurah = quranData.find(s => s.startPage >= targetJuz.startPage) || quranData[0];
                 rEndSurah = quranData.slice().reverse().find(s => s.startPage <= endJuzEndPage) || quranData[113];
                 rStartPage = targetJuz.startPage; rEndPage = endJuzEndPage;
             }
             reviewGoal = `من ${rStartSurah.name} إلى ${rEndSurah.name}`;
-            
+
             if (pageAyahMap && pageAyahMap[rStartPage] && pageAyahMap[rStartPage][rStartSurah.id]) {
                 const pageData = pageAyahMap[rStartPage][rStartSurah.id];
                 reviewFromAyah = (typeof pageData === 'object') ? pageData.start : 1;
@@ -479,7 +502,7 @@ export default function StudentDashboard() {
             }
         } else {
             const nextReviewStartSurah = quranData.find(s => s.id === (mDirection === 'DESC' ? lastReviewSurah.id - 1 : lastReviewSurah.id + 1)) || lastReviewSurah;
-            
+
             let targetPages = 0;
             const planStr = student.reviewPlan || "";
             const match = planStr.match(/\d+/);
@@ -492,7 +515,7 @@ export default function StudentDashboard() {
             if (targetPages > 0) {
                 const startA = Number(latestSessionOverall?.murajaahToAyah) || 1;
                 let startSId = nextReviewStartSurah.id;
-                
+
                 // If they have history, start from where they left off
                 if (latestSessionOverall && latestSessionOverall.murajaahToSurah) {
                     const lastSurahObj = quranData.find(s => s.name === latestSessionOverall.murajaahToSurah);
@@ -510,16 +533,16 @@ export default function StudentDashboard() {
 
                 rStartSurah = quranData.find(s => s.id === startSId) || nextReviewStartSurah;
                 const startPos = getExactPosition(rStartSurah.id, startSId === nextReviewStartSurah.id ? startA : 1, false);
-                
+
                 if (startPos !== null) {
                     rStartPage = Math.floor(startPos);
                     reviewFromAyah = startSId === nextReviewStartSurah.id ? startA : 1;
-                    
+
                     const sign = mDirection === 'DESC' ? -1 : 1;
                     let endPos = startPos + (sign * targetPages);
                     if (endPos < 1) endPos = 1;
                     if (endPos > 604.99) endPos = 604.99;
-                    
+
                     const predicted = getAyahAtPosition(endPos);
                     if (predicted) {
                         rEndSurah = quranData.find(s => s.id === predicted.surahId) || rStartSurah;
@@ -553,7 +576,7 @@ export default function StudentDashboard() {
         let reviewToPage = Math.max(rStartPage, rEndPage);
         let reviewFromSurah = rStartPage < rEndPage ? rStartSurah : rEndSurah;
         let reviewToSurah = rStartPage < rEndPage ? rEndSurah : rStartSurah;
-        
+
         // Use the exactly predicted Ayahs. Adjust if direction is descending to keep 'From' as the smaller value.
         if (mDirection === 'DESC') {
             const tempAyah = reviewFromAyah;
@@ -576,11 +599,11 @@ export default function StudentDashboard() {
         const today = new Date();
         const getPlanDaysBetween = (start, end) => {
             if (!start) return 0;
-            let count = 0; let cur = new Date(start); cur.setHours(0,0,0,0);
-            let targetEnd = new Date(end); targetEnd.setHours(0,0,0,0);
+            let count = 0; let cur = new Date(start); cur.setHours(0, 0, 0, 0);
+            let targetEnd = new Date(end); targetEnd.setHours(0, 0, 0, 0);
             cur.setDate(cur.getDate() + 1);
             while (cur <= targetEnd) {
-                const day = cur.getDay(); 
+                const day = cur.getDay();
                 if (day >= 0 && day <= 3) {
                     const dateStr = cur.toISOString().split('T')[0];
                     const isH = holidays.some(h => {
@@ -599,7 +622,7 @@ export default function StudentDashboard() {
         let status = 'green'; let label = 'أنت مبدع ومستمر!';
         if (missedDays === 1) { status = 'orange'; label = 'متأخر يوماً واحداً'; }
         else if (missedDays > 1) { status = 'red'; label = `متأخر ${missedDays} أيام!`; }
-        
+
         return {
             hifz: {
                 surah: surah.name,
@@ -681,31 +704,31 @@ export default function StudentDashboard() {
 
     const calculateStreak = () => {
         if (!attendanceLog || !sessions) return 0;
-        
+
         const attendedDates = attendanceLog
             .filter(a => a.status === 'حاضر')
             .map(a => new Date(a.date).toDateString());
-            
+
         const sessionDates = sessions
             .map(s => new Date(s.date).toDateString());
-            
+
         const validDates = [...new Set(attendedDates.filter(d => sessionDates.includes(d)))]
             .sort((a, b) => new Date(b) - new Date(a));
-            
+
         if (validDates.length === 0) return 0;
-        
+
         let streak = 0;
         let today = new Date();
         today.setHours(0, 0, 0, 0);
-        
+
         let currentDate = new Date(today);
-        
+
         for (let i = 0; i < 90; i++) {
             let dateStr = currentDate.toDateString();
             let dayOfWeek = currentDate.getDay();
             // Weekends: Thursday (4), Friday (5), Saturday (6)
-            let isWeekend = dayOfWeek === 4 || dayOfWeek === 5 || dayOfWeek === 6; 
-            
+            let isWeekend = dayOfWeek === 4 || dayOfWeek === 5 || dayOfWeek === 6;
+
             if (validDates.includes(dateStr)) {
                 streak++;
             } else if (!isWeekend) {
@@ -715,12 +738,12 @@ export default function StudentDashboard() {
             }
             currentDate.setDate(currentDate.getDate() - 1);
         }
-        
+
         return streak;
     };
 
     const isKhatim = student.juzCount === 30;
-    
+
     const pendingBranches = getPendingEligibleBranches(student.juzCount, student.currentHifzSurahId, certificates);
     const highestPendingBranch = pendingBranches.length > 0 ? pendingBranches[0] : null;
 
@@ -729,11 +752,42 @@ export default function StudentDashboard() {
             <Navbar userType="student" userName={`أهلًا ${student.name} 👋`} onLogout={() => router.push('/login')} displayId={student.displayId} />
 
             {showProfileModal && (
-                <ProfileModal 
-                    student={student} 
-                    onClose={() => setShowProfileModal(false)} 
-                    onUpdate={(updated) => setStudent(updated)} 
+                <ProfileModal
+                    student={student}
+                    onClose={() => setShowProfileModal(false)}
+                    onUpdate={(updated) => setStudent(updated)}
                 />
+            )}
+
+            {showAvatarModal && student?.avatar && (
+                <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-sm overflow-hidden flex flex-col shadow-2xl">
+                        <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-800">
+                            <h3 className="font-bold">صورتك الشخصية</h3>
+                            <button onClick={() => setShowAvatarModal(false)} className="text-slate-500 hover:text-red-500 w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+                                ✖
+                            </button>
+                        </div>
+                        <div className="p-8 flex justify-center bg-slate-100 dark:bg-slate-950 relative">
+                            <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/5 pointer-events-none"></div>
+                            <img loading="lazy" decoding="async" src={student.avatar} alt="صورة شخصية" className="w-48 h-48 rounded-[2rem] object-cover shadow-xl relative z-10" />
+                        </div>
+                        <div className="p-4 bg-slate-50 dark:bg-slate-800 space-y-3">
+                            <button
+                                onClick={() => { setShowAvatarModal(false); fileInputRef.current?.click(); }}
+                                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-bold transition-colors shadow-lg shadow-emerald-600/20"
+                            >
+                                تغيير الصورة
+                            </button>
+                            <button
+                                onClick={handleRemoveAvatar}
+                                className="w-full bg-red-100 hover:bg-red-200 text-red-600 dark:bg-red-500/10 dark:hover:bg-red-500/20 dark:text-red-500 py-3 rounded-xl font-bold transition-colors"
+                            >
+                                حذف الصورة
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
 
             {isCropping && imageToCrop && (
@@ -741,7 +795,7 @@ export default function StudentDashboard() {
                     <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md overflow-hidden flex flex-col h-[500px]">
                         <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-800">
                             <h3 className="font-bold">تعديل الصورة الشخصية</h3>
-                            <button onClick={() => { setIsCropping(false); setImageToCrop(null); if(fileInputRef.current) fileInputRef.current.value = ''; }} className="text-slate-500 hover:text-red-500">
+                            <button onClick={() => { setIsCropping(false); setImageToCrop(null); if (fileInputRef.current) fileInputRef.current.value = ''; }} className="text-slate-500 hover:text-red-500">
                                 ✖
                             </button>
                         </div>
@@ -781,7 +835,7 @@ export default function StudentDashboard() {
                                     {isUploadingAvatar ? 'جاري الرفع...' : 'حفظ واعتماد'}
                                 </button>
                                 <button
-                                    onClick={() => { setIsCropping(false); setImageToCrop(null); if(fileInputRef.current) fileInputRef.current.value = ''; }}
+                                    onClick={() => { setIsCropping(false); setImageToCrop(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
                                     className="px-6 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 rounded-xl font-bold transition-colors"
                                 >
                                     إلغاء
@@ -839,9 +893,16 @@ export default function StudentDashboard() {
                 )}
 
                 {/* Hero Header */}
-                <div className={`relative overflow-hidden bg-gradient-to-br ${isKhatim ? 'from-amber-500 to-yellow-700' : 'from-emerald-600 to-teal-700'} rounded-[2.5rem] p-8 md:p-12 text-white mb-8 shadow-2xl ${isKhatim ? 'shadow-amber-100' : 'shadow-emerald-100'}  group`}>
+                <div className={`relative bg-gradient-to-br ${isKhatim ? 'from-amber-500 to-yellow-700' : 'from-emerald-600 to-teal-700'} rounded-[2.5rem] p-8 md:p-12 text-white mb-8 shadow-2xl ${isKhatim ? 'shadow-amber-100' : 'shadow-emerald-100'}  group`}>
+                    {/* Background Layer with overflow-hidden */}
+                    <div className="absolute inset-0 overflow-hidden rounded-[2.5rem] pointer-events-none z-0">
+                        <div className="absolute top-0 right-0 p-12 opacity-10">
+                            <span className="text-9xl">{isKhatim ? '🏆' : '📖'}</span>
+                        </div>
+                    </div>
+
                     {/* Profile Settings Button */}
-                    <button 
+                    <button
                         onClick={() => setShowProfileModal(true)}
                         className="absolute top-6 left-6 z-20 p-3 bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 text-white hover:bg-white/20 transition-all hover:scale-110 active:scale-95 group/btn overflow-hidden"
                         title="إعدادات الحساب"
@@ -850,41 +911,52 @@ export default function StudentDashboard() {
                             <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0m-9.75 0h9.75" />
                         </svg>
                     </button>
-
-
-                    <div className="absolute top-0 right-0 p-12 opacity-10 pointer-events-none">
-                        <span className="text-9xl">{isKhatim ? '🏆' : '📖'}</span>
-                    </div>
                     <div className="relative z-10 text-center md:text-right">
                         <div className="flex flex-col md:flex-row items-center gap-6 mb-4">
-                            <input 
-                                type="file" 
-                                ref={fileInputRef} 
-                                onChange={handleAvatarSelection} 
-                                accept="image/*" 
-                                className="hidden" 
+                            <input
+                                type="file"
+                                ref={fileInputRef}
+                                onChange={handleAvatarSelection}
+                                accept="image/*"
+                                className="hidden"
                             />
-                            <div 
-                                onClick={() => fileInputRef.current?.click()}
-                                className="w-24 h-24 bg-white/20 backdrop-blur-md rounded-[2rem] flex items-center justify-center text-4xl shadow-inner border-2 border-white/40 cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105 hover:bg-white/30 relative group"
-                                title="تغيير الصورة الشخصية"
-                            >
-                                {isUploadingAvatar ? (
-                                    <div className="w-8 h-8 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
-                                ) : student.avatar ? (
-                                    <>
-                                        <img src={student.avatar} alt={student.name} className="w-full h-full object-cover" />
-                                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <span className="text-white text-xs font-bold">تغيير</span>
-                                        </div>
-                                    </>
-                                ) : (
-                                    <>
-                                        {isKhatim ? '👑' : '🌟'}
-                                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <span className="text-white text-xs font-bold">إضافة صورة</span>
-                                        </div>
-                                    </>
+                            <div className="relative">
+                                <div
+                                    onClick={() => {
+                                        if (student.avatar) {
+                                            setShowAvatarModal(true);
+                                        } else {
+                                            fileInputRef.current?.click();
+                                        }
+                                    }}
+                                    className="w-24 h-24 bg-white/20 backdrop-blur-md rounded-[2rem] flex items-center justify-center text-4xl shadow-inner border-2 border-white/40 cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105 hover:bg-white/30 relative group"
+                                    title="تغيير الصورة الشخصية"
+                                >
+                                    {isUploadingAvatar ? (
+                                        <div className="w-8 h-8 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                    ) : student.avatar ? (
+                                        <>
+                                            <img loading="lazy" decoding="async" src={student.avatar} alt={student.name} className="w-full h-full object-cover relative z-10" />
+                                            <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <span className="text-white text-xs font-bold">تغيير</span>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            {isKhatim ? '👑' : '👤'}
+                                            <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <span className="text-white text-xs font-bold">إضافة صورة</span>
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
+                                {!student.avatar && (
+                                    <div className="absolute -top-14 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-400 to-orange-500 text-white text-xs font-black px-5 py-2.5 rounded-2xl shadow-2xl shadow-orange-500/30 whitespace-nowrap z-20 animate-bounce border border-white/20 flex items-center gap-2">
+                                        <span>أضف صورتك الشخصية هنا</span>
+                                        <span className="text-lg animate-pulse">📸</span>
+                                        {/* Speech bubble arrow */}
+                                        <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-orange-500 rotate-45 border-r border-b border-white/20"></div>
+                                    </div>
                                 )}
                             </div>
                             <div>
@@ -892,7 +964,7 @@ export default function StudentDashboard() {
                                     {isKhatim ? 'مبارك الختم يا بطل!' : 'مرحباً يا بطل!'}
                                 </h1>
                                 <p className="text-lg text-white/80 mt-2 font-medium">
-                                    {isKhatim ? 'هنيئاً لك هذا الإنجاز العظيم في حفظ كتاب الله' : 'واصل تقدمك الممتاز في حفظ كتاب الله 🤲'}
+                                    {isKhatim ? 'هنيئاً لك هذا الإنجاز العظيم في حفظ كتاب الله' : '✨واصل تقدمك  في حفظ كتاب الله '}
                                 </p>
                             </div>
                         </div>
@@ -900,7 +972,7 @@ export default function StudentDashboard() {
                             <h2 className="text-xl md:text-2xl font-bold bg-white/10 px-5 py-2.5 rounded-2xl border border-white/20 shadow-sm backdrop-blur-md">{student.name}</h2>
                             {(() => {
                                 const streak = calculateStreak();
-                                
+
                                 const formatDays = (count) => {
                                     if (count === 0) return "0 يوم";
                                     if (count === 1) return "يوم واحد";
@@ -909,9 +981,9 @@ export default function StudentDashboard() {
                                     if (count >= 11 && count <= 99) return `${count} يومًا`;
                                     return `${count} يوم`;
                                 };
-                                
+
                                 let textColor, textSecondary, borderColor, filterStyle, label, sizeClass;
-                                
+
                                 if (streak >= 12) {
                                     // 3 Weeks (12 days) - Large Blue Fire
                                     textColor = "text-sky-600"; textSecondary = "text-sky-500/80"; borderColor = "border-sky-100";
@@ -966,7 +1038,7 @@ export default function StudentDashboard() {
                 {/* Virtual Halaqa Link Banner */}
                 {student.halaqa?.meetingLink && student.halaqa?.meetingIsActive && (
                     <div className="mb-10 ">
-                        <a 
+                        <a
                             href={student.halaqa.meetingLink}
                             target="_blank"
                             rel="noopener noreferrer"
@@ -989,7 +1061,7 @@ export default function StudentDashboard() {
                 <div className="mb-10  ">
                     <div className="bg-[#0f172a] rounded-[3rem] p-1 shadow-2xl shadow-red-500/10 border border-red-500/20 relative group overflow-hidden">
                         <div className="absolute top-0 right-0 w-64 h-64 bg-red-500/5 blur-[100px] pointer-events-none rounded-full"></div>
-                        
+
                         <div className="p-8 md:p-10">
                             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">
                                 <h3 className="text-3xl font-black text-white flex items-center gap-4">
@@ -998,15 +1070,14 @@ export default function StudentDashboard() {
                                     </span>
                                     الورد القادم (للتحضير)
                                 </h3>
-                                <div className={`px-6 py-2 rounded-2xl text-sm font-black border backdrop-blur-md transition-all ${
-                                    intel.status === 'green' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 
-                                    intel.status === 'orange' ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' : 
-                                    'bg-red-500/10 border-red-500/30 text-red-400 animate-pulse'
-                                }`}>
+                                <div className={`px-6 py-2 rounded-2xl text-sm font-black border backdrop-blur-md transition-all ${intel.status === 'green' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' :
+                                    intel.status === 'orange' ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' :
+                                        'bg-red-500/10 border-red-500/30 text-red-400 animate-pulse'
+                                    }`}>
                                     {intel.label}
                                 </div>
                             </div>
-                            
+
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                 {/* Next Hifz - Form Style */}
                                 <div className="p-8 bg-slate-900/50 rounded-[2.5rem] border border-emerald-500/20 shadow-inner group/card hover:bg-slate-900 transition-all text-right" dir="rtl">
@@ -1040,7 +1111,7 @@ export default function StudentDashboard() {
                                         "إِنَّ هَذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ"
                                     </p>
                                 </div>
-                                
+
                                 {/* Next Review - Form Style */}
                                 <div className="p-8 bg-slate-900/50 rounded-[2.5rem] border border-amber-500/20 shadow-inner group/card hover:bg-slate-900 transition-all text-right" dir="rtl">
                                     <div className="flex justify-between items-center mb-6">
@@ -1098,7 +1169,7 @@ export default function StudentDashboard() {
                 <div className="mb-10  ">
                     <div className="bg-white dark:bg-slate-900 rounded-[3rem] p-6 sm:p-8 shadow-xl border border-slate-200 dark:border-slate-800 relative overflow-hidden">
                         <div className="absolute top-0 left-0 w-64 h-64 bg-emerald-500/5 blur-[100px] pointer-events-none rounded-full"></div>
-                        
+
                         <div className="flex justify-between items-center mb-8 relative z-10">
                             <div className="flex items-center gap-3">
                                 <span className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xl shadow-inner border border-slate-200 dark:border-slate-700">📜</span>
@@ -1108,15 +1179,15 @@ export default function StudentDashboard() {
                                 </div>
                             </div>
                         </div>
-                        
+
                         <div className="relative pt-4 pb-6 overflow-x-auto pb-scrollbar" dir="ltr">
                             <div className="min-w-[1000px] flex justify-between relative px-6 mx-auto">
                                 {/* Track Line */}
                                 <div className="absolute top-6 left-6 right-6 h-3 bg-slate-100 dark:bg-slate-800 -translate-y-1/2 rounded-full z-0 shadow-inner"></div>
-                                
+
                                 {/* Active Track Line */}
-                                <div 
-                                    className="absolute top-6 right-6 h-3 bg-gradient-to-l from-emerald-400 to-emerald-600 -translate-y-1/2 rounded-full z-0 transition-all duration-1000 shadow-[0_0_10px_rgba(16,185,129,0.3)]" 
+                                <div
+                                    className="absolute top-6 right-6 h-3 bg-gradient-to-l from-emerald-400 to-emerald-600 -translate-y-1/2 rounded-full z-0 transition-all duration-1000 shadow-[0_0_10px_rgba(16,185,129,0.3)]"
                                     style={{ width: `calc(${(Math.min(student.juzCount, 30) / 30) * 100}% - 48px)` }}
                                 ></div>
 
@@ -1127,14 +1198,13 @@ export default function StudentDashboard() {
 
                                     return (
                                         <div key={branch.number} className="relative z-10 flex flex-col items-center group w-14 cursor-help" title={`نهاية الفرع: سورة ${branch.endSurah}`}>
-                                            <div className={`w-12 h-12 rounded-full flex items-center justify-center font-black text-lg mb-3 transition-all duration-300 ${
-                                                isEarned ? 'bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-500/40 border-2 border-emerald-200 dark:border-emerald-800' :
+                                            <div className={`w-12 h-12 rounded-full flex items-center justify-center font-black text-lg mb-3 transition-all duration-300 ${isEarned ? 'bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-500/40 border-2 border-emerald-200 dark:border-emerald-800' :
                                                 isEligible ? 'bg-gradient-to-br from-amber-300 to-amber-500 text-amber-900 shadow-lg shadow-amber-500/40 animate-bounce-subtle border-2 border-white dark:border-slate-900' :
-                                                'bg-white dark:bg-slate-900 text-slate-400 border-4 border-slate-100 dark:border-slate-800 group-hover:border-slate-200 dark:group-hover:border-slate-700'
-                                            }`}>
+                                                    'bg-white dark:bg-slate-900 text-slate-400 border-4 border-slate-100 dark:border-slate-800 group-hover:border-slate-200 dark:group-hover:border-slate-700'
+                                                }`}>
                                                 {isEarned ? '✓' : branch.number}
                                             </div>
-                                            
+
                                             {/* Tooltip on hover */}
                                             <div className="absolute -top-12 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-800 text-white text-[10px] py-1 px-3 rounded-lg whitespace-nowrap pointer-events-none z-20">
                                                 سورة {branch.endSurah}
@@ -1161,7 +1231,7 @@ export default function StudentDashboard() {
                     <div className="premium-glass p-6 rounded-[2.5rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-white dark:border-slate-700 flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900 overflow-hidden relative group">
                         <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl transition-all duration-500 group-hover:bg-emerald-500/20"></div>
                         <div className="absolute bottom-0 left-0 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl transition-all duration-500 group-hover:bg-blue-500/20"></div>
-                        
+
                         <div className="relative z-10 w-full max-w-[280px] bg-white dark:bg-slate-950 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden transform transition-transform duration-500 hover:scale-105 hover:-rotate-1">
                             {/* Card Header */}
                             <div className="bg-slate-900 p-3 flex items-center justify-between">
@@ -1177,16 +1247,16 @@ export default function StudentDashboard() {
                                     بطاقة الطالب
                                 </div>
                             </div>
-                            
+
                             {/* Card Body */}
                             <div className="p-5 flex-1 flex flex-col items-center justify-center text-center relative">
                                 {student.halaqa?.logo ? (
                                     <div className="w-16 h-16 flex items-center justify-center mb-2">
-                                        <img 
-                                            src={student.halaqa.logo} 
+                                        <img
+                                            src={student.halaqa.logo}
                                             decoding="async"
-                                            className="max-w-full max-h-full object-contain rounded-xl" 
-                                            alt="halaqa-logo" 
+                                            className="max-w-full max-h-full object-contain rounded-xl"
+                                            alt="halaqa-logo"
                                         />
                                     </div>
                                 ) : (
@@ -1310,18 +1380,18 @@ export default function StudentDashboard() {
                             </h3>
                             <div className="flex-1 h-0.5 bg-gradient-to-r from-slate-200 to-transparent dark:from-slate-800"></div>
                         </div>
-                        
+
                         <div className="relative">
                             {/* Navigation Buttons */}
                             {certificates.length > 1 && (
                                 <>
-                                    <button 
+                                    <button
                                         onClick={() => setCurrentCertIndex(prev => prev === 0 ? certificates.length - 1 : prev - 1)}
                                         className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 md:translate-x-6 z-10 w-10 h-10 md:w-12 md:h-12 bg-white dark:bg-slate-800 rounded-full flex items-center justify-center shadow-lg border border-slate-100 dark:border-slate-700 text-sky-600 hover:scale-110 transition-transform focus:outline-none"
                                     >
                                         <svg className="w-5 h-5 md:w-6 md:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7"></path></svg>
                                     </button>
-                                    <button 
+                                    <button
                                         onClick={() => setCurrentCertIndex(prev => prev === certificates.length - 1 ? 0 : prev + 1)}
                                         className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 md:-translate-x-6 z-10 w-10 h-10 md:w-12 md:h-12 bg-white dark:bg-slate-800 rounded-full flex items-center justify-center shadow-lg border border-slate-100 dark:border-slate-700 text-sky-600 hover:scale-110 transition-transform focus:outline-none"
                                     >
@@ -1349,7 +1419,7 @@ export default function StudentDashboard() {
                                                             بتقدير {cert.grade}% - بتاريخ {new Date(cert.examDate).toLocaleDateString('ar-SA')}
                                                         </p>
                                                     </div>
-                                                    <button 
+                                                    <button
                                                         onClick={() => window.open(cert.fileUrl, '_blank')}
                                                         className="hidden md:flex py-3 px-5 bg-sky-600 text-white rounded-2xl font-black text-sm hover:bg-sky-700 shadow-xl shadow-sky-200/50 dark:shadow-none hover:-translate-y-1 transition-all active:scale-95 items-center justify-center gap-2"
                                                     >
@@ -1361,23 +1431,23 @@ export default function StudentDashboard() {
                                                 {/* Body (File Viewer) */}
                                                 <div className="p-4 md:p-6 overflow-y-auto bg-slate-50/50 dark:bg-slate-950 flex-1 flex items-center justify-center min-h-[500px]">
                                                     {isPdf ? (
-                                                        <iframe 
-                                                            src={`${cert.fileUrl}#view=FitH`} 
-                                                            className="w-full h-[500px] md:h-[600px] rounded-2xl border border-slate-200 dark:border-slate-700 shadow-inner" 
+                                                        <iframe
+                                                            src={`${cert.fileUrl}#view=FitH`}
+                                                            className="w-full h-[500px] md:h-[600px] rounded-2xl border border-slate-200 dark:border-slate-700 shadow-inner"
                                                             title={`شهادة ${cert.branchNumber}`}
                                                         />
                                                     ) : (
-                                                        <img 
-                                                            src={cert.fileUrl} 
+                                                        <img
+                                                            src={cert.fileUrl}
                                                             alt={`شهادة الفرع ${cert.branchNumber}`}
                                                             className="max-w-full max-h-[600px] rounded-2xl shadow-lg border-4 border-white dark:border-slate-800 object-contain"
                                                         />
                                                     )}
                                                 </div>
-                                                
+
                                                 {/* Mobile Print Button */}
                                                 <div className="md:hidden p-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
-                                                    <button 
+                                                    <button
                                                         onClick={() => window.open(cert.fileUrl, '_blank')}
                                                         className="w-full py-3 bg-sky-600 text-white rounded-xl font-black text-sm hover:bg-sky-700 shadow-lg active:scale-95 flex items-center justify-center gap-2"
                                                     >
@@ -1395,7 +1465,7 @@ export default function StudentDashboard() {
                             {certificates.length > 1 && (
                                 <div className="flex justify-center gap-2 mt-4">
                                     {certificates.map((_, idx) => (
-                                        <button 
+                                        <button
                                             key={idx}
                                             onClick={() => setCurrentCertIndex(idx)}
                                             className={`w-2.5 h-2.5 rounded-full transition-all ${idx === currentCertIndex ? 'bg-sky-500 w-6' : 'bg-slate-300 dark:bg-slate-700'}`}
@@ -1408,216 +1478,216 @@ export default function StudentDashboard() {
                 )}
 
 
-                    {/* Achievement Log - Detailed View like Teacher's Recording Form */}
-                    <div className="bg-[#0f172a] rounded-[3rem] p-6 md:p-10 shadow-2xl border border-slate-800/60 mb-20 max-w-2xl mx-auto   relative overflow-hidden text-right" dir="rtl">
-                        <div className="absolute top-0 left-0 w-32 h-32 bg-indigo-500/5 blur-[80px] rounded-full"></div>
-                        
-                        <h3 className="text-xl sm:text-2xl font-black text-white mb-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative z-10 text-right">
-                            <span className="flex items-center gap-4">
-                                <span className="p-3 bg-slate-800 rounded-2xl text-xl shadow-lg border border-slate-700">📜</span>
-                                سجل الإنجاز
-                            </span>
-                            <span className="text-xs font-bold text-slate-500 bg-slate-800/50 px-4 py-2 rounded-xl border border-slate-700/50">
-                                {displaySessions.length} جلسة مؤخراً
-                            </span>
-                        </h3>
+                {/* Achievement Log - Detailed View like Teacher's Recording Form */}
+                <div className="bg-[#0f172a] rounded-[3rem] p-6 md:p-10 shadow-2xl border border-slate-800/60 mb-20 max-w-2xl mx-auto   relative overflow-hidden text-right" dir="rtl">
+                    <div className="absolute top-0 left-0 w-32 h-32 bg-indigo-500/5 blur-[80px] rounded-full"></div>
 
-                        <div className="space-y-12 max-h-[1000px] overflow-y-auto pl-2 custom-scrollbar rtl-scroll relative z-10">
-                            {displaySessions.length > 0 ? displaySessions.map((session, idx) => {
-                                const currentDateFormatted = formatHijri(new Date(session.date), 'long');
-                                const prevDateFormatted = idx > 0 ? formatHijri(new Date(displaySessions[idx - 1].date), 'long') : null;
-                                const showDateSeparator = currentDateFormatted !== prevDateFormatted;
+                    <h3 className="text-xl sm:text-2xl font-black text-white mb-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative z-10 text-right">
+                        <span className="flex items-center gap-4">
+                            <span className="p-3 bg-slate-800 rounded-2xl text-xl shadow-lg border border-slate-700">📜</span>
+                            سجل الإنجاز
+                        </span>
+                        <span className="text-xs font-bold text-slate-500 bg-slate-800/50 px-4 py-2 rounded-xl border border-slate-700/50">
+                            {displaySessions.length} جلسة مؤخراً
+                        </span>
+                    </h3>
 
-                                const sessionsOnThisDay = sessions.filter(s => formatHijri(new Date(s.date), 'long') === currentDateFormatted);
+                    <div className="space-y-12 max-h-[1000px] overflow-y-auto pl-2 custom-scrollbar rtl-scroll relative z-10">
+                        {displaySessions.length > 0 ? displaySessions.map((session, idx) => {
+                            const currentDateFormatted = formatHijri(new Date(session.date), 'long');
+                            const prevDateFormatted = idx > 0 ? formatHijri(new Date(displaySessions[idx - 1].date), 'long') : null;
+                            const showDateSeparator = currentDateFormatted !== prevDateFormatted;
 
-                                // Calculate target vs actual to find extra (زيادة)
-                                const hifzTarget = parseTarget(student?.dailyTargetPages || 0);
-                                const reviewTarget = getMurajaahTargetPages(student?.reviewPlan || '');
+                            const sessionsOnThisDay = sessions.filter(s => formatHijri(new Date(s.date), 'long') === currentDateFormatted);
 
-                                let dayHifzPages = 0;
-                                let dayReviewPages = 0;
+                            // Calculate target vs actual to find extra (زيادة)
+                            const hifzTarget = parseTarget(student?.dailyTargetPages || 0);
+                            const reviewTarget = getMurajaahTargetPages(student?.reviewPlan || '');
 
-                                sessionsOnThisDay.forEach(s => {
-                                    const sHifz = (s.hifzFromPage && s.hifzToPage) ? (s.hifzToPage - s.hifzFromPage + 1) : 0;
-                                    const sReview = (s.pagesCount || 0) - sHifz;
-                                    dayHifzPages += sHifz;
-                                    dayReviewPages += Math.max(0, sReview);
-                                });
+                            let dayHifzPages = 0;
+                            let dayReviewPages = 0;
 
-                                dayHifzPages = Number(dayHifzPages.toFixed(1));
-                                dayReviewPages = Number(dayReviewPages.toFixed(1));
+                            sessionsOnThisDay.forEach(s => {
+                                const sHifz = (s.hifzFromPage && s.hifzToPage) ? (s.hifzToPage - s.hifzFromPage + 1) : 0;
+                                const sReview = (s.pagesCount || 0) - sHifz;
+                                dayHifzPages += sHifz;
+                                dayReviewPages += Math.max(0, sReview);
+                            });
 
-                                const hasExtraHifz = hifzTarget > 0 && dayHifzPages > hifzTarget;
-                                const hasExtraReview = reviewTarget > 0 && dayReviewPages > reviewTarget;
+                            dayHifzPages = Number(dayHifzPages.toFixed(1));
+                            dayReviewPages = Number(dayReviewPages.toFixed(1));
 
-                                const extraHifzAmount = dayHifzPages - hifzTarget;
-                                const extraReviewAmount = dayReviewPages - reviewTarget;
+                            const hasExtraHifz = hifzTarget > 0 && dayHifzPages > hifzTarget;
+                            const hasExtraReview = reviewTarget > 0 && dayReviewPages > reviewTarget;
 
-                                return (
-                                    <div key={session.id || idx} className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500" style={{ animationDelay: `${idx * 100}ms` }}>
-                                        {showDateSeparator && (
-                                            <div className="flex items-center gap-4 py-4 mt-8 first:mt-0 relative">
-                                                <div className="h-px bg-slate-800 flex-1"></div>
-                                                <div className="flex flex-col items-center gap-2">
-                                                    <div className="text-[10px] sm:text-xs font-black text-slate-400 bg-slate-900 px-4 sm:px-6 py-2 rounded-2xl border border-slate-800 shadow-[0_0_15px_rgba(0,0,0,0.5)]">
-                                                        📅 {currentDateFormatted}
-                                                    </div>
-                                                    <div className="flex flex-wrap items-center justify-center gap-1.5">
-                                                        {sessionsOnThisDay.some(s => s.isGoalAchieved) && (
-                                                            <div className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 text-green-400 text-[10px] font-black rounded-lg border border-green-500/20 shadow-sm z-10">
-                                                                <span>🎯</span> حقق هدف اليوم
-                                                            </div>
-                                                        )}
-                                                        {hasExtraHifz && (
-                                                            <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 text-emerald-400 text-[10px] font-black rounded-lg border border-emerald-500/20 shadow-sm z-10">
-                                                                <span>🚀 زيادة حفظ:</span>
-                                                                <span>+{extraHifzAmount.toFixed(1)} ص</span>
-                                                            </span>
-                                                        )}
-                                                        {hasExtraReview && (
-                                                            <span className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-500/10 text-indigo-400 text-[10px] font-black rounded-lg border border-indigo-500/20 shadow-sm z-10">
-                                                                <span>🚀 زيادة مراجعة:</span>
-                                                                <span>+{extraReviewAmount.toFixed(1)} ص</span>
-                                                            </span>
-                                                        )}
+                            const extraHifzAmount = dayHifzPages - hifzTarget;
+                            const extraReviewAmount = dayReviewPages - reviewTarget;
+
+                            return (
+                                <div key={session.id || idx} className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500" style={{ animationDelay: `${idx * 100}ms` }}>
+                                    {showDateSeparator && (
+                                        <div className="flex items-center gap-4 py-4 mt-8 first:mt-0 relative">
+                                            <div className="h-px bg-slate-800 flex-1"></div>
+                                            <div className="flex flex-col items-center gap-2">
+                                                <div className="text-[10px] sm:text-xs font-black text-slate-400 bg-slate-900 px-4 sm:px-6 py-2 rounded-2xl border border-slate-800 shadow-[0_0_15px_rgba(0,0,0,0.5)]">
+                                                    📅 {currentDateFormatted}
+                                                </div>
+                                                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                                                    {sessionsOnThisDay.some(s => s.isGoalAchieved) && (
+                                                        <div className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 text-green-400 text-[10px] font-black rounded-lg border border-green-500/20 shadow-sm z-10">
+                                                            <span>🎯</span> حقق هدف اليوم
+                                                        </div>
+                                                    )}
+                                                    {hasExtraHifz && (
+                                                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 text-emerald-400 text-[10px] font-black rounded-lg border border-emerald-500/20 shadow-sm z-10">
+                                                            <span>🚀 زيادة حفظ:</span>
+                                                            <span>+{extraHifzAmount.toFixed(1)} ص</span>
+                                                        </span>
+                                                    )}
+                                                    {hasExtraReview && (
+                                                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-500/10 text-indigo-400 text-[10px] font-black rounded-lg border border-indigo-500/20 shadow-sm z-10">
+                                                            <span>🚀 زيادة مراجعة:</span>
+                                                            <span>+{extraReviewAmount.toFixed(1)} ص</span>
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <div className="h-px bg-slate-800 flex-1"></div>
+                                        </div>
+                                    )}
+
+                                    <div className="bg-slate-900/40 rounded-[2rem] sm:rounded-[3rem] p-5 sm:p-8 border border-white/5 backdrop-blur-sm relative group hover:border-indigo-500/30 transition-all duration-500 shadow-xl overflow-hidden text-right">
+                                        {/* Header Section */}
+                                        <div className="flex flex-col sm:flex-row justify-between items-center sm:items-center gap-4 mb-8 pb-6 border-b border-white/5 text-center sm:text-right">
+                                            <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-right w-full sm:w-auto">
+                                                <div className="w-14 h-14 bg-indigo-500/10 text-indigo-400 rounded-2xl flex flex-col items-center justify-center border border-indigo-500/20 shadow-inner">
+                                                    <span className="text-xl font-black">{session.pagesCount || 0}</span>
+                                                    <span className="text-[8px] font-bold uppercase tracking-widest">صفحة</span>
+                                                </div>
+                                                <div className="text-center sm:text-right">
+                                                    <div className="text-[9px] sm:text-xs font-black text-slate-500 uppercase tracking-widest">توقيت الجلسة</div>
+                                                    <div className="text-white font-black text-sm">
+                                                        {new Date(session.date).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' })}
                                                     </div>
                                                 </div>
-                                                <div className="h-px bg-slate-800 flex-1"></div>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                {session.isGoalAchieved && (
+                                                    <div className="bg-emerald-500/10 text-emerald-400 px-4 py-2 rounded-2xl text-[10px] font-black border border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.1)] flex items-center gap-2">
+                                                        <span>🎯</span> حقق الهدف
+                                                    </div>
+                                                )}
+                                                {session.isExtraToday && (
+                                                    <div className="bg-green-500/10 text-green-400 px-4 py-2 rounded-2xl text-[10px] font-black border border-green-500/20 shadow-[0_0_15px_rgba(16,185,129,0.1)] flex items-center gap-2">
+                                                        <span>🚀</span> زيادة
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        {/* Hifz Details (Detailed Layout like Image 2) */}
+                                        {session.hifzSurah && (
+                                            <div className="mb-10 animate-in fade-in slide-in-from-right-2 duration-700 text-right">
+                                                <div className="flex justify-between items-center mb-6">
+                                                    <h4 className="text-lg font-black text-emerald-400 flex items-center gap-3 text-right">
+                                                        <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>
+                                                        الحفظ الجديد (سورة {session.hifzSurah})
+                                                    </h4>
+                                                </div>
+
+                                                <div className="grid grid-cols-2 gap-4 mb-6">
+                                                    <div className="space-y-2 text-right">
+                                                        <span className="block text-[10px] font-black text-slate-500 mr-2 uppercase tracking-wide text-right">من الصفحة</span>
+                                                        <div className="bg-slate-950/80 p-5 rounded-3xl border border-slate-800 text-center relative">
+                                                            <div className="text-2xl font-black text-white">{session.hifzFromPage}</div>
+                                                            <div className="text-[10px] font-bold text-emerald-500 uppercase mt-1">آية {session.hifzFromAyah || 1}</div>
+                                                        </div>
+                                                    </div>
+                                                    <div className="space-y-2 text-right">
+                                                        <span className="block text-[10px] font-black text-slate-500 mr-2 uppercase tracking-wide text-right">إلى الصفحة</span>
+                                                        <div className="bg-slate-950/80 p-5 rounded-3xl border border-slate-800 text-center relative">
+                                                            <div className="text-2xl font-black text-white">{session.hifzToPage}</div>
+                                                            <div className="text-[10px] font-bold text-emerald-500 uppercase mt-1">آية {session.hifzToAyah || '؟'}</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {/* Quality Stats Grid for Hifz */}
+                                                <div className="grid grid-cols-3 gap-3">
+                                                    <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
+                                                        <div className="text-[9px] font-black text-red-500 mb-2 uppercase">أخطاء</div>
+                                                        <div className="text-xl font-black text-white">{session.hifzErrors || 0}</div>
+                                                    </div>
+                                                    <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
+                                                        <div className="text-[9px] font-black text-amber-500 mb-2 uppercase">تنبيهات</div>
+                                                        <div className="text-xl font-black text-white">{session.hifzAlerts || 0}</div>
+                                                    </div>
+                                                    <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
+                                                        <div className="text-[9px] font-black text-emerald-500 mb-2 uppercase">نقية</div>
+                                                        <div className="text-xl font-black text-white">{session.hifzCleanPages || 0}</div>
+                                                    </div>
+                                                </div>
                                             </div>
                                         )}
-                                        
-                                        <div className="bg-slate-900/40 rounded-[2rem] sm:rounded-[3rem] p-5 sm:p-8 border border-white/5 backdrop-blur-sm relative group hover:border-indigo-500/30 transition-all duration-500 shadow-xl overflow-hidden text-right">
-                                            {/* Header Section */}
-                                            <div className="flex flex-col sm:flex-row justify-between items-center sm:items-center gap-4 mb-8 pb-6 border-b border-white/5 text-center sm:text-right">
-                                                <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-right w-full sm:w-auto">
-                                                    <div className="w-14 h-14 bg-indigo-500/10 text-indigo-400 rounded-2xl flex flex-col items-center justify-center border border-indigo-500/20 shadow-inner">
-                                                        <span className="text-xl font-black">{session.pagesCount || 0}</span>
-                                                        <span className="text-[8px] font-bold uppercase tracking-widest">صفحة</span>
-                                                    </div>
-                                                    <div className="text-center sm:text-right">
-                                                        <div className="text-[9px] sm:text-xs font-black text-slate-500 uppercase tracking-widest">توقيت الجلسة</div>
-                                                        <div className="text-white font-black text-sm">
-                                                            {new Date(session.date).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' })}
+
+                                        {/* Murajaah Details */}
+                                        {session.murajaahToSurah && (
+                                            <div className="mb-8 pt-8 border-t border-white/5 animate-in fade-in slide-in-from-right-2 duration-700 text-right">
+                                                <h4 className="text-lg font-black text-indigo-400 flex items-center gap-3 mb-6 text-right">
+                                                    <span className="w-2.5 h-2.5 bg-indigo-500 rounded-full shadow-[0_0_8px_rgba(99,102,241,0.5)]"></span>
+                                                    المراجعة الكبرى
+                                                </h4>
+                                                <div className="bg-slate-950/80 p-4 sm:p-6 rounded-3xl border border-slate-800 mb-4">
+                                                    <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+                                                        <div className="text-center flex-1 w-full">
+                                                            <div className="text-[10px] text-slate-500 font-bold mb-1">من سورة</div>
+                                                            <div className="text-base sm:text-lg font-black text-white">{session.murajaahFromSurah}</div>
+                                                            <div className="text-[9px] text-indigo-400 font-bold uppercase mt-1">آية {session.murajaahFromAyah || 1}</div>
+                                                        </div>
+                                                        <div className="px-4 text-slate-700 rotate-90 sm:rotate-0">←</div>
+                                                        <div className="text-center flex-1 w-full">
+                                                            <div className="text-[10px] text-slate-500 font-bold mb-1">إلى سورة</div>
+                                                            <div className="text-base sm:text-lg font-black text-white">{session.murajaahToSurah}</div>
+                                                            <div className="text-[9px] text-indigo-400 font-bold uppercase mt-1">آية {session.murajaahToAyah || '؟'}</div>
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div className="flex items-center gap-2">
-                                                    {session.isGoalAchieved && (
-                                                        <div className="bg-emerald-500/10 text-emerald-400 px-4 py-2 rounded-2xl text-[10px] font-black border border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.1)] flex items-center gap-2">
-                                                            <span>🎯</span> حقق الهدف
-                                                        </div>
-                                                    )}
-                                                    {session.isExtraToday && (
-                                                        <div className="bg-green-500/10 text-green-400 px-4 py-2 rounded-2xl text-[10px] font-black border border-green-500/20 shadow-[0_0_15px_rgba(16,185,129,0.1)] flex items-center gap-2">
-                                                            <span>🚀</span> زيادة
-                                                        </div>
-                                                    )}
+                                                {/* Quality Stats Grid for Murajaah */}
+                                                <div className="grid grid-cols-3 gap-3">
+                                                    <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
+                                                        <div className="text-[9px] font-black text-red-500 mb-2 uppercase">أخطاء</div>
+                                                        <div className="text-xl font-black text-white">{session.errorsCount || 0}</div>
+                                                    </div>
+                                                    <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
+                                                        <div className="text-[9px] font-black text-amber-500 mb-2 uppercase">تنبيهات</div>
+                                                        <div className="text-xl font-black text-white">{session.alertsCount || 0}</div>
+                                                    </div>
+                                                    <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
+                                                        <div className="text-[9px] font-black text-indigo-500 mb-2 uppercase">نقية</div>
+                                                        <div className="text-xl font-black text-white">{session.cleanPagesCount || 0}</div>
+                                                    </div>
                                                 </div>
                                             </div>
+                                        )}
 
-                                            {/* Hifz Details (Detailed Layout like Image 2) */}
-                                            {session.hifzSurah && (
-                                                <div className="mb-10 animate-in fade-in slide-in-from-right-2 duration-700 text-right">
-                                                    <div className="flex justify-between items-center mb-6">
-                                                        <h4 className="text-lg font-black text-emerald-400 flex items-center gap-3 text-right">
-                                                            <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>
-                                                            الحفظ الجديد (سورة {session.hifzSurah})
-                                                        </h4>
-                                                    </div>
-                                                    
-                                                    <div className="grid grid-cols-2 gap-4 mb-6">
-                                                        <div className="space-y-2 text-right">
-                                                            <span className="block text-[10px] font-black text-slate-500 mr-2 uppercase tracking-wide text-right">من الصفحة</span>
-                                                            <div className="bg-slate-950/80 p-5 rounded-3xl border border-slate-800 text-center relative">
-                                                                <div className="text-2xl font-black text-white">{session.hifzFromPage}</div>
-                                                                <div className="text-[10px] font-bold text-emerald-500 uppercase mt-1">آية {session.hifzFromAyah || 1}</div>
-                                                            </div>
-                                                        </div>
-                                                        <div className="space-y-2 text-right">
-                                                            <span className="block text-[10px] font-black text-slate-500 mr-2 uppercase tracking-wide text-right">إلى الصفحة</span>
-                                                            <div className="bg-slate-950/80 p-5 rounded-3xl border border-slate-800 text-center relative">
-                                                                <div className="text-2xl font-black text-white">{session.hifzToPage}</div>
-                                                                <div className="text-[10px] font-bold text-emerald-500 uppercase mt-1">آية {session.hifzToAyah || '؟'}</div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Quality Stats Grid for Hifz */}
-                                                    <div className="grid grid-cols-3 gap-3">
-                                                        <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
-                                                            <div className="text-[9px] font-black text-red-500 mb-2 uppercase">أخطاء</div>
-                                                            <div className="text-xl font-black text-white">{session.hifzErrors || 0}</div>
-                                                        </div>
-                                                        <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
-                                                            <div className="text-[9px] font-black text-amber-500 mb-2 uppercase">تنبيهات</div>
-                                                            <div className="text-xl font-black text-white">{session.hifzAlerts || 0}</div>
-                                                        </div>
-                                                        <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
-                                                            <div className="text-[9px] font-black text-emerald-500 mb-2 uppercase">نقية</div>
-                                                            <div className="text-xl font-black text-white">{session.hifzCleanPages || 0}</div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            )}
-
-                                            {/* Murajaah Details */}
-                                            {session.murajaahToSurah && (
-                                                <div className="mb-8 pt-8 border-t border-white/5 animate-in fade-in slide-in-from-right-2 duration-700 text-right">
-                                                    <h4 className="text-lg font-black text-indigo-400 flex items-center gap-3 mb-6 text-right">
-                                                        <span className="w-2.5 h-2.5 bg-indigo-500 rounded-full shadow-[0_0_8px_rgba(99,102,241,0.5)]"></span>
-                                                        المراجعة الكبرى
-                                                    </h4>
-                                                    <div className="bg-slate-950/80 p-4 sm:p-6 rounded-3xl border border-slate-800 mb-4">
-                                                        <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-                                                            <div className="text-center flex-1 w-full">
-                                                                <div className="text-[10px] text-slate-500 font-bold mb-1">من سورة</div>
-                                                                <div className="text-base sm:text-lg font-black text-white">{session.murajaahFromSurah}</div>
-                                                                <div className="text-[9px] text-indigo-400 font-bold uppercase mt-1">آية {session.murajaahFromAyah || 1}</div>
-                                                            </div>
-                                                            <div className="px-4 text-slate-700 rotate-90 sm:rotate-0">←</div>
-                                                            <div className="text-center flex-1 w-full">
-                                                                <div className="text-[10px] text-slate-500 font-bold mb-1">إلى سورة</div>
-                                                                <div className="text-base sm:text-lg font-black text-white">{session.murajaahToSurah}</div>
-                                                                <div className="text-[9px] text-indigo-400 font-bold uppercase mt-1">آية {session.murajaahToAyah || '؟'}</div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    {/* Quality Stats Grid for Murajaah */}
-                                                    <div className="grid grid-cols-3 gap-3">
-                                                        <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
-                                                            <div className="text-[9px] font-black text-red-500 mb-2 uppercase">أخطاء</div>
-                                                            <div className="text-xl font-black text-white">{session.errorsCount || 0}</div>
-                                                        </div>
-                                                        <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
-                                                            <div className="text-[9px] font-black text-amber-500 mb-2 uppercase">تنبيهات</div>
-                                                            <div className="text-xl font-black text-white">{session.alertsCount || 0}</div>
-                                                        </div>
-                                                        <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
-                                                            <div className="text-[9px] font-black text-indigo-500 mb-2 uppercase">نقية</div>
-                                                            <div className="text-xl font-black text-white">{session.cleanPagesCount || 0}</div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            )}
-
-                                            {session.notes && (
-                                                <div className="mt-8 pt-6 border-t border-white/5 text-xs text-slate-400 italic font-medium text-right">
-                                                    <div className="text-[10px] font-black text-slate-600 mb-2 tracking-widest uppercase text-right">ملاحظات المعلم:</div>
-                                                    " {session.notes} "
-                                                </div>
-                                            )}
-                                        </div>
+                                        {session.notes && (
+                                            <div className="mt-8 pt-6 border-t border-white/5 text-xs text-slate-400 italic font-medium text-right">
+                                                <div className="text-[10px] font-black text-slate-600 mb-2 tracking-widest uppercase text-right">ملاحظات المعلم:</div>
+                                                " {session.notes} "
+                                            </div>
+                                        )}
                                     </div>
-                                );
-                            }) : (
-                                <div className="text-center py-32 bg-slate-900/40 rounded-[3rem] border border-dashed border-slate-800">
-                                    <div className="text-6xl mb-6 opacity-20">📅</div>
-                                    <h4 className="text-xl font-black text-slate-700">لا يوجد سجلات حالياً</h4>
-                                    <p className="text-slate-500 mt-2 font-medium">ستظهر تقارير يوميتك هنا بمجرد تسجيلها</p>
                                 </div>
-                            )}
-                        </div>
+                            );
+                        }) : (
+                            <div className="text-center py-32 bg-slate-900/40 rounded-[3rem] border border-dashed border-slate-800">
+                                <div className="text-6xl mb-6 opacity-20">📅</div>
+                                <h4 className="text-xl font-black text-slate-700">لا يوجد سجلات حالياً</h4>
+                                <p className="text-slate-500 mt-2 font-medium">ستظهر تقارير يوميتك هنا بمجرد تسجيلها</p>
+                            </div>
+                        )}
                     </div>
+                </div>
             </main>
 
             {showStreakInfoModal && (
@@ -1656,7 +1726,7 @@ export default function StudentDashboard() {
                                     <p className="text-[11px] font-bold text-slate-500 leading-tight mt-1">12 يوماً مواظبة فأكثر!</p>
                                 </div>
                             </div>
-                            
+
                             <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-right">
                                 <h4 className="font-black text-sm text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2 justify-end">
                                     كيف تعمل؟ 💡

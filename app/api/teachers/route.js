@@ -15,6 +15,7 @@ export async function GET(request) {
         displayId: true,
         name: true,
         username: true,
+        avatar: true,
         // password: true removed to fix data exposure
         createdAt: true,
         _count: {
@@ -76,6 +77,7 @@ export async function POST(request) {
         id: true,
         name: true,
         username: true,
+        avatar: true,
         displayId: true,
         role: true
       }
@@ -147,6 +149,7 @@ export async function PUT(request) {
         id: true,
         name: true,
         username: true,
+        avatar: true,
         displayId: true,
         role: true
       }
