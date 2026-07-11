@@ -13,6 +13,30 @@ function SupervisorWeeklyReportContent() {
     const [loading, setLoading] = useState(false);
     const [reportData, setReportData] = useState([]);
 
+    const [visibleColumns, setVisibleColumns] = useState({
+        attendance: true,
+        absence: true,
+        late: true,
+        hifzDays: true,
+        majorDays: true,
+        minorDays: true,
+        hifzPages: true,
+        reviewPages: true,
+        minorPages: true,
+        sessions: true,
+    });
+
+    useEffect(() => {
+        const savedCols = localStorage.getItem('reportVisibleColumns');
+        if (savedCols) {
+            try { setVisibleColumns(JSON.parse(savedCols)); } catch(e){}
+        }
+    }, []);
+
+    useEffect(() => {
+        localStorage.setItem('reportVisibleColumns', JSON.stringify(visibleColumns));
+    }, [visibleColumns]);
+
     const [startDate, setStartDate] = useState(() => {
         const d = new Date();
         const day = d.getDay();
@@ -193,6 +217,35 @@ function SupervisorWeeklyReportContent() {
                     </div>
                 </div>
 
+                <div className="flex flex-col gap-3 pt-4 border-t border-slate-200/60 mt-4 no-print">
+                    <label className="text-xs font-black text-slate-500">الأعمدة المعروضة في الجدول:</label>
+                    <div className="flex flex-wrap gap-2">
+                        {[
+                            { id: 'attendance', label: 'الحضور' },
+                            { id: 'absence', label: 'الغياب' },
+                            { id: 'late', label: 'التأخر' },
+                            { id: 'hifzDays', label: 'أيام الحفظ' },
+                            { id: 'majorDays', label: 'أيام المراجعة الكبرى' },
+                            { id: 'minorDays', label: 'أيام المراجعة الصغرى' },
+                            { id: 'hifzPages', label: 'أوجه الحفظ' },
+                            { id: 'reviewPages', label: 'أوجه المراجعة الكبرى' },
+                            { id: 'minorPages', label: 'أوجه المراجعة الصغرى' },
+                            { id: 'sessions', label: 'عدد الجلسات' },
+                        ].map(col => (
+                            <label key={col.id} className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer ${visibleColumns[col.id] ? 'bg-sky-50 text-sky-700 border-sky-200 shadow-sm' : 'bg-white text-slate-400 border-slate-200 hover:border-slate-300'}`}>
+                                <input 
+                                    type="checkbox" 
+                                    className="hidden"
+                                    checked={visibleColumns[col.id]}
+                                    onChange={(e) => setVisibleColumns(prev => ({ ...prev, [col.id]: e.target.checked }))}
+                                />
+                                <div className={`w-3 h-3 rounded-full ${visibleColumns[col.id] ? 'bg-sky-500' : 'bg-slate-200'}`}></div>
+                                {col.label}
+                            </label>
+                        ))}
+                    </div>
+                </div>
+
                 <div className="flex flex-col gap-3 pt-4 border-t border-slate-200/60">
                     <label className="text-xs font-black text-slate-500">ترتيب الطلاب حسب:</label>
                     <div className="flex flex-wrap gap-2">
@@ -245,13 +298,13 @@ function SupervisorWeeklyReportContent() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3 md:gap-4 mb-8 print:grid-cols-4 print:gap-3">
                     <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-slate-800"><span className="text-slate-400 text-xs font-bold mb-1 text-center">عدد الطلاب</span><span className="text-2xl font-black">{reportData.length}</span></div>
-                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-emerald-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">إجمالي الحضور</span><span className="text-2xl font-black">{totalPresent}</span></div>
-                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-rose-500"><span className="text-slate-400 text-xs font-bold mb-1 text-center">إجمالي الغياب</span><span className="text-2xl font-black">{totalAbsent}</span></div>
-                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-amber-500"><span className="text-slate-400 text-xs font-bold mb-1 text-center">إجمالي التأخر</span><span className="text-2xl font-black">{totalLate}</span></div>
-                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-indigo-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">أوجه الحفظ</span><span className="text-2xl font-black">{totalHifzPages}</span></div>
-                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-blue-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">مراجعة كبرى</span><span className="text-2xl font-black">{parseFloat(totalReviewPages.toFixed(2))}</span></div>
-                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-sky-500"><span className="text-slate-400 text-xs font-bold mb-1 text-center">مراجعة صغرى</span><span className="text-2xl font-black">{parseFloat(totalMinorPages.toFixed(2))}</span></div>
-                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-cyan-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">عدد الجلسات</span><span className="text-2xl font-black">{totalSessions}</span></div>
+                    {visibleColumns.attendance && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-emerald-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">إجمالي الحضور</span><span className="text-2xl font-black">{totalPresent}</span></div>}
+                    {visibleColumns.absence && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-rose-500"><span className="text-slate-400 text-xs font-bold mb-1 text-center">إجمالي الغياب</span><span className="text-2xl font-black">{totalAbsent}</span></div>}
+                    {visibleColumns.late && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-amber-500"><span className="text-slate-400 text-xs font-bold mb-1 text-center">إجمالي التأخر</span><span className="text-2xl font-black">{totalLate}</span></div>}
+                    {visibleColumns.hifzPages && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-indigo-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">أوجه الحفظ</span><span className="text-2xl font-black">{totalHifzPages}</span></div>}
+                    {visibleColumns.reviewPages && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-blue-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">مراجعة كبرى</span><span className="text-2xl font-black">{parseFloat(totalReviewPages.toFixed(2))}</span></div>}
+                    {visibleColumns.minorPages && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-sky-500"><span className="text-slate-400 text-xs font-bold mb-1 text-center">مراجعة صغرى</span><span className="text-2xl font-black">{parseFloat(totalMinorPages.toFixed(2))}</span></div>}
+                    {visibleColumns.sessions && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-cyan-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">عدد الجلسات</span><span className="text-2xl font-black">{totalSessions}</span></div>}
                 </div>
 
                 {loading ? (
@@ -291,11 +344,11 @@ function SupervisorWeeklyReportContent() {
                                                 </div>
                                             </div>
                                             <div className="flex gap-4 text-xs font-bold">
-                                                <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>حضور: {groupPresent}</span>
-                                                <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>حفظ: {groupHifzPages}</span>
-                                                <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>مراجعة كبرى: {parseFloat(groupReviewPages.toFixed(2))}</span>
-                                                <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>صغرى: {parseFloat(groupMinorPages.toFixed(2))}</span>
-                                                <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>جلسات: {groupSessions}</span>
+                                                {visibleColumns.attendance && <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>حضور: {groupPresent}</span>}
+                                                {visibleColumns.hifzPages && <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>حفظ: {groupHifzPages}</span>}
+                                                {visibleColumns.reviewPages && <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>مراجعة كبرى: {parseFloat(groupReviewPages.toFixed(2))}</span>}
+                                                {visibleColumns.minorPages && <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>صغرى: {parseFloat(groupMinorPages.toFixed(2))}</span>}
+                                                {visibleColumns.sessions && <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>جلسات: {groupSessions}</span>}
                                             </div>
                                         </div>
                                         <div className="bg-white rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100 print:shadow-none print:rounded-none print:border-0 print:bg-transparent">
@@ -303,16 +356,16 @@ function SupervisorWeeklyReportContent() {
                                                 <thead>
                                                     <tr className={`${colors.bg} border-b ${colors.border} print:bg-slate-100 print:border-slate-300`}>
                                                         <th className={`p-4 font-black ${colors.text} text-right min-w-[200px]`}>الطالب</th>
-                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الحضور</th>
-                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الغياب</th>
-                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>التأخر</th>
-                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الحفظ</th>
-                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>المراجعة الكبرى</th>
-                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>المراجعة الصغرى</th>
-                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>أوجه الحفظ</th>
-                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>أوجه المراجعة الكبرى</th>
-                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>أوجه المراجعة الصغرى</th>
-                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>عدد الجلسات</th>
+                                                        {visibleColumns.attendance && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الحضور</th>}
+                                                        {visibleColumns.absence && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الغياب</th>}
+                                                        {visibleColumns.late && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>التأخر</th>}
+                                                        {visibleColumns.hifzDays && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الحفظ</th>}
+                                                        {visibleColumns.majorDays && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>المراجعة الكبرى</th>}
+                                                        {visibleColumns.minorDays && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>المراجعة الصغرى</th>}
+                                                        {visibleColumns.hifzPages && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>أوجه الحفظ</th>}
+                                                        {visibleColumns.reviewPages && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>أوجه المراجعة الكبرى</th>}
+                                                        {visibleColumns.minorPages && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>أوجه المراجعة الصغرى</th>}
+                                                        {visibleColumns.sessions && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>عدد الجلسات</th>}
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-slate-50 print:divide-slate-200">
@@ -340,16 +393,16 @@ function SupervisorWeeklyReportContent() {
                                                                         })()}
                                                                     </div>
                                                                 </td>
-                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center min-w-[2rem] h-8 px-2 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent">{att.present}</span></td>
-                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${absTotal > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-400'}`}>{absTotal > 0 ? absTotal : '—'}</span></td>
-                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${att.late > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-400'}`}>{att.late > 0 ? att.late : '—'}</span></td>
-                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${hifzDays > 0 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-300'}`}>{hifzDays > 0 ? `${hifzDays} أيام` : '—'}</span></td>
-                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${majorDays > 0 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-300'}`}>{majorDays > 0 ? `${majorDays} أيام` : '—'}</span></td>
-                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${minorDays > 0 ? 'bg-blue-50 text-blue-700' : 'text-slate-300'}`}>{minorDays > 0 ? `${minorDays} أيام` : '—'}</span></td>
-                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{studentHifzPages}</span></td>
-                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-indigo-50 text-indigo-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentReviewPages.toFixed(2))}</span></td>
-                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-sky-50 text-sky-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentMinorPages.toFixed(2))}</span></td>
-                                                                <td className="p-4 text-center"><span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span></td>
+                                                                {visibleColumns.attendance && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center min-w-[2rem] h-8 px-2 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent">{att.present}</span></td>}
+                                                                {visibleColumns.absence && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${absTotal > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-400'}`}>{absTotal > 0 ? absTotal : '—'}</span></td>}
+                                                                {visibleColumns.late && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${att.late > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-400'}`}>{att.late > 0 ? att.late : '—'}</span></td>}
+                                                                {visibleColumns.hifzDays && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${hifzDays > 0 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-300'}`}>{hifzDays > 0 ? `${hifzDays} أيام` : '—'}</span></td>}
+                                                                {visibleColumns.majorDays && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${majorDays > 0 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-300'}`}>{majorDays > 0 ? `${majorDays} أيام` : '—'}</span></td>}
+                                                                {visibleColumns.minorDays && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${minorDays > 0 ? 'bg-blue-50 text-blue-700' : 'text-slate-300'}`}>{minorDays > 0 ? `${minorDays} أيام` : '—'}</span></td>}
+                                                                {visibleColumns.hifzPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{studentHifzPages}</span></td>}
+                                                                {visibleColumns.reviewPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-indigo-50 text-indigo-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentReviewPages.toFixed(2))}</span></td>}
+                                                                {visibleColumns.minorPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-sky-50 text-sky-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentMinorPages.toFixed(2))}</span></td>}
+                                                                {visibleColumns.sessions && <td className="p-4 text-center"><span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span></td>}
                                                             </tr>
                                                         );
                                                     })}
@@ -366,16 +419,16 @@ function SupervisorWeeklyReportContent() {
                             <thead>
                                 <tr className="bg-slate-50 border-b border-slate-100 print:bg-slate-100 print:border-slate-300">
                                     <th className="p-4 font-black text-slate-600 text-right min-w-[200px]">الطالب</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الحضور</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الغياب</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">التأخر</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الحفظ</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">المراجعة الكبرى</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">المراجعة الصغرى</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">أوجه الحفظ</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">أوجه المراجعة الكبرى</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">أوجه المراجعة الصغرى</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">عدد الجلسات</th>
+                                    {visibleColumns.attendance && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الحضور</th>}
+                                    {visibleColumns.absence && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الغياب</th>}
+                                    {visibleColumns.late && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">التأخر</th>}
+                                    {visibleColumns.hifzDays && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الحفظ</th>}
+                                    {visibleColumns.majorDays && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">المراجعة الكبرى</th>}
+                                    {visibleColumns.minorDays && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">المراجعة الصغرى</th>}
+                                    {visibleColumns.hifzPages && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">أوجه الحفظ</th>}
+                                    {visibleColumns.reviewPages && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">أوجه المراجعة الكبرى</th>}
+                                    {visibleColumns.minorPages && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">أوجه المراجعة الصغرى</th>}
+                                    {visibleColumns.sessions && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">عدد الجلسات</th>}
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50 print:divide-slate-200">
@@ -403,16 +456,16 @@ function SupervisorWeeklyReportContent() {
                                                     })()}
                                                 </div>
                                             </td>
-                                            <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center min-w-[2rem] h-8 px-2 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent">{att.present}</span></td>
-                                            <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${absTotal > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-400'}`}>{absTotal > 0 ? absTotal : '—'}</span></td>
-                                            <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${att.late > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-400'}`}>{att.late > 0 ? att.late : '—'}</span></td>
-                                            <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${hifzDays > 0 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-300'}`}>{hifzDays > 0 ? `${hifzDays} أيام` : '—'}</span></td>
-                                            <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${majorDays > 0 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-300'}`}>{majorDays > 0 ? `${majorDays} أيام` : '—'}</span></td>
-                                            <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${minorDays > 0 ? 'bg-blue-50 text-blue-700' : 'text-slate-300'}`}>{minorDays > 0 ? `${minorDays} أيام` : '—'}</span></td>
-                                            <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{studentHifzPages}</span></td>
-                                            <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-indigo-50 text-indigo-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentReviewPages.toFixed(2))}</span></td>
-                                            <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-sky-50 text-sky-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentMinorPages.toFixed(2))}</span></td>
-                                            <td className="p-4 text-center"><span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span></td>
+                                            {visibleColumns.attendance && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center min-w-[2rem] h-8 px-2 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent">{att.present}</span></td>}
+                                            {visibleColumns.absence && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${absTotal > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-400'}`}>{absTotal > 0 ? absTotal : '—'}</span></td>}
+                                            {visibleColumns.late && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${att.late > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-400'}`}>{att.late > 0 ? att.late : '—'}</span></td>}
+                                            {visibleColumns.hifzDays && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${hifzDays > 0 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-300'}`}>{hifzDays > 0 ? `${hifzDays} أيام` : '—'}</span></td>}
+                                            {visibleColumns.majorDays && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${majorDays > 0 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-300'}`}>{majorDays > 0 ? `${majorDays} أيام` : '—'}</span></td>}
+                                            {visibleColumns.minorDays && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${minorDays > 0 ? 'bg-blue-50 text-blue-700' : 'text-slate-300'}`}>{minorDays > 0 ? `${minorDays} أيام` : '—'}</span></td>}
+                                            {visibleColumns.hifzPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{studentHifzPages}</span></td>}
+                                            {visibleColumns.reviewPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-indigo-50 text-indigo-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentReviewPages.toFixed(2))}</span></td>}
+                                            {visibleColumns.minorPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-sky-50 text-sky-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentMinorPages.toFixed(2))}</span></td>}
+                                            {visibleColumns.sessions && <td className="p-4 text-center"><span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span></td>}
                                         </tr>
                                     );
                                 })}
