@@ -384,12 +384,12 @@ export async function POST(request) {
 
         const point = await prisma.point.create({
             data: {
-                studentId: parseInt(studentId),
+                student: { connect: { id: parseInt(studentId) } },
                 amount: parseInt(amount),
                 reason,
                 category,
-                ...(role === 'TEACHER' || role === 'SUPERVISOR' ? { teacherId: userId } : {}),
-                ...(role === 'STUDENT' ? { observerStudentId: userId } : {})
+                ...(role === 'TEACHER' || role === 'SUPERVISOR' ? { teacher: { connect: { id: userId } } } : {}),
+                ...(role === 'STUDENT' ? { observerStudent: { connect: { id: userId } } } : {})
             }
         });
 
