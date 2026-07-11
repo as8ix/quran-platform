@@ -214,7 +214,19 @@ function SupervisorWeeklyReportContent() {
                                     const absTotal = att.absentExcused + att.absentUnexcused;
                                     return (
                                         <tr key={student.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}>
-                                            <td className="p-4 font-bold text-slate-800 border-r border-slate-50 print:border-slate-200">{student.name}<div className="text-[10px] text-slate-400 font-normal mt-0.5">{student.hifzProgress || 'لم يُحدَّد بعد'}</div></td>
+                                            <td className="p-4 font-bold text-slate-800 border-r border-slate-50 print:border-slate-200">
+                                                {student.name}
+                                                <div className="text-[10px] text-slate-400 font-normal mt-0.5">
+                                                    {(() => {
+                                                        const latestHifzSession = [...student.sessions]
+                                                            .sort((a, b) => new Date(b.date) - new Date(a.date))
+                                                            .find(s => s.hifzSurah);
+                                                        return latestHifzSession 
+                                                            ? `آخر حفظ: ${latestHifzSession.hifzSurah} ${latestHifzSession.hifzToAyah ? `(إلى آية ${latestHifzSession.hifzToAyah})` : ''}`
+                                                            : student.hifzProgress || 'لم يُحدَّد بعد';
+                                                    })()}
+                                                </div>
+                                            </td>
                                             <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center min-w-[2rem] h-8 px-2 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent">{att.present}</span></td>
                                             <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${absTotal > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-400'}`}>{absTotal > 0 ? absTotal : '—'}</span></td>
                                             <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${att.late > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-400'}`}>{att.late > 0 ? att.late : '—'}</span></td>
