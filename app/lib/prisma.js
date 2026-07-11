@@ -47,7 +47,22 @@ const createPrismaClient = () => {
                                 if (isCreateMany) {
                                     return { ...d, mosqueId: parsedMosqueId };
                                 }
-                                return { ...d, mosque: { connect: { id: parsedMosqueId } } };
+                                
+                                // Determine if we should use checked (mosque: {connect}) or unchecked (mosqueId) input.
+                                // If the payload contains any nested relational operations (like connect, create), it's a Checked input.
+                                // Otherwise, Prisma infers Unchecked input (which is required when passing scalar foreign keys like studentId).
+                                const hasNestedRelation = Object.values(d).some(val => 
+                                    val !== null && 
+                                    typeof val === 'object' && 
+                                    !Array.isArray(val) && 
+                                    (val.connect || val.create || val.connectOrCreate || val.set || val.update)
+                                );
+
+                                if (hasNestedRelation) {
+                                    return { ...d, mosque: { connect: { id: parsedMosqueId } } };
+                                } else {
+                                    return { ...d, mosqueId: parsedMosqueId };
+                                }
                             };
 
                             if (Array.isArray(args.data) || operation === 'createMany') {
