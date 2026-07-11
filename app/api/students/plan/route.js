@@ -87,6 +87,57 @@ export async function GET(request) {
             return NextResponse.json({ error: 'دور غير صالح' }, { status: 403 });
         }
 
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const oldestPending = await prisma.studyPlanEntry.findFirst({
+            where: { studentId: targetStudentId, isCompleted: false },
+            orderBy: { date: 'asc' }
+        });
+
+        if (oldestPending && new Date(oldestPending.date) < today) {
+            const pendingEntries = await prisma.studyPlanEntry.findMany({
+                where: { studentId: targetStudentId, isCompleted: false },
+                orderBy: { date: 'asc' }
+            });
+
+            if (pendingEntries.length > 0) {
+                const uniqueDates = [...new Set(pendingEntries.map(e => new Date(e.date).getTime()))].sort((a, b) => a - b);
+                const allowedPlanDays = [0, 1, 2, 3];
+                const getNextActiveDate = (date) => {
+                    const d = new Date(date);
+                    let safety = 0;
+                    while (!allowedPlanDays.includes(d.getDay()) && safety < 100) {
+                        d.setDate(d.getDate() + 1);
+                        safety++;
+                    }
+                    return d;
+                };
+
+                let currentDate = today;
+                if (!allowedPlanDays.includes(currentDate.getDay())) {
+                    currentDate = getNextActiveDate(currentDate);
+                }
+
+                const dateMapping = new Map();
+                for (const oldTime of uniqueDates) {
+                    dateMapping.set(oldTime, new Date(currentDate));
+                    currentDate.setDate(currentDate.getDate() + 1);
+                    currentDate = getNextActiveDate(currentDate);
+                }
+
+                const updates = pendingEntries.map(entry => {
+                    const newDate = dateMapping.get(new Date(entry.date).getTime());
+                    return prisma.studyPlanEntry.update({
+                        where: { id: entry.id },
+                        data: { date: newDate }
+                    });
+                });
+
+                await prisma.$transaction(updates);
+            }
+        }
+
         const entries = await prisma.studyPlanEntry.findMany({
             where: { studentId: targetStudentId },
             orderBy: { date: 'asc' }
@@ -214,12 +265,36 @@ export async function POST(request) {
         }
 
         if (action === 'generate') {
-            const { startSurahId, endSurahId, dailyPages, dailyReview, startDate, direction } = body;
+            const { startSurahId, endSurahId, startDate, direction } = body;
             
+            // Get student data
+            const student = await prisma.student.findUnique({
+                where: { id: targetStudentId },
+                select: { currentHifzSurahId: true, dailyTargetPages: true, reviewPlan: true }
+            });
+
+            if (!student) {
+                return NextResponse.json({ error: 'الطالب غير موجود' }, { status: 404 });
+            }
+
             const startSId = parseInt(startSurahId);
             const endSId = parseInt(endSurahId);
-            const numDailyPages = parseFloat(dailyPages) || 1.0;
-            const numDailyReview = parseFloat(dailyReview) || 0.0;
+            const numDailyPages = student.dailyTargetPages || 1.0;
+            
+            // Helper to parse review plan string to number of pages
+            const parseReviewPlan = (str) => {
+                if (!str) return 0;
+                const cleanStr = str.trim();
+                if (cleanStr.includes('وجهين') || cleanStr.includes('2 وجه')) return 2;
+                if (cleanStr.includes('وجه') || cleanStr === '.') return 1;
+                if (cleanStr.includes('نصف جزء')) return 10;
+                if (cleanStr.includes('جزء')) return 20;
+                const match = cleanStr.match(/\d+/);
+                if (match) return parseInt(match[0]);
+                return 0; // Default if unparseable like "ثاني ثانوي"
+            };
+
+            const numDailyReview = parseReviewPlan(student.reviewPlan);
 
             const startSurah = quranData.find(s => s.id === startSId);
             const endSurah = quranData.find(s => s.id === endSId);
@@ -234,24 +309,34 @@ export async function POST(request) {
             };
 
             const startPage = startSurah.startPage;
-            const endPage = getSurahEndPage(endSId);
-
-            const portionsToSchedule = [];
-            const isBackward = direction === 'backward';
             
-            const minSurahId = Math.min(startSId, endSId);
-            const maxSurahId = Math.max(startSId, endSId);
             const surahIds = [];
-            if (isBackward) {
-                for (let s = maxSurahId; s >= minSurahId; s--) {
-                    surahIds.push(s);
+            if (direction === 'backward') {
+                let current = startSId;
+                while (true) {
+                    surahIds.push(current);
+                    if (current === endSId) break;
+                    
+                    if (current === 1) current = 114;
+                    else current = current - 1;
+
+                    if (surahIds.length > 114) break;
                 }
             } else {
-                for (let s = minSurahId; s <= maxSurahId; s++) {
-                    surahIds.push(s);
+                let current = startSId;
+                while (true) {
+                    surahIds.push(current);
+                    if (current === endSId) break;
+
+                    if (current === 114) current = 1;
+                    else current = current + 1;
+
+                    if (surahIds.length > 114) break;
                 }
             }
 
+            const portionsToSchedule = [];
+            
             surahIds.forEach(sId => {
                 const pages = [];
                 Object.keys(pageAyahMap).forEach(pageStr => {
@@ -260,7 +345,6 @@ export async function POST(request) {
                         pages.push(parseInt(pageStr));
                     }
                 });
-                
                 pages.sort((a, b) => a - b);
                 
                 pages.forEach(p => {
@@ -328,14 +412,22 @@ export async function POST(request) {
             };
 
             const cumulativePool = [];
+            const isBackward = direction === 'backward';
             if (isBackward) {
-                for (let p = startPage + 1; p <= 604; p++) {
-                    cumulativePool.push(p);
+                if (startSId !== 1) {
+                    for (let p = getSurahEndPage(startSId) + 1; p <= 604; p++) {
+                        cumulativePool.push(p);
+                    }
                 }
+                if (cumulativePool.includes(2) && !cumulativePool.includes(1)) {
+                    cumulativePool.push(1);
+                }
+                cumulativePool.sort((a, b) => b - a); // Nas -> Baqarah -> Fatihah
             } else {
                 for (let p = 1; p < startPage; p++) {
                     cumulativePool.push(p);
                 }
+                cumulativePool.sort((a, b) => a - b);
             }
 
             const getSurahAtPage = (page) => {
@@ -347,31 +439,53 @@ export async function POST(request) {
 
             let reviewPointer = 0;
 
-            const getReviewEntryForDate = (dateToUse) => {
+            const getReviewEntriesForDate = (dateToUse) => {
                 if (numDailyReview <= 0 || cumulativePool.length === 0) {
-                    return null;
+                    return [];
                 }
                 const targetReviewCount = Math.min(Math.round(numDailyReview), cumulativePool.length);
                 const reviewPages = [];
-                for (let i = 0; i < targetReviewCount; i++) {
-                    const pIdx = (reviewPointer + i) % cumulativePool.length;
+                let added = 0;
+                let loops = 0;
+                while (added < targetReviewCount && loops < cumulativePool.length) {
+                    const pIdx = (reviewPointer + loops) % cumulativePool.length;
                     reviewPages.push(cumulativePool[pIdx]);
+                    added++;
+                    loops++;
                 }
-                reviewPointer = (reviewPointer + targetReviewCount) % cumulativePool.length;
+                reviewPointer = (reviewPointer + added) % cumulativePool.length;
                 
-                const minPage = Math.min(...reviewPages);
-                const maxPage = Math.max(...reviewPages);
-                const reviewSurahId = getSurahAtPage(minPage);
+                // Group contiguous pages to avoid huge ranges like 1 - 604
+                reviewPages.sort((a, b) => a - b);
+                const groups = [];
+                let currentGrp = [reviewPages[0]];
+                for (let i = 1; i < reviewPages.length; i++) {
+                    if (reviewPages[i] === reviewPages[i - 1] + 1) {
+                        currentGrp.push(reviewPages[i]);
+                    } else {
+                        groups.push(currentGrp);
+                        currentGrp = [reviewPages[i]];
+                    }
+                }
+                if (currentGrp.length > 0 && currentGrp[0] !== undefined) {
+                    groups.push(currentGrp);
+                }
 
-                return {
-                    studentId: targetStudentId,
-                    date: dateToUse,
-                    type: 'MURAJAAH',
-                    surahId: reviewSurahId,
-                    fromAyah: minPage,
-                    toAyah: maxPage,
-                    isCompleted: false
-                };
+                return groups.map(grp => {
+                    const minPage = grp[0];
+                    const maxPage = grp[grp.length - 1];
+                    const reviewSurahId = getSurahAtPage(minPage);
+
+                    return {
+                        studentId: targetStudentId,
+                        date: new Date(dateToUse),
+                        type: 'MURAJAAH',
+                        surahId: reviewSurahId,
+                        fromAyah: minPage,
+                        toAyah: maxPage,
+                        isCompleted: false
+                    };
+                });
             };
 
             const entriesToCreate = [];
@@ -382,10 +496,8 @@ export async function POST(request) {
 
                 if (numDailyPages >= 1) {
                     const group = groupedDays[dayIdx];
-                    const rEntry = getReviewEntryForDate(currentDate);
-                    if (rEntry) {
-                        entriesToCreate.push(rEntry);
-                    }
+                    const rEntries = getReviewEntriesForDate(currentDate);
+                    rEntries.forEach(r => entriesToCreate.push(r));
                     group.portions.forEach(portion => {
                         entriesToCreate.push({
                             studentId: targetStudentId,
@@ -399,7 +511,27 @@ export async function POST(request) {
                     });
 
                     if (!cumulativePool.includes(group.page)) {
-                        cumulativePool.push(group.page);
+                        if (isBackward && group.page === 1) {
+                            // Hide Fatihah from review until Baqarah is reached
+                        } else {
+                            cumulativePool.push(group.page);
+                        }
+
+                        if (isBackward && cumulativePool.includes(2) && !cumulativePool.includes(1)) {
+                            cumulativePool.push(1);
+                        }
+
+                        if (isBackward) {
+                            cumulativePool.sort((a, b) => b - a); // Nas to Baqarah to Fatihah
+                        } else {
+                            cumulativePool.sort((a, b) => a - b); // Keep sorted (Fatihah -> Baqarah -> Nas)
+                        }
+                        // If we inserted before the reviewPointer, we should adjust it so it doesn't skip
+                        // However, we are adding lower pages (backward direction), so we insert at the beginning
+                        // which means we shift everything right. The reviewPointer should technically increment.
+                        if (isBackward) {
+                            reviewPointer = (reviewPointer + 1) % cumulativePool.length;
+                        }
                     }
                     dayIdx++;
                 } else if (numDailyPages === 0.5) {
@@ -444,7 +576,26 @@ export async function POST(request) {
                     });
 
                     if (!cumulativePool.includes(group.page)) {
-                        cumulativePool.push(group.page);
+                        let addedNew = false;
+                        if (isBackward && group.page === 1) {
+                            // Hide Fatihah from review until Baqarah is reached
+                        } else {
+                            cumulativePool.push(group.page);
+                            addedNew = true;
+                        }
+
+                        if (isBackward && cumulativePool.includes(2) && !cumulativePool.includes(1)) {
+                            cumulativePool.push(1);
+                        }
+
+                        if (isBackward) {
+                            cumulativePool.sort((a, b) => b - a); // Nas to Baqarah to Fatihah
+                        } else {
+                            cumulativePool.sort((a, b) => a - b); // Keep sorted (Fatihah -> Baqarah -> Nas)
+                        }
+                        if (isBackward && addedNew && cumulativePool.length > 0) {
+                            reviewPointer = (reviewPointer + 1) % cumulativePool.length;
+                        }
                     }
                     dayIdx++;
                 }
@@ -471,6 +622,64 @@ export async function POST(request) {
                 message: `تم توليد الخطة بنجاح لمجموع ${portionsToSchedule.length} أجزاء موزعة على الأيام النشطة.`,
                 count: entriesToCreate.length
             });
+        }
+
+        if (action === 'shift') {
+            const { fromDate } = body;
+            const shiftDate = new Date(fromDate || new Date());
+            shiftDate.setHours(0, 0, 0, 0);
+
+            // Fetch all pending entries from the shift date onwards
+            const pendingEntries = await prisma.studyPlanEntry.findMany({
+                where: {
+                    studentId: targetStudentId,
+                    isCompleted: false,
+                    date: { gte: shiftDate }
+                },
+                orderBy: { date: 'asc' }
+            });
+
+            if (pendingEntries.length === 0) {
+                return NextResponse.json({ success: true, message: 'لا توجد خطة معلقة لترحيلها.' });
+            }
+
+            // Extract unique dates in order
+            const uniqueDates = [...new Set(pendingEntries.map(e => new Date(e.date).getTime()))].sort((a, b) => a - b);
+
+            const allowedPlanDays = [0, 1, 2, 3]; // Sun, Mon, Tue, Wed
+            const getNextActiveDate = (date) => {
+                const d = new Date(date);
+                let safety = 0;
+                while (!allowedPlanDays.includes(d.getDay()) && safety < 100) {
+                    d.setDate(d.getDate() + 1);
+                    safety++;
+                }
+                return d;
+            };
+
+            // Calculate new date for each unique date. We start by shifting the first date to the next available day
+            let currentDate = new Date(uniqueDates[0]);
+            currentDate.setDate(currentDate.getDate() + 1);
+            
+            const dateMapping = new Map();
+            for (const oldTime of uniqueDates) {
+                currentDate = getNextActiveDate(currentDate);
+                dateMapping.set(oldTime, new Date(currentDate));
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
+
+            // Update database entries in a transaction
+            const updates = pendingEntries.map(entry => {
+                const newDate = dateMapping.get(new Date(entry.date).getTime());
+                return prisma.studyPlanEntry.update({
+                    where: { id: entry.id },
+                    data: { date: newDate }
+                });
+            });
+
+            await prisma.$transaction(updates);
+
+            return NextResponse.json({ success: true, message: 'تم ترحيل الخطة بنجاح!' });
         }
 
         return NextResponse.json({ error: 'أمر غير معروف' }, { status: 400 });

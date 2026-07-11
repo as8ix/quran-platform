@@ -220,14 +220,49 @@ function TeacherWeeklyReportContent() {
         let present = 0, late = 0, absentExcused = 0, absentUnexcused = 0;
         records.forEach(r => {
             if (r.status === 'PRESENT') present++;
-            else if (r.status === 'LATE') { present++; late++; }
+            else if (r.status === 'LATE') { late++; }
             else if (r.status === 'ABSENT_EXCUSED') absentExcused++;
             else if (r.status === 'ABSENT_UNEXCUSED') absentUnexcused++;
         });
-        return { present, late, absentExcused, absentUnexcused, total: present + absentExcused + absentUnexcused };
+        return { present, late, absentExcused, absentUnexcused, total: present + late + absentExcused + absentUnexcused };
     };
 
-    const [sortBy, setSortBy] = useState('name'); // 'name', 'attendance', 'pages', 'combined'
+    const [sortBy, setSortBy] = useState('name'); // 'name', 'attendance', 'pages', 'combined', 'plan'
+
+    const getPlanLabel = (reviewPlan) => {
+        if (!reviewPlan) return 'غير محدد';
+        if (reviewPlan === '10') return 'نصف جزء (10 صفحات)';
+        if (reviewPlan === '20') return 'جزء كامل (20 صفحة)';
+        if (reviewPlan === '40') return 'جزئين (40 صفحة)';
+        if (reviewPlan === '60') return 'ثلاثة أجزاء (60 صفحة)';
+        return `${reviewPlan} صفحات (مخصص)`;
+    };
+
+    const getPlanColor = (reviewPlan) => {
+        if (!reviewPlan) return { bg: 'bg-slate-100', text: 'text-slate-600', border: 'border-slate-200', accent: 'bg-slate-50' };
+        if (reviewPlan === '10') return { bg: 'bg-sky-50', text: 'text-sky-700', border: 'border-sky-200', accent: 'bg-sky-100' };
+        if (reviewPlan === '20') return { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', accent: 'bg-emerald-100' };
+        if (reviewPlan === '40') return { bg: 'bg-violet-50', text: 'text-violet-700', border: 'border-violet-200', accent: 'bg-violet-100' };
+        if (reviewPlan === '60') return { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', accent: 'bg-amber-100' };
+        return { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', accent: 'bg-rose-100' };
+    };
+
+    const getGroupedByPlan = () => {
+        const groups = {};
+        filteredReportData.forEach(student => {
+            const key = student.reviewPlan || '__none__';
+            if (!groups[key]) groups[key] = [];
+            groups[key].push(student);
+        });
+        // Sort groups: known plans first (10, 20, 40, 60), then custom, then unset
+        const order = ['10', '20', '40', '60'];
+        const sorted = Object.entries(groups).sort(([a], [b]) => {
+            const aIdx = a === '__none__' ? 999 : (order.indexOf(a) >= 0 ? order.indexOf(a) : 100 + parseInt(a || '0'));
+            const bIdx = b === '__none__' ? 999 : (order.indexOf(b) >= 0 ? order.indexOf(b) : 100 + parseInt(b || '0'));
+            return aIdx - bIdx;
+        });
+        return sorted;
+    };
 
     const filteredReportData = reportData.filter(s => {
         if (studentScope === 'all') return true;
@@ -404,6 +439,12 @@ function TeacherWeeklyReportContent() {
                         >
                             الأعلى إنجازاً (حضور + تسميع)
                         </button>
+                        <button 
+                            onClick={() => setSortBy('plan')}
+                            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border ${sortBy === 'plan' ? 'bg-teal-600 text-white border-teal-600 shadow-md shadow-teal-200' : 'bg-white text-slate-600 border-slate-200 hover:border-teal-300'}`}
+                        >
+                            📋 تجميع حسب الخطة
+                        </button>
                     </div>
                 </div>
 
@@ -477,6 +518,87 @@ function TeacherWeeklyReportContent() {
                 ) : reportData.length === 0 ? (
                     <div className="text-center py-20 text-slate-400 font-bold">لا توجد بيانات لهذه الفترة</div>
                 ) : (
+                    sortBy === 'plan' ? (
+                        <div className="space-y-8">
+                            {getGroupedByPlan().map(([planKey, students]) => {
+                                const label = getPlanLabel(planKey === '__none__' ? null : planKey);
+                                const colors = getPlanColor(planKey === '__none__' ? null : planKey);
+                                const groupPages = students.reduce((sum, s) => sum + s.sessions.reduce((acc, sess) => acc + (sess.pagesCount || 0), 0), 0);
+                                const groupPresent = students.reduce((sum, s) => sum + getAttendanceStats(s.attendance).present, 0);
+                                const groupSessions = students.reduce((sum, s) => sum + s.sessions.length, 0);
+                                return (
+                                    <div key={planKey} className="print:break-inside-avoid">
+                                        <div className={`flex items-center justify-between ${colors.bg} ${colors.border} border rounded-2xl px-6 py-4 mb-3`}>
+                                            <div className="flex items-center gap-3">
+                                                <span className="text-xl">📋</span>
+                                                <div>
+                                                    <h3 className={`text-lg font-black ${colors.text}`}>{label}</h3>
+                                                    <span className="text-xs text-slate-500 font-bold">{students.length} طالب</span>
+                                                </div>
+                                            </div>
+                                            <div className="flex gap-4 text-xs font-bold">
+                                                <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>حضور: {groupPresent}</span>
+                                                <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>أوجه: {parseFloat(groupPages.toFixed(2))}</span>
+                                                <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>جلسات: {groupSessions}</span>
+                                            </div>
+                                        </div>
+                                        <div className="bg-white rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100 print:shadow-none print:rounded-none print:border-0 print:bg-transparent">
+                                            <table className="w-full border-collapse text-sm">
+                                                <thead>
+                                                    <tr className={`${colors.bg} border-b ${colors.border} print:bg-slate-100 print:border-slate-300`}>
+                                                        <th className={`p-4 font-black ${colors.text} text-right min-w-[200px]`}>الطالب</th>
+                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الحضور</th>
+                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الغياب</th>
+                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>التأخر</th>
+                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الحفظ</th>
+                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>المراجعة الكبرى</th>
+                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>المراجعة الصغرى</th>
+                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الأوجه</th>
+                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>عدد الجلسات</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-slate-50 print:divide-slate-200">
+                                                    {students.map((student, idx) => {
+                                                        const att = getAttendanceStats(student.attendance);
+                                                        const hifzDays = new Set(student.sessions.filter(s => s.hifzSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
+                                                        const majorDays = new Set(student.sessions.filter(s => s.murajaahFromSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
+                                                        const minorDays = new Set(student.sessions.filter(s => s.minorMurajaahFromSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
+                                                        const totalStudentPages = student.sessions.reduce((sum, s) => sum + (s.pagesCount || 0), 0);
+                                                        const absTotal = att.absentExcused + att.absentUnexcused;
+                                                        return (
+                                                            <tr key={student.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}>
+                                                                <td className="p-4 font-bold text-slate-800 border-r border-slate-50 print:border-slate-200">
+                                                                    {student.name}
+                                                                    <div className="text-[10px] text-slate-400 font-normal mt-0.5">
+                                                                        {(() => {
+                                                                            const latestHifzSession = [...student.sessions]
+                                                                                .sort((a, b) => new Date(b.date) - new Date(a.date))
+                                                                                .find(s => s.hifzSurah);
+                                                                            return latestHifzSession 
+                                                                                ? `آخر حفظ: ${latestHifzSession.hifzSurah} ${latestHifzSession.hifzToAyah ? `(إلى آية ${latestHifzSession.hifzToAyah})` : ''}`
+                                                                                : student.hifzProgress || 'لم يُحدَّد بعد';
+                                                                        })()}
+                                                                    </div>
+                                                                </td>
+                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center min-w-[2rem] h-8 px-2 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent">{att.present}</span></td>
+                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${absTotal > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-400'}`}>{absTotal > 0 ? absTotal : '—'}</span></td>
+                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${att.late > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-400'}`}>{att.late > 0 ? att.late : '—'}</span></td>
+                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${hifzDays > 0 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-300'}`}>{hifzDays > 0 ? `${hifzDays} أيام` : '—'}</span></td>
+                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${majorDays > 0 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-300'}`}>{majorDays > 0 ? `${majorDays} أيام` : '—'}</span></td>
+                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${minorDays > 0 ? 'bg-blue-50 text-blue-700' : 'text-slate-300'}`}>{minorDays > 0 ? `${minorDays} أيام` : '—'}</span></td>
+                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{totalStudentPages}</span></td>
+                                                                <td className="p-4 text-center"><span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span></td>
+                                                            </tr>
+                                                        );
+                                                    })}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    ) : (
                     <div className="bg-white rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100 print:shadow-none print:rounded-none print:border-0 print:bg-transparent">
                         <table className="w-full border-collapse text-sm">
                             <thead>
@@ -529,6 +651,7 @@ function TeacherWeeklyReportContent() {
                             </tbody>
                         </table>
                     </div>
+                    )
                 )}
             </div>
             <div className="mt-4 text-xs text-slate-400 flex justify-between px-2 print:text-black"><span>تم استخراج هذا التقرير بتاريخ {printDate}</span><span>منصة تحفيظ القرآن الكريم</span></div>

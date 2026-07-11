@@ -25,6 +25,7 @@ export default function StudentDashboard() {
     const [points, setPoints] = useState(0);
     const [loading, setLoading] = useState(true);
     const [attendanceLog, setAttendanceLog] = useState([]);
+    const [planEntries, setPlanEntries] = useState([]);
     const [showProfileModal, setShowProfileModal] = useState(false);
     const [certificates, setCertificates] = useState([]);
     const [selectedCertificate, setSelectedCertificate] = useState(null);
@@ -243,13 +244,14 @@ export default function StudentDashboard() {
 
     const fetchData = async (id) => {
         try {
-            const [studentRes, sessionsRes, holidaysRes, pointsRes, certsRes, attendanceRes] = await Promise.all([
+            const [studentRes, sessionsRes, holidaysRes, pointsRes, certsRes, attendanceRes, planRes] = await Promise.all([
                 fetch(`/api/students?id=${id}&full=true`),
                 fetch(`/api/sessions?studentId=${id}`),
                 fetch(`/api/holidays`),
                 fetch(`/api/points?studentId=${id}&aggregate=true`),
                 fetch(`/api/certificates?studentId=${id}`),
-                fetch(`/api/attendance?studentId=${id}`)
+                fetch(`/api/attendance?studentId=${id}`),
+                fetch(`/api/students/plan?studentId=${id}`)
             ]);
 
             if (studentRes.ok) {
@@ -278,6 +280,11 @@ export default function StudentDashboard() {
             if (attendanceRes && attendanceRes.ok) {
                 const attendanceData = await attendanceRes.json();
                 setAttendanceLog(attendanceData || []);
+            }
+
+            if (planRes && planRes.ok) {
+                const planData = await planRes.json();
+                setPlanEntries(planData || []);
             }
 
             if (sessionsRes.ok) {
@@ -1368,6 +1375,174 @@ export default function StudentDashboard() {
                         </div>
                         <p className="text-slate-400 dark:text-slate-500 text-xs font-bold mt-4 italic">المراجعة حياة الحفظ 🤍</p>
                     </div>
+                </div>
+
+                {/* Study Plan / Today's Assignment */}
+                <div className="mb-10 max-w-2xl mx-auto">
+                    <div className="flex items-center gap-4 mb-6">
+                        <h3 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-3">
+                            <span className="text-3xl">🎯</span>
+                            خطتي القرآنية
+                        </h3>
+                        <div className="flex-1 h-0.5 bg-gradient-to-r from-slate-200 to-transparent dark:from-slate-800"></div>
+                    </div>
+
+                    {planEntries.length === 0 ? (
+                        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/50 p-6 rounded-3xl text-center shadow-sm relative overflow-hidden">
+                            <div className="absolute top-0 right-0 p-4 opacity-10 text-6xl">⚠️</div>
+                            <div className="relative z-10">
+                                <h4 className="text-xl font-black text-red-700 dark:text-red-400 mb-2">لا توجد خطة محفوظة!</h4>
+                                <p className="text-red-600 dark:text-red-300 font-bold text-sm mb-4">
+                                    يبدو أن المعلم لم يقم بتوليد خطة الحفظ والمراجعة الخاصة بك بعد.
+                                    يرجى التواصل مع معلمك لضبط خطتك القرآنية لضمان سيرك بانتظام.
+                                </p>
+                            </div>
+                        </div>
+                    ) : (() => {
+                        const dateGroups = {};
+                        const groupedEntries = [];
+                        
+                        planEntries.forEach(entry => {
+                            try {
+                                const dateKey = new Date(entry.date).toISOString().split('T')[0];
+                                if (!dateGroups[dateKey]) {
+                                    dateGroups[dateKey] = {
+                                        date: entry.date,
+                                        hifzEntries: [],
+                                        reviewEntries: [],
+                                        isCompleted: true
+                                    };
+                                    groupedEntries.push(dateGroups[dateKey]);
+                                }
+                                
+                                if (entry.isCompleted === false) {
+                                    dateGroups[dateKey].isCompleted = false;
+                                }
+
+                                if (entry.type === 'HIFZ') {
+                                    dateGroups[dateKey].hifzEntries.push(entry);
+                                } else if (entry.type === 'MURAJAAH') {
+                                    dateGroups[dateKey].reviewEntries.push(entry);
+                                }
+                            } catch (e) {
+                                console.error("Error grouping entry:", e);
+                            }
+                        });
+
+                        const todayStr = new Date().toISOString().split('T')[0];
+                        const todaysEntry = groupedEntries.find(g => new Date(g.date).toISOString().split('T')[0] === todayStr && !g.isCompleted);
+                        const nextPendingEntry = !todaysEntry ? groupedEntries.find(g => !g.isCompleted) : null;
+                        
+                        const entryToShow = todaysEntry || nextPendingEntry;
+
+                        if (!entryToShow) {
+                            return (
+                                <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/50 p-6 rounded-3xl text-center shadow-sm">
+                                    <span className="text-4xl mb-3 block">🎉</span>
+                                    <h4 className="text-xl font-black text-emerald-700 dark:text-emerald-400 mb-1">أتممت خطتك بالكامل!</h4>
+                                    <p className="text-emerald-600 dark:text-emerald-300 font-bold text-sm">
+                                        ما شاء الله، لقد أنجزت جميع واجبات الخطة المحددة. تواصل مع معلمك لتجديد الخطة.
+                                    </p>
+                                </div>
+                            );
+                        }
+
+                        const isFuture = new Date(entryToShow.date).toISOString().split('T')[0] > todayStr;
+                        const isPast = new Date(entryToShow.date).toISOString().split('T')[0] < todayStr;
+
+                        let hifzText = '';
+                        if (entryToShow.hifzEntries.length > 0) {
+                            const sortedH = [...entryToShow.hifzEntries].sort((a, b) => b.surahId - a.surahId); // Assuming descending like in generation
+                            hifzText = sortedH.map(h => {
+                                const surah = quranData.find(s => s.id === h.surahId);
+                                return `سورة ${surah ? surah.name : h.surahId} (الآيات: ${h.fromAyah} - ${h.toAyah})`;
+                            }).join(' و ');
+                        }
+
+                        let reviewText = '';
+                        if (entryToShow.reviewEntries.length > 0) {
+                            reviewText = entryToShow.reviewEntries.map(r => {
+                                const fromPage = r.fromAyah;
+                                const toPage = r.toAyah;
+                                if (!fromPage || !toPage || fromPage <= 0 || toPage <= 0) return `مراجعة (${r.toAyah}) صفحات`;
+                                
+                                const surahIds = new Set();
+                                for (let p = fromPage; p <= toPage; p++) {
+                                    const mapping = pageAyahMap[p.toString()];
+                                    if (mapping) {
+                                        Object.keys(mapping).forEach(id => { if (id !== 'totalWeight' && !isNaN(parseInt(id))) { surahIds.add(parseInt(id)); } });
+                                    }
+                                }
+                                if (surahIds.size === 0) return `صفحات (${fromPage} - ${toPage})`;
+                                
+                                const sortedIds = Array.from(surahIds).sort((a, b) => a - b);
+                                const firstSurah = quranData.find(s => s.id === sortedIds[0]);
+                                const lastSurah = quranData.find(s => s.id === sortedIds[sortedIds.length - 1]);
+                                
+                                if (sortedIds.length === 1 || firstSurah?.id === lastSurah?.id) {
+                                    return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة ${fromPage} - ${toPage})`;
+                                } else {
+                                    return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة ${fromPage} - ${toPage})`;
+                                }
+                            }).join(' و ');
+                        }
+
+                        return (
+                            <div className="bg-white dark:bg-slate-900 p-6 rounded-[2.5rem] shadow-lg border border-slate-100 dark:border-slate-800 relative overflow-hidden group">
+                                <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 blur-[50px] rounded-full pointer-events-none"></div>
+                                <div className="flex justify-between items-center mb-6 relative z-10 border-b border-slate-100 dark:border-slate-800 pb-4">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center text-xl shadow-inner border border-indigo-100 dark:border-indigo-800">
+                                            {isPast ? '⚠️' : isFuture ? '⏳' : '📅'}
+                                        </div>
+                                        <div>
+                                            <h4 className="font-black text-lg text-slate-800 dark:text-white">
+                                                {isPast ? 'واجب متأخر' : isFuture ? 'الواجب القادم' : 'واجب اليوم'}
+                                            </h4>
+                                            <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                                                {formatHijri(new Date(entryToShow.date), 'long')}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="text-left">
+                                        {isPast && <span className="bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400 px-3 py-1 rounded-full text-xs font-black">متأخر</span>}
+                                        {!isPast && !isFuture && <span className="bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400 px-3 py-1 rounded-full text-xs font-black">مطلوب اليوم</span>}
+                                    </div>
+                                </div>
+
+                                <div className="space-y-4 relative z-10">
+                                    {entryToShow.hifzEntries.length > 0 && (
+                                        <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-700/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-10 h-10 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center text-lg">📖</div>
+                                                <div>
+                                                    <h5 className="font-black text-slate-800 dark:text-white">حفظ جديد</h5>
+                                                    <p className="text-xs font-bold text-slate-500">{entryToShow.hifzEntries.length} مقطع</p>
+                                                </div>
+                                            </div>
+                                            <div className="text-sm font-bold text-slate-600 dark:text-slate-300 text-right sm:text-left bg-white dark:bg-slate-900 px-4 py-2 rounded-xl shadow-sm border border-slate-100 dark:border-slate-800 w-full sm:w-auto">
+                                                {hifzText}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {entryToShow.reviewEntries.length > 0 && (
+                                        <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-700/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-10 h-10 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center text-lg">🔄</div>
+                                                <div>
+                                                    <h5 className="font-black text-slate-800 dark:text-white">مراجعة كبرى</h5>
+                                                    <p className="text-xs font-bold text-slate-500">{entryToShow.reviewEntries.reduce((acc, r) => acc + (r.toAyah - r.fromAyah + 1), 0)} صفحة</p>
+                                                </div>
+                                            </div>
+                                            <div className="text-sm font-bold text-slate-600 dark:text-slate-300 text-right sm:text-left bg-white dark:bg-slate-900 px-4 py-2 rounded-xl shadow-sm border border-slate-100 dark:border-slate-800 w-full sm:w-auto">
+                                                {reviewText}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })()}
                 </div>
 
                 {/* Khayrukum Certificates Section */}

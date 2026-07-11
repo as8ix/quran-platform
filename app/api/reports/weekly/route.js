@@ -66,6 +66,8 @@ export async function GET(request) {
                         juzCount: true,
                         hifzProgress: true,
                         halaqaId: true,
+                        reviewPlan: true,
+                        dailyTargetPages: true,
                         attendance: {
                             where: {
                                 date: {

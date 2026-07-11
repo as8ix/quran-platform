@@ -30,7 +30,10 @@ export default function StudentQuranPlanPage() {
     const [startSurahId, setStartSurahId] = useState(114); // Default to An-Nas for backward
     const [endSurahId, setEndSurahId] = useState(78); // Default to An-Naba for backward
     const [dailyPages, setDailyPages] = useState('1.0');
-    const [dailyReview, setDailyReview] = useState('20');
+    const [dailyReview, setDailyReview] = useState('0');
+
+    // To check if student has valid plan info
+    const [hasValidPlanSettings, setHasValidPlanSettings] = useState(true);
 
     const [startDate, setStartDate] = useState(() => {
         const tomorrow = new Date();
@@ -47,6 +50,7 @@ export default function StudentQuranPlanPage() {
     // Operations states
     const [generating, setGenerating] = useState(false);
     const [clearing, setClearing] = useState(false);
+    const [shifting, setShifting] = useState(false);
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
@@ -66,17 +70,25 @@ export default function StudentQuranPlanPage() {
     const fetchData = async () => {
         setLoading(true);
         try {
+            let found = null;
             // Fetch student profile
             const res = await fetch(`/api/students?id=${id}`);
             if (res.ok) {
                 const students = await res.json();
-                const found = Array.isArray(students) ? students[0] : students;
+                found = Array.isArray(students) ? students[0] : students;
                 setStudent(found);
                 if (found && found.currentHifzSurahId) {
                     setStartSurahId(found.currentHifzSurahId);
                 }
-                if (found && found.reviewPlan) {
-                    setDailyReview(found.reviewPlan);
+                if (found) {
+                    setDailyPages(found.dailyTargetPages?.toString() || '1.0');
+                    setDailyReview(found.reviewPlan || '0');
+                    
+                    if (!found.dailyTargetPages || !found.reviewPlan) {
+                        setHasValidPlanSettings(false);
+                    } else {
+                        setHasValidPlanSettings(true);
+                    }
                 }
             } else {
                 toast.error('حدث خطأ في جلب بيانات الطالب');
@@ -87,6 +99,11 @@ export default function StudentQuranPlanPage() {
             if (planRes.ok) {
                 const data = await planRes.json();
                 setPlanEntries(data);
+
+                // Auto generate if empty and has valid settings
+                if (data.length === 0 && found && found.dailyTargetPages && found.reviewPlan) {
+                    handleGeneratePlan(null, found);
+                }
             }
         } catch (error) {
             console.error(error);
@@ -96,8 +113,8 @@ export default function StudentQuranPlanPage() {
         }
     };
 
-    const handleGeneratePlan = async (e) => {
-        e.preventDefault();
+    const handleGeneratePlan = async (e, autoStudent = null) => {
+        if (e) e.preventDefault();
         setGenerating(true);
         setLoadingStep('جاري البدء وتصفية خطة الطالب...');
 
@@ -120,17 +137,19 @@ export default function StudentQuranPlanPage() {
         }, 1200);
 
         try {
+            const reqStartSurahId = autoStudent ? (autoStudent.currentHifzSurahId || 1) : startSurahId;
+            const reqEndSurahId = autoStudent ? 2 : endSurahId;
+            const reqStartDate = autoStudent ? new Date().toISOString().split('T')[0] : startDate;
+
             const res = await fetch('/api/students/plan', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     action: 'generate',
                     studentId: id,
-                    startSurahId,
-                    endSurahId,
-                    dailyPages,
-                    dailyReview,
-                    startDate,
+                    startSurahId: reqStartSurahId,
+                    endSurahId: reqEndSurahId,
+                    startDate: reqStartDate,
                     direction: 'backward'
                 })
             });
@@ -147,8 +166,9 @@ export default function StudentQuranPlanPage() {
             }
         } catch (error) {
             clearInterval(intervalId);
-            console.error(error);
-            toast.error('حدث خطأ في الاتصال بالخادم');
+            console.error('Fetch error:', error);
+            const errMsg = error?.message || (typeof error === 'string' ? error : JSON.stringify(error));
+            toast.error('خطأ: ' + errMsg);
         } finally {
             setGenerating(false);
             setLoadingStep('');
@@ -178,6 +198,36 @@ export default function StudentQuranPlanPage() {
             toast.error('خطأ في الاتصال بالخادم ❌', { id: toastId });
         } finally {
             setClearing(false);
+        }
+    };
+
+    const handleShiftPlan = async () => {
+        if (!window.confirm('هل أنت متأكد من ترحيل الخطة؟ سيتم نقل جميع الواجبات المعلقة ابتداءً من اليوم إلى الأيام النشطة التالية.')) return;
+        setShifting(true);
+        const toastId = toast.loading('جاري ترحيل الواجبات...');
+        try {
+            const res = await fetch('/api/students/plan', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    action: 'shift',
+                    studentId: id,
+                    fromDate: new Date().toISOString()
+                })
+            });
+
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'فشل الترحيل');
+
+            toast.success(data.message || 'تم ترحيل الخطة بنجاح', { id: toastId });
+            await fetchPlan();
+        } catch (error) {
+            console.error('Error shifting plan:', error);
+            toast.error(error.message || 'حدث خطأ أثناء ترحيل الخطة', { id: toastId });
+        } finally {
+            setShifting(false);
         }
     };
 
@@ -336,184 +386,57 @@ export default function StudentQuranPlanPage() {
                     </div>
                 </div>
 
-                {/* Auto Plan Generator Form - Hidden on print */}
+                {/* Auto Plan Generator Message - Hidden on print */}
                 <div className="no-print grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
                     <div className="lg:col-span-1 premium-glass rounded-[2rem] p-6 border border-white/20 dark:border-slate-800 relative">
                         <h2 className="text-lg font-black text-emerald-800 dark:text-emerald-400 mb-5 flex items-center gap-2">
-                            <span>⚡</span> توليد خطة تلقائية ذكية
+                            <span>⚡</span> توليد الخطة التلقائية
                         </h2>
 
-                        <form onSubmit={handleGeneratePlan} className="space-y-4">
-                            {/* Start Surah Dropdown */}
-                            <div className="relative">
-                                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-2 mr-1">سورة البداية</label>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setIsStartSurahOpen(!isStartSurahOpen);
-                                        setIsEndSurahOpen(false);
-                                    }}
-                                    className="w-full flex justify-between items-center px-4 py-3 bg-white/70 dark:bg-slate-900/70 border-2 border-transparent focus:border-emerald-500 rounded-xl outline-none transition-all font-bold dark:text-white text-right shadow-sm hover:bg-white dark:hover:bg-slate-800"
-                                >
-                                    <span>سورة {selectedStartSurahName}</span>
-                                    <span className="text-emerald-600 dark:text-emerald-400 text-xs">▼</span>
-                                </button>
-
-                                {isStartSurahOpen && (
-                                    <>
-                                        <div className="fixed inset-0 z-40" onClick={() => setIsStartSurahOpen(false)} />
-                                        <div className="absolute z-50 right-0 left-0 mt-2 max-h-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl flex flex-col overflow-hidden">
-                                            <div className="p-2 border-b border-slate-100 dark:border-slate-800">
-                                                <input
-                                                    type="text"
-                                                    placeholder="ابحث عن السورة..."
-                                                    value={startSurahSearch}
-                                                    onChange={(e) => setStartSurahSearch(e.target.value)}
-                                                    className="w-full px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-emerald-500 font-bold dark:text-white"
-                                                    autoFocus
-                                                />
-                                            </div>
-                                            <div className="overflow-y-auto flex-1 py-1 custom-scrollbar">
-                                                {filteredStartSurahs.map(s => (
-                                                    <button
-                                                        key={s.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setStartSurahId(s.id);
-                                                            setIsStartSurahOpen(false);
-                                                            setStartSurahSearch('');
-                                                        }}
-                                                        className={`w-full text-right px-4 py-2 text-xs font-bold transition-all ${startSurahId === s.id ? 'bg-emerald-500 text-white' : 'text-slate-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'}`}
-                                                    >
-                                                        سورة {s.name}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    </>
-                                )}
+                        {!hasValidPlanSettings ? (
+                            <div className="p-4 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-xl mb-4">
+                                <p className="text-xs text-amber-800 dark:text-amber-400 font-bold flex items-start gap-2">
+                                    <span className="text-base">⚠️</span>
+                                    <span>
+                                        بيانات الطالب (الهدف اليومي أو خطة المراجعة) غير مكتملة. لا يمكن توليد خطة تلقائية الآن، يرجى تحديث بيانات الطالب من ملفه للحصول على خطة دقيقة.
+                                    </span>
+                                </p>
                             </div>
-
-                            {/* End Surah Dropdown */}
-                            <div className="relative">
-                                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-2 mr-1">سورة النهاية</label>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setIsEndSurahOpen(!isEndSurahOpen);
-                                        setIsStartSurahOpen(false);
-                                    }}
-                                    className="w-full flex justify-between items-center px-4 py-3 bg-white/70 dark:bg-slate-900/70 border-2 border-transparent focus:border-emerald-500 rounded-xl outline-none transition-all font-bold dark:text-white text-right shadow-sm hover:bg-white dark:hover:bg-slate-800"
-                                >
-                                    <span>سورة {selectedEndSurahName}</span>
-                                    <span className="text-emerald-600 dark:text-emerald-400 text-xs">▼</span>
-                                </button>
-
-                                {isEndSurahOpen && (
-                                    <>
-                                        <div className="fixed inset-0 z-40" onClick={() => setIsEndSurahOpen(false)} />
-                                        <div className="absolute z-50 right-0 left-0 mt-2 max-h-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl flex flex-col overflow-hidden">
-                                            <div className="p-2 border-b border-slate-100 dark:border-slate-800">
-                                                <input
-                                                    type="text"
-                                                    placeholder="ابحث عن السورة..."
-                                                    value={endSurahSearch}
-                                                    onChange={(e) => setEndSurahSearch(e.target.value)}
-                                                    className="w-full px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-emerald-500 font-bold dark:text-white"
-                                                    autoFocus
-                                                />
-                                            </div>
-                                            <div className="overflow-y-auto flex-1 py-1 custom-scrollbar">
-                                                {filteredEndSurahs.map(s => (
-                                                    <button
-                                                        key={s.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setEndSurahId(s.id);
-                                                            setIsEndSurahOpen(false);
-                                                            setEndSurahSearch('');
-                                                        }}
-                                                        className={`w-full text-right px-4 py-2 text-xs font-bold transition-all ${endSurahId === s.id ? 'bg-emerald-500 text-white' : 'text-slate-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'}`}
-                                                    >
-                                                        سورة {s.name}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    </>
-                                )}
+                        ) : planEntries.length === 0 && !generating ? (
+                            <div className="p-4 bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-xl mb-4">
+                                <p className="text-xs text-blue-800 dark:text-blue-400 font-bold flex items-start gap-2">
+                                    <span className="text-base">ℹ️</span>
+                                    <span>
+                                        سيتم توليد الخطة القرآنية تلقائياً الآن...
+                                    </span>
+                                </p>
                             </div>
+                        ) : planEntries.length > 0 ? (
+                            <div className="p-4 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-xl mb-4">
+                                <p className="text-xs text-emerald-800 dark:text-emerald-400 font-bold flex items-start gap-2">
+                                    <span className="text-base">✅</span>
+                                    <span>
+                                        الخطة القرآنية مُولّدة وجاهزة.
+                                    </span>
+                                </p>
+                            </div>
+                        ) : null}
 
-                            {/* Daily Pages & Review Options */}
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-2 mr-1">الحفظ اليومي</label>
-                                    <select
-                                        value={dailyPages}
-                                        onChange={(e) => setDailyPages(e.target.value)}
-                                        className="w-full px-3 py-3 bg-white/70 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-750 rounded-xl outline-none font-bold text-slate-700 dark:text-slate-200 text-sm shadow-sm"
-                                    >
-                                        <option value="0.5">وجه نصف ص</option>
-                                        <option value="1.0">وجه كامل</option>
-                                        <option value="2.0">صفحتين (وجهين)</option>
-                                        <option value="3.0">3 صفحات</option>
-                                        <option value="4.0">4 صفحات</option>
-                                        <option value="5.0">5 صفحات</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-2 mr-1">المراجعة اليومية</label>
-                                    <select
-                                        value={['0', '10', '20', '40', '60'].includes(dailyReview) ? dailyReview : (dailyReview ? 'custom' : '0')}
-                                        onChange={(e) => {
-                                            if (e.target.value === 'custom') setDailyReview('1');
-                                            else setDailyReview(e.target.value);
-                                        }}
-                                        className="w-full px-3 py-3 bg-white/70 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-750 rounded-xl outline-none font-bold text-slate-700 dark:text-slate-200 text-sm shadow-sm"
-                                    >
-                                        <option value="0">بدون مراجعة</option>
-                                        <option value="10">10 صفحات (نصف جزء)</option>
-                                        <option value="20">20 صفحة (جزء كامل)</option>
-                                        <option value="40">40 صفحة (جزئين)</option>
-                                        <option value="60">60 صفحة (ثلاثة أجزاء)</option>
-                                        <option value="custom">تحديد مخصص (عدد الصفحات)...</option>
-                                    </select>
-                                    
-                                    {/* Custom Review Amount */}
-                                    {dailyReview && !['0', '10', '20', '40', '60'].includes(dailyReview) && (
-                                        <div className="mt-2 animate-fadeIn">
-                                            <input
-                                                type="number"
-                                                className="w-full px-3 py-2 bg-white/70 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-750 rounded-xl outline-none font-bold text-slate-700 dark:text-slate-200 text-xs text-center shadow-sm"
-                                                placeholder="أدخل عدد صفحات المراجعة..."
-                                                value={dailyReview}
-                                                onChange={(e) => setDailyReview(e.target.value)}
-                                            />
-                                        </div>
-                                    )}
+                        {/* Daily Pages & Review Options (Read-Only) */}
+                        <div className="grid grid-cols-2 gap-3 mt-4">
+                            <div className="p-3 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/50 rounded-xl">
+                                <label className="block text-[10px] font-bold text-emerald-600 dark:text-emerald-500 mb-1">الحفظ اليومي</label>
+                                <div className="font-black text-slate-700 dark:text-slate-200 text-sm">
+                                    {student?.dailyTargetPages ? `${student.dailyTargetPages} صفحة` : 'غير محدد'}
                                 </div>
                             </div>
-
-                            {/* Start Date */}
-                            <div>
-                                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-2 mr-1">تاريخ البدء</label>
-                                <input
-                                    type="date"
-                                    value={startDate}
-                                    onChange={(e) => setStartDate(e.target.value)}
-                                    required
-                                    className="w-full px-4 py-3 bg-white/70 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-700 dark:text-slate-200 text-sm shadow-sm"
-                                />
+                            <div className="p-3 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800/50 rounded-xl">
+                                <label className="block text-[10px] font-bold text-indigo-600 dark:text-indigo-500 mb-1">المراجعة اليومية</label>
+                                <div className="font-black text-slate-700 dark:text-slate-200 text-sm truncate" title={student?.reviewPlan || 'غير محدد'}>
+                                    {student?.reviewPlan || 'غير محدد'}
+                                </div>
                             </div>
-
-                            <button
-                                type="submit"
-                                disabled={generating}
-                                className="w-full py-3.5 bg-gradient-to-br from-emerald-600 to-green-500 hover:shadow-lg text-white font-black rounded-xl transition-all transform hover:-translate-y-0.5 disabled:opacity-50 text-sm shadow-md mt-4 flex items-center justify-center gap-2"
-                            >
-                                {generating ? '⚡ جاري التوليد التلقائي...' : 'توليد الخطة القرآنية ⚡'}
-                            </button>
-                        </form>
+                        </div>
                     </div>
 
                     {/* Quick Guidance / Instructions Card */}
@@ -539,8 +462,15 @@ export default function StudentQuranPlanPage() {
                         {planEntries.length > 0 && (
                             <div className="mt-6 flex justify-end gap-3 no-print">
                                 <button
+                                    onClick={handleShiftPlan}
+                                    disabled={shifting || clearing || generating}
+                                    className="px-6 py-3 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-xl font-bold transition-all flex items-center gap-2 shadow-sm disabled:opacity-50"
+                                >
+                                    <span>⏩</span> ترحيل الواجبات غير المكتملة
+                                </button>
+                                <button
                                     onClick={handleClearPlan}
-                                    disabled={clearing}
+                                    disabled={clearing || shifting || generating}
                                     className="px-6 py-3 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-xl font-bold transition-all flex items-center gap-2 shadow-sm disabled:opacity-50"
                                 >
                                     <span>🗑️</span> مسح الخطة بالكامل
@@ -603,7 +533,11 @@ export default function StudentQuranPlanPage() {
                                             for (let p = fromPage; p <= toPage; p++) {
                                                 const mapping = pageAyahMap[p.toString()];
                                                 if (mapping) {
-                                                    Object.keys(mapping).forEach(id => surahIds.add(parseInt(id)));
+                                                    Object.keys(mapping).forEach(id => {
+                                                        if (id !== 'totalWeight' && !isNaN(parseInt(id))) {
+                                                            surahIds.add(parseInt(id));
+                                                        }
+                                                    });
                                                 }
                                             }
                                             if (surahIds.size === 0) {
