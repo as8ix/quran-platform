@@ -94,6 +94,8 @@ export async function GET(request) {
                                 hifzSurah: true,
                                 hifzFromAyah: true,
                                 hifzToAyah: true,
+                                hifzFromPage: true,
+                                hifzToPage: true,
                                 murajaahFromSurah: true,
                                 murajaahToSurah: true,
                                 minorMurajaahFromSurah: true,

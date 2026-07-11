@@ -102,6 +102,9 @@ function SupervisorWeeklyReportContent() {
             if (!groups[key]) groups[key] = [];
             groups[key].push(student);
         });
+        Object.values(groups).forEach(students => {
+            students.sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+        });
         const order = ['10', '20', '40', '60'];
         const sorted = Object.entries(groups).sort(([a], [b]) => {
             const aIdx = a === '__none__' ? 999 : (order.indexOf(a) >= 0 ? order.indexOf(a) : 100 + parseInt(a || '0'));
@@ -135,8 +138,17 @@ function SupervisorWeeklyReportContent() {
         const { absentExcused, absentUnexcused } = getAttendanceStats(s.attendance);
         return sum + absentExcused + absentUnexcused;
     }, 0);
-    const totalPagesRaw = reportData.reduce((sum, s) => sum + s.sessions.reduce((acc, sess) => acc + (sess.pagesCount || 0), 0), 0);
-    const totalPages = parseFloat(totalPagesRaw.toFixed(2));
+    let totalHifzPages = 0;
+    let totalReviewPages = 0;
+    reportData.forEach(s => {
+        s.sessions.forEach(sess => {
+            const hifz = (sess.hifzFromPage && sess.hifzToPage) ? (sess.hifzToPage - sess.hifzFromPage + 1) : 0;
+            const total = sess.pagesCount || 0;
+            const review = Math.max(0, total - hifz);
+            totalHifzPages += hifz;
+            totalReviewPages += review;
+        });
+    });
     const totalSessions = reportData.reduce((sum, s) => sum + s.sessions.length, 0);
 
     const startHijri = formatHijri(startDate, 'noYear');
@@ -221,7 +233,8 @@ function SupervisorWeeklyReportContent() {
                     <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-emerald-600"><span className="text-slate-400 text-xs font-bold mb-1">إجمالي الحضور</span><span className="text-2xl font-black">{totalPresent}</span></div>
                     <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-rose-500"><span className="text-slate-400 text-xs font-bold mb-1">إجمالي الغياب</span><span className="text-2xl font-black">{totalAbsent}</span></div>
                     <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-amber-500"><span className="text-slate-400 text-xs font-bold mb-1">إجمالي التأخر</span><span className="text-2xl font-black">{totalLate}</span></div>
-                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-indigo-600"><span className="text-slate-400 text-xs font-bold mb-1">الأوجه المقروءة</span><span className="text-2xl font-black">{totalPages}</span></div>
+                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-indigo-600"><span className="text-slate-400 text-xs font-bold mb-1">أوجه الحفظ</span><span className="text-2xl font-black">{totalHifzPages}</span></div>
+                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-blue-600"><span className="text-slate-400 text-xs font-bold mb-1">أوجه المراجعة الكبرى</span><span className="text-2xl font-black">{parseFloat(totalReviewPages.toFixed(2))}</span></div>
                     <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-cyan-600"><span className="text-slate-400 text-xs font-bold mb-1">عدد الجلسات</span><span className="text-2xl font-black">{totalSessions}</span></div>
                 </div>
 
@@ -235,7 +248,17 @@ function SupervisorWeeklyReportContent() {
                             {getGroupedByPlan().map(([planKey, students]) => {
                                 const label = getPlanLabel(planKey === '__none__' ? null : planKey);
                                 const colors = getPlanColor(planKey === '__none__' ? null : planKey);
-                                const groupPages = students.reduce((sum, s) => sum + s.sessions.reduce((acc, sess) => acc + (sess.pagesCount || 0), 0), 0);
+                                let groupHifzPages = 0;
+                                let groupReviewPages = 0;
+                                students.forEach(s => {
+                                    s.sessions.forEach(sess => {
+                                        const hifz = (sess.hifzFromPage && sess.hifzToPage) ? (sess.hifzToPage - sess.hifzFromPage + 1) : 0;
+                                        const total = sess.pagesCount || 0;
+                                        const review = Math.max(0, total - hifz);
+                                        groupHifzPages += hifz;
+                                        groupReviewPages += review;
+                                    });
+                                });
                                 const groupPresent = students.reduce((sum, s) => sum + getAttendanceStats(s.attendance).present, 0);
                                 const groupSessions = students.reduce((sum, s) => sum + s.sessions.length, 0);
                                 return (
@@ -250,7 +273,8 @@ function SupervisorWeeklyReportContent() {
                                             </div>
                                             <div className="flex gap-4 text-xs font-bold">
                                                 <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>حضور: {groupPresent}</span>
-                                                <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>أوجه: {parseFloat(groupPages.toFixed(2))}</span>
+                                                <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>حفظ: {groupHifzPages}</span>
+                                                <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>مراجعة كبرى: {parseFloat(groupReviewPages.toFixed(2))}</span>
                                                 <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>جلسات: {groupSessions}</span>
                                             </div>
                                         </div>
@@ -265,7 +289,8 @@ function SupervisorWeeklyReportContent() {
                                                         <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الحفظ</th>
                                                         <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>المراجعة الكبرى</th>
                                                         <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>المراجعة الصغرى</th>
-                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الأوجه</th>
+                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>أوجه الحفظ</th>
+                                                        <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>أوجه المراجعة الكبرى</th>
                                                         <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>عدد الجلسات</th>
                                                     </tr>
                                                 </thead>
@@ -275,7 +300,8 @@ function SupervisorWeeklyReportContent() {
                                                         const hifzDays = new Set(student.sessions.filter(s => s.hifzSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
                                                         const majorDays = new Set(student.sessions.filter(s => s.murajaahFromSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
                                                         const minorDays = new Set(student.sessions.filter(s => s.minorMurajaahFromSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
-                                                        const totalStudentPages = student.sessions.reduce((sum, s) => sum + (s.pagesCount || 0), 0);
+                                                        const studentHifzPages = student.sessions.reduce((sum, s) => sum + ((s.hifzFromPage && s.hifzToPage) ? (s.hifzToPage - s.hifzFromPage + 1) : 0), 0);
+                                                        const studentReviewPages = Math.max(0, student.sessions.reduce((sum, s) => sum + (s.pagesCount || 0), 0) - studentHifzPages);
                                                         const absTotal = att.absentExcused + att.absentUnexcused;
                                                         return (
                                                             <tr key={student.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}>
@@ -298,7 +324,8 @@ function SupervisorWeeklyReportContent() {
                                                                 <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${hifzDays > 0 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-300'}`}>{hifzDays > 0 ? `${hifzDays} أيام` : '—'}</span></td>
                                                                 <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${majorDays > 0 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-300'}`}>{majorDays > 0 ? `${majorDays} أيام` : '—'}</span></td>
                                                                 <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${minorDays > 0 ? 'bg-blue-50 text-blue-700' : 'text-slate-300'}`}>{minorDays > 0 ? `${minorDays} أيام` : '—'}</span></td>
-                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{totalStudentPages}</span></td>
+                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{studentHifzPages}</span></td>
+                                                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-indigo-50 text-indigo-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentReviewPages.toFixed(2))}</span></td>
                                                                 <td className="p-4 text-center"><span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span></td>
                                                             </tr>
                                                         );
@@ -322,7 +349,8 @@ function SupervisorWeeklyReportContent() {
                                     <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الحفظ</th>
                                     <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">المراجعة الكبرى</th>
                                     <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">المراجعة الصغرى</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الأوجه</th>
+                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">أوجه الحفظ</th>
+                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">أوجه المراجعة الكبرى</th>
                                     <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">عدد الجلسات</th>
                                 </tr>
                             </thead>
@@ -332,7 +360,8 @@ function SupervisorWeeklyReportContent() {
                                     const hifzDays = new Set(student.sessions.filter(s => s.hifzSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
                                     const majorDays = new Set(student.sessions.filter(s => s.murajaahFromSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
                                     const minorDays = new Set(student.sessions.filter(s => s.minorMurajaahFromSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
-                                    const totalStudentPages = student.sessions.reduce((sum, s) => sum + (s.pagesCount || 0), 0);
+                                    const studentHifzPages = student.sessions.reduce((sum, s) => sum + ((s.hifzFromPage && s.hifzToPage) ? (s.hifzToPage - s.hifzFromPage + 1) : 0), 0);
+                                    const studentReviewPages = Math.max(0, student.sessions.reduce((sum, s) => sum + (s.pagesCount || 0), 0) - studentHifzPages);
                                     const absTotal = att.absentExcused + att.absentUnexcused;
                                     return (
                                         <tr key={student.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}>
@@ -355,7 +384,8 @@ function SupervisorWeeklyReportContent() {
                                             <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${hifzDays > 0 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-300'}`}>{hifzDays > 0 ? `${hifzDays} أيام` : '—'}</span></td>
                                             <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${majorDays > 0 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-300'}`}>{majorDays > 0 ? `${majorDays} أيام` : '—'}</span></td>
                                             <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${minorDays > 0 ? 'bg-blue-50 text-blue-700' : 'text-slate-300'}`}>{minorDays > 0 ? `${minorDays} أيام` : '—'}</span></td>
-                                            <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{totalStudentPages}</span></td>
+                                            <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{studentHifzPages}</span></td>
+                                            <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-indigo-50 text-indigo-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentReviewPages.toFixed(2))}</span></td>
                                             <td className="p-4 text-center"><span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span></td>
                                         </tr>
                                     );
