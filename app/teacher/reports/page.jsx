@@ -259,7 +259,8 @@ function TeacherWeeklyReportContent() {
         const { absentExcused, absentUnexcused } = getAttendanceStats(s.attendance);
         return sum + absentExcused + absentUnexcused;
     }, 0);
-    const totalPages = filteredReportData.reduce((sum, s) => sum + s.sessions.reduce((acc, sess) => acc + (sess.pagesCount || 0), 0), 0);
+    const totalPagesRaw = filteredReportData.reduce((sum, s) => sum + s.sessions.reduce((acc, sess) => acc + (sess.pagesCount || 0), 0), 0);
+    const totalPages = parseFloat(totalPagesRaw.toFixed(2));
     const totalSessions = filteredReportData.reduce((sum, s) => sum + s.sessions.length, 0);
 
     const startHijri = formatHijri(startDate, 'noYear');
