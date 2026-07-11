@@ -243,15 +243,15 @@ function SupervisorWeeklyReportContent() {
                     )}
                 </div>
 
-                <div className="flex gap-4 mb-8 flex-wrap">
-                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-slate-800"><span className="text-slate-400 text-xs font-bold mb-1">عدد الطلاب</span><span className="text-2xl font-black">{reportData.length}</span></div>
-                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-emerald-600"><span className="text-slate-400 text-xs font-bold mb-1">إجمالي الحضور</span><span className="text-2xl font-black">{totalPresent}</span></div>
-                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-rose-500"><span className="text-slate-400 text-xs font-bold mb-1">إجمالي الغياب</span><span className="text-2xl font-black">{totalAbsent}</span></div>
-                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-amber-500"><span className="text-slate-400 text-xs font-bold mb-1">إجمالي التأخر</span><span className="text-2xl font-black">{totalLate}</span></div>
-                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-indigo-600"><span className="text-slate-400 text-xs font-bold mb-1">أوجه الحفظ</span><span className="text-2xl font-black">{totalHifzPages}</span></div>
-                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-blue-600"><span className="text-slate-400 text-xs font-bold mb-1">أوجه المراجعة الكبرى</span><span className="text-2xl font-black">{parseFloat(totalReviewPages.toFixed(2))}</span></div>
-                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-sky-500"><span className="text-slate-400 text-xs font-bold mb-1">أوجه المراجعة الصغرى</span><span className="text-2xl font-black">{parseFloat(totalMinorPages.toFixed(2))}</span></div>
-                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-cyan-600"><span className="text-slate-400 text-xs font-bold mb-1">عدد الجلسات</span><span className="text-2xl font-black">{totalSessions}</span></div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3 md:gap-4 mb-8 print:grid-cols-4 print:gap-3">
+                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-slate-800"><span className="text-slate-400 text-xs font-bold mb-1 text-center">عدد الطلاب</span><span className="text-2xl font-black">{reportData.length}</span></div>
+                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-emerald-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">إجمالي الحضور</span><span className="text-2xl font-black">{totalPresent}</span></div>
+                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-rose-500"><span className="text-slate-400 text-xs font-bold mb-1 text-center">إجمالي الغياب</span><span className="text-2xl font-black">{totalAbsent}</span></div>
+                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-amber-500"><span className="text-slate-400 text-xs font-bold mb-1 text-center">إجمالي التأخر</span><span className="text-2xl font-black">{totalLate}</span></div>
+                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-indigo-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">أوجه الحفظ</span><span className="text-2xl font-black">{totalHifzPages}</span></div>
+                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-blue-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">مراجعة كبرى</span><span className="text-2xl font-black">{parseFloat(totalReviewPages.toFixed(2))}</span></div>
+                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-sky-500"><span className="text-slate-400 text-xs font-bold mb-1 text-center">مراجعة صغرى</span><span className="text-2xl font-black">{parseFloat(totalMinorPages.toFixed(2))}</span></div>
+                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-cyan-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">عدد الجلسات</span><span className="text-2xl font-black">{totalSessions}</span></div>
                 </div>
 
                 {loading ? (
@@ -281,7 +281,7 @@ function SupervisorWeeklyReportContent() {
                                 const groupPresent = students.reduce((sum, s) => sum + getAttendanceStats(s.attendance).present, 0);
                                 const groupSessions = students.reduce((sum, s) => sum + s.sessions.length, 0);
                                 return (
-                                    <div key={planKey} className="print:break-inside-avoid">
+                                    <div key={planKey} className="mb-8">
                                         <div className={`flex items-center justify-between ${colors.bg} ${colors.border} border rounded-2xl px-6 py-4 mb-3`}>
                                             <div className="flex items-center gap-3">
                                                 <span className="text-xl">📋</span>
