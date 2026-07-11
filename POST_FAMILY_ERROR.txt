@@ -1,0 +1,46 @@
+PrismaClientValidationError: 
+Invalid `prisma.family.create()` invocation:
+
+{
+  data: {
+    name: "الال",
+    halaqa: {
+      connect: {
+        id: 11
+      }
+    },
+    mosqueId: 1,
+    ~~~~~~~~
+?   createdAt?: DateTime,
+?   mosque?: MosqueCreateNestedOneWithoutFamiliesInput,
+?   students?: StudentCreateNestedManyWithoutFamilyInput,
+?   points?: PointCreateNestedManyWithoutFamilyInput
+  }
+}
+
+Unknown argument `mosqueId`. Did you mean `mosque`? Available options are marked with ?.
+    at wn (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\@prisma\client\runtime\library.js:29:1363)
+    at qn.handleRequestError (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\@prisma\client\runtime\library.js:121:6958)
+    at qn.handleAndLogRequestError (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\@prisma\client\runtime\library.js:121:6640)
+    at qn.request (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\@prisma\client\runtime\library.js:121:6347)
+    at async l (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\@prisma\client\runtime\library.js:130:9616)
+    at async POST (webpack-internal:///(rsc)/./app/api/families/route.js:242:24)
+    at async AppRouteRouteModule.do (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\compiled\next-server\app-route.runtime.dev.js:5:37866)
+    at async AppRouteRouteModule.handle (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\compiled\next-server\app-route.runtime.dev.js:5:45156)
+    at async responseGenerator (webpack-internal:///(rsc)/./node_modules/next/dist/build/webpack/loaders/next-app-loader/index.js?name=app%2Fapi%2Ffamilies%2Froute&page=%2Fapi%2Ffamilies%2Froute&appPaths=&pagePath=private-next-app-dir%2Fapi%2Ffamilies%2Froute.js&appDir=C%3A%5CUsers%5Cabdal_03%5COneDrive%5CDocuments%5CTRYING%20STUFF%5Ctester%5Cquran-platform%5Capp&pageExtensions=tsx&pageExtensions=ts&pageExtensions=jsx&pageExtensions=js&rootDir=C%3A%5CUsers%5Cabdal_03%5COneDrive%5CDocuments%5CTRYING%20STUFF%5Ctester%5Cquran-platform&isDev=true&tsconfigPath=&basePath=&assetPrefix=&nextConfigOutput=standalone&preferredRegion=&middlewareConfig=e30%3D&isGlobalNotFoundEnabled=!:230:38)
+    at async AppRouteRouteModule.handleResponse (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\compiled\next-server\app-route.runtime.dev.js:1:187638)
+    at async handleResponse (webpack-internal:///(rsc)/./node_modules/next/dist/build/webpack/loaders/next-app-loader/index.js?name=app%2Fapi%2Ffamilies%2Froute&page=%2Fapi%2Ffamilies%2Froute&appPaths=&pagePath=private-next-app-dir%2Fapi%2Ffamilies%2Froute.js&appDir=C%3A%5CUsers%5Cabdal_03%5COneDrive%5CDocuments%5CTRYING%20STUFF%5Ctester%5Cquran-platform%5Capp&pageExtensions=tsx&pageExtensions=ts&pageExtensions=jsx&pageExtensions=js&rootDir=C%3A%5CUsers%5Cabdal_03%5COneDrive%5CDocuments%5CTRYING%20STUFF%5Ctester%5Cquran-platform&isDev=true&tsconfigPath=&basePath=&assetPrefix=&nextConfigOutput=standalone&preferredRegion=&middlewareConfig=e30%3D&isGlobalNotFoundEnabled=!:293:32)
+    at async Module.handler (webpack-internal:///(rsc)/./node_modules/next/dist/build/webpack/loaders/next-app-loader/index.js?name=app%2Fapi%2Ffamilies%2Froute&page=%2Fapi%2Ffamilies%2Froute&appPaths=&pagePath=private-next-app-dir%2Fapi%2Ffamilies%2Froute.js&appDir=C%3A%5CUsers%5Cabdal_03%5COneDrive%5CDocuments%5CTRYING%20STUFF%5Ctester%5Cquran-platform%5Capp&pageExtensions=tsx&pageExtensions=ts&pageExtensions=jsx&pageExtensions=js&rootDir=C%3A%5CUsers%5Cabdal_03%5COneDrive%5CDocuments%5CTRYING%20STUFF%5Ctester%5Cquran-platform&isDev=true&tsconfigPath=&basePath=&assetPrefix=&nextConfigOutput=standalone&preferredRegion=&middlewareConfig=e30%3D&isGlobalNotFoundEnabled=!:347:13)
+    at async DevServer.renderToResponseWithComponentsImpl (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\server\base-server.js:1422:9)
+    at async DevServer.renderPageComponent (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\server\base-server.js:1474:24)
+    at async DevServer.renderToResponseImpl (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\server\base-server.js:1524:32)
+    at async DevServer.pipeImpl (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\server\base-server.js:1018:25)
+    at async NextNodeServer.handleCatchallRenderRequest (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\server\next-server.js:395:17)
+    at async DevServer.handleRequestImpl (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\server\base-server.js:909:17)
+    at async C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\server\dev\next-dev-server.js:387:20
+    at async Span.traceAsyncFn (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\trace\trace.js:157:20)
+    at async DevServer.handleRequest (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\server\dev\next-dev-server.js:383:24)
+    at async invokeRender (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\server\lib\router-server.js:248:21)
+    at async handleRequest (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\server\lib\router-server.js:447:24)
+    at async requestHandlerImpl (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\server\lib\router-server.js:496:13)
+    at async Server.requestListener (C:\Users\abdal_03\OneDrive\Documents\TRYING STUFF\tester\quran-platform\node_modules\next\dist\server\lib\start-server.js:226:13)

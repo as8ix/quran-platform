@@ -41,16 +41,24 @@ const createPrismaClient = () => {
                         if (readWriteOps.includes(operation)) {
                             args.where = { ...args.where, mosqueId: parsedMosqueId };
                         } else if (writeOps.includes(operation)) {
-                            const injectMosque = (d) => {
+                            const injectMosque = (d, isCreateMany = false) => {
                                 // Skip if mosque is already set (via relation or scalar)
                                 if (d.mosque || d.mosqueId !== undefined) return d;
-                                return { ...d, mosqueId: parsedMosqueId };
+                                if (isCreateMany) {
+                                    return { ...d, mosqueId: parsedMosqueId };
+                                }
+                                return { ...d, mosque: { connect: { id: parsedMosqueId } } };
                             };
 
-                            if (Array.isArray(args.data)) {
-                                args.data = args.data.map(injectMosque);
+                            if (Array.isArray(args.data) || operation === 'createMany') {
+                                // For createMany, args.data might be an array or a single object, but we must use isCreateMany = true
+                                if (Array.isArray(args.data)) {
+                                    args.data = args.data.map(item => injectMosque(item, true));
+                                } else if (args.data) {
+                                    args.data = injectMosque(args.data, true);
+                                }
                             } else if (args.data) {
-                                args.data = injectMosque(args.data);
+                                args.data = injectMosque(args.data, false);
                             }
                         }
                     }
@@ -62,8 +70,8 @@ const createPrismaClient = () => {
     });
 };
 
-export const prisma = globalForPrisma.prisma2 || createPrismaClient();
+export const prisma = globalForPrisma.prisma3 || createPrismaClient();
 
 if (process.env.NODE_ENV !== 'production') {
-    globalForPrisma.prisma2 = prisma;
+    globalForPrisma.prisma3 = prisma;
 }

@@ -175,6 +175,7 @@ export async function POST(request) {
         return NextResponse.json(family);
     } catch (error) {
         console.error("POST Family Error:", error);
+        require('fs').writeFileSync('POST_FAMILY_ERROR.txt', String(error.stack || error.message));
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 }
