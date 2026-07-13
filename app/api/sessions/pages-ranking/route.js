@@ -7,6 +7,7 @@ export async function GET(request) {
     try {
         const { searchParams } = new URL(request.url);
         const teacherId = searchParams.get('teacherId');
+        const period = searchParams.get('period'); // 'daily' or null/total
         
         let familyWhere = {};
         let myHalaqaIds = [];
@@ -47,6 +48,16 @@ export async function GET(request) {
             
             familyWhere.halaqaId = { in: myHalaqaIds };
         }
+
+        // حساب بداية اليوم بتوقيت السعودية
+        let todayStart = null;
+        if (period === 'daily') {
+            const nowSA = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Riyadh' }));
+            todayStart = new Date(nowSA.getFullYear(), nowSA.getMonth(), nowSA.getDate());
+            // تحويل الوقت المحلي السعودي إلى UTC لمقارنته مع قاعدة البيانات
+            const offsetMs = 3 * 60 * 60 * 1000; // UTC+3
+            todayStart = new Date(todayStart.getTime() - offsetMs);
+        }
         
         const families = await prisma.family.findMany({
             where: familyWhere,
@@ -57,7 +68,8 @@ export async function GET(request) {
                             select: {
                                 pagesCount: true,
                                 date: true
-                            }
+                            },
+                            ...(todayStart ? { where: { date: { gte: todayStart } } } : {})
                         }
                     }
                 }

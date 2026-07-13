@@ -45,6 +45,7 @@ export default function PagesRankingPage() {
         }
         return true;
     });
+    const [period, setPeriod] = useState('total'); // 'total' or 'daily'
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [isSharing, setIsSharing] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
@@ -89,6 +90,9 @@ export default function PagesRankingPage() {
             if (uid) {
                 params.append('teacherId', uid);
             }
+            if (period === 'daily') {
+                params.append('period', 'daily');
+            }
             params.append('t', Date.now().toString()); // always bust HTTP cache
             
             const fetchOptions = { cache: 'no-store' };
@@ -97,7 +101,8 @@ export default function PagesRankingPage() {
                 const data = await res.json();
                 setFamilies(data);
                 if (uid) {
-                    try { localStorage.setItem(`teacher_families_pages_ranking_${uid}`, JSON.stringify(data)); } catch(e) {}
+                    const cacheKey = `teacher_families_pages_ranking_${period}_${uid}`;
+                    try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch(e) {}
                 }
             }
         } catch (error) {
@@ -105,7 +110,7 @@ export default function PagesRankingPage() {
         } finally {
             if (isInitial) setLoading(false);
         }
-    }, [user]);
+    }, [user, period]);
 
     // Force refresh: clears ALL caches (localStorage + Service Worker) then re-fetches
     const forceRefresh = useCallback(async () => {
@@ -142,13 +147,14 @@ export default function PagesRankingPage() {
     useEffect(() => {
         if (!user) return;
         
-        const hasCache = typeof window !== 'undefined' && localStorage.getItem(`teacher_families_pages_ranking_${user.id}`);
+        const cacheKey = `teacher_families_pages_ranking_${period}_${user.id}`;
+        const hasCache = typeof window !== 'undefined' && localStorage.getItem(cacheKey);
         fetchFamiliesData(!hasCache);
         
         // Refresh every 3 seconds for real-time updates
         const interval = setInterval(() => fetchFamiliesData(false), 3000);
         return () => clearInterval(interval);
-    }, [fetchFamiliesData, user]);
+    }, [fetchFamiliesData, user, period]);
 
     const [currentPage, setCurrentPage] = useState(0);
     const STUDENTS_PER_PAGE = 5;
@@ -280,7 +286,31 @@ export default function PagesRankingPage() {
                         <h1 className="text-5xl md:text-7xl font-black text-slate-800 dark:text-white mb-6 tracking-tight">
                             ترتيب الأسر <span className="text-indigo-500">(الصفحات)</span>
                         </h1>
-                        <p className="text-slate-500 dark:text-slate-400 text-lg font-bold">إجمالي الصفحات المسمعة لطلاب كل أسرة</p>
+                        <p className="text-slate-500 dark:text-slate-400 text-lg font-bold mb-6">{period === 'daily' ? 'صفحات اليوم فقط' : 'إجمالي الصفحات المسمعة لطلاب كل أسرة'}</p>
+                        
+                        {/* Toggle: المجموع / اليومي */}
+                        <div className="inline-flex bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-inner">
+                            <button
+                                onClick={() => setPeriod('total')}
+                                className={`px-8 py-3 rounded-xl text-base font-black transition-all duration-300 ${
+                                    period === 'total'
+                                        ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-300 dark:shadow-indigo-900/50 scale-105'
+                                        : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
+                                }`}
+                            >
+                                📊 المجموع
+                            </button>
+                            <button
+                                onClick={() => setPeriod('daily')}
+                                className={`px-8 py-3 rounded-xl text-base font-black transition-all duration-300 ${
+                                    period === 'daily'
+                                        ? 'bg-amber-500 text-white shadow-lg shadow-amber-300 dark:shadow-amber-900/50 scale-105'
+                                        : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
+                                }`}
+                            >
+                                📅 اليومي
+                            </button>
+                        </div>
                     </div>
 
                     {families.length === 0 ? (
@@ -302,7 +332,7 @@ export default function PagesRankingPage() {
                                         {index === 2 && <span className="text-3xl" title="المركز الثالث">🥉</span>}
                                     </div>
                                     <div className="p-6 bg-slate-50 dark:bg-slate-950/50 text-center">
-                                        <div className="text-sm font-bold text-slate-500 mb-1">إجمالي الصفحات</div>
+                                        <div className="text-sm font-bold text-slate-500 mb-1">{period === 'daily' ? 'صفحات اليوم' : 'إجمالي الصفحات'}</div>
                                         <div className="text-4xl font-black text-indigo-600 dark:text-indigo-400">
                                             {family.totalPages} <span className="text-lg font-bold text-slate-400 dark:text-slate-500">صفحة</span>
                                         </div>
