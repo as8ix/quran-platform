@@ -24,12 +24,13 @@ function SupervisorWeeklyReportContent() {
         reviewPages: true,
         minorPages: true,
         sessions: true,
+        separateSessions: false,
     });
 
     useEffect(() => {
         const savedCols = localStorage.getItem('reportVisibleColumns');
         if (savedCols) {
-            try { setVisibleColumns(JSON.parse(savedCols)); } catch (e) { }
+            try { setVisibleColumns(prev => ({ ...prev, ...JSON.parse(savedCols) })); } catch (e) { }
         }
     }, []);
 
@@ -231,12 +232,13 @@ function SupervisorWeeklyReportContent() {
                             { id: 'reviewPages', label: 'أوجه المراجعة الكبرى' },
                             { id: 'minorPages', label: 'أوجه المراجعة الصغرى' },
                             { id: 'sessions', label: 'عدد الجلسات' },
-                        ].map(col => (
+                            { id: 'separateSessions', label: 'تفصيل الجلسات (حفظ/مراجعة)' },
+                        ].filter(col => col.id !== 'separateSessions' || sortBy === 'plan').map(col => (
                             <label key={col.id} className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer ${visibleColumns[col.id] ? 'bg-sky-50 text-sky-700 border-sky-200 shadow-sm' : 'bg-white text-slate-400 border-slate-200 hover:border-slate-300'}`}>
                                 <input
                                     type="checkbox"
                                     className="hidden"
-                                    checked={visibleColumns[col.id]}
+                                    checked={visibleColumns[col.id] || false}
                                     onChange={(e) => setVisibleColumns(prev => ({ ...prev, [col.id]: e.target.checked }))}
                                 />
                                 <div className={`w-3 h-3 rounded-full ${visibleColumns[col.id] ? 'bg-sky-500' : 'bg-slate-200'}`}></div>

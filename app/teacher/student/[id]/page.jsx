@@ -67,9 +67,15 @@ export default function StudentDetailsPage() {
     const [showTypeModal, setShowTypeModal] = useState(false);
     const [isSessionActive, setIsSessionActive] = useState(false);
     const [showCancelModal, setShowCancelModal] = useState(false);
+    const getLocalDatetime = (dateStr = null) => {
+        const now = dateStr ? new Date(dateStr) : new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        return now.toISOString().slice(0, 16);
+    };
+
     const [editingSessionId, setEditingSessionId] = useState(null);
     const [editingSessionData, setEditingSessionData] = useState(null);
-    const [sessionDate, setSessionDate] = useState('');
+    const [sessionDate, setSessionDate] = useState(getLocalDatetime());
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [sessionToDelete, setSessionToDelete] = useState(null);
     const [showAllHistory, setShowAllHistory] = useState(false);
@@ -1003,7 +1009,7 @@ export default function StudentDetailsPage() {
                     isFinishedSurah: includesHifz ? isFinishedSurah : false,
                     isGoalAchieved,
                     quranicEventId: isQuranicDaySession ? activeEvent?.id : null,
-                    sessionDate: sessionDate || null
+                    sessionDate: sessionDate ? new Date(sessionDate).toISOString() : null
                 })
             });
 
@@ -1352,22 +1358,46 @@ export default function StudentDetailsPage() {
                                         {sessionType === 'HIFZ' ? 'تسجيل حفظ جديد' : sessionType === 'MURAJAAH' ? 'تسجيل مراجعة' : 'تسجيل حفظ ومراجعة'}
                                     </h2>
                                     <div className="flex flex-col sm:flex-row w-full md:w-auto flex-wrap items-stretch sm:items-center gap-3">
-                                        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3 bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl border border-slate-200 dark:border-slate-700 w-full sm:w-auto">
-                                            <label className="text-xs font-bold text-slate-500 dark:text-slate-400 sm:mr-2 whitespace-nowrap">تاريخ الجلسة</label>
-                                            <input
-                                                type="datetime-local"
-                                                value={sessionDate}
-                                                onChange={(e) => setSessionDate(e.target.value)}
-                                                className="px-4 py-2 bg-white dark:bg-slate-800 border-2 border-transparent focus:border-emerald-400 rounded-xl outline-none font-bold text-sm text-slate-700 dark:text-slate-200 shadow-sm w-full"
-                                                required
-                                            />
+                                        <div className="flex flex-row items-center justify-between sm:justify-start gap-2 sm:gap-4 bg-white dark:bg-slate-800 p-2 sm:p-3 rounded-[1.25rem] sm:rounded-[1.5rem] border-2 border-emerald-100 dark:border-emerald-500/30 w-full sm:w-auto shadow-md hover:shadow-lg transition-all">
+                                            <style>{`
+                                                .custom-date-picker::-webkit-calendar-picker-indicator {
+                                                    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%2310b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" stroke-width="3" stroke="%2310b981" stroke-linecap="round"/></svg>');
+                                                    background-size: contain;
+                                                    background-repeat: no-repeat;
+                                                    background-position: center;
+                                                    width: 22px;
+                                                    height: 22px;
+                                                    opacity: 0.8;
+                                                    cursor: pointer;
+                                                    transition: opacity 0.2s;
+                                                }
+                                                .custom-date-picker::-webkit-calendar-picker-indicator:hover {
+                                                    opacity: 1;
+                                                }
+                                                .dark .custom-date-picker::-webkit-calendar-picker-indicator {
+                                                    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%2334d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" stroke-width="3" stroke="%2334d399" stroke-linecap="round"/></svg>');
+                                                }
+                                            `}</style>
+                                            <div className="flex items-center gap-1.5 sm:gap-2">
+                                                <span className="p-1.5 sm:p-2 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 rounded-lg sm:rounded-xl text-xs sm:text-sm shadow-sm">📅</span>
+                                                <label className="text-[11px] sm:text-xs font-black text-slate-700 dark:text-slate-200 whitespace-nowrap">وقت التسميع</label>
+                                            </div>
+                                            <div className="relative flex-1 sm:w-auto min-w-[140px]">
+                                                <input
+                                                    type="datetime-local"
+                                                    value={sessionDate}
+                                                    onChange={(e) => setSessionDate(e.target.value)}
+                                                    className="w-full sm:w-auto px-3 sm:px-4 py-2 sm:py-2.5 bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-200 dark:border-slate-700 focus:border-emerald-500 dark:focus:border-emerald-400 rounded-lg sm:rounded-xl outline-none font-black text-[11px] sm:text-sm text-slate-800 dark:text-emerald-50 shadow-inner hover:bg-white dark:hover:bg-slate-900 transition-all cursor-pointer text-center sm:text-right dark:[color-scheme:dark] custom-date-picker"
+                                                    required
+                                                />
+                                            </div>
                                         </div>
                                         <button
                                             type="button"
                                             onClick={() => setShowCancelModal(true)}
-                                            className="px-4 py-3 bg-red-50 text-red-500 rounded-xl text-xs font-black hover:bg-red-100 transition-colors"
+                                            className="w-full sm:w-auto px-4 py-3 sm:py-3.5 bg-red-50 dark:bg-red-900/20 text-red-500 dark:text-red-400 rounded-[1.25rem] sm:rounded-xl text-xs font-black hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-800"
                                         >
-                                            إلغاء ✕
+                                            إلغاء التسجيل ✕
                                         </button>
                                     </div>
                                 </div>

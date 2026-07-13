@@ -46,6 +46,8 @@ export default function PagesRankingPage() {
         return true;
     });
     const [period, setPeriod] = useState('total'); // 'total' or 'daily'
+    const [isSwitching, setIsSwitching] = useState(false);
+    const initialLoadDone = useRef(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [isSharing, setIsSharing] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
@@ -149,7 +151,18 @@ export default function PagesRankingPage() {
         
         const cacheKey = `teacher_families_pages_ranking_${period}_${user.id}`;
         const hasCache = typeof window !== 'undefined' && localStorage.getItem(cacheKey);
-        fetchFamiliesData(!hasCache);
+        
+        if (initialLoadDone.current) {
+            // تبديل بين المجموع/اليومي: حمّل الكاش فوراً + جيب البيانات بالخلفية
+            if (hasCache) {
+                try { setFamilies(JSON.parse(localStorage.getItem(cacheKey))); } catch(e) {}
+            }
+            setIsSwitching(true);
+            fetchFamiliesData(false).then(() => setIsSwitching(false));
+        } else {
+            // أول مرة تفتح الصفحة
+            fetchFamiliesData(!hasCache).then(() => { initialLoadDone.current = true; });
+        }
         
         // Refresh every 3 seconds for real-time updates
         const interval = setInterval(() => fetchFamiliesData(false), 3000);
@@ -311,8 +324,13 @@ export default function PagesRankingPage() {
                                 📅 اليومي
                             </button>
                         </div>
+                        {isSwitching && (
+                            <div className="mt-4 flex items-center justify-center gap-2 text-sm font-bold text-slate-400 animate-pulse">
+                                <span className="inline-block w-4 h-4 border-2 border-slate-300 border-t-indigo-500 rounded-full animate-spin"></span>
+                                جاري التحميل...
+                            </div>
+                        )}
                     </div>
-
                     {families.length === 0 ? (
                         <div className="text-center py-20 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xl rounded-[3rem] border border-slate-200 dark:border-slate-800 w-full">
                             <div className="text-6xl mb-4">📭</div>
