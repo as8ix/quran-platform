@@ -90,53 +90,7 @@ export async function GET(request) {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
 
-        const oldestPending = await prisma.studyPlanEntry.findFirst({
-            where: { studentId: targetStudentId, isCompleted: false },
-            orderBy: { date: 'asc' }
-        });
-
-        if (oldestPending && new Date(oldestPending.date) < today) {
-            const pendingEntries = await prisma.studyPlanEntry.findMany({
-                where: { studentId: targetStudentId, isCompleted: false },
-                orderBy: { date: 'asc' }
-            });
-
-            if (pendingEntries.length > 0) {
-                const uniqueDates = [...new Set(pendingEntries.map(e => new Date(e.date).getTime()))].sort((a, b) => a - b);
-                const allowedPlanDays = [0, 1, 2, 3];
-                const getNextActiveDate = (date) => {
-                    const d = new Date(date);
-                    let safety = 0;
-                    while (!allowedPlanDays.includes(d.getDay()) && safety < 100) {
-                        d.setDate(d.getDate() + 1);
-                        safety++;
-                    }
-                    return d;
-                };
-
-                let currentDate = today;
-                if (!allowedPlanDays.includes(currentDate.getDay())) {
-                    currentDate = getNextActiveDate(currentDate);
-                }
-
-                const dateMapping = new Map();
-                for (const oldTime of uniqueDates) {
-                    dateMapping.set(oldTime, new Date(currentDate));
-                    currentDate.setDate(currentDate.getDate() + 1);
-                    currentDate = getNextActiveDate(currentDate);
-                }
-
-                const updates = pendingEntries.map(entry => {
-                    const newDate = dateMapping.get(new Date(entry.date).getTime());
-                    return prisma.studyPlanEntry.update({
-                        where: { id: entry.id },
-                        data: { date: newDate }
-                    });
-                });
-
-                await prisma.$transaction(updates);
-            }
-        }
+        // Removed silent auto-shift logic here. The plan should only be shifted explicitly via the POST action.
 
         const entries = await prisma.studyPlanEntry.findMany({
             where: { studentId: targetStudentId },
@@ -668,11 +622,20 @@ export async function POST(request) {
                 currentDate.setDate(currentDate.getDate() + 1);
             }
 
-            // Update database entries in a transaction
-            const updates = pendingEntries.map(entry => {
-                const newDate = dateMapping.get(new Date(entry.date).getTime());
-                return prisma.studyPlanEntry.update({
-                    where: { id: entry.id },
+            // Update database entries in a transaction using updateMany per unique date to optimize performance
+            // We MUST use ID filtering to avoid cascading updates (where shifting Day 1 to Day 2 causes the next query for Day 2 to pick up Day 1's entries).
+            const updates = uniqueDates.map(oldTime => {
+                const newDate = dateMapping.get(oldTime);
+                
+                // Find all entry IDs that belong to this original date
+                const entryIds = pendingEntries
+                    .filter(e => new Date(e.date).getTime() === oldTime)
+                    .map(e => e.id);
+
+                return prisma.studyPlanEntry.updateMany({
+                    where: { 
+                        id: { in: entryIds }
+                    },
                     data: { date: newDate }
                 });
             });

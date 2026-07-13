@@ -51,6 +51,7 @@ export default function StudentQuranPlanPage() {
     const [generating, setGenerating] = useState(false);
     const [clearing, setClearing] = useState(false);
     const [shifting, setShifting] = useState(false);
+    const [showShiftConfirmModal, setShowShiftConfirmModal] = useState(false);
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
@@ -201,8 +202,12 @@ export default function StudentQuranPlanPage() {
         }
     };
 
-    const handleShiftPlan = async () => {
-        if (!window.confirm('هل أنت متأكد من ترحيل الخطة؟ سيتم نقل جميع الواجبات المعلقة ابتداءً من اليوم إلى الأيام النشطة التالية.')) return;
+    const handleShiftPlanClick = () => {
+        setShowShiftConfirmModal(true);
+    };
+
+    const executeShiftPlan = async () => {
+        setShowShiftConfirmModal(false);
         setShifting(true);
         const toastId = toast.loading('جاري ترحيل الواجبات...');
         try {
@@ -222,7 +227,7 @@ export default function StudentQuranPlanPage() {
             if (!res.ok) throw new Error(data.error || 'فشل الترحيل');
 
             toast.success(data.message || 'تم ترحيل الخطة بنجاح', { id: toastId });
-            await fetchPlan();
+            await fetchData();
         } catch (error) {
             console.error('Error shifting plan:', error);
             toast.error(error.message || 'حدث خطأ أثناء ترحيل الخطة', { id: toastId });
@@ -323,7 +328,9 @@ export default function StudentQuranPlanPage() {
     });
 
     return (
-        <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] font-noto rtl transition-colors duration-300" dir="rtl">
+        <>
+        {/* ===================== Screen UI ===================== */}
+        <div className="print:hidden min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] font-noto rtl transition-colors duration-300" dir="rtl">
             <Navbar
                 userType="teacher"
                 userName={user ? `أهلًا أستاذ ${getFirstName(user.name)} 👋` : 'أهلًا أستاذ 👋'}
@@ -462,7 +469,13 @@ export default function StudentQuranPlanPage() {
                         {planEntries.length > 0 && (
                             <div className="mt-6 flex justify-end gap-3 no-print">
                                 <button
-                                    onClick={handleShiftPlan}
+                                    onClick={() => window.print()}
+                                    className="px-6 py-3 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl font-bold transition-all flex items-center gap-2 shadow-sm disabled:opacity-50"
+                                >
+                                    <span>🖨️</span> طباعة التقرير
+                                </button>
+                                <button
+                                    onClick={handleShiftPlanClick}
                                     disabled={shifting || clearing || generating}
                                     className="px-6 py-3 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-xl font-bold transition-all flex items-center gap-2 shadow-sm disabled:opacity-50"
                                 >
@@ -481,7 +494,7 @@ export default function StudentQuranPlanPage() {
                 </div>
 
                 {/* Plan Overview Table */}
-                <div className="bg-white dark:bg-slate-900/60 rounded-[2.5rem] p-8 border border-slate-100 dark:border-slate-800/80 shadow-xl shadow-slate-200/50 dark:shadow-none print:shadow-none print:border-none print:bg-transparent print:p-0">
+                <div className="bg-white dark:bg-slate-900/60 rounded-[2.5rem] p-8 border border-slate-100 dark:border-slate-800/80 shadow-xl shadow-slate-200/50 dark:shadow-none">
                     <h2 className="text-xl font-black text-slate-800 dark:text-white mb-6 flex items-center gap-2">
                         <span>📅</span> جدول تفاصيل الخطة
                         <span className="text-xs font-bold text-slate-400">({groupedEntries.length} يومًا مجدولًا)</span>
@@ -554,7 +567,7 @@ export default function StudentQuranPlanPage() {
                                         };
 
                                         return (
-                                            <tr key={group.date} className={idx % 2 === 0 ? 'bg-white dark:bg-slate-900/10' : 'bg-slate-50/30 dark:bg-slate-800/20'}>
+                                            <tr key={group.date} className={`${idx % 2 === 0 ? 'bg-white dark:bg-slate-900/10' : 'bg-slate-50/30 dark:bg-slate-800/20'} print:break-inside-avoid print:bg-white`}>
                                                 {/* Date & Day */}
                                                 <td className="p-4 font-bold text-slate-800 dark:text-slate-200">
                                                     {formatHijri(group.date, 'long')}
@@ -612,6 +625,180 @@ export default function StudentQuranPlanPage() {
                     )}
                 </div>
             </main>
+
+            {/* Shift Confirmation Modal */}
+            {showShiftConfirmModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-slate-100 dark:border-slate-800 transform transition-all">
+                        <div className="flex items-center justify-center w-16 h-16 mx-auto bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-full mb-4">
+                            <span className="text-2xl">⏩</span>
+                        </div>
+                        <h3 className="text-xl font-bold text-center text-slate-800 dark:text-white mb-2">
+                            تأكيد ترحيل الخطة
+                        </h3>
+                        <p className="text-slate-600 dark:text-slate-400 text-center text-sm mb-6 leading-relaxed">
+                            هل أنت متأكد من ترحيل الخطة؟ سيتم نقل جميع الواجبات المعلقة ابتداءً من اليوم إلى الأيام النشطة التالية وتخطي أيام العطل.
+                        </p>
+                        <div className="flex gap-3">
+                            <button
+                                onClick={executeShiftPlan}
+                                className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl transition-colors"
+                            >
+                                نعم، ترحيل
+                            </button>
+                            <button
+                                onClick={() => setShowShiftConfirmModal(false)}
+                                className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold py-3 px-4 rounded-xl transition-colors"
+                            >
+                                إلغاء
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
+
+        {/* ===================== Dedicated Print UI ===================== */}
+        <div className="hidden print:block w-full min-h-screen bg-white text-black rtl font-noto relative z-0" dir="rtl">
+            {/* Elegant Islamic Watermark Background */}
+            <div className="absolute inset-0 z-[-1] opacity-5 pointer-events-none" style={{ backgroundImage: "url('data:image/svg+xml,%3Csvg width=\\'60\\' height=\\'60\\' viewBox=\\'0 0 60 60\\' xmlns=\\'http://www.w3.org/2000/svg\\'%3E%3Cg fill=\\'none\\' fill-rule=\\'evenodd\\'%3E%3Cg fill=\\'%23059669\\' fill-opacity=\\'1\\'%3E%3Cpath d=\\'M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z\\'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')", backgroundSize: "100px 100px" }}></div>
+
+            {/* Premium Teal Header Bar */}
+            <div className="h-4 bg-teal-600 w-full mb-8"></div>
+
+            <div className="px-10 pb-10">
+                {/* Print Header Profile */}
+                <div className="flex justify-between items-center mb-10 border-b-2 border-teal-600/20 pb-8">
+                    <div className="flex items-center gap-6">
+                        {student?.halaqa?.logo && (
+                            <div className="w-24 h-24 rounded-full overflow-hidden border-4 border-teal-50 shadow-sm flex-shrink-0">
+                                <img src={student.halaqa.logo} alt="شعار الحلقة" className="w-full h-full object-cover" />
+                            </div>
+                        )}
+                        <div>
+                            <h1 className="text-4xl font-black text-teal-700 mb-2">{student?.halaqa?.name || 'الخطة القرآنية'}</h1>
+                            <p className="text-xl font-bold text-slate-800">الاسم: {student?.name}</p>
+                        </div>
+                    </div>
+                    <div className="text-left bg-teal-50/80 p-4 rounded-2xl border border-teal-100">
+                        <div className="text-sm font-bold text-teal-800 mb-1">المقدار اليومي المعتمد</div>
+                        <div className="text-lg font-black text-teal-900">
+                            {student?.dailyTargetPages || '1'} حفظ / {student?.reviewPlan || '0'} مراجعة
+                        </div>
+                        <div className="text-xs font-bold text-teal-600 mt-2">تاريخ الإصدار: {new Date().toLocaleDateString('ar-SA')}</div>
+                    </div>
+                </div>
+
+                {/* Print Table */}
+                {planEntries.length > 0 ? (
+                    <div className="rounded-2xl overflow-hidden border-2 border-teal-600">
+                        <table className="w-full border-collapse text-sm text-right">
+                            <thead>
+                                <tr className="bg-teal-600 text-white">
+                                    <th className="p-4 font-black border-l border-teal-500/50 w-32">التاريخ</th>
+                                    <th className="p-4 font-black border-l border-teal-500/50 w-24">اليوم</th>
+                                    <th className="p-4 font-black border-l border-teal-500/50">الحفظ المقرر</th>
+                                    <th className="p-4 font-black border-l border-teal-500/50">المراجعة</th>
+                                    <th className="p-4 font-black w-24 text-center">الإنجاز</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-teal-100">
+                                {groupedEntries.map((group, idx) => {
+                                    const entryDate = new Date(group.date);
+                                    const isBackward = startSurahId > endSurahId;
+                                    
+                                    const formatHijri = (dateStr) => {
+                                        const d = new Date(dateStr);
+                                        return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
+                                            day: 'numeric',
+                                            month: 'short'
+                                        }).format(d);
+                                    };
+
+                                    const dayName = new Intl.DateTimeFormat('ar-SA', { weekday: 'long' }).format(entryDate);
+
+                                    // Helper to get range text for Hifz surahs
+                                    let hifzDisplayText = '';
+                                    if (group.hifzEntries.length > 0) {
+                                        const sortedH = [...group.hifzEntries].sort((a, b) => isBackward ? b.surahId - a.surahId : a.surahId - b.surahId);
+                                        hifzDisplayText = sortedH.map(h => {
+                                            const surah = quranData.find(s => s.id === h.surahId);
+                                            return `سورة ${surah ? surah.name : h.surahId} (الآيات: ${h.fromAyah} - ${h.toAyah})`;
+                                        }).join(' و ');
+                                    }
+
+                                    // Helper to get range text for Review surahs using pageAyahMap
+                                    const getReviewRangeText = (r) => {
+                                        const fromPage = r.fromAyah;
+                                        const toPage = r.toAyah;
+                                        if (!fromPage || !toPage || fromPage <= 0 || toPage <= 0) {
+                                            return `مراجعة عامة (${r.toAyah}) صفحات`;
+                                        }
+                                        const surahIds = new Set();
+                                        for (let p = fromPage; p <= toPage; p++) {
+                                            const mapping = pageAyahMap[p.toString()];
+                                            if (mapping) {
+                                                Object.keys(mapping).forEach(id => {
+                                                    if (id !== 'totalWeight' && !isNaN(parseInt(id))) {
+                                                        surahIds.add(parseInt(id));
+                                                    }
+                                                });
+                                            }
+                                        }
+                                        if (surahIds.size === 0) {
+                                            return `مراجعة صفحات (${fromPage} - ${toPage})`;
+                                        }
+                                        const sortedIds = Array.from(surahIds).sort((a, b) => isBackward ? b - a : a - b);
+                                        const firstSurah = quranData.find(s => s.id === sortedIds[0]);
+                                        const lastSurah = quranData.find(s => s.id === sortedIds[sortedIds.length - 1]);
+                                        if (sortedIds.length === 1 || firstSurah?.id === lastSurah?.id) {
+                                            return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة ${fromPage} - ${toPage})`;
+                                        } else {
+                                            return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة ${fromPage} - ${toPage})`;
+                                        }
+                                    };
+
+                                    return (
+                                        <tr key={group.date} className={`${idx % 2 === 0 ? 'bg-white' : 'bg-teal-50/40'} break-inside-avoid text-slate-800`}>
+                                            <td className="p-4 font-bold border-l border-teal-100">{formatHijri(group.date)}</td>
+                                            <td className="p-4 font-bold border-l border-teal-100">{dayName}</td>
+                                            <td className="p-4 border-l border-teal-100">
+                                                {group.hifzEntries.length > 0 ? (
+                                                    <div className="font-bold text-sm leading-relaxed">{hifzDisplayText}</div>
+                                                ) : (
+                                                    <span className="text-xs text-slate-400 font-bold italic">-</span>
+                                                )}
+                                            </td>
+                                            <td className="p-4 border-l border-teal-100">
+                                                {group.reviewEntries.length > 0 ? (
+                                                    <div className="space-y-1.5">
+                                                        {group.reviewEntries.map((entry, i) => (
+                                                            <div key={i} className="font-semibold text-sm">{getReviewRangeText(entry)}</div>
+                                                        ))}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-xs text-slate-400 font-bold italic">-</span>
+                                                )}
+                                            </td>
+                                            <td className="p-4 text-center">
+                                                <div className="w-8 h-8 rounded border-2 border-slate-300 mx-auto"></div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <div className="text-center p-10 text-slate-500 font-bold text-xl">لا توجد خطة مطبوعة حالياً</div>
+                )}
+
+                {/* Footer */}
+                <div className="mt-12 text-center text-slate-400 text-xs font-bold border-t border-slate-200 pt-6">
+                    تم إنشاء هذه الخطة تلقائياً بواسطة منصة مُعِين - جميع الحقوق محفوظة
+                </div>
+            </div>
+        </div>
+        </>
     );
 }
