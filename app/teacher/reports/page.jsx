@@ -688,7 +688,18 @@ function TeacherWeeklyReportContent() {
                                                                 {visibleColumns.hifzPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{studentHifzPages}</span></td>}
                                                                 {visibleColumns.reviewPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-indigo-50 text-indigo-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentReviewPages.toFixed(2))}</span></td>}
                                                                 {visibleColumns.minorPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-sky-50 text-sky-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentMinorPages.toFixed(2))}</span></td>}
-                                                                {visibleColumns.sessions && <td className="p-4 text-center"><span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span></td>}
+                                                                {visibleColumns.sessions && (
+                                                                    <td className="p-4 text-center">
+                                                                        {visibleColumns.separateSessions && sortBy === 'plan' ? (
+                                                                            <div className="flex flex-col gap-1 items-center justify-center">
+                                                                                <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg whitespace-nowrap">حفظ: {student.sessions.filter(s => s.hifzSurah).length}</span>
+                                                                                <span className="text-[10px] font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg whitespace-nowrap">مراجعة: {student.sessions.filter(s => s.murajaahFromSurah || s.minorMurajaahFromSurah).length}</span>
+                                                                            </div>
+                                                                        ) : (
+                                                                            <span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span>
+                                                                        )}
+                                                                    </td>
+                                                                )}
                                                             </tr>
                                                         );
                                                     })}
@@ -751,7 +762,18 @@ function TeacherWeeklyReportContent() {
                                                 {visibleColumns.hifzPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{studentHifzPages}</span></td>}
                                                 {visibleColumns.reviewPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-indigo-50 text-indigo-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentReviewPages.toFixed(2))}</span></td>}
                                                 {visibleColumns.minorPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-sky-50 text-sky-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentMinorPages.toFixed(2))}</span></td>}
-                                                {visibleColumns.sessions && <td className="p-4 text-center"><span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span></td>}
+                                                {visibleColumns.sessions && (
+                                                    <td className="p-4 text-center">
+                                                        {visibleColumns.separateSessions && sortBy === 'plan' ? (
+                                                            <div className="flex flex-col gap-1 items-center justify-center">
+                                                                <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg whitespace-nowrap">حفظ: {student.sessions.filter(s => s.hifzSurah).length}</span>
+                                                                <span className="text-[10px] font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg whitespace-nowrap">مراجعة: {student.sessions.filter(s => s.murajaahFromSurah || s.minorMurajaahFromSurah).length}</span>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span>
+                                                        )}
+                                                    </td>
+                                                )}
                                             </tr>
                                         );
                                     })}

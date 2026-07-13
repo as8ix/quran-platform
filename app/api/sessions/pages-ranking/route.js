@@ -49,39 +49,67 @@ export async function GET(request) {
             familyWhere.halaqaId = { in: myHalaqaIds };
         }
 
-        // حساب بداية اليوم بتوقيت السعودية
+        // Use device date boundaries if provided, otherwise fallback to server start of day
         let todayStart = null;
+        let todayEnd = null;
         if (period === 'daily') {
-            const nowSA = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Riyadh' }));
-            todayStart = new Date(nowSA.getFullYear(), nowSA.getMonth(), nowSA.getDate());
-            // تحويل الوقت المحلي السعودي إلى UTC لمقارنته مع قاعدة البيانات
-            const offsetMs = 3 * 60 * 60 * 1000; // UTC+3
-            todayStart = new Date(todayStart.getTime() - offsetMs);
+            const startDateStr = searchParams.get('startDate');
+            const endDateStr = searchParams.get('endDate');
+            if (startDateStr && endDateStr) {
+                todayStart = new Date(startDateStr);
+                todayEnd = new Date(endDateStr);
+            } else {
+                // Fallback (legacy)
+                const now = new Date();
+                todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+            }
         }
         
         const families = await prisma.family.findMany({
             where: familyWhere,
-            include: {
+            select: {
+                id: true,
+                name: true,
+                createdAt: true,
                 students: {
-                    include: {
-                        sessions: {
-                            select: {
-                                pagesCount: true,
-                                date: true
-                            },
-                            ...(todayStart ? { where: { date: { gte: todayStart } } } : {})
-                        }
+                    select: {
+                        id: true,
+                        name: true
                     }
                 }
             }
+        });
+
+        const studentIds = families.flatMap(f => f.students.map(s => s.id));
+
+        const sessions = await prisma.session.findMany({
+            where: {
+                studentId: { in: studentIds },
+                ...(todayStart && todayEnd ? { date: { gte: todayStart, lte: todayEnd } } : {})
+            },
+            select: {
+                studentId: true,
+                pagesCount: true,
+                date: true
+            }
+        });
+
+        const studentSessions = {};
+        sessions.forEach(sess => {
+            if (!studentSessions[sess.studentId]) {
+                studentSessions[sess.studentId] = [];
+            }
+            studentSessions[sess.studentId].push(sess);
         });
         
         const result = families.map(f => {
             let totalPages = 0;
             const familyCreatedAt = f.createdAt;
             const students = f.students.map(s => {
+                const sSessions = studentSessions[s.id] || [];
                 // احتسب فقط الجلسات المرصودة بعد تاريخ إنشاء الأسرة
-                const studentPages = s.sessions.reduce((sum, sess) => {
+                const studentPages = sSessions.reduce((sum, sess) => {
                     if (new Date(sess.date) >= new Date(familyCreatedAt)) {
                         return sum + (sess.pagesCount || 0);
                     }

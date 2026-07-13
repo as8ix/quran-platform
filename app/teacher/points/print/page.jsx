@@ -161,13 +161,13 @@ export default function PrintCardsPage() {
                 <Navbar userType={user.role?.toLowerCase() || 'teacher'} userName="طباعة البطاقات" />
                 <div className="max-w-4xl mx-auto pt-28 px-4 mb-6">
                     <BackButton text="رجوع" className="mb-4" />
-                    <div className="bg-emerald-600 text-white p-8 rounded-[2rem] shadow-xl flex justify-between items-center">
-                        <div>
-                            <h1 className="text-3xl font-black mb-2">بطاقات الطلاب الذكية 💳</h1>
-                            <p className="font-bold opacity-90">جاهزة للطباعة والقص واستخدامها في نظام النقاط</p>
+                    <div className="bg-emerald-600 text-white p-6 md:p-8 rounded-[1.5rem] md:rounded-[2rem] shadow-xl flex flex-col md:flex-row justify-between items-center text-center md:text-right gap-6">
+                        <div className="w-full">
+                            <h1 className="text-2xl md:text-3xl font-black mb-2">بطاقات الطلاب الذكية 💳</h1>
+                            <p className="font-bold opacity-90 text-sm md:text-base">جاهزة للطباعة والقص واستخدامها في نظام النقاط</p>
                         </div>
-                        <div className="flex gap-4 items-center">
-                            <div className="flex bg-black/10 p-1 rounded-xl">
+                        <div className="flex flex-col sm:flex-row gap-4 items-center w-full md:w-auto justify-center">
+                            <div className="flex bg-black/10 p-1 rounded-xl flex-wrap justify-center">
                                 {CARD_COLORS.map(color => (
                                     <button
                                         key={color.id}
@@ -179,7 +179,7 @@ export default function PrintCardsPage() {
                             </div>
                             <button 
                                 onClick={() => window.print()}
-                                className="bg-white text-emerald-600 px-6 py-3 rounded-xl font-black shadow-lg hover:scale-105 transition-all flex items-center gap-2"
+                                className="bg-white text-emerald-600 px-6 py-3 rounded-xl font-black shadow-lg hover:scale-105 transition-all flex items-center justify-center gap-2 w-full sm:w-auto"
                             >
                                 <span>🖨️</span> ابدأ الطباعة
                             </button>

@@ -26,7 +26,7 @@ export default function PagesRankingPage() {
                 const storedUser = localStorage.getItem('user');
                 if (storedUser) {
                     const u = JSON.parse(storedUser);
-                    const cached = localStorage.getItem(`teacher_families_pages_ranking_${u.id}`);
+                    const cached = localStorage.getItem(`teacher_families_pages_ranking_total_${u.id}`);
                     if (cached) return JSON.parse(cached);
                 }
             } catch (e) {}
@@ -39,7 +39,7 @@ export default function PagesRankingPage() {
                 const storedUser = localStorage.getItem('user');
                 if (storedUser) {
                     const u = JSON.parse(storedUser);
-                    if (localStorage.getItem(`teacher_families_pages_ranking_${u.id}`)) return false;
+                    if (localStorage.getItem(`teacher_families_pages_ranking_total_${u.id}`)) return false;
                 }
             } catch (e) {}
         }
@@ -94,6 +94,11 @@ export default function PagesRankingPage() {
             }
             if (period === 'daily') {
                 params.append('period', 'daily');
+                const now = new Date();
+                const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+                params.append('startDate', startOfDay.toISOString());
+                params.append('endDate', endOfDay.toISOString());
             }
             params.append('t', Date.now().toString()); // always bust HTTP cache
             
@@ -110,7 +115,7 @@ export default function PagesRankingPage() {
         } catch (error) {
             console.error(error);
         } finally {
-            if (isInitial) setLoading(false);
+            setLoading(false);
         }
     }, [user, period]);
 

@@ -30,8 +30,8 @@ const CountUp = ({ end, duration = 2500, delay = 0 }) => {
         hasMounted.current = true;
 
         if (currentStart === targetEnd) {
-            setCount(targetEnd);
-            return;
+            const t = setTimeout(() => setCount(targetEnd), 0);
+            return () => clearTimeout(t);
         }
 
         const animate = (currentTime) => {
@@ -135,13 +135,21 @@ export default function FamiliesRankingPage() {
         return true;
     });
     const [isFullscreen, setIsFullscreen] = useState(false);
+    const [showFullscreenPrompt, setShowFullscreenPrompt] = useState(false);
     const [isSharing, setIsSharing] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const captureRef = useRef(null);
 
     useEffect(() => {
         const handleFullscreenChange = () => {
-            setIsFullscreen(!!document.fullscreenElement);
+            const isFull = !!document.fullscreenElement;
+            setIsFullscreen(isFull);
+            if (isFull) {
+                setShowFullscreenPrompt(true);
+            } else {
+                setShowFullscreenPrompt(false);
+                setRevealMode('idle');
+            }
         };
         document.addEventListener('fullscreenchange', handleFullscreenChange);
         return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
@@ -463,6 +471,37 @@ export default function FamiliesRankingPage() {
                         <span>✕</span>
                         إنهاء العرض
                     </button>
+                )}
+
+                {showFullscreenPrompt && (
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+                        <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 max-w-md w-full shadow-2xl text-center border border-slate-200 dark:border-slate-800 animate-in fade-in zoom-in duration-300">
+                            <div className="text-6xl mb-6 animate-bounce">🍿</div>
+                            <h2 className="text-2xl font-black text-slate-800 dark:text-white mb-2">وضع التشويق!</h2>
+                            <p className="text-slate-600 dark:text-slate-400 mb-8 font-bold leading-relaxed">
+                                هل تود تفعيل حماس الطلاب وعرض ترتيب الأسر بأسلوب تشويقي وممتع؟
+                            </p>
+                            <div className="flex flex-col gap-3">
+                                <button
+                                    onClick={() => {
+                                        setShowFullscreenPrompt(false);
+                                        startRevealMode();
+                                    }}
+                                    className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-lg transition-all shadow-lg shadow-indigo-200 dark:shadow-none hover:scale-105 active:scale-95"
+                                >
+                                    نعم، شغل التشويق! ✨
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        setShowFullscreenPrompt(false);
+                                    }}
+                                    className="w-full py-4 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold transition-all hover:scale-105 active:scale-95"
+                                >
+                                    لا، اعرض الترتيب مباشرة
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 )}
 
                 <div ref={captureRef} className={`relative flex flex-col items-center w-full ${isSharing ? 'p-12' : ''}`}>
