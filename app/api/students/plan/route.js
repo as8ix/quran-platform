@@ -97,6 +97,23 @@ export async function GET(request) {
             orderBy: { date: 'asc' }
         });
 
+        // Manually join sessions
+        const sessionIds = entries.filter(e => e.sessionId).map(e => e.sessionId);
+        if (sessionIds.length > 0) {
+            const sessions = await prisma.session.findMany({
+                where: { id: { in: sessionIds } },
+                select: { id: true, errorsCount: true, alertsCount: true, hifzErrors: true, hifzAlerts: true, isGoalAchieved: true }
+            });
+            const sessionMap = new Map();
+            sessions.forEach(s => sessionMap.set(s.id, s));
+            
+            entries.forEach(e => {
+                if (e.sessionId && sessionMap.has(e.sessionId)) {
+                    e.sessionData = sessionMap.get(e.sessionId);
+                }
+            });
+        }
+
         return NextResponse.json(entries);
     } catch (error) {
         console.error("GET Student Plan Error:", error);

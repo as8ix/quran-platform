@@ -21,6 +21,7 @@ export default function StudentDetailsPage() {
     const [student, setStudent] = useState(null);
     const [loading, setLoading] = useState(true);
     const [history, setHistory] = useState([]);
+    const [todayPlan, setTodayPlan] = useState(null);
     const [manualHifzSurahId, setManualHifzSurahId] = useState(null);
     const [isSurahDropdownOpen, setIsSurahDropdownOpen] = useState(false);
     const [surahSearchQuery, setSurahSearchQuery] = useState('');
@@ -190,7 +191,97 @@ export default function StudentDetailsPage() {
         fetchStudent();
         fetchHistory();
         fetchActiveEvent();
+        fetchTodayPlan();
     }, [studentId]);
+
+    const fetchTodayPlan = async () => {
+        try {
+            const res = await fetch(`/api/students/plan?studentId=${studentId}`);
+            if (res.ok) {
+                const planEntries = await res.json();
+                const today = new Date().toISOString().split('T')[0];
+                const todaysEntries = planEntries.filter(entry => {
+                    if (!entry.date) return false;
+                    const entryDate = new Date(entry.date).toISOString().split('T')[0];
+                    return entryDate === today && !entry.isCompleted;
+                });
+                setTodayPlan(todaysEntries.length > 0 ? todaysEntries : null);
+            }
+        } catch (e) { console.error("Error fetching today's plan:", e); }
+    };
+
+    const handleLoadTodayPlan = () => {
+        if (!todayPlan || todayPlan.length === 0) return;
+        
+        let hasHifz = false;
+        let hasReview = false;
+
+        todayPlan.forEach(entry => {
+            if (entry.type === 'HIFZ') {
+                hasHifz = true;
+                setManualHifzSurahId(entry.surahId);
+                setHifzFromAyah(entry.fromAyah);
+                setHifzToAyah(entry.toAyah);
+                
+                // Try to find the page for fromAyah to set hifzFromPage
+                let foundPage = 1;
+                for (const [pageStr, surahsMap] of Object.entries(pageAyahMap)) {
+                    const pageData = surahsMap[entry.surahId];
+                    if (!pageData) continue;
+                    if (typeof pageData === 'number') {
+                        if (entry.fromAyah <= pageData) { foundPage = parseInt(pageStr); break; }
+                    } else if (typeof pageData === 'object') {
+                        if (entry.fromAyah >= pageData.start && entry.fromAyah <= pageData.end) { foundPage = parseInt(pageStr); break; }
+                    }
+                }
+                setHifzFromPage(foundPage);
+                
+                // Similar for toAyah
+                let foundToPage = foundPage;
+                for (const [pageStr, surahsMap] of Object.entries(pageAyahMap)) {
+                    const pageData = surahsMap[entry.surahId];
+                    if (!pageData) continue;
+                    if (typeof pageData === 'number') {
+                        if (entry.toAyah <= pageData) { foundToPage = parseInt(pageStr); break; }
+                    } else if (typeof pageData === 'object') {
+                        if (entry.toAyah >= pageData.start && entry.toAyah <= pageData.end) { foundToPage = parseInt(pageStr); break; }
+                    }
+                }
+                setHifzToPage(foundToPage);
+
+            } else if (entry.type === 'MURAJAAH') {
+                hasReview = true;
+                
+                // In StudyPlanEntry, MURAJAAH fromAyah/toAyah store page numbers
+                const startPos = getAyahAtPosition(entry.fromAyah + 0.001);
+                const endPos = getAyahAtPosition(entry.toAyah + 0.999);
+                
+                if (startPos) {
+                    setMFromSurah(startPos.surahId);
+                    setMFromAyah(startPos.ayah);
+                } else {
+                    setMFromSurah(entry.surahId);
+                    setMFromAyah(1);
+                }
+                
+                if (endPos) {
+                    setMToSurah(endPos.surahId);
+                    setMToAyah(endPos.ayah);
+                } else {
+                    setMToSurah(entry.toSurahId || entry.surahId);
+                    setMToAyah(10); // fallback
+                }
+                
+                setMurajaahType('MAJOR');
+            }
+        });
+
+        if (hasHifz && hasReview) setSessionType('BOTH');
+        else if (hasHifz) setSessionType('HIFZ');
+        else if (hasReview) setSessionType('MURAJAAH');
+
+        setIsSessionActive(true);
+    };
 
     // Exam State
     const [exams, setExams] = useState([]);
@@ -1334,20 +1425,32 @@ export default function StudentDetailsPage() {
                                         <br />
                                         <span className="text-xs text-slate-400">جاهز لتسجيل إنجاز الطالب لليوم؟</span>
                                     </p>
-                                    <button
-                                        onClick={() => {
-                                            if (isKhatim || isQuranicDaySession) {
-                                                setSessionType('MURAJAAH');
-                                                setIsSessionActive(true);
-                                            } else {
-                                                setShowTypeModal(true);
-                                            }
-                                        }}
-                                        className="px-10 py-5 bg-slate-900 dark:bg-emerald-600 text-white rounded-2xl font-black text-xl shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center gap-3 mx-auto"
-                                    >
-                                        <span>تسجيل تسميع اليوم</span>
-                                        <span className="text-2xl">✨</span>
-                                    </button>
+                                    <div className="flex flex-col gap-4">
+                                        <button
+                                            onClick={() => {
+                                                if (isKhatim || isQuranicDaySession) {
+                                                    setSessionType('MURAJAAH');
+                                                    setIsSessionActive(true);
+                                                } else {
+                                                    setShowTypeModal(true);
+                                                }
+                                            }}
+                                            className="px-10 py-5 bg-slate-900 dark:bg-emerald-600 text-white rounded-2xl font-black text-xl shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-3 mx-auto w-full max-w-sm"
+                                        >
+                                            <span>تسجيل تسميع اليوم</span>
+                                            <span className="text-2xl">✨</span>
+                                        </button>
+
+                                        {todayPlan && todayPlan.length > 0 && (
+                                            <button
+                                                onClick={handleLoadTodayPlan}
+                                                className="px-10 py-4 bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400 border-2 border-teal-500 rounded-2xl font-black text-lg shadow-lg hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-3 mx-auto w-full max-w-sm"
+                                            >
+                                                <span>تسميع الخطة المقررة لليوم</span>
+                                                <span className="text-2xl">🚀</span>
+                                            </button>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
                         ) : (

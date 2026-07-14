@@ -94,11 +94,28 @@ export async function GET(request) {
                 }
             });
             
+            const mergedWithIds = myHalaqas.filter(h => h.mergedWithId).map(h => h.mergedWithId);
+            
+            let parentHalaqas = [];
+            if (mergedWithIds.length > 0) {
+                parentHalaqas = await prisma.halaqa.findMany({
+                    where: { id: { in: mergedWithIds } },
+                    select: { id: true, mergedPartners: { select: { id: true } } }
+                });
+            }
+
             myHalaqas.forEach(h => {
                 allowedHalaqaIds.push(h.id);
                 if (h.mergedWithId) allowedHalaqaIds.push(h.mergedWithId);
                 if (h.mergedPartners) allowedHalaqaIds.push(...h.mergedPartners.map(p => p.id));
             });
+
+            parentHalaqas.forEach(p => {
+                allowedHalaqaIds.push(p.id);
+                if (p.mergedPartners) allowedHalaqaIds.push(...p.mergedPartners.map(mp => mp.id));
+            });
+            
+            allowedHalaqaIds = [...new Set(allowedHalaqaIds)];
         }
 
         // Fetch families

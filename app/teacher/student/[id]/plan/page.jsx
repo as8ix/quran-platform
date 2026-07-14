@@ -606,9 +606,23 @@ export default function StudentQuranPlanPage() {
 
                                                 {/* Status Column */}
                                                 <td className="p-4 text-center border-r border-slate-100/50 dark:border-slate-800">
-                                                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black ${group.isCompleted ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-450'}`}>
-                                                        {group.isCompleted ? '✅ مكتمل' : '⏳ قيد الانتظار'}
-                                                    </span>
+                                                    <div className="flex flex-col items-center gap-1.5">
+                                                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black ${group.isCompleted ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-450'}`}>
+                                                            {group.isCompleted ? '✅ مكتمل' : '⏳ قيد الانتظار'}
+                                                        </span>
+                                                        {group.isCompleted && (() => {
+                                                            const sessionData = [...group.hifzEntries, ...group.reviewEntries].find(e => e.sessionData)?.sessionData;
+                                                            if (sessionData) {
+                                                                return (
+                                                                    <div className="text-[10px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-1 rounded-lg text-slate-500 dark:text-slate-400 font-bold flex gap-2">
+                                                                        <span>أخطاء: {sessionData.hifzErrors + sessionData.errorsCount}</span>
+                                                                        <span>تنبيهات: {sessionData.hifzAlerts + sessionData.alertsCount}</span>
+                                                                    </div>
+                                                                );
+                                                            }
+                                                            return null;
+                                                        })()}
+                                                    </div>
                                                 </td>
                                             </tr>
                                         );
@@ -781,7 +795,23 @@ export default function StudentQuranPlanPage() {
                                                 )}
                                             </td>
                                             <td className="p-4 text-center">
-                                                <div className="w-8 h-8 rounded border-2 border-slate-300 mx-auto"></div>
+                                                {group.isCompleted ? (() => {
+                                                    const sessionData = [...group.hifzEntries, ...group.reviewEntries].find(e => e.sessionData)?.sessionData;
+                                                    return (
+                                                        <div className="flex flex-col items-center justify-center gap-1">
+                                                            <div className="w-8 h-8 rounded border-2 border-teal-500 bg-teal-50 text-teal-600 flex items-center justify-center font-black text-lg">
+                                                                ✓
+                                                            </div>
+                                                            {sessionData && (
+                                                                <div className="text-[9px] text-slate-500 font-bold whitespace-nowrap">
+                                                                    {`أخطاء: ${sessionData.hifzErrors + sessionData.errorsCount} | تنبيهات: ${sessionData.hifzAlerts + sessionData.alertsCount}`}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })() : (
+                                                    <div className="w-8 h-8 rounded border-2 border-slate-300 mx-auto"></div>
+                                                )}
                                             </td>
                                         </tr>
                                     );

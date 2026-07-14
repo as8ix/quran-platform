@@ -70,12 +70,29 @@ export async function GET(request) {
                     mergedPartners: { select: { id: true } }
                 }
             });
+            const mergedWithIds = myHalaqas.filter(h => h.mergedWithId).map(h => h.mergedWithId);
+            
+            let parentHalaqas = [];
+            if (mergedWithIds.length > 0) {
+                parentHalaqas = await prisma.halaqa.findMany({
+                    where: { id: { in: mergedWithIds } },
+                    select: { id: true, mergedPartners: { select: { id: true } } }
+                });
+            }
+
             myHalaqaIds = [];
             myHalaqas.forEach(h => {
                 myHalaqaIds.push(h.id);
                 if (h.mergedWithId) myHalaqaIds.push(h.mergedWithId);
                 if (h.mergedPartners) myHalaqaIds.push(...h.mergedPartners.map(p => p.id));
             });
+
+            parentHalaqas.forEach(p => {
+                myHalaqaIds.push(p.id);
+                if (p.mergedPartners) myHalaqaIds.push(...p.mergedPartners.map(mp => mp.id));
+            });
+            
+            myHalaqaIds = [...new Set(myHalaqaIds)];
 
             // Find specific event assignments for this teacher
             const specificAssignments = await prisma.eventAssignment.findMany({

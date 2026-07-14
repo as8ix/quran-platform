@@ -35,20 +35,29 @@ export async function GET(request) {
             }
         });
 
-        const allowedHalaqaIds = [];
+        let allowedHalaqaIds = [];
+        const mergedWithIds = myHalaqas.filter(h => h.mergedWithId).map(h => h.mergedWithId);
+        
+        let parentHalaqas = [];
+        if (mergedWithIds.length > 0) {
+            parentHalaqas = await prisma.halaqa.findMany({
+                where: { id: { in: mergedWithIds } },
+                select: { id: true, mergedPartners: { select: { id: true } } }
+            });
+        }
+
         myHalaqas.forEach(h => {
-            if (!allowedHalaqaIds.includes(h.id)) {
-                allowedHalaqaIds.push(h.id);
-            }
-            if (h.mergedWithId && !allowedHalaqaIds.includes(h.mergedWithId)) {
-                allowedHalaqaIds.push(h.mergedWithId);
-            }
-            if (h.mergedPartners) {
-                h.mergedPartners.forEach(p => {
-                    if (!allowedHalaqaIds.includes(p.id)) allowedHalaqaIds.push(p.id);
-                });
-            }
+            allowedHalaqaIds.push(h.id);
+            if (h.mergedWithId) allowedHalaqaIds.push(h.mergedWithId);
+            if (h.mergedPartners) allowedHalaqaIds.push(...h.mergedPartners.map(p => p.id));
         });
+
+        parentHalaqas.forEach(p => {
+            allowedHalaqaIds.push(p.id);
+            if (p.mergedPartners) allowedHalaqaIds.push(...p.mergedPartners.map(mp => mp.id));
+        });
+        
+        allowedHalaqaIds = [...new Set(allowedHalaqaIds)];
 
         // Find the halaqas matching allowed IDs
         const halaqas = await prisma.halaqa.findMany({
