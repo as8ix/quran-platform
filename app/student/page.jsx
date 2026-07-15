@@ -713,10 +713,11 @@ export default function StudentDashboard() {
         if (!attendanceLog || !sessions) return 0;
 
         const attendedDates = attendanceLog
-            .filter(a => a.status === 'حاضر')
+            .filter(a => a.status === 'PRESENT' || a.status === 'حاضر')
             .map(a => new Date(a.date).toDateString());
 
         const sessionDates = sessions
+            .filter(s => s.isGoalAchieved === true)
             .map(s => new Date(s.date).toDateString());
 
         const validDates = [...new Set(attendedDates.filter(d => sessionDates.includes(d)))]
