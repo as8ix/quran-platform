@@ -5,7 +5,8 @@ export async function GET(request) {
     try {
         const { searchParams } = new URL(request.url);
         const halaqaId = searchParams.get('halaqaId');
-        const mergedIds = searchParams.get('mergedIds'); // comma separated
+        const dateParam = searchParams.get('date');
+        const mergedIds = searchParams.get('mergedIds');
 
         if (!halaqaId) {
             return NextResponse.json({ error: 'halaqaId is required' }, { status: 400 });
@@ -18,9 +19,13 @@ export async function GET(request) {
             });
         }
 
-        // Get today's start and end dates
-        const today = new Date();
+        // Get today's or custom date's start and end boundaries
+        let today = new Date();
+        if (dateParam) {
+            today = new Date(dateParam);
+        }
         today.setHours(0, 0, 0, 0);
+        
         const tomorrow = new Date(today);
         tomorrow.setDate(tomorrow.getDate() + 1);
 

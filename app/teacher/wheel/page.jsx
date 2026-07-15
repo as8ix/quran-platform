@@ -133,28 +133,52 @@ export default function WheelPage() {
         }
     };
 
-    const handlePurposeSelect = (selectedPurpose) => {
-        setPurpose(selectedPurpose);
+    const handlePurposeSelect = async (selectedPurpose) => {
+        let type = selectedPurpose;
+        let selectedDate = null;
+        if (typeof selectedPurpose === 'object') {
+            type = selectedPurpose.type;
+            selectedDate = selectedPurpose.date;
+        }
+
+        setPurpose(type);
         
-        if (selectedPurpose === 'attendance') {
-            if (eligibleStudents.attendance.length > 0) {
-                setSelectedStudentIds(eligibleStudents.attendance);
-                toast.success(`تم إضافة ${eligibleStudents.attendance.length} طالب حاضر اليوم تلقائياً! 🎓`, { duration: 4000 });
+        let currentEligible = eligibleStudents;
+
+        if (selectedDate && type === 'attendance') {
+            try {
+                const mergedIdsParam = Object.keys(mergedStudentsMap).join(',');
+                const eligRes = await fetch(`/api/wheel-eligibility?halaqaId=${halaqaId}&mergedIds=${mergedIdsParam}&date=${selectedDate}`);
+                if (eligRes.ok) {
+                    const eligData = await eligRes.json();
+                    currentEligible = {
+                        ...currentEligible,
+                        attendance: eligData.attendanceEligibleIds || []
+                    };
+                }
+            } catch (err) {
+                console.error('Failed to fetch custom date eligibility', err);
+            }
+        }
+        
+        if (type === 'attendance') {
+            if (currentEligible.attendance.length > 0) {
+                setSelectedStudentIds(currentEligible.attendance);
+                toast.success(`تم إضافة ${currentEligible.attendance.length} طالب حاضر تلقائياً! 🎓`, { duration: 4000 });
             } else {
                 setSelectedStudentIds([]);
-                toast.error('لم يتم تحضير أي طالب اليوم!', { duration: 3000 });
+                toast.error(selectedDate ? 'لم يتم تحضير أي طالب في هذا التاريخ!' : 'لم يتم تحضير أي طالب اليوم!', { duration: 3000 });
             }
-        } else if (selectedPurpose === 'goal') {
-            if (eligibleStudents.goal.length > 0) {
-                setSelectedStudentIds(eligibleStudents.goal);
-                toast.success(`تم إضافة ${eligibleStudents.goal.length} طالب منجز للورد اليوم تلقائياً! 🌟`, { duration: 4000 });
+        } else if (type === 'goal') {
+            if (currentEligible.goal.length > 0) {
+                setSelectedStudentIds(currentEligible.goal);
+                toast.success(`تم إضافة ${currentEligible.goal.length} طالب منجز للورد اليوم تلقائياً! 🌟`, { duration: 4000 });
             } else {
                 setSelectedStudentIds([]);
                 toast.error('لم ينجز أي طالب الورد اليوم!', { duration: 3000 });
             }
         } else {
             // For 'other' purpose, we already selected all primary students by default
-            // But if we want to be sure, we can just leave the default selection.
         }
     };
 
@@ -223,11 +247,21 @@ export default function WheelPage() {
                     className="mb-8" 
                 />
                 
-                <div className="flex flex-col mb-8">
-                    <h1 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-2">
-                        <span>🎡</span> عجلة الأسماء
-                    </h1>
-                    <p className="text-sm font-bold text-slate-500 dark:text-slate-400 mt-1">{purposeLabel}</p>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+                    <div>
+                        <h1 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-2">
+                            <span>🎡</span> عجلة الأسماء
+                        </h1>
+                        <p className="text-sm font-bold text-slate-500 dark:text-slate-400 mt-1">{purposeLabel}</p>
+                    </div>
+                    {purpose && (
+                        <button
+                            onClick={() => setPurpose(null)}
+                            className="px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-sm self-start sm:self-auto flex items-center gap-2"
+                        >
+                            تغيير الإعدادات ⚙️
+                        </button>
+                    )}
                 </div>
 
                 <div className="flex flex-col lg:flex-row gap-8 items-start">
