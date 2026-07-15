@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
+import { FiCalendar } from 'react-icons/fi';
 import Navbar from '../../components/Navbar';
 import { formatHijri } from '../../utils/dateUtils';
 import LoadingScreen from '../../components/LoadingScreen';
@@ -17,7 +18,7 @@ export default function AttendancePage() {
     const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
     const [user, setUser] = useState(null);
     const [holidays, setHolidays] = useState([]);
-    
+
     // Scoped merged Halaqa states
     const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
     const [mergedHalaqas, setMergedHalaqas] = useState([]);
@@ -61,7 +62,7 @@ export default function AttendancePage() {
                         const primaryHalaqa = myHalaqas[0];
                         currentTeacherHalaqaId = primaryHalaqa.id;
                         setPrimaryHalaqaId(primaryHalaqa.id);
-                        
+
                         // Fetch merged halaqas
                         const mergedRes = await fetch(`/api/halaqas/${primaryHalaqa.id}/merged-students`, { cache: 'no-store' });
                         if (mergedRes.ok) {
@@ -114,7 +115,7 @@ export default function AttendancePage() {
                 setHolidays(data);
                 return data;
             }
-        } catch (error) {}
+        } catch (error) { }
         return [];
     };
 
@@ -149,7 +150,7 @@ export default function AttendancePage() {
 
                 // Map existing records
                 const newMap = {};
-                
+
                 // Default based on holiday status
                 const defaultStatus = isDateHoliday ? 'HOLIDAY' : 'NONE';
                 currentStudents.forEach(s => newMap[s.id] = defaultStatus);
@@ -167,17 +168,36 @@ export default function AttendancePage() {
     };
 
     const handleStatusChange = (studentId, status) => {
-        setAttendance(prev => ({ ...prev, [studentId]: status }));
+        setAttendance(prev => {
+            if (prev[studentId] === status) {
+                return { ...prev, [studentId]: 'NONE' };
+            }
+            return { ...prev, [studentId]: status };
+        });
+    };
+
+    const toggleAllPresent = () => {
+        const newAttendance = { ...attendance };
+        if (allPresent) {
+            displayedStudents.forEach(student => {
+                newAttendance[student.id] = 'NONE';
+            });
+        } else {
+            displayedStudents.forEach(student => {
+                newAttendance[student.id] = 'PRESENT';
+            });
+        }
+        setAttendance(newAttendance);
     };
 
     const saveAttendance = async () => {
         setSaving(true);
         try {
             const attendanceData = Object.entries(attendance)
-                .filter(([id, status]) => status !== 'NONE' && status !== 'HOLIDAY')
+                .filter(([id, status]) => status !== 'HOLIDAY')
                 .map(([id, status]) => ({
                     studentId: parseInt(id),
-                    status,
+                    status: status === 'NONE' ? null : status,
                     date
                 }));
 
@@ -205,10 +225,17 @@ export default function AttendancePage() {
 
     const displayedStudents = students.filter(student => {
         if (!primaryHalaqaId) return true;
-        return activeTab === 'my' 
-            ? student.halaqaId === primaryHalaqaId 
+        return activeTab === 'my'
+            ? student.halaqaId === primaryHalaqaId
             : student.halaqaId === activeTab;
     });
+
+    const hasAnySelection = displayedStudents.some(s => {
+        const st = attendance[s.id];
+        return st && st !== 'NONE' && st !== 'HOLIDAY';
+    });
+
+    const allPresent = displayedStudents.length > 0 && displayedStudents.every(s => attendance[s.id] === 'PRESENT');
 
     if (loading) return <LoadingScreen message="جاري تحميل كشف الحضور..." />;
 
@@ -218,10 +245,10 @@ export default function AttendancePage() {
 
             <main className="max-w-4xl mx-auto px-4 pt-28 pb-12">
                 {/* Back Button */}
-                <BackButton 
-                    href="/teacher" 
-                    text="عودة للقائمة الرئيسية" 
-                    className="mb-6" 
+                <BackButton
+                    href="/teacher"
+                    text="عودة للقائمة الرئيسية"
+                    className="mb-6"
                 />
 
                 <div className="mb-10 space-y-6">
@@ -231,27 +258,53 @@ export default function AttendancePage() {
                     </div>
 
                     <div className="flex flex-col md:flex-row items-start md:items-center gap-4">
-                        <div className="w-full md:w-auto premium-glass p-3 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 flex flex-wrap md:flex-nowrap items-center justify-center gap-3 px-4">
-                            <span className="text-slate-400 font-bold text-sm">التاريخ:</span>
+                        <style>{`
+                            .custom-date-picker::-webkit-calendar-picker-indicator {
+                                background-color: transparent;
+                                padding: 5px;
+                                cursor: pointer;
+                                border-radius: 8px;
+                                transition: all 0.3s ease;
+                                opacity: 0.7;
+                                margin-left: 0;
+                                background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%23059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" stroke-width="3" stroke="%23059669" stroke-linecap="round"/></svg>');
+                            }
+                            .custom-date-picker::-webkit-calendar-picker-indicator:hover {
+                                opacity: 1;
+                                background-color: rgba(52, 211, 153, 0.1);
+                            }
+                            .dark .custom-date-picker::-webkit-calendar-picker-indicator {
+                                background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%2334d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" stroke-width="3" stroke="%2334d399" stroke-linecap="round"/></svg>');
+                            }
+                        `}</style>
+                        <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+                            {/* Outer container for contrast */}
+                            <div className="p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-600/40 border border-slate-200 dark:border-slate-700/50 hover:border-emerald-200 dark:hover:border-emerald-500/30 focus-within:border-emerald-300 dark:focus-within:border-emerald-500/50 focus-within:bg-slate-100 dark:focus-within:bg-slate-800/60 transition-all shadow-sm w-full md:w-auto">
+                                {/* Inner container */}
+                                <div className="relative flex items-center justify-between gap-3 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700/80 rounded-xl px-4 py-2 shadow-inner">
+                                    <span className="text-slate-500 dark:text-slate-400 font-bold text-sm whitespace-nowrap">التاريخ:</span>
 
-                            {/* Hijri Primary */}
-                            <div className="font-black text-emerald-600 dark:text-emerald-400 text-base md:text-lg whitespace-nowrap">
-                                {formatHijri(date, 'long')}
+                                    {/* Hijri Primary */}
+                                    <div className="font-black text-emerald-600 dark:text-emerald-400 text-sm whitespace-nowrap">
+                                        {formatHijri(date, 'long')}
+                                    </div>
+
+                                    {/* Divider */}
+                                    <div className="h-5 w-[2px] bg-slate-200 dark:bg-slate-700 mx-1"></div>
+
+                                    {/* Gregorian Secondary */}
+                                    <input
+                                        type="date"
+                                        value={date}
+                                        onChange={(e) => setDate(e.target.value)}
+                                        className="bg-transparent outline-none font-black text-sm tracking-wider text-slate-800 dark:text-white cursor-pointer dark:[color-scheme:dark] custom-date-picker text-left min-w-[130px]"
+                                    />
+                                </div>
                             </div>
-
-                            {/* Divider */}
-                            <div className="hidden md:block h-8 w-[2px] bg-slate-100 dark:bg-slate-700 mx-1"></div>
-
-                            {/* Gregorian Secondary */}
-                            <input
-                                type="date"
-                                value={date}
-                                onChange={(e) => setDate(e.target.value)}
-                                className="bg-transparent font-bold text-slate-400 dark:text-slate-500 text-sm outline-none cursor-pointer"
-                            />
                         </div>
 
                         <div className="flex flex-wrap gap-2 w-full md:w-auto">
+
                             <button
                                 onClick={() => openReport('week')}
                                 className="flex-1 md:flex-none px-4 md:px-6 py-2.5 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 rounded-xl font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/30 transition-all flex items-center justify-center gap-2 whitespace-nowrap text-xs md:text-sm"
@@ -286,7 +339,7 @@ export default function AttendancePage() {
 
                 {mergedHalaqas.length > 0 && (
                     <div className="flex bg-slate-100 dark:bg-slate-900/50 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs mb-6 max-w-md mx-auto overflow-x-auto custom-scrollbar">
-                        <button 
+                        <button
                             onClick={() => setActiveTab('my')}
                             className={`flex-1 px-4 py-2.5 rounded-lg font-black transition-all whitespace-nowrap ${activeTab === 'my' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 dark:text-slate-500'}`}
                         >
@@ -295,7 +348,7 @@ export default function AttendancePage() {
                         {mergedHalaqas.map(h => {
                             const cleanName = h.name.replace(/^حلقة\s*:?\s*/, '');
                             return (
-                                <button 
+                                <button
                                     key={h.id}
                                     onClick={() => setActiveTab(h.id)}
                                     className={`flex-1 px-4 py-2.5 rounded-lg font-black transition-all whitespace-nowrap ${activeTab === h.id ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 dark:text-slate-500'}`}
@@ -354,11 +407,27 @@ export default function AttendancePage() {
                     </div>
                 </div>
 
-                <div className="mt-8 flex justify-end">
+                <div className="sticky bottom-6 mt-8 p-3 md:p-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200 dark:border-slate-700 shadow-2xl rounded-2xl md:rounded-3xl flex justify-center items-center gap-3 md:gap-4 z-50 w-full md:w-fit md:mr-auto md:-ml-20 lg:-ml-32 xl:-ml-40 transition-all duration-300">
+                    <button
+                        onClick={toggleAllPresent}
+                        disabled={isHoliday}
+                        className={`px-2 py-3 md:px-5 md:py-3 rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all flex items-center justify-center gap-1 md:gap-2 shadow-sm disabled:opacity-50 w-[110px] md:w-auto ${allPresent
+                                ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
+                                : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/30'
+                            }`}
+                    >
+                        <span>{allPresent ? '❌' : '✅'}</span>
+                        <span className="hidden sm:inline">{allPresent ? 'إلغاء الكل' : 'تحضير الكل'}</span>
+                        <span className="sm:inline-block hidden">{/* This was to fix sm:hidden text width */}</span>
+                        <span className="sm:hidden">{allPresent ? 'إلغاء' : 'الكل'}</span>
+                    </button>
                     <button
                         onClick={saveAttendance}
                         disabled={saving || isHoliday}
-                        className="px-8 py-3 md:px-12 md:py-4 bg-emerald-600 text-white rounded-2xl font-black text-sm md:text-lg shadow-xl shadow-emerald-200 hover:bg-emerald-700 hover:-translate-y-1 transition-all active:scale-95 disabled:opacity-50"
+                        className={`px-4 py-3 md:px-10 md:py-3 text-white rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all duration-300 ease-out active:scale-95 disabled:opacity-50 flex-1 md:flex-none ${hasAnySelection
+                                ? 'bg-emerald-600 shadow-xl shadow-emerald-500/40 md:hover:bg-emerald-700 md:hover:-translate-y-1 ring-4 ring-emerald-500/30 md:scale-105'
+                                : 'bg-emerald-500/90 md:hover:bg-emerald-500 shadow-sm ring-0 ring-transparent scale-100 translate-y-0'
+                            }`}
                     >
                         {saving ? 'جاري الحفظ...' : (isHoliday ? 'التحضير مغلق' : 'حفظ الكشف النهائي')}
                     </button>

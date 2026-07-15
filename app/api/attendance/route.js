@@ -80,23 +80,33 @@ export async function POST(request) {
         const transactionQueries = attendanceData.map(item => {
             const existingId = existingMap.get(item.studentId);
             
-            if (existingId) {
-                // Prepare Update query
-                return prisma.attendance.update({
-                    where: { id: existingId },
-                    data: { status: item.status }
-                });
+            if (item.status === null || item.status === 'NONE' || item.status === '') {
+                if (existingId) {
+                    // Prepare Delete query
+                    return prisma.attendance.delete({
+                        where: { id: existingId }
+                    });
+                }
+                return null;
             } else {
-                // Prepare Create query
-                return prisma.attendance.create({
-                    data: {
-                        studentId: item.studentId,
-                        status: item.status,
-                        date: startOfDay // Store as midnight UTC
-                    }
-                });
+                if (existingId) {
+                    // Prepare Update query
+                    return prisma.attendance.update({
+                        where: { id: existingId },
+                        data: { status: item.status }
+                    });
+                } else {
+                    // Prepare Create query
+                    return prisma.attendance.create({
+                        data: {
+                            studentId: item.studentId,
+                            status: item.status,
+                            date: startOfDay // Store as midnight UTC
+                        }
+                    });
+                }
             }
-        });
+        }).filter(query => query !== null);
 
         // 3. Execute all queries atomically in a single database transaction using exactly ONE connection!
         // This is 100x faster than sequential queries and safe for Neon.
