@@ -566,7 +566,7 @@ export default function FamiliesRankingPage() {
                                             {index === 0 && !isSecret && <div className="absolute top-0 right-0 w-32 h-32 bg-amber-400 opacity-30 blur-3xl animate-pulse rounded-full pointer-events-none"></div>}
                                             {index === 1 && !isSecret && <div className="absolute top-0 right-0 w-32 h-32 bg-slate-400 opacity-15 blur-3xl animate-pulse rounded-full pointer-events-none" style={{ animationDelay: '0.5s' }}></div>}
                                             {index === 2 && !isSecret && <div className="absolute top-0 right-0 w-32 h-32 bg-amber-700 opacity-10 blur-3xl animate-pulse rounded-full pointer-events-none" style={{ animationDelay: '1s' }}></div>}
-                                            <div className="relative z-10 flex-1 h-8 flex items-center">
+                                            <div className="relative z-10 flex-1 h-10 flex items-center">
                                                 <AnimatePresence>
                                                     {isSecret ? (
                                                         <motion.h2

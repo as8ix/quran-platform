@@ -41,6 +41,7 @@ export default function PrintCardsPage() {
     const [printScope, setPrintScope] = useState('all'); // 'all' | 'my' | <halaqaId>
     const [selectedStudentIds, setSelectedStudentIds] = useState(new Set());
     const [isSelectionOpen, setIsSelectionOpen] = useState(false);
+    const [showFamilyName, setShowFamilyName] = useState(true); // Yes/No for family name
     const [cardColor, setCardColor] = useState('bg-slate-900');
 
     const CARD_COLORS = [
@@ -186,6 +187,28 @@ export default function PrintCardsPage() {
                         </div>
                     </div>
 
+                    {/* خيارات الطباعة المستقلة */}
+                    <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mt-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div>
+                            <h2 className="text-sm font-bold text-slate-700">إظهار اسم المجموعة (الأسرة) في البطاقة</h2>
+                            <p className="text-[10px] text-slate-400 mt-1 font-bold">يطبع اسم مجموعة الطالب أسفل البطاقة (إن وجد)</p>
+                        </div>
+                        <div className="flex bg-slate-100 rounded-lg p-1 w-full sm:w-auto">
+                            <button 
+                                onClick={() => setShowFamilyName(true)}
+                                className={`flex-1 sm:flex-none px-6 py-2 rounded-md text-xs font-bold transition-all ${showFamilyName ? 'bg-white text-emerald-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                            >
+                                نعم
+                            </button>
+                            <button 
+                                onClick={() => setShowFamilyName(false)}
+                                className={`flex-1 sm:flex-none px-6 py-2 rounded-md text-xs font-bold transition-all ${!showFamilyName ? 'bg-white text-rose-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                            >
+                                لا
+                            </button>
+                        </div>
+                    </div>
+
                     {(() => {
                         const uniqueHalaqasMap = new Map();
                         students.forEach(s => {
@@ -283,8 +306,8 @@ export default function PrintCardsPage() {
                                 {/* Card Header */}
                                 <div className={`${cardColor} p-2 flex items-center justify-between`}>
                                     <div className="flex items-center gap-1.5">
-                                        <div className="w-7 h-7 flex items-center justify-center flex-shrink-0">
-                                            <img src="/logo-dark.png" className="max-w-full max-h-full object-contain" alt="logo" />
+                                        <div className="w-8 h-8 flex items-center justify-center flex-shrink-0 bg-white/5 rounded-md p-1">
+                                            <img src="/logo.png" className="w-full h-full object-contain drop-shadow-sm scale-110" alt="logo" />
                                         </div>
                                         <div className="h-4 flex items-center">
                                             <img src="/logo-text-dark.png" className="h-full object-contain" alt="logo-text" />
@@ -335,7 +358,7 @@ export default function PrintCardsPage() {
                                     <div className="flex items-center justify-between w-full mt-1 px-1">
                                         <div className="text-[6px] font-black text-slate-300">#STU-{student.id}</div>
                                         <div className="text-[6px] font-black text-emerald-500">
-                                            {student.family?.name ? `مجموعة: ${student.family.name}` : ''}
+                                            {showFamilyName && student.family?.name ? `مجموعة: ${student.family.name}` : ''}
                                         </div>
                                     </div>
                                 </div>
