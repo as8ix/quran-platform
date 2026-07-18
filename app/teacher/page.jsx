@@ -58,8 +58,8 @@ const MeetingLinkModal = ({ isOpen, onClose, halaqa, onSuccess }) => {
     };
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose}></div>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 backdrop-blur-[12px] md:backdrop-blur-[20px]">
+            <div className="absolute inset-0 bg-slate-900/40 dark:bg-slate-900/60 animate-fadeIn" onClick={onClose}></div>
             <div className="relative bg-white dark:bg-slate-900 rounded-[2rem] w-full max-w-md p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-slate-800 animate-scale-in">
                 <div className="flex items-center gap-4 mb-6">
                     <div className="w-12 h-12 bg-sky-100 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400 rounded-2xl flex items-center justify-center text-2xl">
@@ -160,7 +160,7 @@ const formatStudentName = (studentName, allStudents) => {
     return `${first} ${last}`;
 };
 
-const StudentCard = ({ student, router, displayName, onResetPassword }) => {
+const StudentCard = ({ student, router, displayName, onResetPassword, isSelectionMode, isSelected, onToggleSelect }) => {
     const pendingBranches = getPendingEligibleBranches(student.juzCount, student.currentHifzSurahId, student.khayrukumCertificates || []);
     const highestPendingBranch = pendingBranches.length > 0 ? pendingBranches[0] : null;
     
@@ -168,9 +168,28 @@ const StudentCard = ({ student, router, displayName, onResetPassword }) => {
 
     return (
     <div
-        className="group premium-glass rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-7 transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl hover:shadow-emerald-500/20 cursor-pointer relative overflow-hidden border border-white/20 dark:border-slate-800/50"
-        onClick={() => router.push(`/teacher/student/${student.id}`)}
+        className={`group premium-glass rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-7 transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl cursor-pointer relative overflow-hidden border-2 ${
+            isSelected 
+                ? 'border-emerald-400 dark:border-emerald-500 shadow-xl shadow-emerald-500/20 bg-emerald-50/30 dark:bg-emerald-900/10' 
+                : 'border-white/20 dark:border-slate-800/50 hover:shadow-emerald-500/20'
+        }`}
+        onClick={() => isSelectionMode ? onToggleSelect(student.id) : router.push(`/teacher/student/${student.id}`)}
     >
+        {/* Selection Checkbox - Only visible in selection mode */}
+        {isSelectionMode && (
+            <div 
+                className={`absolute top-4 left-4 z-30 w-7 h-7 rounded-xl border-2 flex items-center justify-center transition-all duration-300 ${
+                    isSelected 
+                        ? 'bg-emerald-500 border-emerald-500 scale-110 shadow-lg shadow-emerald-500/30' 
+                        : 'bg-white/80 dark:bg-slate-800/80 border-slate-300 dark:border-slate-600'
+                }`}>
+                {isSelected && (
+                    <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
+                    </svg>
+                )}
+            </div>
+        )}
         {/* Glow Effects */}
         <div className="absolute -top-10 -right-10 w-24 h-24 sm:w-32 sm:h-32 bg-emerald-500/10 rounded-full blur-3xl group-hover:bg-emerald-500/20 transition-all duration-700"></div>
         <div className="absolute -bottom-10 -left-10 w-24 h-24 sm:w-32 sm:h-32 bg-indigo-500/5 rounded-full blur-3xl group-hover:bg-indigo-500/10 transition-all duration-700"></div>
@@ -401,6 +420,82 @@ export default function TeacherDashboard() {
     const [visibleMergedHalaqas, setVisibleMergedHalaqas] = useState({}); // { [id]: boolean }
     const [showRegularStudents, setShowRegularStudents] = useState(true);
     const [loadingMerged, setLoadingMerged] = useState(false);
+
+    // Selection mode state
+    const [isSelectionMode, setIsSelectionMode] = useState(false);
+    const [selectedStudents, setSelectedStudents] = useState(new Set());
+    const [showBulkReviewModal, setShowBulkReviewModal] = useState(false);
+    const [bulkReviewPlan, setBulkReviewPlan] = useState('20');
+    const [bulkActionLoading, setBulkActionLoading] = useState(false);
+
+    const toggleSelectStudent = (id) => {
+        setSelectedStudents(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    };
+
+    const selectAllVisible = () => {
+        let allIds = [];
+        
+        if (showRegularStudents) {
+            allIds = [...allIds, ...filteredStudents.filter(s => !s.isInActiveEvent).map(s => s.id)];
+        }
+
+        mergedHalaqas.forEach(h => {
+            if (visibleMergedHalaqas[h.id]) {
+                const hStudents = h.students || [];
+                const filteredHStudents = hStudents.filter(student => {
+                    if (searchTerm && !normalizeText(student.name).includes(normalizeText(searchTerm))) return false;
+                    if (juzFilter === 'less5') return (student.juzCount || 0) < 5;
+                    if (juzFilter === '5-15') return (student.juzCount || 0) >= 5 && (student.juzCount || 0) <= 15;
+                    if (juzFilter === '15-30') return (student.juzCount || 0) > 15;
+                    return true;
+                });
+                allIds = [...allIds, ...filteredHStudents.map(s => s.id)];
+            }
+        });
+
+        setSelectedStudents(new Set(allIds));
+    };
+
+    const deselectAll = () => {
+        setSelectedStudents(new Set());
+    };
+
+    const exitSelectionMode = () => {
+        setIsSelectionMode(false);
+        setSelectedStudents(new Set());
+    };
+
+
+
+    const handleBulkUpdateReview = async () => {
+        if (selectedStudents.size === 0) return;
+        setBulkActionLoading(true);
+        try {
+            const res = await fetch('/api/students/bulk', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'updateReviewPlan', studentIds: Array.from(selectedStudents), reviewPlan: bulkReviewPlan })
+            });
+            if (res.ok) {
+                toast.success(`تم تحديث خطة المراجعة لـ ${selectedStudents.size} طالب`);
+                exitSelectionMode();
+                fetchStudents();
+            } else {
+                const data = await res.json();
+                toast.error(data.error || 'فشل في التحديث');
+            }
+        } catch (e) {
+            toast.error('حدث خطأ أثناء التحديث');
+        } finally {
+            setBulkActionLoading(false);
+            setShowBulkReviewModal(false);
+        }
+    };
 
     const getFirstName = (fullName) => {
         if (!fullName) return '';
@@ -763,6 +858,7 @@ export default function TeacherDashboard() {
                                 عجلة الأسماء
                             </button>
                         )}
+
                         <button
                             onClick={() => {
                                 if (!teacherHalaqas.length && !user?.halaqaId) {
@@ -829,6 +925,7 @@ export default function TeacherDashboard() {
                         </div>
                     </div>
                 </div>
+
 
                 {/* Recent recordings section */}
                 <div className="premium-glass p-6 sm:p-8 rounded-[3rem] shadow-xl border border-white/20 dark:border-slate-800/50 mb-10 transition-all relative overflow-hidden group">
@@ -980,6 +1077,9 @@ export default function TeacherDashboard() {
                                                 router={router} 
                                                 displayName={formatStudentName(student.name, filteredStudents)}
                                                 onResetPassword={(id, name) => setResetModalConfig({ isOpen: true, targetId: id, targetName: name, role: 'STUDENT' })}
+                                                isSelectionMode={isSelectionMode}
+                                                isSelected={selectedStudents.has(student.id)}
+                                                onToggleSelect={toggleSelectStudent}
                                             />
                                         ))}
                                 </div>
@@ -1052,6 +1152,9 @@ export default function TeacherDashboard() {
                                                 router={router} 
                                                 displayName={formatStudentName(student.name, filteredStudents)}
                                                 onResetPassword={(id, name) => setResetModalConfig({ isOpen: true, targetId: id, targetName: name, role: 'STUDENT' })}
+                                                isSelectionMode={isSelectionMode}
+                                                isSelected={selectedStudents.has(student.id)}
+                                                onToggleSelect={toggleSelectStudent}
                                             />
                                         ))}
                                     </div>
@@ -1083,6 +1186,9 @@ export default function TeacherDashboard() {
                                                     router={router} 
                                                     displayName={formatStudentName(student.name, allMergedStudentsFromState)}
                                                     onResetPassword={(id, name) => setResetModalConfig({ isOpen: true, targetId: id, targetName: name, role: 'STUDENT' })}
+                                                    isSelectionMode={isSelectionMode}
+                                                    isSelected={selectedStudents.has(student.id)}
+                                                    onToggleSelect={toggleSelectStudent}
                                                 />
                                             ))}
                                         </div>
@@ -1096,6 +1202,52 @@ export default function TeacherDashboard() {
                         <div className="text-7xl mb-6 grayscale opacity-20">📭</div>
                         <h3 className="text-2xl font-black text-slate-800 dark:text-white">لا يوجد طلاب متطابقين حالياً</h3>
                         <p className="text-slate-500 dark:text-slate-400 mt-2 font-medium">جرب تغيير الفلتر أو البحث عن اسم آخر</p>
+                    </div>
+                )}
+                {/* Floating Selection & Bulk Actions */}
+                {!isSelectionMode ? (
+                    <button
+                        onClick={() => setIsSelectionMode(true)}
+                        className="fixed bottom-6 left-6 px-5 py-3.5 premium-glass bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-2 border-white/40 dark:border-slate-700/50 rounded-2xl font-black shadow-xl shadow-slate-200/50 dark:shadow-none z-[100] hover:scale-105 hover:bg-white/95 dark:hover:bg-slate-800/95 hover:border-slate-300 dark:hover:border-slate-600 active:scale-95 transition-all flex items-center gap-2 text-slate-800 dark:text-white"
+                    >
+                        <span className="text-lg">☑️</span>
+                        <span>تحديد الطلاب</span>
+                    </button>
+                ) : (
+                    <div className="fixed bottom-6 left-6 p-3 md:p-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-2 border-emerald-200 dark:border-emerald-700 shadow-2xl shadow-emerald-500/20 rounded-2xl md:rounded-3xl flex flex-wrap justify-center items-center gap-2 md:gap-3 z-[100] w-[calc(100%-3rem)] sm:w-fit transition-all duration-300">
+                        <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-900/20 rounded-xl border border-emerald-100 dark:border-emerald-800">
+                            <span className="text-lg">☑️</span>
+                            <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm">{selectedStudents.size} محدد</span>
+                        </div>
+                        <button 
+                            onClick={selectAllVisible} 
+                            className="px-3 py-2.5 text-xs font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 rounded-xl border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 transition-all active:scale-95"
+                        >
+                            تحديد الكل
+                        </button>
+                        {selectedStudents.size > 0 && (
+                            <>
+                                <button 
+                                    onClick={deselectAll} 
+                                    className="px-3 py-2.5 text-xs font-black text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all active:scale-95"
+                                >
+                                    إلغاء الكل
+                                </button>
+                                <button
+                                    onClick={() => setShowBulkReviewModal(true)}
+                                    className="flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 text-white rounded-xl font-black text-xs hover:bg-indigo-700 transition-all active:scale-95 shadow-lg shadow-indigo-200 dark:shadow-none"
+                                >
+                                    <span>🔄</span> تعديل المراجعة
+                                </button>
+                            </>
+                        )}
+                        <div className="w-[1px] h-8 bg-slate-200 dark:bg-slate-800 hidden sm:block"></div>
+                        <button
+                            onClick={exitSelectionMode}
+                            className="flex items-center gap-1.5 px-4 py-2.5 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 rounded-xl font-black text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-all active:scale-95"
+                        >
+                            ✖️ إغلاق
+                        </button>
                     </div>
                 )}
             </main>
@@ -1134,6 +1286,76 @@ export default function TeacherDashboard() {
                     fetchHalaqas(); // Refresh to get the latest link
                 }}
             />
+
+
+
+            {/* Bulk Review Plan Modal */}
+            {showBulkReviewModal && (
+                <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 backdrop-blur-[12px] md:backdrop-blur-[20px]">
+                    <div className="absolute inset-0 bg-slate-900/40 dark:bg-slate-900/60 animate-fadeIn" onClick={() => setShowBulkReviewModal(false)}></div>
+                    <div className="relative bg-white dark:bg-slate-900 rounded-[2rem] w-full max-w-md p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-slate-800 animate-scale-in">
+                        <div className="flex items-center gap-4 mb-6">
+                            <div className="w-14 h-14 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center text-2xl shadow-inner">
+                                🔄
+                            </div>
+                            <div>
+                                <h3 className="text-xl font-black text-slate-800 dark:text-white">تعديل خطة المراجعة</h3>
+                                <p className="text-xs font-bold text-slate-500 dark:text-slate-400">لـ {selectedStudents.size} طالب محدد</p>
+                            </div>
+                        </div>
+
+                        <div className="space-y-4 mb-6">
+                            <label className="block text-sm font-black text-slate-700 dark:text-slate-300 mb-2">عدد صفحات المراجعة اليومية</label>
+                            <div className="grid grid-cols-4 gap-2">
+                                {['5', '10', '20', '40'].map(val => (
+                                    <button
+                                        key={val}
+                                        onClick={() => setBulkReviewPlan(val)}
+                                        className={`py-3 rounded-xl font-black text-sm transition-all border-2 ${
+                                            bulkReviewPlan === val
+                                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-200 dark:shadow-none scale-105'
+                                                : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                                        }`}
+                                    >
+                                        {val} صفحة
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="flex items-center gap-2 mt-3">
+                                <span className="text-sm font-bold text-slate-500 dark:text-slate-400">أو أدخل قيمة مخصصة:</span>
+                                <input
+                                    type="number"
+                                    min="1"
+                                    max="604"
+                                    value={bulkReviewPlan}
+                                    onChange={(e) => setBulkReviewPlan(e.target.value)}
+                                    className="w-24 px-3 py-2 bg-slate-50 dark:bg-slate-950 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:border-indigo-500 outline-none transition-all font-black text-center dark:text-white"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex gap-3">
+                            <button
+                                onClick={handleBulkUpdateReview}
+                                disabled={bulkActionLoading}
+                                className="flex-[2] py-4 bg-indigo-600 text-white rounded-2xl font-black hover:bg-indigo-700 transition-all active:scale-95 shadow-lg shadow-indigo-200 dark:shadow-none disabled:opacity-50 flex items-center justify-center gap-2"
+                            >
+                                {bulkActionLoading ? (
+                                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                ) : (
+                                    'تطبيق على الجميع'
+                                )}
+                            </button>
+                            <button
+                                onClick={() => setShowBulkReviewModal(false)}
+                                className="flex-1 py-4 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 rounded-2xl font-black hover:bg-slate-200 dark:hover:bg-slate-600 transition-all active:scale-95"
+                            >
+                                إلغاء
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

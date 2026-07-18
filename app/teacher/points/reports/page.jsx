@@ -21,6 +21,8 @@ function PointsReportsContent() {
     });
     const [selectedCategory, setSelectedCategory] = useState('ALL');
     const [selectedScope, setSelectedScope] = useState('all');
+    const [selectedStudentId, setSelectedStudentId] = useState('all');
+    const [selectedPointIds, setSelectedPointIds] = useState([]);
 
     // UI State
     const [activeTab, setActiveTab] = useState('log'); // 'log' | 'students' | 'families'
@@ -69,7 +71,10 @@ function PointsReportsContent() {
     }, [user]);
 
     useEffect(() => {
-        if (user && startDate && endDate) fetchReport();
+        if (user && startDate && endDate) {
+            fetchReport();
+            setSelectedPointIds([]); // Reset selection on fetch
+        }
     }, [user, startDate, endDate, selectedCategory]);
 
     const fetchReport = async () => {
@@ -103,12 +108,46 @@ function PointsReportsContent() {
             if (res.ok) {
                 toast.success('تم حذف النقاط بنجاح');
                 setPointsLog(prev => prev.filter(p => p.id !== pointId));
+                setSelectedPointIds(prev => prev.filter(id => id !== pointId));
                 fetchReport();
             } else {
                 toast.error('حدث خطأ أثناء حذف النقاط');
             }
         } catch (error) {
             toast.error('حدث خطأ في الاتصال');
+        }
+    };
+
+    const handleMultiDelete = async () => {
+        if (selectedPointIds.length === 0) return;
+        if (!confirm(`هل أنت متأكد من حذف ${selectedPointIds.length} من النقاط؟`)) return;
+
+        try {
+            const res = await fetch(`/api/points?pointIds=${selectedPointIds.join(',')}`, { method: 'DELETE' });
+            if (res.ok) {
+                toast.success('تم حذف النقاط بنجاح');
+                setPointsLog(prev => prev.filter(p => !selectedPointIds.includes(p.id)));
+                setSelectedPointIds([]);
+                fetchReport();
+            } else {
+                toast.error('حدث خطأ أثناء حذف النقاط');
+            }
+        } catch (error) {
+            toast.error('حدث خطأ في الاتصال');
+        }
+    };
+
+    const togglePointSelection = (id) => {
+        setSelectedPointIds(prev => 
+            prev.includes(id) ? prev.filter(pId => pId !== id) : [...prev, id]
+        );
+    };
+
+    const toggleAllPoints = () => {
+        if (selectedPointIds.length === filteredPointsLog.length && filteredPointsLog.length > 0) {
+            setSelectedPointIds([]);
+        } else {
+            setSelectedPointIds(filteredPointsLog.map(p => p.id));
         }
     };
 
@@ -121,12 +160,53 @@ function PointsReportsContent() {
         return CATEGORIES.find(c => c.id === catId) || { name: 'أخرى', icon: '📌' };
     };
 
-    // Filter by scope locally
+    // Filter by scope and student locally
     const filteredPointsLog = pointsLog.filter(p => {
-        if (selectedScope === 'all') return true;
-        const scopeId = parseInt(selectedScope);
-        return (p.student?.halaqa?.id === scopeId) || (p.family?.halaqaId === scopeId);
+        if (selectedScope !== 'all') {
+            const scopeId = parseInt(selectedScope);
+            if (!((p.student?.halaqa?.id === scopeId) || (p.family?.halaqaId === scopeId))) return false;
+        }
+        if (selectedStudentId !== 'all') {
+            if (p.student?.id !== parseInt(selectedStudentId)) return false;
+        }
+        return true;
     });
+
+    // Extract unique students for dropdown, filtered by selectedScope
+    const uniqueStudents = Array.from(
+        new Map(
+            pointsLog.filter(p => {
+                if (!p.student) return false;
+                if (selectedScope !== 'all') {
+                    const scopeId = parseInt(selectedScope);
+                    if (p.student.halaqa?.id !== scopeId) return false;
+                }
+                return true;
+            }).map(p => [p.student.id, p.student])
+        ).values()
+    ).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+
+    // Extract unique halaqas from pointsLog to include merged halaqas
+    const halaqasFromLog = Array.from(
+        new Map(
+            pointsLog.flatMap(p => {
+                const hList = [];
+                if (p.student?.halaqa) hList.push([p.student.halaqa.id, p.student.halaqa]);
+                if (p.family?.halaqa) hList.push([p.family.halaqa.id, p.family.halaqa]);
+                return hList;
+            })
+        ).values()
+    );
+    // Combine fetched myHalaqas with halaqas from log
+    const allHalaqasMap = new Map();
+    myHalaqas.forEach(h => allHalaqasMap.set(h.id, h));
+    halaqasFromLog.forEach(h => allHalaqasMap.set(h.id, h));
+    const combinedHalaqas = Array.from(allHalaqasMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+
+    // Reset student filter if scope changes
+    useEffect(() => {
+        setSelectedStudentId('all');
+    }, [selectedScope]);
 
     const displayTotal = filteredPointsLog.reduce((sum, p) => sum + p.amount, 0);
     const positivePoints = filteredPointsLog.filter(p => p.amount > 0).reduce((sum, p) => sum + p.amount, 0);
@@ -261,8 +341,24 @@ function PointsReportsContent() {
                                 className="w-full bg-slate-50 border-none rounded-xl p-3 text-slate-700 focus:ring-2 focus:ring-emerald-500"
                             >
                                 <option value="all">جميع حلقاتي</option>
-                                {myHalaqas.map(h => (
+                                {combinedHalaqas.map(h => (
                                     <option key={h.id} value={h.id}>{h.name}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label className="block text-sm font-medium text-slate-500 mb-2">الطالب</label>
+                            <select 
+                                value={selectedStudentId}
+                                onChange={(e) => setSelectedStudentId(e.target.value)}
+                                className="w-full bg-slate-50 border-none rounded-xl p-3 text-slate-700 focus:ring-2 focus:ring-emerald-500"
+                            >
+                                <option value="all">الجميع</option>
+                                {uniqueStudents.map(s => (
+                                    <option key={s.id} value={s.id}>{s.name} {s.halaqa ? `(${s.halaqa.name})` : ''}</option>
                                 ))}
                             </select>
                         </div>
@@ -305,20 +401,39 @@ function PointsReportsContent() {
                     ) : (
                         <>
                             {activeTab === 'log' && (
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-right text-sm">
-                                        <thead>
-                                            <tr className="border-b border-slate-100 text-slate-500">
-                                                <th className="pb-3 px-2 font-medium">الاسم</th>
-                                                <th className="pb-3 px-2 font-medium">التصنيف</th>
-                                                <th className="pb-3 px-2 font-medium">السبب</th>
-                                                <th className="pb-3 px-2 font-medium text-center">النقاط</th>
-                                                <th className="pb-3 px-2 font-medium text-center">الراصد</th>
-                                                <th className="pb-3 px-2 font-medium">التاريخ</th>
-                                                <th className="pb-3 px-2 font-medium text-center print:hidden">إجراء</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
+                                <div className="space-y-4">
+                                    {selectedPointIds.length > 0 && (
+                                        <div className="flex justify-end print:hidden">
+                                            <button 
+                                                onClick={handleMultiDelete}
+                                                className="bg-rose-500 hover:bg-rose-600 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-sm transition-colors flex items-center gap-2"
+                                            >
+                                                <span>🗑️</span> حذف السجلات المحددة ({selectedPointIds.length})
+                                            </button>
+                                        </div>
+                                    )}
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-right text-sm">
+                                            <thead>
+                                                <tr className="border-b border-slate-100 text-slate-500">
+                                                    <th className="pb-3 px-2 font-medium print:hidden w-10 text-center">
+                                                        <input 
+                                                            type="checkbox" 
+                                                            className="w-4 h-4 rounded text-emerald-500 focus:ring-emerald-500"
+                                                            checked={filteredPointsLog.length > 0 && selectedPointIds.length === filteredPointsLog.length}
+                                                            onChange={toggleAllPoints}
+                                                        />
+                                                    </th>
+                                                    <th className="pb-3 px-2 font-medium">الاسم</th>
+                                                    <th className="pb-3 px-2 font-medium">التصنيف</th>
+                                                    <th className="pb-3 px-2 font-medium">السبب</th>
+                                                    <th className="pb-3 px-2 font-medium text-center">النقاط</th>
+                                                    <th className="pb-3 px-2 font-medium text-center">الراصد</th>
+                                                    <th className="pb-3 px-2 font-medium">التاريخ</th>
+                                                    <th className="pb-3 px-2 font-medium text-center print:hidden">إجراء</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
                                             {filteredPointsLog.map(point => {
                                                 const catDetails = getCategoryDetails(point.category);
                                                 const isFamilyPoint = !!point.family;
@@ -327,6 +442,14 @@ function PointsReportsContent() {
 
                                                 return (
                                                     <tr key={point.id} className="border-b border-slate-50 hover:bg-slate-50:bg-slate-800/50 transition-colors">
+                                                        <td className="py-3 px-2 text-center print:hidden">
+                                                            <input 
+                                                                type="checkbox" 
+                                                                className="w-4 h-4 rounded text-emerald-500 focus:ring-emerald-500"
+                                                                checked={selectedPointIds.includes(point.id)}
+                                                                onChange={() => togglePointSelection(point.id)}
+                                                            />
+                                                        </td>
                                                         <td className="py-3 px-2">
                                                             <div className="font-bold text-slate-800">
                                                                 {isFamilyPoint && <span className="text-xs bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded-md ml-1 inline-block align-middle">مجموعة</span>}
@@ -366,7 +489,8 @@ function PointsReportsContent() {
                                                 )
                                             })}
                                         </tbody>
-                                    </table>
+                                        </table>
+                                    </div>
                                 </div>
                             )}
 

@@ -27,7 +27,7 @@ export default function StudentDetailsPage() {
     const [surahSearchQuery, setSurahSearchQuery] = useState('');
     const [isHifzFromPageDropdownOpen, setIsHifzFromPageDropdownOpen] = useState(false);
     const [isHifzToPageDropdownOpen, setIsHifzToPageDropdownOpen] = useState(false);
-    const [autoAdvancedSurahId, setAutoAdvancedSurahId] = useState(null);
+
     const [hifzFromPage, setHifzFromPage] = useState('');
     const [hifzToPage, setHifzToPage] = useState('');
     const [hifzFromAyah, setHifzFromAyah] = useState(1);
@@ -84,11 +84,8 @@ export default function StudentDetailsPage() {
     const prevSurahIdRef = useRef(null);
 
     const latestHifzSurah = useMemo(() => {
-        if (!history || history.length === 0) return student?.hifzProgress;
-        const sorted = [...history].sort((a, b) => new Date(b.date) - new Date(a.date) || (b.id - a.id));
-        const last = sorted.find(s => s.hifzSurah);
-        return last ? last.hifzSurah : student?.hifzProgress;
-    }, [history, student?.hifzProgress]);
+        return student?.hifzProgress || 'الفاتحة';
+    }, [student]);
 
     const currentHifzSurah = useMemo(() => {
         if (editingSessionData?.hifzSurah) {
@@ -97,23 +94,13 @@ export default function StudentDetailsPage() {
         if (manualHifzSurahId) {
             return quranData.find(s => s.id === manualHifzSurahId);
         }
-        if (autoAdvancedSurahId) {
-            return quranData.find(s => s.id === autoAdvancedSurahId);
-        }
         return quranData.find(s => s.id === (student?.currentHifzSurahId || 114));
-    }, [student?.currentHifzSurahId, editingSessionId, editingSessionData, manualHifzSurahId, autoAdvancedSurahId]);
+    }, [student?.currentHifzSurahId, editingSessionId, editingSessionData, manualHifzSurahId]);
 
     const allowedPages = getSurahPages(currentHifzSurah?.id || 114);
     const latestHifzSurahId = useMemo(() => {
-        if (!history || history.length === 0) return student?.currentHifzSurahId || 114;
-        const sorted = [...history].sort((a, b) => new Date(b.date) - new Date(a.date) || (b.id - a.id));
-        const last = sorted.find(s => s.hifzSurah);
-        if (last) {
-            const sObj = quranData.find(s => s.name === last.hifzSurah);
-            return sObj?.id || 114;
-        }
         return student?.currentHifzSurahId || 114;
-    }, [history, student]);
+    }, [student]);
 
     const isKhatim = useMemo(() => {
         // Dynamic Khatim: Check if already marked with 30 juz, or if the latest surah is Al-Baqarah and it's marked as finished
@@ -390,7 +377,7 @@ export default function StudentDetailsPage() {
     }, [student, history, loading]);
 
     const applySmartDefaults = () => {
-        if (loading || !student || !history || isSessionActive) return;
+        if (loading || !student || !history) return;
 
 
         // Sort history by date desc, then by ID desc for stability
@@ -406,49 +393,48 @@ export default function StudentDetailsPage() {
         const target = parseTarget(student.dailyTargetPages);
 
         let hStartSId = student.currentHifzSurahId || 114;
-        let hStartPage = 1;
-        let hStartAyah = 1;
+        let hStartPage = student.currentHifzPage;
+        let hStartAyah = student.currentHifzAyah;
         let foundHistory = false;
 
-        if (latestH) {
+        // Only fallback to history to compute page/ayah if student.currentHifzPage is not set 
+        // AND the history's expected next surah matches the student's current surah
+        if (!hStartPage && latestH) {
             const lastSurah = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(latestH.hifzSurah));
             if (lastSurah) {
-                foundHistory = true;
                 const isFinished = latestH.isFinishedSurah || (Number(latestH.hifzToAyah) >= Number(lastSurah.ayahs));
-
-                if (isFinished) {
-                    // Move to PREVIOUS surah in reverse hifz (114 -> 1)
-                    hStartSId = lastSurah.id - 1;
-                    if (hStartSId < 1) hStartSId = 1; // Cap at Fatiha
-                    const nextSurah = quranData.find(s => s.id === hStartSId);
-                    hStartPage = nextSurah?.startPage || 1;
-                    if (isNaN(hStartPage)) hStartPage = 1;
-                    hStartAyah = 1;
-                } else {
-                    // Stay in same surah, move to next page/ayah
-                    hStartSId = lastSurah.id;
-                    const lastToPage = Number(latestH.hifzToPage);
-                    const lastToAyah = Number(latestH.hifzToAyah);
-                    const pageData = pageAyahMap[lastToPage]?.[hStartSId];
-                    const endAyahOfPage = (typeof pageData === 'object') ? pageData.end : pageData;
-
-                    if (lastToAyah >= endAyahOfPage) {
-                        hStartPage = lastToPage + 1;
-                        const nextPData = pageAyahMap[hStartPage]?.[hStartSId];
-                        hStartAyah = (typeof nextPData === 'object') ? nextPData.start : 1;
+                let historyNextSurahId = isFinished ? Math.max(1, lastSurah.id - 1) : lastSurah.id;
+                
+                if (hStartSId === historyNextSurahId) {
+                    foundHistory = true;
+                    if (isFinished) {
+                        const nextSurah = quranData.find(s => s.id === hStartSId);
+                        hStartPage = nextSurah?.startPage || 1;
+                        hStartAyah = 1;
                     } else {
-                        hStartPage = lastToPage;
-                        hStartAyah = lastToAyah + 1;
+                        const lastToPage = Number(latestH.hifzToPage);
+                        const lastToAyah = Number(latestH.hifzToAyah);
+                        const pageData = pageAyahMap[lastToPage]?.[hStartSId];
+                        const endAyahOfPage = (typeof pageData === 'object') ? pageData.end : pageData;
+
+                        if (lastToAyah >= endAyahOfPage) {
+                            hStartPage = lastToPage + 1;
+                            const nextPData = pageAyahMap[hStartPage]?.[hStartSId];
+                            hStartAyah = (typeof nextPData === 'object') ? nextPData.start : 1;
+                        } else {
+                            hStartPage = lastToPage;
+                            hStartAyah = lastToAyah + 1;
+                        }
                     }
                 }
             }
         }
 
-        if (!foundHistory) {
-            // Use profile defaults
+        if (!hStartPage && !foundHistory) {
+            // Fallback to the start of the surah
             const surah = quranData.find(s => s.id === hStartSId);
             if (surah) {
-                hStartPage = surah.startPage;
+                hStartPage = surah.startPage || 1;
                 hStartAyah = 1;
             }
         }
@@ -558,32 +544,7 @@ export default function StudentDetailsPage() {
 
 
 
-    // Smart Progress Detection Effect
-    useEffect(() => {
-        if (!history || history.length === 0 || editingSessionId) return;
-
-        // Find latest Hifz session
-        const lastHifz = history.find(s => s.hifzSurah && s.hifzToAyah);
-        if (lastHifz) {
-            const surah = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(lastHifz.hifzSurah));
-            if (surah) {
-                const isCompleted = lastHifz.isFinishedSurah || (parseInt(lastHifz.hifzToAyah) >= surah.ayahs);
-                if (isCompleted) {
-                    if (surah.id === 2) {
-                        setAutoAdvancedSurahId(null);
-                        return;
-                    }
-                    const nextId = surah.id === 1 ? 114 : surah.id - 1;
-                    if (nextId > 0 && nextId !== autoAdvancedSurahId) {
-                        setAutoAdvancedSurahId(nextId);
-                    }
-                } else if (surah.id !== autoAdvancedSurahId) {
-                    // If not completed, stay on the same surah
-                    setAutoAdvancedSurahId(surah.id);
-                }
-            }
-        }
-    }, [history, editingSessionId, autoAdvancedSurahId]);
+    // Removed Smart Progress Detection Effect as the backend now correctly updates the student table directly
 
     const fetchStudent = async () => {
         try {
@@ -684,12 +645,18 @@ export default function StudentDetailsPage() {
 
         if (currentSurahObj) {
             currentPage = currentSurahObj.startPage;
-            // Find the VERY LATEST session in history for this surah
-            const sessionsForThisSurah = history.filter(s => s.hifzSurah === currentSurahObj.name);
-            const lastSession = sessionsForThisSurah.sort((a, b) => new Date(b.date) - new Date(a.date) || (b.id - a.id))[0];
+            
+            // Prioritize student's exact page if it matches the current surah
+            if (student?.currentHifzPage && student?.currentHifzSurahId === currentId) {
+                currentPage = student.currentHifzPage;
+            } else {
+                // Find the VERY LATEST session in history for this surah
+                const sessionsForThisSurah = history.filter(s => s.hifzSurah === currentSurahObj.name);
+                const lastSession = sessionsForThisSurah.sort((a, b) => new Date(b.date) - new Date(a.date) || (b.id - a.id))[0];
 
-            if (lastSession && lastSession.hifzToPage) {
-                currentPage = parseInt(lastSession.hifzToPage);
+                if (lastSession && lastSession.hifzToPage) {
+                    currentPage = parseInt(lastSession.hifzToPage);
+                }
             }
         }
 
@@ -1120,15 +1087,7 @@ export default function StudentDetailsPage() {
                 setSessionType(null);
                 setEditingSessionId(null);
                 setManualHifzSurahId(null);
-                // Proactively predict next surah for the UI
-                if (isFinishedSurah) {
-                    if (currentSurah?.id === 2) {
-                        setAutoAdvancedSurahId(null);
-                    } else {
-                        const nextId = currentSurah?.id === 1 ? 114 : (currentSurah?.id || 114) - 1;
-                        setAutoAdvancedSurahId(nextId);
-                    }
-                }
+
                 fetchStudent();
                 fetchHistory();
             }

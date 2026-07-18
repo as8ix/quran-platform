@@ -422,6 +422,17 @@ export async function DELETE(request) {
         const { searchParams } = new URL(request.url);
         const halaqaId = searchParams.get('halaqaId');
         const pointId = searchParams.get('pointId');
+        const pointIdsStr = searchParams.get('pointIds');
+
+        if (pointIdsStr) {
+            const ids = pointIdsStr.split(',').map(id => parseInt(id)).filter(id => !isNaN(id));
+            if (ids.length > 0) {
+                const result = await prisma.point.deleteMany({
+                    where: { id: { in: ids } }
+                });
+                return NextResponse.json({ message: `Successfully deleted ${result.count} points`, count: result.count });
+            }
+        }
 
         if (pointId) {
             await prisma.point.delete({

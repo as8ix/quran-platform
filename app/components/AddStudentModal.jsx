@@ -3,6 +3,7 @@ import { toast } from 'react-hot-toast';
 import { quranData } from '../data/quranData';
 import { nationalities } from '../data/nationalities';
 import { getSurahPages } from '../utils/quranUtils';
+import { pageAyahMap } from '../data/pageAyahMap';
 
 export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaqaId }) {
     const [name, setName] = useState('');
@@ -393,18 +394,29 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
                                         <>
                                             <div className="fixed inset-0 z-40" onClick={() => setIsAyahDropdownOpen(false)}></div>
                                             <div className="absolute z-50 left-0 right-0 mt-2 max-h-48 overflow-y-auto custom-scrollbar bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl shadow-xl py-2">
-                                                {Array.from({ length: selectedSurah.ayahs }, (_, i) => i + 1).map(a => (
-                                                    <div
-                                                        key={a}
-                                                        className="px-4 py-2 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 cursor-pointer font-bold text-center dark:text-white transition-colors"
-                                                        onClick={() => {
-                                                            setCurrentHifzAyah(a);
-                                                            setIsAyahDropdownOpen(false);
-                                                        }}
-                                                    >
-                                                        آية {a}
-                                                    </div>
-                                                ))}
+                                                {(() => {
+                                                    let startAyah = 1;
+                                                    let endAyah = selectedSurah.ayahs;
+                                                    if (currentHifzPage && pageAyahMap[currentHifzPage]) {
+                                                        const surahDataOnPage = pageAyahMap[currentHifzPage][String(selectedSurah.id)];
+                                                        if (surahDataOnPage) {
+                                                            startAyah = typeof surahDataOnPage === 'object' ? surahDataOnPage.start : 1;
+                                                            endAyah = typeof surahDataOnPage === 'object' ? surahDataOnPage.end : surahDataOnPage;
+                                                        }
+                                                    }
+                                                    return Array.from({ length: endAyah - startAyah + 1 }, (_, i) => i + startAyah).map(a => (
+                                                        <div
+                                                            key={a}
+                                                            className="px-4 py-2 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 cursor-pointer font-bold text-center dark:text-white transition-colors"
+                                                            onClick={() => {
+                                                                setCurrentHifzAyah(a);
+                                                                setIsAyahDropdownOpen(false);
+                                                            }}
+                                                        >
+                                                            آية {a}
+                                                        </div>
+                                                    ));
+                                                })()}
                                             </div>
                                         </>
                                     )}

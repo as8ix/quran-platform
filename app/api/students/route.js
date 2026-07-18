@@ -286,6 +286,8 @@ export async function GET(request) {
             username: true,
             hifzProgress: true,
             currentHifzSurahId: true,
+            currentHifzPage: true,
+            currentHifzAyah: true,
             juzCount: true,
             dailyTargetPages: true,
             reviewPlan: true,

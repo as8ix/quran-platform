@@ -1,6 +1,7 @@
 import { prisma } from '../../lib/prisma';
 import { NextResponse } from 'next/server';
 import { quranData } from '@/app/data/quranData';
+import { pageAyahMap } from '@/app/data/pageAyahMap';
 
 // Helper function to verify if a teacher is authorized to manage a student's sessions
 async function checkTeacherAccess(teacherId, studentId) {
@@ -403,11 +404,38 @@ export async function POST(request) {
                             where: { id: targetStudentId },
                             data: {
                                 currentHifzSurahId: nextSurahId,
-                                hifzProgress: nextSurah.name
+                                hifzProgress: nextSurah.name,
+                                currentHifzPage: nextSurah.startPage || 1,
+                                currentHifzAyah: 1
                             }
                         });
                     }
                 }
+            }
+        } else if (hifzSurah) {
+            let nextHifzPage = safeParseInt(hifzToPage);
+            let nextHifzAyah = safeParseInt(hifzToAyah) + 1;
+            
+            if (nextHifzPage && nextHifzAyah) {
+                let surahId = quranData.find(s => s.name === hifzSurah)?.id || 114;
+                let pageData = pageAyahMap[nextHifzPage]?.[surahId];
+                let endAyahOfPage = (typeof pageData === 'object') ? pageData.end : pageData;
+
+                if (endAyahOfPage && nextHifzAyah > endAyahOfPage) {
+                    nextHifzPage += 1;
+                    let nextPData = pageAyahMap[nextHifzPage]?.[surahId];
+                    nextHifzAyah = (typeof nextPData === 'object') ? nextPData.start : 1;
+                }
+
+                await prisma.student.update({
+                    where: { id: targetStudentId },
+                    data: {
+                        currentHifzSurahId: surahId,
+                        hifzProgress: hifzSurah,
+                        currentHifzPage: nextHifzPage,
+                        currentHifzAyah: nextHifzAyah
+                    }
+                });
             }
         }
 
