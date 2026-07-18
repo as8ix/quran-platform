@@ -392,7 +392,7 @@ export default function FamiliesRankingPage() {
 
     return (
         <div className={`min-h-screen bg-slate-50 dark:bg-slate-950 rtl font-noto ${isFullscreen ? 'p-8' : 'pb-20 pt-32 px-4'} relative overflow-hidden`} dir="rtl">
-            {showConfetti && <Confetti width={width} height={height} recycle={false} numberOfPieces={500} gravity={0.15} style={{ zIndex: 999 }} />}
+            {showConfetti && <Confetti width={width} height={height} recycle={false} numberOfPieces={1500} gravity={0.12} style={{ zIndex: 999 }} />}
             {!isFullscreen && <Navbar userType={user?.role === 'SUPERVISOR' ? 'supervisor' : 'teacher'} userName={user?.name || ''} />}
 
             <div className="fixed inset-0 pointer-events-none overflow-hidden opacity-30 dark:opacity-40">
@@ -566,13 +566,36 @@ export default function FamiliesRankingPage() {
                                             {index === 0 && !isSecret && <div className="absolute top-0 right-0 w-32 h-32 bg-amber-400 opacity-30 blur-3xl animate-pulse rounded-full pointer-events-none"></div>}
                                             {index === 1 && !isSecret && <div className="absolute top-0 right-0 w-32 h-32 bg-slate-400 opacity-15 blur-3xl animate-pulse rounded-full pointer-events-none" style={{ animationDelay: '0.5s' }}></div>}
                                             {index === 2 && !isSecret && <div className="absolute top-0 right-0 w-32 h-32 bg-amber-700 opacity-10 blur-3xl animate-pulse rounded-full pointer-events-none" style={{ animationDelay: '1s' }}></div>}
-                                            <h2 className={`text-2xl font-black truncate relative z-10 ${isSecret ? 'text-slate-500 dark:text-slate-400 flex items-center gap-2' : 'text-slate-800 dark:text-white'}`} title={family.name}>
-                                                {isSecret && <span className="animate-pulse inline-block">❓</span>}
-                                                {isSecret ? "مجموعة غامضة" : family.name}
-                                            </h2>
-                                            {index === 0 && !isSecret && <span className="text-3xl" title="المركز الأول">🥇</span>}
-                                            {index === 1 && !isSecret && <span className="text-3xl" title="المركز الثاني">🥈</span>}
-                                            {index === 2 && !isSecret && <span className="text-3xl" title="المركز الثالث">🥉</span>}
+                                            <div className="relative z-10 flex-1 h-8 flex items-center">
+                                                <AnimatePresence>
+                                                    {isSecret ? (
+                                                        <motion.h2
+                                                            key="secret-title"
+                                                            initial={{ opacity: 0 }}
+                                                            animate={{ opacity: 1, transition: { duration: 0.6 } }}
+                                                            exit={{ opacity: 0, transition: { duration: 0.6, ease: 'easeOut' } }}
+                                                            className="absolute inset-y-0 right-0 flex items-center gap-2 text-2xl font-black text-slate-500 dark:text-slate-400 w-full"
+                                                        >
+                                                            <span className="animate-pulse inline-block">❓</span>
+                                                            مجموعة غامضة
+                                                        </motion.h2>
+                                                    ) : (
+                                                        <motion.h2
+                                                            key="real-title"
+                                                            initial={{ opacity: 0, y: index === 0 ? -30 : -20, scale: index === 0 ? 0.8 : 1 }}
+                                                            animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: index === 0 ? 0.8 : 0.5, ease: 'easeOut', delay: 0.2 } }}
+                                                            exit={{ opacity: 0, transition: { duration: 0.4, ease: 'easeOut' } }}
+                                                            className={`absolute inset-y-0 right-0 flex items-center text-2xl font-black truncate w-full ${index === 0 ? 'text-transparent bg-clip-text bg-gradient-to-r from-amber-500 to-yellow-500 dark:from-amber-400 dark:to-yellow-400 drop-shadow-md tracking-wide' : 'text-slate-800 dark:text-white'}`}
+                                                            title={family.name}
+                                                        >
+                                                            {family.name}
+                                                        </motion.h2>
+                                                    )}
+                                                </AnimatePresence>
+                                            </div>
+                                            {index === 0 && !isSecret && <span className="text-3xl relative z-10" title="المركز الأول">🥇</span>}
+                                            {index === 1 && !isSecret && <span className="text-3xl relative z-10" title="المركز الثاني">🥈</span>}
+                                            {index === 2 && !isSecret && <span className="text-3xl relative z-10" title="المركز الثالث">🥉</span>}
                                         </div>
                                         <div className="p-6 bg-slate-50 dark:bg-slate-950/50 text-center relative z-20">
                                             <div className="text-sm font-bold text-slate-500 mb-1">مجموع النقاط</div>
@@ -582,55 +605,91 @@ export default function FamiliesRankingPage() {
                                         </div>
                                         <div className="p-4 bg-white dark:bg-slate-900 relative">
                                             <h3 className="text-sm font-bold text-slate-400 mb-3 px-2">أعضاء الأسرة:</h3>
-                                            <div className="space-y-2 min-h-[300px]">
-                                                {isSecret ? (
-                                                    <div className="flex flex-col items-center justify-center h-full text-center p-8 space-y-6 opacity-80">
-                                                        {isVisualShuffling ? (
-                                                            <div className="w-16 h-16 border-4 border-slate-300 border-t-amber-500 rounded-full animate-spin"></div>
-                                                        ) : (
-                                                            <>
-                                                                <div className="w-20 h-20 bg-amber-100 dark:bg-amber-900/50 rounded-full flex items-center justify-center animate-pulse">
-                                                                    <svg className="w-10 h-10 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
-                                                                    </svg>
-                                                                </div>
-                                                                <p className="text-xl font-black text-slate-600 dark:text-slate-300">
-                                                                    انقر للكشف عن المجموعة!
-                                                                </p>
-                                                            </>
-                                                        )}
-                                                    </div>
-                                                ) : (() => {
-                                                    const familyTotalPages = Math.ceil(family.students.length / STUDENTS_PER_PAGE) || 1;
-                                                    const familyCurrentPage = currentPage % familyTotalPages;
-                                                    return family.students
-                                                        .sort((a, b) => b.totalPoints - a.totalPoints)
-                                                        .slice(familyCurrentPage * STUDENTS_PER_PAGE, (familyCurrentPage + 1) * STUDENTS_PER_PAGE)
-                                                        .map((student) => (
-                                                            <div key={student.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 animate-fade-in">
-                                                                <span className="font-bold text-slate-700 dark:text-slate-200 truncate pr-2 flex-1 min-w-0 text-right" title={student.name}>
-                                                                    {(() => {
-                                                                        if (!student.name) return '';
-                                                                        const exceptions = ['عبدالله صالح بن غانم', 'عبدالله فهد بن غانم'];
-                                                                        if (exceptions.some(e => student.name.includes(e))) return student.name;
+                                            <div className="space-y-2 min-h-[300px] relative">
+                                                <AnimatePresence>
+                                                    {isSecret ? (
+                                                        <motion.div
+                                                            key="secret"
+                                                            initial={{ opacity: 0, y: -8 }}
+                                                            animate={{ opacity: 1, y: 0, transition: { duration: 0.6, ease: 'easeOut', delay: 0.2 } }}
+                                                            exit={{ opacity: 0, y: -8, transition: { duration: 0.6, ease: 'easeOut' } }}
+                                                            className="absolute inset-0 flex flex-col items-center justify-center text-center p-8 space-y-6 opacity-80 bg-white dark:bg-slate-900 z-10"
+                                                        >
+                                                            {isVisualShuffling ? (
+                                                                <div className="w-16 h-16 border-4 border-slate-300 border-t-amber-500 rounded-full animate-spin"></div>
+                                                            ) : (
+                                                                <>
+                                                                    <div className="w-20 h-20 bg-amber-100 dark:bg-amber-900/50 rounded-full flex items-center justify-center animate-pulse">
+                                                                        <svg className="w-10 h-10 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
+                                                                        </svg>
+                                                                    </div>
+                                                                    <p className="text-xl font-black text-slate-600 dark:text-slate-300">
+                                                                        انقر للكشف عن المجموعة!
+                                                                    </p>
+                                                                </>
+                                                            )}
+                                                        </motion.div>
+                                                    ) : (
+                                                        <motion.div
+                                                            key="revealed"
+                                                            initial={{ opacity: 0, y: 8 }}
+                                                            animate={{ opacity: 1, y: 0, transition: { duration: 0.9, ease: 'easeOut', delay: 0.2 } }}
+                                                            exit={{ opacity: 0, y: 8, transition: { duration: 0.6, ease: 'easeOut' } }}
+                                                            className="min-h-[300px] relative overflow-hidden rounded-xl"
+                                                        >
+                                                            {/* Light Sweep Effect */}
+                                                            <motion.div
+                                                                initial={{ left: '-150%' }}
+                                                                animate={{ left: '150%' }}
+                                                                transition={{ duration: index === 0 ? 3 : 2.2, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
+                                                                style={{ transform: 'skewX(-20deg)' }}
+                                                                className={`absolute top-0 bottom-0 w-[150%] pointer-events-none z-50 ${index === 0 ? 'bg-gradient-to-r from-transparent via-amber-300/60 dark:via-amber-200/30 to-transparent' : 'bg-gradient-to-r from-transparent via-white/50 dark:via-white/20 to-transparent'}`}
+                                                            />
+                                                            
+                                                            {/* Edge Glow Effect */}
+                                                            <motion.div
+                                                                initial={{ opacity: 0 }}
+                                                                animate={{ opacity: [0, 1, 0] }}
+                                                                transition={{ duration: index === 0 ? 3 : 2, times: [0, 0.4, 1], delay: 0.2 }}
+                                                                className={`absolute inset-0 rounded-xl pointer-events-none z-40 ${index === 0 ? 'shadow-[inset_0_0_80px_rgba(251,191,36,0.6)] border border-amber-400/50' : index === 1 ? 'shadow-[inset_0_0_40px_rgba(148,163,184,0.3)]' : index === 2 ? 'shadow-[inset_0_0_40px_rgba(180,83,9,0.2)]' : 'shadow-[inset_0_0_40px_rgba(16,185,129,0.15)]'}`}
+                                                            />
 
-                                                                        const parts = student.name.trim().split(/\s+/);
-                                                                        if (parts.length <= 3) return student.name;
+                                                            <div className="space-y-2 relative z-10">
+                                                                {(() => {
+                                                                    const familyTotalPages = Math.ceil(family.students.length / STUDENTS_PER_PAGE) || 1;
+                                                                    const familyCurrentPage = currentPage % familyTotalPages;
+                                                                    return family.students
+                                                                        .sort((a, b) => b.totalPoints - a.totalPoints)
+                                                                        .slice(familyCurrentPage * STUDENTS_PER_PAGE, (familyCurrentPage + 1) * STUDENTS_PER_PAGE)
+                                                                        .map((student) => (
+                                                                            <div key={student.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700">
+                                                                                <span className="font-bold text-slate-700 dark:text-slate-200 truncate pr-2 flex-1 min-w-0 text-right" title={student.name}>
+                                                                                    {(() => {
+                                                                                        if (!student.name) return '';
+                                                                                        const exceptions = ['عبدالله صالح بن غانم', 'عبدالله فهد بن غانم'];
+                                                                                        if (exceptions.some(e => student.name.includes(e))) return student.name;
 
-                                                                        // Handle names that have "بن" as part of the last name (e.g. بن غانم)
-                                                                        if (parts[parts.length - 2] === 'بن' || parts[parts.length - 2] === 'ابن') {
-                                                                            return `${parts[0]} ${parts[1]} ${parts[parts.length - 2]} ${parts[parts.length - 1]}`;
-                                                                        }
+                                                                                        const parts = student.name.trim().split(/\s+/);
+                                                                                        if (parts.length <= 3) return student.name;
 
-                                                                        return `${parts[0]} ${parts[1]} ${parts[parts.length - 1]}`;
-                                                                    })()}
-                                                                </span>
-                                                                <span className="font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-1 rounded-lg text-sm shrink-0">
-                                                                    {student.totalPoints}
-                                                                </span>
+                                                                                        if (parts[parts.length - 2] === 'بن' || parts[parts.length - 2] === 'ابن') {
+                                                                                            return `${parts[0]} ${parts[1]} ${parts[parts.length - 2]} ${parts[parts.length - 1]}`;
+                                                                                        }
+
+                                                                                        return `${parts[0]} ${parts[1]} ${parts[parts.length - 1]}`;
+                                                                                    })()}
+                                                                                </span>
+                                                                                <span className="font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-1 rounded-lg text-sm shrink-0">
+                                                                                    {student.totalPoints}
+                                                                                </span>
+                                                                            </div>
+                                                                        ));
+                                                                })()}
                                                             </div>
-                                                        ));
-                                                })()}
+                                                        </motion.div>
+                                                    )}
+                                                </AnimatePresence>
                                             </div>
                                             {totalPages > 1 && !isSharing && (
                                                 <div className="flex justify-center gap-1.5 mt-4 pb-2">
