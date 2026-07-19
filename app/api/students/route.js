@@ -307,7 +307,7 @@ export async function GET(request) {
             avatar: true,
             nfcUid: true,
             family: { select: { id: true, name: true } },
-            halaqa: { select: { id: true, name: true, mergedWithId: true } }
+            halaqa: { select: { id: true, name: true, mergedWithId: true, streakCriteria: true } }
         };
 
         let students = await prisma.student.findMany({

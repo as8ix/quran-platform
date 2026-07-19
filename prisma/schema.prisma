@@ -44,6 +44,7 @@ model Halaqa {
   mergedWithId              Int?
   allowPeerPointsDelegation Boolean   @default(false)
   wheelEnabled              Boolean   @default(true)
+  streakCriteria            String    @default("ATTENDANCE_AND_DAILY_TARGET")
   mosqueId                  Int?      @default(1)
   families                  Family[]
   mergedWith                Halaqa?   @relation("HalaqaMerge", fields: [mergedWithId], references: [id])

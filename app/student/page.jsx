@@ -712,15 +712,33 @@ export default function StudentDashboard() {
     const calculateStreak = () => {
         if (!attendanceLog || !sessions) return 0;
 
+        const criteria = student.halaqa?.streakCriteria || 'ATTENDANCE_AND_DAILY_TARGET';
+
         const attendedDates = attendanceLog
             .filter(a => a.status === 'PRESENT' || a.status === 'حاضر')
             .map(a => new Date(a.date).toDateString());
 
-        const sessionDates = sessions
+        const fullSessionDates = sessions
             .filter(s => s.isGoalAchieved === true)
             .map(s => new Date(s.date).toDateString());
 
-        const validDates = [...new Set(attendedDates.filter(d => sessionDates.includes(d)))]
+        const anySessionDates = sessions
+            .map(s => new Date(s.date).toDateString());
+
+        let rawValidDates = [];
+
+        if (criteria === 'ATTENDANCE_ONLY') {
+            rawValidDates = attendedDates;
+        } else if (criteria === 'DAILY_TARGET_ONLY') {
+            rawValidDates = fullSessionDates;
+        } else if (criteria === 'ATTENDANCE_AND_ANY_RECITATION') {
+            rawValidDates = attendedDates.filter(d => anySessionDates.includes(d));
+        } else {
+            // Default: ATTENDANCE_AND_DAILY_TARGET
+            rawValidDates = attendedDates.filter(d => fullSessionDates.includes(d));
+        }
+
+        const validDates = [...new Set(rawValidDates)]
             .sort((a, b) => new Date(b) - new Date(a));
 
         if (validDates.length === 0) return 0;

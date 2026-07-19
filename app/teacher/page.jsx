@@ -365,17 +365,8 @@ export default function TeacherDashboard() {
         return true; // default enabled
     });
 
-    const [user, setUser] = useState(() => {
-        if (typeof window !== 'undefined') {
-            try {
-                const uStr = localStorage.getItem('user');
-                if (uStr) return JSON.parse(uStr);
-            } catch(e) {}
-        }
-        return null;
-    });
-
-    const [resetModalConfig, setResetModalConfig] = useState({ isOpen: false, targetId: null, targetName: '', role: '' });
+    const [user, setUser] = useState(null);
+    const [resetModalConfig, setResetModalConfig] = useState({ isOpen: false, targetId: null, targetName: '', role: 'STUDENT' });
     const [showMeetingModal, setShowMeetingModal] = useState(false);
     const [recentSessions, setRecentSessions] = useState(() => {
         if (typeof window !== 'undefined') {
@@ -790,16 +781,30 @@ export default function TeacherDashboard() {
             <main className="max-w-7xl mx-auto px-4 pt-28 pb-12 md:px-6 lg:px-8 relative z-10">
                 {/* Hero / Header Section */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
-                    <div>
-                        <h1 className="text-4xl font-black text-slate-800 dark:text-white tracking-tight">
-                            مرحباً بك، <span className="text-emerald-600 dark:text-emerald-500">يا {user ? getFirstName(user.name) : 'أستاذ'}!</span>
-                        </h1>
-                        <p className="text-slate-500 dark:text-slate-400 mt-2 text-lg">
-                            لديك {Array.isArray(students) ? students.filter(s => myOwnHalaqaIds.includes(s.halaqaId) && !s.isInActiveEvent).length : 0} طالب في حلقتك
-                            {Array.isArray(students) && students.some(s => s.isInActiveEvent) && (
-                                <span className="text-amber-600 dark:text-amber-500 font-black"> + {students.filter(s => s.isInActiveEvent).length} مشارك (اليوم القرآني)</span>
-                            )}
-                        </p>
+                    <div className="flex items-center gap-4">
+                        <div>
+                            <h1 className="text-4xl font-black text-slate-800 dark:text-white tracking-tight">
+                                مرحباً بك، <span className="text-emerald-600 dark:text-emerald-500">يا {user ? getFirstName(user.name) : 'أستاذ'}!</span>
+                            </h1>
+                            <p className="text-slate-500 dark:text-slate-400 mt-2 text-lg">
+                                لديك {Array.isArray(students) ? students.filter(s => myOwnHalaqaIds.includes(s.halaqaId) && !s.isInActiveEvent).length : 0} طالب في حلقتك
+                                {Array.isArray(students) && students.some(s => s.isInActiveEvent) && (
+                                    <span className="text-amber-600 dark:text-amber-500 font-black"> + {students.filter(s => s.isInActiveEvent).length} مشارك (اليوم القرآني)</span>
+                                )}
+                            </p>
+                        </div>
+                        {teacherHalaqas.length > 0 && (
+                            <button 
+                                onClick={() => router.push('/teacher/settings')}
+                                className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center transition-all text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-sm active:scale-95 flex-shrink-0"
+                                title="إعدادات الحلقة"
+                            >
+                                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
+                            </button>
+                        )}
                     </div>
                     <div className="flex flex-nowrap overflow-x-auto pb-2 gap-3 custom-scrollbar">
                         <button
@@ -1286,7 +1291,6 @@ export default function TeacherDashboard() {
                     fetchHalaqas(); // Refresh to get the latest link
                 }}
             />
-
 
 
             {/* Bulk Review Plan Modal */}

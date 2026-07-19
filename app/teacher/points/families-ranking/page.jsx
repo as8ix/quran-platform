@@ -271,7 +271,7 @@ export default function FamiliesRankingPage() {
         setTimeout(() => {
             setRevealMode('shuffling');
             let shuffles = 0;
-            const maxShuffles = 8;
+            const maxShuffles = 16;
 
             const interval = setInterval(() => {
                 setDeckState(prev => {
@@ -320,11 +320,11 @@ export default function FamiliesRankingPage() {
 
                         setTimeout(() => {
                             setRevealMode('ready');
-                        }, 800); // Wait for distribution to finish
+                        }, 1100); // Wait for distribution to finish
                     }, 600); // Wait for last card to return to center
                 }
             }, 500); // 500ms cycle
-        }, 800); // 800ms gathering animation time
+        }, 1500); // 1500ms gathering animation time
     };
 
     const cancelRevealMode = () => {

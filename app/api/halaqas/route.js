@@ -41,6 +41,7 @@ export async function GET(request) {
                 meetingLink: true,
                 meetingIsActive: true,
                 mergedWithId: true,
+                streakCriteria: true,
                 teacher: {
                     select: { id: true, name: true }
                 },
