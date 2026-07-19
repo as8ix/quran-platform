@@ -313,7 +313,7 @@ export async function GET(request) {
                 }
             },
             orderBy: { createdAt: 'desc' },
-            take: 100 // Keep the limit for regular history feed
+            ...(studentId || (startDateStr && endDateStr) ? {} : { take: 100 }) // Only limit the general feed; date-filtered or student-filtered queries return all
         });
 
         return NextResponse.json(points);

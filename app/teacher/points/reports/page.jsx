@@ -75,7 +75,7 @@ function PointsReportsContent() {
             fetchReport();
             setSelectedPointIds([]); // Reset selection on fetch
         }
-    }, [user, startDate, endDate, selectedCategory]);
+    }, [user, startDate, endDate, selectedCategory, selectedStudentId]);
 
     const fetchReport = async () => {
         setLoading(true);
@@ -86,6 +86,9 @@ function PointsReportsContent() {
                 endDate,
                 category: selectedCategory
             });
+            if (selectedStudentId !== 'all') {
+                params.append('studentId', selectedStudentId);
+            }
             const res = await fetch(`/api/points?${params.toString()}`);
             if (res.ok) {
                 const data = await res.json();
