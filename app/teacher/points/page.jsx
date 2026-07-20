@@ -59,7 +59,7 @@ export default function TeacherPointsPage() {
         }
         return [];
     });
-    const [pointsData, setPointsData] = useState({ amount: 10, reason: 'حضور مبكر', category: 'ATTENDANCE' });
+    const [pointsData, setPointsData] = useState({ amount: 5, reason: 'حضور مبكر', category: 'ATTENDANCE' });
     const [isScanning, setIsScanning] = useState(false);
     const [mode, setMode] = useState('add'); // 'add' or 'deduct'
     const [user, setUser] = useState(null);
@@ -510,7 +510,7 @@ export default function TeacherPointsPage() {
         { id: 'SPORTS', name: 'رياضة', icon: '⚽', defaultReason: 'مشاركة رياضية' },
         { id: 'CULTURAL', name: 'ثقافي', icon: '💡', defaultReason: 'مشاركة ثقافية' },
         { id: 'SOCIAL', name: 'اجتماعي', icon: '🤝', defaultReason: 'مبادرة اجتماعية' },
-        { id: 'BEHAVIOR', name: 'سلوك', icon: '⚖️', defaultReason: 'سلوك متميز' },
+        { id: 'BEHAVIOR', name: 'سلوك', icon: '⚖️', defaultReason: 'سلوك' },
         { id: 'MEDIA', name: 'إعلامي', icon: '📸', defaultReason: 'مشاركة إعلامية' },
     ];
 
@@ -691,11 +691,11 @@ export default function TeacherPointsPage() {
                             ))}
                         </div>
                     </div>
-                    <div className="flex items-center gap-3 w-full mt-2">
+                    <div className="flex items-center gap-3 flex-1 min-w-[200px]">
                         <span className="font-black text-slate-500 shrink-0">السبب:</span>
                         <input 
                             type="text" 
-                            className={`flex-1 px-4 py-2 bg-white dark:bg-slate-900 border-2 rounded-xl font-bold outline-none focus:ring-2 transition-all ${mode === 'deduct' ? 'text-rose-600 border-rose-100 dark:border-rose-900/30 focus:border-rose-500 ring-rose-500/20' : 'text-emerald-600 border-slate-100 dark:border-slate-800 focus:border-emerald-500 ring-emerald-500/20'}`}
+                            className={`w-full max-w-sm px-4 py-2 bg-white dark:bg-slate-900 border-2 rounded-xl font-bold outline-none focus:ring-2 transition-all ${mode === 'deduct' ? 'text-rose-600 border-rose-100 dark:border-rose-900/30 focus:border-rose-500 ring-rose-500/20' : 'text-emerald-600 border-slate-100 dark:border-slate-800 focus:border-emerald-500 ring-emerald-500/20'}`}
                             value={pointsData.reason}
                             onChange={(e) => setPointsData({...pointsData, reason: e.target.value})}
                         />
@@ -703,7 +703,7 @@ export default function TeacherPointsPage() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-                    <div className={`space-y-6 ${isScanning ? 'fixed inset-0 z-[100] bg-black p-0 md:relative md:inset-auto md:bg-transparent' : ''}`}>
+                    <div className={`space-y-6 max-w-sm mx-auto w-full ${isScanning ? 'fixed inset-0 z-[100] bg-black p-0 md:relative md:inset-auto md:bg-transparent flex flex-col justify-center' : ''}`}>
                         {isScanning && (
                             <button 
                                 onClick={() => setIsScanning(false)}
@@ -712,12 +712,12 @@ export default function TeacherPointsPage() {
                                 ✕
                             </button>
                         )}
-                        <div className={`premium-glass rounded-[3rem] border-4 ${mode === 'deduct' ? 'border-rose-500' : 'border-emerald-500'} relative overflow-hidden bg-black ${isScanning ? 'h-full md:h-auto min-h-[350px]' : 'p-8'}`}>
-                            <div id="reader" className={`w-full h-full min-h-[350px] overflow-hidden ${isScanning ? 'scale-110' : ''}`}></div>
+                        <div className={`premium-glass rounded-[2rem] border-4 ${mode === 'deduct' ? 'border-rose-500' : 'border-emerald-500'} relative overflow-hidden bg-black aspect-square flex items-center justify-center w-full shadow-2xl`}>
+                            <div id="reader" className={`absolute inset-0 w-full h-full overflow-hidden ${isScanning ? 'scale-110' : ''}`}></div>
                             {!isScanning && (
-                                <div className="text-center py-20 opacity-40">
+                                <div className="text-center opacity-40 relative z-10 pointer-events-none flex flex-col items-center">
                                     <div className="text-6xl mb-4">📷</div>
-                                    <p className="font-black text-slate-400">اضغط على الزر بالأعلى لبدء رصد نقاط طلابك</p>
+                                    <p className="font-black text-sm text-slate-300">اضغط بالأعلى لبدء الرصد</p>
                                 </div>
                             )}
                         </div>
@@ -795,7 +795,7 @@ export default function TeacherPointsPage() {
             <style jsx global>{`
                 #reader {
                     width: 100% !important;
-                    min-height: 350px !important;
+                    min-height: 250px !important;
                     border: none !important;
                 }
                 #reader video {

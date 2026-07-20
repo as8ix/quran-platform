@@ -4,15 +4,17 @@ import toast from 'react-hot-toast';
 export default function PeerPointsModal({ isOpen, onClose, halaqaId, studentId }) {
     const [students, setStudents] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [pointsData, setPointsData] = useState({ amount: 10, reason: 'مشاركة فعالة', category: 'PARTICIPATION' });
+    const [pointsData, setPointsData] = useState({ amount: 5, reason: 'مشاركة فعالة', category: 'PARTICIPATION' });
     const [submitting, setSubmitting] = useState(false);
 
     const categories = [
-        { id: 'ATTENDANCE', label: 'حضور', defaultAmount: 10, defaultReason: 'حضور مبكر' },
-        { id: 'PARTICIPATION', label: 'مشاركة', defaultAmount: 10, defaultReason: 'مشاركة فعالة' },
-        { id: 'BEHAVIOR', label: 'سلوك', defaultAmount: 15, defaultReason: 'سلوك متميز' },
-        { id: 'MEDIA', label: 'إعلامي', defaultAmount: 15, defaultReason: 'مشاركة إعلامية' },
-        { id: 'MEMORIZATION', label: 'حفظ', defaultAmount: 20, defaultReason: 'إتمام الورد' },
+        { id: 'ATTENDANCE', label: 'حضور', defaultAmount: 5, defaultReason: 'حضور مبكر' },
+        { id: 'QURAN', label: 'قرآن', defaultAmount: 5, defaultReason: 'حفظ وتسميع' },
+        { id: 'SPORTS', label: 'رياضة', defaultAmount: 5, defaultReason: 'مشاركة رياضية' },
+        { id: 'CULTURAL', label: 'ثقافي', defaultAmount: 5, defaultReason: 'مشاركة ثقافية' },
+        { id: 'SOCIAL', label: 'اجتماعي', defaultAmount: 5, defaultReason: 'مبادرة اجتماعية' },
+        { id: 'BEHAVIOR', label: 'سلوك', defaultAmount: 5, defaultReason: 'سلوك' },
+        { id: 'MEDIA', label: 'إعلامي', defaultAmount: 5, defaultReason: 'مشاركة إعلامية' },
     ];
 
     useEffect(() => {
@@ -63,7 +65,7 @@ export default function PeerPointsModal({ isOpen, onClose, halaqaId, studentId }
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fadeIn" onClick={onClose} dir="rtl">
             <div className="bg-white dark:bg-slate-900 rounded-[2rem] w-full max-w-lg shadow-2xl border border-slate-100 dark:border-slate-800 flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
-                
+
                 <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
                     <h3 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
                         <span className="text-2xl">🌟</span> رصد النقاط لزملائي
@@ -78,7 +80,7 @@ export default function PeerPointsModal({ isOpen, onClose, halaqaId, studentId }
                             <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">الفئة:</label>
                             <div className="flex flex-wrap gap-2">
                                 {categories.map(c => (
-                                    <button 
+                                    <button
                                         key={c.id}
                                         onClick={() => setPointsData({ amount: c.defaultAmount, reason: c.defaultReason, category: c.id })}
                                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border-2 ${pointsData.category === c.id ? 'bg-emerald-600 text-white border-emerald-600 shadow-md' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500 hover:border-emerald-300'}`}
@@ -91,20 +93,20 @@ export default function PeerPointsModal({ isOpen, onClose, halaqaId, studentId }
                         <div className="grid grid-cols-2 gap-4">
                             <div>
                                 <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">عدد النقاط:</label>
-                                <input 
-                                    type="number" 
+                                <input
+                                    type="number"
                                     min="1"
                                     value={pointsData.amount}
-                                    onChange={e => setPointsData({...pointsData, amount: parseInt(e.target.value)||1})}
+                                    onChange={e => setPointsData({ ...pointsData, amount: parseInt(e.target.value) || 1 })}
                                     className="w-full bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2 text-center font-black focus:border-emerald-500 focus:ring-0 transition-colors"
                                 />
                             </div>
                             <div>
                                 <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">السبب:</label>
-                                <input 
-                                    type="text" 
+                                <input
+                                    type="text"
                                     value={pointsData.reason}
-                                    onChange={e => setPointsData({...pointsData, reason: e.target.value})}
+                                    onChange={e => setPointsData({ ...pointsData, reason: e.target.value })}
                                     className="w-full bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2 text-sm focus:border-emerald-500 focus:ring-0 transition-colors"
                                 />
                             </div>
@@ -123,7 +125,7 @@ export default function PeerPointsModal({ isOpen, onClose, halaqaId, studentId }
                                 {students.map(s => (
                                     <div key={s.id} className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm hover:border-emerald-200 dark:hover:border-emerald-900/50 transition-colors">
                                         <span className="font-bold text-sm text-slate-800 dark:text-white">{s.name}</span>
-                                        <button 
+                                        <button
                                             disabled={submitting}
                                             onClick={() => handleAward(s.id, s.name)}
                                             className="px-4 py-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-700 dark:bg-emerald-900/30 dark:hover:bg-emerald-900/50 dark:text-emerald-400 rounded-lg text-xs font-bold transition-colors disabled:opacity-50"

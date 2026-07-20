@@ -21,7 +21,9 @@ function PointsReportsContent() {
     });
     const [selectedCategory, setSelectedCategory] = useState('ALL');
     const [selectedScope, setSelectedScope] = useState('all');
+    const [filterLevel, setFilterLevel] = useState('student'); // 'student' | 'family'
     const [selectedStudentId, setSelectedStudentId] = useState('all');
+    const [selectedFamilyId, setSelectedFamilyId] = useState('all');
     const [selectedPointIds, setSelectedPointIds] = useState([]);
 
     // UI State
@@ -163,15 +165,25 @@ function PointsReportsContent() {
         return CATEGORIES.find(c => c.id === catId) || { name: 'أخرى', icon: '📌' };
     };
 
-    // Filter by scope and student locally
+    // Filter by scope, level, student, and family locally
     const filteredPointsLog = pointsLog.filter(p => {
         if (selectedScope !== 'all') {
             const scopeId = parseInt(selectedScope);
             if (!((p.student?.halaqa?.id === scopeId) || (p.family?.halaqaId === scopeId))) return false;
         }
-        if (selectedStudentId !== 'all') {
-            if (p.student?.id !== parseInt(selectedStudentId)) return false;
+
+        if (filterLevel === 'student') {
+            if (!p.student) return false;
+            if (selectedStudentId !== 'all') {
+                if (p.student.id !== parseInt(selectedStudentId)) return false;
+            }
+        } else if (filterLevel === 'family') {
+            if (!p.family) return false;
+            if (selectedFamilyId !== 'all') {
+                if (p.family.id !== parseInt(selectedFamilyId)) return false;
+            }
         }
+
         return true;
     });
 
@@ -186,6 +198,20 @@ function PointsReportsContent() {
                 }
                 return true;
             }).map(p => [p.student.id, p.student])
+        ).values()
+    ).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+
+    // Extract unique families for dropdown, filtered by selectedScope
+    const uniqueFamilies = Array.from(
+        new Map(
+            pointsLog.filter(p => {
+                if (!p.family) return false;
+                if (selectedScope !== 'all') {
+                    const scopeId = parseInt(selectedScope);
+                    if (p.family.halaqa?.id !== scopeId && p.family.halaqaId !== scopeId) return false;
+                }
+                return true;
+            }).map(p => [p.family.id, p.family])
         ).values()
     ).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
 
@@ -353,17 +379,63 @@ function PointsReportsContent() {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label className="block text-sm font-medium text-slate-500 mb-2">الطالب</label>
-                            <select 
-                                value={selectedStudentId}
-                                onChange={(e) => setSelectedStudentId(e.target.value)}
-                                className="w-full bg-slate-50 border-none rounded-xl p-3 text-slate-700 focus:ring-2 focus:ring-emerald-500"
-                            >
-                                <option value="all">الجميع</option>
-                                {uniqueStudents.map(s => (
-                                    <option key={s.id} value={s.id}>{s.name} {s.halaqa ? `(${s.halaqa.name})` : ''}</option>
-                                ))}
-                            </select>
+                            <label className="block text-sm font-medium text-slate-500 mb-3">مستوى التصفية</label>
+                            <div className="flex gap-4">
+                                <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                                    <input 
+                                        type="radio" 
+                                        name="filterLevel"
+                                        value="student"
+                                        checked={filterLevel === 'student'}
+                                        onChange={() => { setFilterLevel('student'); setSelectedFamilyId('all'); }}
+                                        className="w-4 h-4 text-emerald-500 focus:ring-emerald-500"
+                                    />
+                                    <span className="text-sm font-bold">فردي (طلاب)</span>
+                                </label>
+                                <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                                    <input 
+                                        type="radio" 
+                                        name="filterLevel"
+                                        value="family"
+                                        checked={filterLevel === 'family'}
+                                        onChange={() => { setFilterLevel('family'); setSelectedStudentId('all'); }}
+                                        className="w-4 h-4 text-emerald-500 focus:ring-emerald-500"
+                                    />
+                                    <span className="text-sm font-bold">مجموعات (أسر)</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div>
+                            {filterLevel === 'student' ? (
+                                <>
+                                    <label className="block text-sm font-medium text-slate-500 mb-2">الطالب</label>
+                                    <select 
+                                        value={selectedStudentId}
+                                        onChange={(e) => setSelectedStudentId(e.target.value)}
+                                        className="w-full bg-slate-50 border-none rounded-xl p-3 text-slate-700 focus:ring-2 focus:ring-emerald-500"
+                                    >
+                                        <option value="all">جميع الطلاب</option>
+                                        {uniqueStudents.map(s => (
+                                            <option key={s.id} value={s.id}>{s.name} {s.halaqa ? `(${s.halaqa.name})` : ''}</option>
+                                        ))}
+                                    </select>
+                                </>
+                            ) : (
+                                <>
+                                    <label className="block text-sm font-medium text-slate-500 mb-2">المجموعة (الأسرة)</label>
+                                    <select 
+                                        value={selectedFamilyId}
+                                        onChange={(e) => setSelectedFamilyId(e.target.value)}
+                                        className="w-full bg-slate-50 border-none rounded-xl p-3 text-slate-700 focus:ring-2 focus:ring-emerald-500"
+                                    >
+                                        <option value="all">جميع المجموعات</option>
+                                        {uniqueFamilies.map(f => (
+                                            <option key={f.id} value={f.id}>{f.name} {f.halaqa ? `(${f.halaqa.name})` : ''}</option>
+                                        ))}
+                                    </select>
+                                </>
+                            )}
                         </div>
                     </div>
                 </div>
