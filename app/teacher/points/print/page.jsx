@@ -43,6 +43,7 @@ export default function PrintCardsPage() {
     const [isSelectionOpen, setIsSelectionOpen] = useState(false);
     const [showFamilyName, setShowFamilyName] = useState(true); // Yes/No for family name
     const [cardColor, setCardColor] = useState('bg-slate-900');
+    const [showNfcGuide, setShowNfcGuide] = useState(false);
 
     const CARD_COLORS = [
         { id: 'slate', class: 'bg-slate-900', label: 'أسود داكن' },
@@ -158,13 +159,56 @@ export default function PrintCardsPage() {
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900 rtl font-noto" dir="rtl">
+            {showNfcGuide && (
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 no-print" onClick={() => setShowNfcGuide(false)}>
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg p-6 sm:p-8 shadow-2xl border border-slate-100" onClick={e => e.stopPropagation()}>
+                        <div className="flex justify-between items-center mb-6">
+                            <h2 className="text-xl font-black text-slate-800 dark:text-white flex items-center gap-2">
+                                <span className="text-indigo-500">ℹ️</span> كيف أربط الـ NFC مع البطاقة؟
+                            </h2>
+                            <button onClick={() => setShowNfcGuide(false)} className="text-slate-400 hover:text-rose-500 bg-slate-100 hover:bg-rose-50 rounded-full w-8 h-8 flex items-center justify-center font-bold transition-all">✕</button>
+                        </div>
+                        
+                        <div className="space-y-4 text-sm text-slate-600 dark:text-slate-300 font-medium">
+                            <div className="bg-amber-50 text-amber-800 p-4 rounded-xl border border-amber-200">
+                                <span className="font-black text-base block mb-2">💡 الطريقة الأسهل (بدون تطبيقات خارجية):</span>
+                                <ol className="list-decimal list-inside space-y-1.5">
+                                    <li>اضغط على زر <strong>🏷️ ربط البطاقات</strong> في الأعلى لفتح صفحة الربط.</li>
+                                    <li>مرر البطاقة الفارغة خلف جوالك ليقرأها النظام.</li>
+                                    <li>اختر اسم الطالب من القائمة واضغط "ربط". (انتهى!)</li>
+                                </ol>
+                            </div>
+                            
+                            <div className="bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-xl border border-indigo-100 dark:border-indigo-800/50">
+                                <h3 className="font-black text-indigo-700 dark:text-indigo-400 mb-3 text-base">⚙️ الطريقة الثانية (تطبيق NFC Tools):</h3>
+                                <ol className="list-decimal list-inside space-y-2">
+                                    <li>حمّل تطبيق <strong>NFC Tools</strong> من المتجر وافتحه.</li>
+                                    <li>في هذه الصفحة، اضغط على زر <strong>🔗 رابط NFC Tools</strong> تحت بطاقة الطالب لنسخه.</li>
+                                    <li>في التطبيق، اذهب إلى تبويب <strong>كتابة (Write)</strong> ثم <strong>إضافة سجل (Add a record)</strong>.</li>
+                                    <li>اختر <strong>رابط (URL / URI)</strong> والصق الرابط الذي نسخته.</li>
+                                    <li>اضغط موافق (OK) في الأعلى، ثم اضغط على زر <strong>كتابة (Write)</strong>.</li>
+                                    <li>مرر البطاقة الفارغة خلف جوالك حتى تسمع النغمة ورسالة <strong>اكتملت الكتابة!</strong></li>
+                                </ol>
+                            </div>
+                        </div>
+                        <div className="mt-6">
+                            <button onClick={() => setShowNfcGuide(false)} className="w-full py-3 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 transition-colors">
+                                حسناً، فهمت
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
             <div className="no-print">
                 <Navbar userType={user.role?.toLowerCase() || 'teacher'} userName="طباعة البطاقات" />
                 <div className="max-w-4xl mx-auto pt-28 px-4 mb-6">
                     <BackButton text="رجوع" className="mb-4" />
                     <div className="bg-emerald-600 text-white p-6 md:p-8 rounded-[1.5rem] md:rounded-[2rem] shadow-xl flex flex-col md:flex-row justify-between items-center text-center md:text-right gap-6">
                         <div className="w-full">
-                            <h1 className="text-2xl md:text-3xl font-black mb-2">بطاقات الطلاب الذكية 💳</h1>
+                            <h1 className="text-2xl md:text-3xl font-black mb-2 flex items-center justify-center md:justify-start gap-2">
+                                بطاقات الطلاب الذكية 💳
+                                <button onClick={() => setShowNfcGuide(true)} className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-sm transition-colors cursor-pointer border border-white/10" title="كيف أربط البطاقات؟">ℹ️</button>
+                            </h1>
                             <p className="font-bold opacity-90 text-sm md:text-base">جاهزة للطباعة والقص واستخدامها في نظام النقاط</p>
                         </div>
                         <div className="flex flex-col gap-3 w-full md:w-auto">
@@ -377,7 +421,8 @@ export default function PrintCardsPage() {
                                     <button 
                                         onClick={(e) => {
                                             e.stopPropagation();
-                                            const url = `${window.location.origin}/nfc?id=${student.id}`;
+                                            const baseUrl = window.location.hostname === 'localhost' ? 'https://mue3n.com' : window.location.origin;
+                                            const url = `${baseUrl}/nfc?id=${student.id}`;
                                             navigator.clipboard.writeText(url);
                                             
                                             // Temporary feedback
