@@ -167,23 +167,34 @@ export default function PrintCardsPage() {
                             <h1 className="text-2xl md:text-3xl font-black mb-2">بطاقات الطلاب الذكية 💳</h1>
                             <p className="font-bold opacity-90 text-sm md:text-base">جاهزة للطباعة والقص واستخدامها في نظام النقاط</p>
                         </div>
-                        <div className="flex flex-col sm:flex-row gap-4 items-center w-full md:w-auto justify-center">
-                            <div className="flex bg-black/10 p-1 rounded-xl flex-wrap justify-center">
-                                {CARD_COLORS.map(color => (
-                                    <button
-                                        key={color.id}
-                                        onClick={() => setCardColor(color.class)}
-                                        title={color.label}
-                                        className={`w-8 h-8 rounded-lg mx-0.5 border-2 transition-all ${color.class} ${cardColor === color.class ? 'border-white scale-110 shadow-lg' : 'border-transparent opacity-70 hover:opacity-100'}`}
-                                    />
-                                ))}
+                        <div className="flex flex-col gap-3 w-full md:w-auto">
+                            <div className="flex items-center gap-3 bg-black/10 px-4 py-2.5 rounded-xl justify-center sm:justify-start">
+                                <span className="text-sm font-bold opacity-90 whitespace-nowrap">اختر لون البطاقة:</span>
+                                <div className="flex gap-1.5 flex-wrap">
+                                    {CARD_COLORS.map(color => (
+                                        <button
+                                            key={color.id}
+                                            onClick={() => setCardColor(color.class)}
+                                            title={color.label}
+                                            className={`w-7 h-7 rounded-full border-2 transition-all ${color.class} ${cardColor === color.class ? 'border-white scale-110 shadow-md' : 'border-transparent opacity-60 hover:opacity-100'}`}
+                                        />
+                                    ))}
+                                </div>
                             </div>
-                            <button 
-                                onClick={() => window.print()}
-                                className="bg-white text-emerald-600 px-6 py-3 rounded-xl font-black shadow-lg hover:scale-105 transition-all flex items-center justify-center gap-2 w-full sm:w-auto"
-                            >
-                                <span>🖨️</span> ابدأ الطباعة
-                            </button>
+                            <div className="flex flex-col sm:flex-row gap-3">
+                                <button 
+                                    onClick={() => router.push('/nfc/bind')}
+                                    className="bg-slate-900 text-white px-5 py-2.5 rounded-xl font-black shadow-lg hover:bg-slate-800 transition-all flex items-center justify-center gap-2 flex-1"
+                                >
+                                    <span>🏷️</span> ربط البطاقات
+                                </button>
+                                <button 
+                                    onClick={() => window.print()}
+                                    className="bg-white text-emerald-600 px-5 py-2.5 rounded-xl font-black shadow-lg hover:bg-emerald-50 transition-all flex items-center justify-center gap-2 flex-1"
+                                >
+                                    <span>🖨️</span> طباعة
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -361,6 +372,28 @@ export default function PrintCardsPage() {
                                             {showFamilyName && student.family?.name ? `مجموعة: ${student.family.name}` : ''}
                                         </div>
                                     </div>
+                                    
+                                    {/* Copy NFC URL Button (Hidden in Print) */}
+                                    <button 
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            const url = `${window.location.origin}/nfc?id=${student.id}`;
+                                            navigator.clipboard.writeText(url);
+                                            
+                                            // Temporary feedback
+                                            const btn = e.currentTarget;
+                                            const originalText = btn.innerHTML;
+                                            btn.innerHTML = '✅ تم النسخ';
+                                            btn.classList.add('bg-emerald-100', 'text-emerald-700');
+                                            setTimeout(() => {
+                                                btn.innerHTML = originalText;
+                                                btn.classList.remove('bg-emerald-100', 'text-emerald-700');
+                                            }, 2000);
+                                        }}
+                                        className="no-print mt-2 w-full py-1.5 bg-slate-100 hover:bg-indigo-50 text-indigo-600 text-[10px] font-bold rounded-lg border border-slate-200 transition-colors flex items-center justify-center gap-1"
+                                    >
+                                        <span>🔗</span> رابط NFC Tools
+                                    </button>
                                 </div>
                             </div>
                         ))}
