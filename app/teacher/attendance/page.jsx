@@ -190,6 +190,20 @@ export default function AttendancePage() {
         setAttendance(newAttendance);
     };
 
+    const toggleAllLate = () => {
+        const newAttendance = { ...attendance };
+        if (allLate) {
+            displayedStudents.forEach(student => {
+                newAttendance[student.id] = 'NONE';
+            });
+        } else {
+            displayedStudents.forEach(student => {
+                newAttendance[student.id] = 'LATE';
+            });
+        }
+        setAttendance(newAttendance);
+    };
+
     const saveAttendance = async () => {
         setSaving(true);
         try {
@@ -236,6 +250,7 @@ export default function AttendancePage() {
     });
 
     const allPresent = displayedStudents.length > 0 && displayedStudents.every(s => attendance[s.id] === 'PRESENT');
+    const allLate = displayedStudents.length > 0 && displayedStudents.every(s => attendance[s.id] === 'LATE');
 
     if (loading) return <LoadingScreen message="جاري تحميل كشف الحضور..." />;
 
@@ -409,6 +424,19 @@ export default function AttendancePage() {
 
                 <div className="sticky bottom-6 mt-8 p-3 md:p-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200 dark:border-slate-700 shadow-2xl rounded-2xl md:rounded-3xl flex justify-center items-center gap-3 md:gap-4 z-50 w-full md:w-fit md:mr-auto md:-ml-20 lg:-ml-32 xl:-ml-40 transition-all duration-300">
                     <button
+                        onClick={toggleAllLate}
+                        disabled={isHoliday}
+                        className={`px-2 py-3 md:px-5 md:py-3 rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all flex items-center justify-center gap-1 md:gap-2 shadow-sm disabled:opacity-50 w-[110px] md:w-auto ${allLate
+                                ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
+                                : 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/30'
+                            }`}
+                    >
+                        <span>{allLate ? '❌' : '⏱️'}</span>
+                        <span className="hidden sm:inline">{allLate ? 'إلغاء التأخير' : 'تأخير الكل'}</span>
+                        <span className="sm:inline-block hidden">{/* This was to fix sm:hidden text width */}</span>
+                        <span className="sm:hidden">{allLate ? 'إلغاء' : 'تأخير'}</span>
+                    </button>
+                    <button
                         onClick={toggleAllPresent}
                         disabled={isHoliday}
                         className={`px-2 py-3 md:px-5 md:py-3 rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all flex items-center justify-center gap-1 md:gap-2 shadow-sm disabled:opacity-50 w-[110px] md:w-auto ${allPresent
@@ -417,9 +445,9 @@ export default function AttendancePage() {
                             }`}
                     >
                         <span>{allPresent ? '❌' : '✅'}</span>
-                        <span className="hidden sm:inline">{allPresent ? 'إلغاء الكل' : 'تحضير الكل'}</span>
+                        <span className="hidden sm:inline">{allPresent ? 'إلغاء الحضور' : 'تحضير الكل'}</span>
                         <span className="sm:inline-block hidden">{/* This was to fix sm:hidden text width */}</span>
-                        <span className="sm:hidden">{allPresent ? 'إلغاء' : 'الكل'}</span>
+                        <span className="sm:hidden">{allPresent ? 'إلغاء' : 'حضور'}</span>
                     </button>
                     <button
                         onClick={saveAttendance}
