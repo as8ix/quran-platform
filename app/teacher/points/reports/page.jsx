@@ -31,6 +31,9 @@ function PointsReportsContent() {
 
     // Halaqas info
     const [myHalaqas, setMyHalaqas] = useState([]);
+    // All students from teacher's halaqas (for dropdown, independent of pointsLog)
+    const [allStudents, setAllStudents] = useState([]);
+    const [allFamilies, setAllFamilies] = useState([]);
 
     const CATEGORIES = [
         { id: 'ALL', name: 'الكل', icon: '📋' },
@@ -64,6 +67,20 @@ function PointsReportsContent() {
                 if (res.ok) {
                     const halaqas = await res.json();
                     setMyHalaqas(halaqas);
+                    
+                    // Fetch all students from teacher's halaqas (includes merged)
+                    const studentRes = await fetch(`/api/students?teacherId=${user.id}`);
+                    if (studentRes.ok) {
+                        const students = await studentRes.json();
+                        setAllStudents(students);
+                    }
+                    
+                    // Fetch all families from teacher's halaqas (includes merged)
+                    const familyRes = await fetch(`/api/families?teacherId=${user.id}`);
+                    if (familyRes.ok) {
+                        const families = await familyRes.json();
+                        setAllFamilies(families);
+                    }
                 }
             } catch (e) {
                 console.error(e);
@@ -165,6 +182,11 @@ function PointsReportsContent() {
         return CATEGORIES.find(c => c.id === catId) || { name: 'أخرى', icon: '📌' };
     };
 
+    // Get student IDs belonging to the selected family (for family filter)
+    const selectedFamilyStudentIds = selectedFamilyId !== 'all' 
+        ? allFamilies.find(f => f.id === parseInt(selectedFamilyId))?.students?.map(s => s.id) || []
+        : [];
+
     // Filter by scope, level, student, and family locally
     const filteredPointsLog = pointsLog.filter(p => {
         if (selectedScope !== 'all') {
@@ -178,59 +200,51 @@ function PointsReportsContent() {
                 if (p.student.id !== parseInt(selectedStudentId)) return false;
             }
         } else if (filterLevel === 'family') {
-            if (!p.family) return false;
             if (selectedFamilyId !== 'all') {
-                if (p.family.id !== parseInt(selectedFamilyId)) return false;
+                // Show both family-level points AND individual student points for family members
+                const isFamilyPoint = p.family && p.family.id === parseInt(selectedFamilyId);
+                const isStudentInFamily = p.student && selectedFamilyStudentIds.includes(p.student.id);
+                if (!isFamilyPoint && !isStudentInFamily) return false;
+            } else {
+                // Show all family points + student points that belong to any family
+                if (!p.family && !(p.student?.family)) return false;
             }
         }
 
         return true;
     });
 
-    // Extract unique students for dropdown, filtered by selectedScope
-    const uniqueStudents = Array.from(
-        new Map(
-            pointsLog.filter(p => {
-                if (!p.student) return false;
-                if (selectedScope !== 'all') {
-                    const scopeId = parseInt(selectedScope);
-                    if (p.student.halaqa?.id !== scopeId) return false;
-                }
-                return true;
-            }).map(p => [p.student.id, p.student])
-        ).values()
-    ).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    // Build student dropdown from allStudents (fetched from API, independent of pointsLog)
+    const uniqueStudents = allStudents.filter(s => {
+        if (selectedScope !== 'all') {
+            const scopeId = parseInt(selectedScope);
+            if (s.halaqaId !== scopeId) return false;
+        }
+        return true;
+    }).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
 
-    // Extract unique families for dropdown, filtered by selectedScope
-    const uniqueFamilies = Array.from(
-        new Map(
-            pointsLog.filter(p => {
-                if (!p.family) return false;
-                if (selectedScope !== 'all') {
-                    const scopeId = parseInt(selectedScope);
-                    if (p.family.halaqa?.id !== scopeId && p.family.halaqaId !== scopeId) return false;
-                }
-                return true;
-            }).map(p => [p.family.id, p.family])
-        ).values()
-    ).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    // Build family dropdown from allFamilies (fetched from API, independent of pointsLog)
+    const uniqueFamilies = allFamilies.filter(f => {
+        if (selectedScope !== 'all') {
+            const scopeId = parseInt(selectedScope);
+            if (f.halaqaId !== scopeId) return false;
+        }
+        return true;
+    }).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
 
-    // Extract unique halaqas from pointsLog to include merged halaqas
-    const halaqasFromLog = Array.from(
-        new Map(
-            pointsLog.flatMap(p => {
-                const hList = [];
-                if (p.student?.halaqa) hList.push([p.student.halaqa.id, p.student.halaqa]);
-                if (p.family?.halaqa) hList.push([p.family.halaqa.id, p.family.halaqa]);
-                return hList;
-            })
-        ).values()
-    );
-    // Combine fetched myHalaqas with halaqas from log
+    // Build halaqas dropdown from myHalaqas including all merged partners
     const allHalaqasMap = new Map();
-    myHalaqas.forEach(h => allHalaqasMap.set(h.id, h));
-    halaqasFromLog.forEach(h => allHalaqasMap.set(h.id, h));
-    const combinedHalaqas = Array.from(allHalaqasMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    myHalaqas.forEach(h => {
+        allHalaqasMap.set(h.id, h);
+        // Add merged parent
+        if (h.mergedWith) allHalaqasMap.set(h.mergedWith.id, h.mergedWith);
+        // Add merged partners (children)
+        if (h.mergedPartners) h.mergedPartners.forEach(p => allHalaqasMap.set(p.id, p));
+    });
+    const combinedHalaqas = Array.from(allHalaqasMap.values()).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+
+    // Helper to get halaqa name by ID
+    const getHalaqaName = (halaqaId) => allHalaqasMap.get(halaqaId)?.name || '';
 
     // Reset student filter if scope changes
     useEffect(() => {
@@ -430,9 +444,12 @@ function PointsReportsContent() {
                                         className="w-full bg-slate-50 border-none rounded-xl p-3 text-slate-700 focus:ring-2 focus:ring-emerald-500"
                                     >
                                         <option value="all">جميع المجموعات</option>
-                                        {uniqueFamilies.map(f => (
-                                            <option key={f.id} value={f.id}>{f.name} {f.halaqa ? `(${f.halaqa.name})` : ''}</option>
-                                        ))}
+                                        {uniqueFamilies.map(f => {
+                                            const halaqaName = getHalaqaName(f.halaqaId);
+                                            return (
+                                                <option key={f.id} value={f.id}>{f.name}{halaqaName ? ` (${halaqaName})` : ''}</option>
+                                            );
+                                        })}
                                     </select>
                                 </>
                             )}
