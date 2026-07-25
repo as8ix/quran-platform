@@ -295,6 +295,14 @@ const StudentSkeleton = () => (
 
 export default function TeacherDashboard() {
     const router = useRouter();
+    const [navigatingTo, setNavigatingTo] = useState(null);
+
+    // Navigate with loading state inside the button
+    const navPush = (path, key) => {
+        setNavigatingTo(key);
+        router.push(path);
+    };
+
     const [showAddModal, setShowAddModal] = useState(false);
     const [showReportModal, setShowReportModal] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
@@ -808,12 +816,15 @@ export default function TeacherDashboard() {
                     </div>
                     <div className="flex flex-nowrap overflow-x-auto pb-2 gap-3 custom-scrollbar">
                         <button
-                            onClick={() => router.push('/teacher/attendance')}
-                            className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-emerald-50 dark:bg-emerald-900/30 border-2 border-emerald-100 dark:border-emerald-800 rounded-2xl font-bold text-emerald-600 dark:text-emerald-400 hover:border-emerald-400 hover:text-emerald-700 transition-all shadow-sm active:scale-95"
+                            onClick={() => navPush('/teacher/attendance', 'attendance')}
+                            disabled={navigatingTo !== null}
+                            className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-emerald-50 dark:bg-emerald-900/30 border-2 border-emerald-100 dark:border-emerald-800 rounded-2xl font-bold text-emerald-600 dark:text-emerald-400 hover:border-emerald-400 hover:text-emerald-700 transition-all shadow-sm active:scale-95 disabled:opacity-70"
                         >
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-                            </svg>
+                            {navigatingTo === 'attendance' ? (
+                                <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                            ) : (
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
+                            )}
                             تحضير الطلاب
                         </button>
                         <button
@@ -830,10 +841,13 @@ export default function TeacherDashboard() {
                             الحلقة الافتراضية
                         </button>
                         <button
-                            onClick={() => router.push('/teacher/certificates')}
-                            className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-sky-50 dark:bg-sky-900/30 border-2 border-sky-100 dark:border-sky-800 rounded-2xl font-bold text-sky-600 dark:text-sky-400 hover:border-sky-400 hover:text-sky-700 transition-all shadow-sm active:scale-95"
+                            onClick={() => navPush('/teacher/certificates', 'certificates')}
+                            disabled={navigatingTo !== null}
+                            className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-sky-50 dark:bg-sky-900/30 border-2 border-sky-100 dark:border-sky-800 rounded-2xl font-bold text-sky-600 dark:text-sky-400 hover:border-sky-400 hover:text-sky-700 transition-all shadow-sm active:scale-95 disabled:opacity-70"
                         >
-                            <span className="text-xl">📜</span>
+                            {navigatingTo === 'certificates' ? (
+                                <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                            ) : <span className="text-xl">📜</span>}
                             شهادات خيركم
                         </button>
                         <button
@@ -847,19 +861,25 @@ export default function TeacherDashboard() {
                         </button>
                         {pointsEnabled && (
                             <button
-                                onClick={() => router.push('/teacher/points')}
-                                className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-amber-50 dark:bg-amber-900/30 border-2 border-amber-100 dark:border-amber-800 rounded-2xl font-bold text-amber-600 dark:text-amber-500 hover:border-amber-400 hover:text-amber-700 transition-all shadow-sm active:scale-95"
+                                onClick={() => navPush('/teacher/points', 'points')}
+                                disabled={navigatingTo !== null}
+                                className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-amber-50 dark:bg-amber-900/30 border-2 border-amber-100 dark:border-amber-800 rounded-2xl font-bold text-amber-600 dark:text-amber-500 hover:border-amber-400 hover:text-amber-700 transition-all shadow-sm active:scale-95 disabled:opacity-70"
                             >
-                                <span>🪙</span>
+                                {navigatingTo === 'points' ? (
+                                    <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                                ) : <span>🪙</span>}
                                 رصد النقاط
                             </button>
                         )}
                         {wheelEnabled && (
                             <button
-                                onClick={() => router.push(`/teacher/wheel?halaqaId=${teacherHalaqas[0]?.id}`)}
-                                className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-emerald-50 dark:bg-emerald-900/30 border-2 border-emerald-100 dark:border-emerald-800 rounded-2xl font-bold text-emerald-600 dark:text-emerald-400 hover:border-emerald-400 hover:text-emerald-700 transition-all shadow-sm active:scale-95"
+                                onClick={() => navPush(`/teacher/wheel?halaqaId=${teacherHalaqas[0]?.id}`, 'wheel')}
+                                disabled={navigatingTo !== null}
+                                className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-emerald-50 dark:bg-emerald-900/30 border-2 border-emerald-100 dark:border-emerald-800 rounded-2xl font-bold text-emerald-600 dark:text-emerald-400 hover:border-emerald-400 hover:text-emerald-700 transition-all shadow-sm active:scale-95 disabled:opacity-70"
                             >
-                                <span>🎡</span>
+                                {navigatingTo === 'wheel' ? (
+                                    <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                                ) : <span>🎡</span>}
                                 عجلة الأسماء
                             </button>
                         )}
