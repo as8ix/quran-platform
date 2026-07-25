@@ -3,6 +3,7 @@
 import { Suspense, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
+import Btn from '../../../components/Btn';
 
 function PointsReportsContent() {
     const router = useRouter();
@@ -509,12 +510,12 @@ function PointsReportsContent() {
                                 <div className="space-y-4">
                                     {selectedPointIds.length > 0 && (
                                         <div className="flex justify-end print:hidden">
-                                            <button 
+                                            <Btn 
                                                 onClick={handleMultiDelete}
                                                 className="bg-rose-500 hover:bg-rose-600 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-sm transition-colors flex items-center gap-2"
                                             >
                                                 <span>🗑️</span> حذف السجلات المحددة ({selectedPointIds.length})
-                                            </button>
+                                            </Btn>
                                         </div>
                                     )}
                                     <div className="overflow-x-auto">
@@ -588,13 +589,13 @@ function PointsReportsContent() {
                                                             {formatDate(point.createdAt).dateStr}
                                                         </td>
                                                         <td className="py-3 px-2 text-center print:hidden">
-                                                            <button 
+                                                            <Btn 
                                                                 onClick={() => handleDeletePoint(point.id)}
-                                                                className="text-rose-500 hover:text-rose-700 bg-rose-50:bg-rose-900/50 hover:bg-rose-100 p-1.5 rounded-lg transition-colors inline-flex justify-center items-center"
+                                                                className="text-rose-500 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 p-1.5 rounded-lg transition-colors inline-flex justify-center items-center"
                                                                 title="حذف هذه النقاط"
                                                             >
                                                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                                                            </button>
+                                                            </Btn>
                                                         </td>
                                                     </tr>
                                                 )

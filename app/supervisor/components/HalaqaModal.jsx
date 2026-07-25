@@ -278,8 +278,10 @@ export default function HalaqaModal({
                     </div>
                     <div className="p-6 sm:p-8 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex gap-4 flex-shrink-0 z-[60] relative">
                         <button type="button" onClick={closeModal} className="flex-1 py-4 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-black hover:bg-slate-200 dark:hover:bg-slate-700 rounded-2xl transition-all">إلغاء</button>
-                        <button type="submit" form="halaqa-form" disabled={submitting} className="flex-[2] py-4 bg-indigo-600 text-white rounded-2xl font-black hover:bg-indigo-700 transition-all shadow-xl disabled:opacity-50 shadow-indigo-200 dark:shadow-none">
-                            {submitting ? 'جاري الحفظ...' : (isEditing ? 'حفظ التعديلات' : 'إنشاء الحلقة')}
+                        <button type="submit" form="halaqa-form" disabled={submitting} className="flex-[2] py-4 bg-indigo-600 text-white rounded-2xl font-black hover:bg-indigo-700 transition-all shadow-xl disabled:opacity-50 shadow-indigo-200 dark:shadow-none flex items-center justify-center gap-2">
+                            {submitting ? (
+                                <><svg className="animate-spin h-4 w-4 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>جاري الحفظ...</>
+                            ) : (isEditing ? 'حفظ التعديلات' : 'إنشاء الحلقة')}
                         </button>
                     </div>
                 </div>

@@ -3,6 +3,30 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+    font-family: 'QPC-Surah-Name-V2';
+    src: url('/fonts/qpc-v2/surah-name-v2.woff2') format('woff2');
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'KFGQPCNastaleeq';
+    src: url('/fonts/qpc-v2/KFGQPCNastaleeq-Regular.ttf') format('truetype');
+    font-display: block;
+}
+
+@font-face {
+    font-family: 'BasmalahVer01';
+    src: url('/fonts/qpc-v2/BasmalahVer01.otf') format('opentype');
+    font-display: block;
+}
+
+@font-face {
+    font-family: 'QPC-Common';
+    src: url('/fonts/qpc-v2/quran-common.woff2') format('woff2');
+    font-display: block;
+}
+
 :root {
   --primary: #059669;
   --secondary: #0d9488;
@@ -31,7 +55,27 @@
     transition-property: background-color, color, border-color;
     transition-duration: 300ms;
   }
+
+  /* ===== Global Button UX ===== */
+  button {
+    transition-property: transform, opacity, box-shadow;
+    transition-duration: 120ms;
+    transition-timing-function: ease;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  button:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+
+  button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
 }
+
 
 @layer components {
   .gradient-primary {

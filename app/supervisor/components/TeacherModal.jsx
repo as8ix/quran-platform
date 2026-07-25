@@ -36,8 +36,10 @@ export default function TeacherModal({
                 </div>
                 <div className="p-8 border-t flex gap-4">
                     <button onClick={onClose} className="flex-1 font-black text-slate-600 dark:text-slate-400">إلغاء</button>
-                    <button type="submit" form="teacher-form" disabled={submitting} className={`flex-[2] py-4 rounded-2xl text-white font-black ${isEditing ? 'bg-indigo-600' : 'bg-emerald-600'} disabled:opacity-50`}>
-                        {submitting ? 'جاري الحفظ...' : 'حفظ'}
+                    <button type="submit" form="teacher-form" disabled={submitting} className={`flex-[2] py-4 rounded-2xl text-white font-black flex items-center justify-center gap-2 ${isEditing ? 'bg-indigo-600' : 'bg-emerald-600'} disabled:opacity-50`}>
+                        {submitting ? (
+                            <><svg className="animate-spin h-4 w-4 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>جاري الحفظ...</>
+                        ) : 'حفظ'}
                     </button>
                 </div>
             </div>
