@@ -173,9 +173,22 @@ function PointsReportsContent() {
         }
     };
 
+    const DAY_NAMES = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+
     const formatDate = (dateString) => {
         const d = new Date(dateString);
-        return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${d.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })}`;
+        const dayName = DAY_NAMES[d.getDay()];
+        const hijriDate = d.toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', {
+            year: 'numeric',
+            month: 'numeric',
+            day: 'numeric',
+        });
+        const time = d.toLocaleTimeString('ar-SA-u-nu-latn', {
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+        });
+        return { dayName, dateStr: `${hijriDate} ، ${time}` };
     };
 
     const getCategoryDetails = (catId) => {
@@ -508,6 +521,7 @@ function PointsReportsContent() {
                                         <table className="w-full text-right text-sm">
                                             <thead>
                                                 <tr className="border-b border-slate-100 text-slate-500">
+                                                    <th className="pb-3 px-2 font-medium text-center">اليوم</th>
                                                     <th className="pb-3 px-2 font-medium print:hidden w-10 text-center">
                                                         <input 
                                                             type="checkbox" 
@@ -534,6 +548,11 @@ function PointsReportsContent() {
 
                                                 return (
                                                     <tr key={point.id} className="border-b border-slate-50 hover:bg-slate-50:bg-slate-800/50 transition-colors">
+                                                        <td className="py-3 px-2 text-center">
+                                                            <span className="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-0.5 rounded-md">
+                                                                {formatDate(point.createdAt).dayName}
+                                                            </span>
+                                                        </td>
                                                         <td className="py-3 px-2 text-center print:hidden">
                                                             <input 
                                                                 type="checkbox" 
@@ -565,8 +584,8 @@ function PointsReportsContent() {
                                                         <td className="py-3 px-2 text-center text-slate-500 font-medium truncate max-w-[100px]" title={point.teacher?.name || point.observerStudent?.name || 'النظام'}>
                                                             {point.teacher ? point.teacher.name.split(' ')[0] : (point.observerStudent ? point.observerStudent.name.split(' ')[0] : 'النظام')}
                                                         </td>
-                                                        <td className="py-3 px-2 text-slate-500 text-xs" dir="ltr">
-                                                            {formatDate(point.createdAt)}
+                                                        <td className="py-3 px-2 text-slate-500 text-xs whitespace-nowrap">
+                                                            {formatDate(point.createdAt).dateStr}
                                                         </td>
                                                         <td className="py-3 px-2 text-center print:hidden">
                                                             <button 
