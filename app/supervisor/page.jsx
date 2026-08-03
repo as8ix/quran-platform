@@ -23,6 +23,7 @@ const WhatsappPortal = dynamic(() => import('./components/WhatsappPortal'), { ss
 // Extracted supervisor sub-components (lazy)
 const DistributionChart = dynamic(() => import('./components/DistributionChart'), { ssr: false });
 const FinancialSection = dynamic(() => import('./components/FinancialSection'), { ssr: false });
+const KhatmCandidatesSection = dynamic(() => import('./components/KhatmCandidatesSection'), { ssr: false });
 const TeachersSection = dynamic(() => import('./components/TeachersSection'), { ssr: false });
 const HalaqasSection = dynamic(() => import('./components/HalaqasSection'), { ssr: false });
 const TeacherModal = dynamic(() => import('./components/TeacherModal'), { ssr: false });
@@ -640,6 +641,9 @@ export default function SupervisorDashboard() {
 
                         {/* Financial Section */}
                         <FinancialSection loading={loading} students={students} />
+
+                        {/* Khatm Candidates */}
+                        <KhatmCandidatesSection loading={loading} students={students} halaqas={halaqas} />
 
                         {/* Teachers & Halaqas */}
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
