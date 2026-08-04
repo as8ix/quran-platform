@@ -30,6 +30,9 @@ export default function Navbar({ userType, userName, onLogout, displayId }) {
         if (userType === 'teacher' || userType === 'supervisor') {
             return `أهلًا أستاذ ${firstName} 👋`;
         }
+        if (userType === 'developer') {
+            return `أهلًا بك أيها المطور 👋`;
+        }
         return `أهلًا ${firstName} 👋`;
     }, [userName, userType]);
 

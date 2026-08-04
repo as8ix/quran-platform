@@ -26,7 +26,11 @@ export default function DeveloperDashboard() {
 
     // Active Sidebar Tab State (default to 'overview')
     const [activeTab, setActiveTab] = useState('overview');
-    const [isHadeeqahOpen, setIsHadeeqahOpen] = useState(true);
+    const [openMosques, setOpenMosques] = useState({});
+    
+    const toggleMosque = (id) => {
+        setOpenMosques(prev => ({ ...prev, [id]: !prev[id] }));
+    };
 
     // Dynamic financial and subscription states
     const [subscriptions, setSubscriptions] = useState([
@@ -107,14 +111,14 @@ export default function DeveloperDashboard() {
     // Reset password modal state
     const [resetModalConfig, setResetModalConfig] = useState({ isOpen: false, targetId: null, targetName: '', role: '' });
 
-    // Mock Chart Data for student registration growth over the last 6 months
-    const monthlyGrowthData = [
-        { month: 'يناير', value: 12, height: 30 },
-        { month: 'فبراير', value: 24, height: 45 },
-        { month: 'مارس', value: 38, height: 60 },
-        { month: 'أبريل', value: 50, height: 75 },
-        { month: 'مايو', value: 72, height: 90 },
-        { month: 'يونيو', value: stats.studentsCount || 85, height: 100 }
+    // Chart Data for student registration growth over the last 6 months (fetched from API)
+    const monthlyGrowthData = stats.monthlyGrowthData || [
+        { month: '-', value: 0, height: 10 },
+        { month: '-', value: 0, height: 10 },
+        { month: '-', value: 0, height: 10 },
+        { month: '-', value: 0, height: 10 },
+        { month: '-', value: 0, height: 10 },
+        { month: '-', value: 0, height: 10 }
     ];
 
     const fetchAllData = useCallback(async () => {
@@ -521,7 +525,7 @@ export default function DeveloperDashboard() {
                                         {/* Chart body */}
                                         <div className="flex items-end justify-around gap-2 h-48 px-2 border-b border-slate-100 dark:border-slate-800 pb-2">
                                             {monthlyGrowthData.map((item, index) => (
-                                                <div key={index} className="flex-1 flex flex-col items-center gap-2">
+                                                <div key={index} className="flex-1 h-full flex flex-col justify-end items-center gap-2">
                                                     <div 
                                                         className="w-full max-w-[40px] bg-gradient-to-t from-blue-600 to-cyan-500 rounded-t-xl hover:shadow-lg transition-all duration-300 relative group cursor-pointer"
                                                         style={{ height: `${item.height}%` }}
@@ -760,108 +764,151 @@ export default function DeveloperDashboard() {
                                         placeholder="ابحث بالاسم أو اسم المستخدم..." 
                                         value={userSearch}
                                         onChange={(e) => setUserSearch(e.target.value)}
-                                        className="w-full px-4 py-3 pr-10 bg-white dark:bg-slate-900 border-2 border-slate-100 dark:border-slate-800 rounded-xl focus:border-blue-500 outline-none transition-all font-bold placeholder-slate-400 shadow-sm"
+                                        className="w-full px-4 py-3 pr-10 bg-white dark:bg-slate-800/50 border-2 border-slate-100 dark:border-slate-700 rounded-xl focus:border-blue-500 outline-none transition-all font-bold placeholder-slate-400 shadow-sm"
                                     />
                                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
                                 </div>
 
-                                {/* Collapsible Mosque Accordion */}
-                                <div className="premium-glass rounded-[2rem] border border-slate-100 dark:border-slate-800 overflow-hidden">
-                                    {/* Accordion Header */}
-                                    <div 
-                                        onClick={() => setIsHadeeqahOpen(!isHadeeqahOpen)}
-                                        className="p-6 bg-slate-500/[0.02] flex items-center justify-between cursor-pointer hover:bg-slate-500/[0.05] transition-all"
-                                    >
-                                        <div className="flex items-center gap-3">
-                                            <span className="text-2xl">🕌</span>
-                                            <div>
-                                                <h3 className="font-black text-slate-800 dark:text-white">جامع الحديقة</h3>
-                                                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">الباقة المتقدمة — 🟢 نشط</p>
-                                            </div>
-                                        </div>
-                                        <svg 
-                                            className={`w-5 h-5 text-slate-400 transition-transform duration-300 ${isHadeeqahOpen ? 'rotate-180' : ''}`} 
-                                            fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                {/* Collapsible Mosque Accordions */}
+                                {Object.entries(
+                                    filteredUsers.reduce((acc, user) => {
+                                        const mosqueId = user.mosque?.id || 'unassigned';
+                                        const mosqueName = user.mosque?.name || 'غير محدد (إدارة النظام)';
+                                        if (!acc[mosqueId]) acc[mosqueId] = { name: mosqueName, users: [] };
+                                        acc[mosqueId].users.push(user);
+                                        return acc;
+                                    }, {})
+                                ).map(([mosqueId, group]) => (
+                                    <div key={mosqueId} className="premium-glass rounded-[2rem] border border-slate-100 dark:border-slate-800 overflow-hidden mb-6">
+                                        {/* Accordion Header */}
+                                        <div 
+                                            onClick={() => toggleMosque(mosqueId)}
+                                            className="p-6 bg-slate-500/[0.02] flex items-center justify-between cursor-pointer hover:bg-slate-500/[0.05] transition-all"
                                         >
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
-                                        </svg>
-                                    </div>
-
-                                    {/* Accordion Content */}
-                                    {isHadeeqahOpen && (
-                                        <div className="p-8 border-t border-slate-100 dark:border-slate-800 animate-slide-down">
-                                            <div className="overflow-x-auto">
-                                                <table className="w-full text-right border-collapse">
-                                                    <thead>
-                                                        <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 text-sm">
-                                                            <th className="pb-4 font-bold">الاسم</th>
-                                                            <th className="pb-4 font-bold">اسم المستخدم</th>
-                                                            <th className="pb-4 font-bold">المسجد</th>
-                                                            <th className="pb-4 font-bold">الدور والصلاحيات</th>
-                                                            <th className="pb-4 font-bold">تاريخ الإنشاء</th>
-                                                            <th className="pb-4 font-bold text-center">العمليات والتحكم</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
-                                                        {filteredUsers.map((targetUser) => (
-                                                            <tr key={targetUser.id} className="border-b border-slate-100/50 dark:border-slate-800/50 hover:bg-slate-500/[0.01] transition-colors">
-                                                                <td className="py-4 font-bold text-slate-800 dark:text-white flex items-center gap-3">
-                                                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white bg-gradient-to-br ${
-                                                                        targetUser.role === 'DEVELOPER' ? 'from-indigo-500 to-blue-600' :
-                                                                        targetUser.role === 'SUPERVISOR' ? 'from-purple-500 to-pink-600' : 'from-emerald-400 to-teal-500'
-                                                                    }`}>
-                                                                        {targetUser.name.charAt(0)}
-                                                                    </div>
-                                                                    {targetUser.name}
-                                                                </td>
-                                                                <td className="py-4 font-semibold text-slate-500 dark:text-slate-400">{targetUser.username}</td>
-                                                                <td className="py-4 font-bold text-slate-700 dark:text-slate-300 text-sm">
-                                                                    🕌 {targetUser.mosque?.name || 'غير محدد'}
-                                                                </td>
-                                                                <td className="py-4">
-                                                                    <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                                                                        targetUser.role === 'DEVELOPER' ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-400' :
-                                                                        targetUser.role === 'SUPERVISOR' ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-400' :
-                                                                        'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-                                                                    }`}>
-                                                                        {targetUser.role === 'DEVELOPER' ? 'مطور المنصة' :
-                                                                         targetUser.role === 'SUPERVISOR' ? 'مشرف عام' : 'معلم حلقه'}
-                                                                    </span>
-                                                                </td>
-                                                                <td className="py-4 text-sm text-slate-400 dark:text-slate-500">{new Date(targetUser.createdAt).toLocaleDateString('ar-EG')}</td>
-                                                                <td className="py-4">
-                                                                    <div className="flex items-center justify-center gap-2">
-                                                                        <button 
-                                                                            onClick={() => openEditModal(targetUser)}
-                                                                            className="px-3 py-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-600 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold transition-all"
-                                                                        >
-                                                                            تعديل
-                                                                        </button>
-                                                                        <button 
-                                                                            onClick={() => setResetModalConfig({ isOpen: true, targetId: targetUser.id, targetName: targetUser.name, role: targetUser.role })}
-                                                                            className="px-3 py-1.5 bg-slate-100 hover:bg-amber-50 hover:text-amber-600 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold transition-all"
-                                                                        >
-                                                                            كلمة المرور
-                                                                        </button>
-                                                                        {targetUser.role !== 'DEVELOPER' && (
-                                                                            <button 
-                                                                                onClick={() => handleDeleteUser(targetUser.id, targetUser.name)}
-                                                                                disabled={deletingId === targetUser.id}
-                                                                                className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl text-xs font-bold transition-all disabled:opacity-50"
-                                                                            >
-                                                                                حذف
-                                                                            </button>
-                                                                        )}
-                                                                    </div>
-                                                                </td>
-                                                            </tr>
-                                                        ))}
-                                                    </tbody>
-                                                </table>
+                                            <div className="flex items-center gap-3">
+                                                <span className="text-2xl">{mosqueId === 'unassigned' ? '🛡️' : '🕌'}</span>
+                                                <div>
+                                                    <h3 className="font-black text-slate-800 dark:text-white">{group.name}</h3>
+                                                    <div className="flex items-center gap-2 mt-1">
+                                                        <p className="text-xs text-slate-400 dark:text-slate-500">{group.users.length} حسابات مسجلة</p>
+                                                        {mosqueId !== 'unassigned' && (
+                                                            <>
+                                                                <span className="text-slate-300 dark:text-slate-600">•</span>
+                                                                {(() => {
+                                                                    const sub = subscriptions.find(s => s.name === group.name) || { plan: 'Basic', status: 'ACTIVE' };
+                                                                    const isAdvanced = sub.plan === 'Advanced';
+                                                                    const isCustom = sub.plan === 'Custom';
+                                                                    const planName = isAdvanced ? 'الباقة المتقدمة' : isCustom ? 'باقة مخصصة' : 'الباقة الأساسية';
+                                                                    const isActive = sub.status === 'ACTIVE';
+                                                                    
+                                                                    return (
+                                                                        <div className="flex items-center gap-1.5">
+                                                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                                                                isAdvanced ? 'bg-amber-100/50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800' :
+                                                                                isCustom ? 'bg-purple-100/50 text-purple-700 border-purple-200 dark:bg-purple-900/30 dark:text-purple-400 dark:border-purple-800' :
+                                                                                'bg-slate-100/80 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                                                                            }`}>
+                                                                                {isAdvanced ? '👑' : isCustom ? '✨' : '📦'} {planName}
+                                                                            </span>
+                                                                            <span className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                                                                isActive ? 'bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800/50' : 
+                                                                                'bg-rose-50 text-rose-600 border-rose-100 dark:bg-rose-900/20 dark:text-rose-400 dark:border-rose-800/50'
+                                                                            }`}>
+                                                                                <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-rose-500'}`}></span>
+                                                                                {isActive ? 'نشط' : 'متوقف'}
+                                                                            </span>
+                                                                        </div>
+                                                                    );
+                                                                })()}
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                </div>
                                             </div>
+                                            <svg 
+                                                className={`w-5 h-5 text-slate-400 transition-transform duration-300 ${openMosques[mosqueId] ? 'rotate-180' : ''}`} 
+                                                fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                            >
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
+                                            </svg>
                                         </div>
-                                    )}
-                                </div>
+
+                                        {/* Accordion Content */}
+                                        {openMosques[mosqueId] && (
+                                            <div className="p-8 border-t border-slate-100 dark:border-slate-800 animate-slide-down">
+                                                <div className="overflow-x-auto">
+                                                    <table className="w-full text-right border-collapse">
+                                                        <thead>
+                                                            <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 text-sm">
+                                                                <th className="pb-4 font-bold">الاسم</th>
+                                                                <th className="pb-4 font-bold">اسم المستخدم</th>
+                                                                <th className="pb-4 font-bold">المسجد</th>
+                                                                <th className="pb-4 font-bold">الدور والصلاحيات</th>
+                                                                <th className="pb-4 font-bold">تاريخ الإنشاء</th>
+                                                                <th className="pb-4 font-bold text-center">العمليات والتحكم</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {group.users.map((targetUser) => (
+                                                                <tr key={targetUser.id} className="border-b border-slate-100/50 dark:border-slate-800/50 hover:bg-slate-500/[0.01] transition-colors">
+                                                                    <td className="py-4 font-bold text-slate-800 dark:text-white flex items-center gap-3">
+                                                                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white bg-gradient-to-br ${
+                                                                            targetUser.role === 'DEVELOPER' ? 'from-indigo-500 to-blue-600' :
+                                                                            targetUser.role === 'SUPERVISOR' ? 'from-purple-500 to-pink-600' : 'from-emerald-400 to-teal-500'
+                                                                        }`}>
+                                                                            {targetUser.name.charAt(0)}
+                                                                        </div>
+                                                                        {targetUser.name}
+                                                                    </td>
+                                                                    <td className="py-4 font-semibold text-slate-500 dark:text-slate-400">{targetUser.username}</td>
+                                                                    <td className="py-4 font-bold text-slate-700 dark:text-slate-300 text-sm">
+                                                                        🕌 {targetUser.mosque?.name || 'غير محدد'}
+                                                                    </td>
+                                                                    <td className="py-4">
+                                                                        <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                                                                            targetUser.role === 'DEVELOPER' ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-400' :
+                                                                            targetUser.role === 'SUPERVISOR' ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-400' :
+                                                                            'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
+                                                                        }`}>
+                                                                            {targetUser.role === 'DEVELOPER' ? 'مطور المنصة' :
+                                                                             targetUser.role === 'SUPERVISOR' ? 'مشرف عام' : 'معلم حلقة'}
+                                                                        </span>
+                                                                    </td>
+                                                                    <td className="py-4 text-sm text-slate-400 dark:text-slate-500">{new Date(targetUser.createdAt).toLocaleDateString('ar-EG')}</td>
+                                                                    <td className="py-4">
+                                                                        <div className="flex items-center justify-center gap-2">
+                                                                            <button 
+                                                                                onClick={() => openEditModal(targetUser)}
+                                                                                className="px-3 py-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-600 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold transition-all"
+                                                                            >
+                                                                                تعديل
+                                                                            </button>
+                                                                            <button 
+                                                                                onClick={() => setResetModalConfig({ isOpen: true, targetId: targetUser.id, targetName: targetUser.name, role: targetUser.role })}
+                                                                                className="px-3 py-1.5 bg-slate-100 hover:bg-amber-50 hover:text-amber-600 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold transition-all"
+                                                                            >
+                                                                                كلمة المرور
+                                                                            </button>
+                                                                            {targetUser.role !== 'DEVELOPER' && (
+                                                                                <button 
+                                                                                    onClick={() => handleDeleteUser(targetUser.id, targetUser.name)}
+                                                                                    disabled={deletingId === targetUser.id}
+                                                                                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl text-xs font-bold transition-all disabled:opacity-50"
+                                                                                >
+                                                                                    حذف
+                                                                                </button>
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
                             </div>
                         )}
 
