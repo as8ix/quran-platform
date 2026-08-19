@@ -1,5 +1,5 @@
 # Use official Node.js image
-FROM node:20-slim AS base
+FROM node:22-slim AS base
 
 # Install OpenSSL for Prisma
 RUN apt-get update -y && apt-get install -y openssl
