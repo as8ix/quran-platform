@@ -7,6 +7,7 @@ export default function ManageEvents({ teachers, students }) {
     const [showModal, setShowModal] = useState(false);
     const [showAssignmentModal, setShowAssignmentModal] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [isOpen, setIsOpen] = useState(false);
 
     const [selectedEvent, setSelectedEvent] = useState(null);
     const [assignments, setAssignments] = useState([]);
@@ -222,7 +223,11 @@ export default function ManageEvents({ teachers, students }) {
                 <div className="absolute -top-24 -right-24 w-64 h-64 bg-indigo-500/5 rounded-full blur-[100px] group-hover:bg-indigo-500/10 transition-all duration-1000"></div>
 
                 <div className="relative z-10 flex flex-col h-full">
-                    <div className="flex flex-col sm:flex-row justify-between items-center gap-6 mb-8 pb-6 border-b border-slate-100/50 dark:border-slate-800/50 text-center sm:text-right">
+                    {/* Header / Toggle Button */}
+                    <button
+                        onClick={() => setIsOpen(!isOpen)}
+                        className="w-full flex flex-col sm:flex-row justify-between items-center gap-6 mb-2 pb-6 border-b border-slate-100/50 dark:border-slate-800/50 text-center sm:text-right outline-none relative z-20"
+                    >
                         <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5">
                             <div className="w-12 h-12 sm:w-14 sm:h-14 bg-gradient-to-br from-amber-400 to-amber-600 text-white rounded-2xl flex items-center justify-center text-xl sm:text-2xl shadow-lg shadow-amber-500/20 group-hover:rotate-12 transition-all duration-500">
                                 🏆
@@ -232,20 +237,28 @@ export default function ManageEvents({ teachers, students }) {
                                 <p className="text-[10px] sm:text-xs font-bold text-slate-400 dark:text-slate-500 mt-1 uppercase tracking-widest">تخطيط ومتابعة الفعاليات الخاصة</p>
                             </div>
                         </div>
-                        <button
-                            onClick={() => {
-                                setEditingId(null);
-                                setNewEvent({ name: '', startDate: '', endDate: '', isActive: false, teacherIds: [], allowOpenTesting: false });
-                                setShowModal(true);
-                            }}
-                            className="w-full sm:w-auto bg-slate-900 dark:bg-amber-600 text-white px-8 py-3.5 sm:py-4 rounded-[1.2rem] sm:rounded-[1.5rem] text-sm font-black shadow-xl hover:bg-black dark:hover:bg-amber-500 transition-all active:scale-95 flex items-center justify-center gap-3 group/btn"
-                        >
-                            <span className="bg-white/20 p-1 rounded-lg group-hover/btn:rotate-90 transition-transform text-xs">➕</span>
-                            دورة جديدة
-                        </button>
-                    </div>
+                        <div className="flex items-center gap-4">
+                            <div
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setEditingId(null);
+                                    setNewEvent({ name: '', startDate: '', endDate: '', isActive: false, teacherIds: [], allowOpenTesting: false });
+                                    setShowModal(true);
+                                }}
+                                className="w-full sm:w-auto bg-slate-900 dark:bg-amber-600 text-white px-8 py-3.5 sm:py-4 rounded-[1.2rem] sm:rounded-[1.5rem] text-sm font-black shadow-xl hover:bg-black dark:hover:bg-amber-500 transition-all active:scale-95 flex items-center justify-center gap-3 group/btn cursor-pointer"
+                            >
+                                <span className="bg-white/20 p-1 rounded-lg group-hover/btn:rotate-90 transition-transform text-xs">➕</span>
+                                دورة جديدة
+                            </div>
+                            <div className={`w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}>
+                                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                            </div>
+                        </div>
+                    </button>
 
-                    <div className="space-y-6 max-h-[600px] overflow-y-auto pl-2 custom-scrollbar flex-1 pb-4">
+                    {/* Collapsible Content */}
+                    {isOpen && (
+                        <div className="space-y-6 max-h-[600px] overflow-y-auto pl-2 custom-scrollbar flex-1 pb-4 mt-6 animate-fadeIn">
                         {loading ? (
                             <div className="flex flex-col items-center justify-center py-20 gap-4 opacity-50">
                                 <div className="w-12 h-12 border-4 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
@@ -337,6 +350,7 @@ export default function ManageEvents({ teachers, students }) {
                             </div>
                         )}
                     </div>
+                    )}
                 </div>
             </div>
 

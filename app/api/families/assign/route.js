@@ -80,15 +80,42 @@ export async function POST(request) {
             }
         });
 
-        // Run batch updates in a Prisma transaction
-        const updatePromises = Object.entries(finalAssignments).map(([studentId, familyId]) => {
-            return prisma.student.update({
-                where: { id: parseInt(studentId) },
-                data: {
-                    familyId: familyId ? parseInt(familyId) : null
-                }
-            });
+        const updatePromises = [];
+        const studentsToStamp = [];
+
+        Object.entries(finalAssignments).forEach(([studentId, familyId]) => {
+            const parsedStudentId = parseInt(studentId);
+            updatePromises.push(
+                prisma.student.update({
+                    where: { id: parsedStudentId },
+                    data: {
+                        familyId: familyId ? parseInt(familyId) : null
+                    }
+                })
+            );
+
+            if (familyId) {
+                studentsToStamp.push(parsedStudentId);
+            }
         });
+
+        // Check if halaqa has a logo (stamp)
+        const halaqaInfo = await prisma.halaqa.findUnique({
+            where: { id: parseInt(halaqaId) },
+            select: { logo: true }
+        });
+
+        if (halaqaInfo && halaqaInfo.logo && studentsToStamp.length > 0) {
+            updatePromises.push(
+                prisma.studentStamp.createMany({
+                    data: studentsToStamp.map(sId => ({
+                        studentId: sId,
+                        halaqaId: parseInt(halaqaId)
+                    })),
+                    skipDuplicates: true
+                })
+            );
+        }
 
         // Add family rename promises if provided
         if (body.families && Array.isArray(body.families)) {

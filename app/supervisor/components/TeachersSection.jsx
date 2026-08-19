@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+
 export default function TeachersSection({
     loading,
     teachers,
@@ -17,6 +19,7 @@ export default function TeachersSection({
     onResetPassword,
     deletingId,
 }) {
+    const [isOpen, setIsOpen] = useState(false);
     const filteredTeachers = teachers
         .filter(t => normalizeText(t.name).includes(normalizeText(searchTeacher)))
         .sort((a, b) => {
@@ -37,16 +40,29 @@ export default function TeachersSection({
 
             <div className="premium-glow-emerald opacity-30 group-hover:opacity-50 transition-opacity duration-700"></div>
             <div className="premium-glow-purple opacity-30 group-hover:opacity-50 transition-opacity duration-700"></div>
-            <div className="relative z-10 flex flex-col h-full">
-                <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-3">
-                        <span className="w-10 h-10 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center text-xl">👨‍🏫</span>
-                        قائمة المعلمين
-                    </h2>
+            
+            {/* Header / Toggle Button */}
+            <button
+                onClick={() => setIsOpen(!isOpen)}
+                className="w-full flex justify-between items-center z-20 relative outline-none mb-2"
+            >
+                <h2 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-3">
+                    <span className="w-10 h-10 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center text-xl">👨‍🏫</span>
+                    قائمة المعلمين
+                </h2>
+                <div className="flex items-center gap-4">
                     <span className="bg-emerald-500/10 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 px-4 py-1.5 rounded-full text-xs font-black border border-emerald-500/20">
                         {getArabicCount(teachers.length, 'معلم واحد', 'معلمان', 'معلمين', 'معلماً')}
                     </span>
+                    <div className={`w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}>
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                    </div>
                 </div>
+            </button>
+
+            {/* Collapsible Content */}
+            {isOpen && (
+                <div className="relative z-10 flex flex-col h-full mt-6 animate-fadeIn">
 
                 <div className="flex flex-col sm:flex-row gap-4 mb-8">
                     <div className="relative flex-1 group">
@@ -185,7 +201,8 @@ export default function TeachersSection({
                         );
                     })}
                 </div>
-            </div>
+                </div>
+            )}
         </div>
     );
 }

@@ -54,6 +54,7 @@ model Halaqa {
   holidays                  Holiday[]
   students                  Student[]
   assistants                User[]    @relation("AssistantTeachers")
+  studentStamps             StudentStamp[]
 
   @@index([mosqueId])
   @@index([teacherId])
@@ -102,6 +103,7 @@ model Student {
   halaqa                Halaqa?                @relation(fields: [halaqaId], references: [id])
   mosque                Mosque?                @relation(fields: [mosqueId], references: [id])
   StudyPlanEntry        StudyPlanEntry[]
+  studentStamps         StudentStamp[]
 
   @@index([mosqueId])
   @@index([halaqaId])
@@ -361,4 +363,18 @@ model Mosque {
   students              Student[]
   studyPlanEntries      StudyPlanEntry[]
   users                 User[]
+}
+
+model StudentStamp {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  halaqaId  Int
+  createdAt DateTime @default(now())
+
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  halaqa    Halaqa   @relation(fields: [halaqaId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, halaqaId])
+  @@index([studentId])
+  @@index([halaqaId])
 }

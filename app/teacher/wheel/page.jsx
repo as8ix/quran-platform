@@ -12,6 +12,7 @@ import WheelOfNames from '../../components/wheel/WheelOfNames';
 import { PurposeModal, WinnerModal } from '../../components/wheel/WheelModals';
 import Navbar from '../../components/Navbar';
 import BackButton from '../../components/BackButton';
+import { ApiClient } from '@/app/services/apiClient';
 
 export default function WheelPage() {
     const router = useRouter();
@@ -61,16 +62,14 @@ export default function WheelPage() {
 
     const fetchData = async (hId) => {
         try {
-            const [stRes, famRes, mergedRes] = await Promise.all([
-                fetch(`/api/students?halaqaId=${hId}&t=${Date.now()}`),
-                fetch(`/api/families?halaqaId=${hId}&t=${Date.now()}`),
+            const [studentsData, familiesData, mergedRes] = await Promise.all([
+                ApiClient.getHalaqaStudents(hId, { t: Date.now() }),
+                ApiClient.getHalaqaFamilies(hId, { t: Date.now() }),
                 fetch(`/api/halaqas/${hId}/merged-students`, { cache: 'no-store' })
             ]);
 
             let mergedList = [];
-            if (stRes.ok && famRes.ok) {
-                const studentsData = await stRes.json();
-                const familiesData = await famRes.json();
+            if (studentsData && familiesData) {
                 setStudents(studentsData);
                 setFamilies(familiesData);
 

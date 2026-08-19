@@ -1,0 +1,744 @@
+'use client';
+
+import { useState, useEffect, useRef } from 'react';
+
+const SURAH_NAMES = [
+  "الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف", "الأنفال", "التوبة", "يونس",
+  "هود", "يوسف", "الرعد", "إبراهيم", "الحجر", "النحل", "الإسراء", "الكهف", "مريم", "طه",
+  "الأنبياء", "الحج", "المؤمنون", "النور", "الفرقان", "الشعراء", "النمل", "القصص", "العنكبوت", "الروم",
+  "لقمان", "السجدة", "الأحزاب", "سبأ", "فاطر", "يس", "الصافات", "ص", "الزمر", "غافر",
+  "فصلت", "الشورى", "الزخرف", "الدخان", "الجاثية", "الأحقاف", "محمد", "الفتح", "الحجرات", "ق",
+  "الذاريات", "الطور", "النجم", "القمر", "الرحمن", "الواقعة", "الحديد", "المجادلة", "الحشر", "الممتحنة",
+  "الصف", "الجمعة", "المنافقون", "التغابن", "الطلاق", "التحريم", "الملك", "القلم", "الحاقة", "المعارج",
+  "نوح", "الجن", "المزمل", "المدثر"
+];
+
+// Range Helper Functions
+function getNormalizedRange(range) {
+    if (!range || !range.fromSurah) return null;
+    let fS = Number(range.fromSurah);
+    let fA = Number(range.fromAyah || 1);
+    let tS = Number(range.toSurah || range.fromSurah);
+    let tA = Number(range.toAyah || 999);
+
+    if (fS > tS || (fS === tS && fA > tA)) {
+        return {
+            fromSurah: tS,
+            fromAyah: tA,
+            toSurah: fS,
+            toAyah: fA,
+            fromPage: range.toPage || range.fromPage,
+            toPage: range.fromPage || range.toPage
+        };
+    }
+    return {
+        fromSurah: fS,
+        fromAyah: fA,
+        toSurah: tS,
+        toAyah: tA,
+        fromPage: range.fromPage,
+        toPage: range.toPage
+    };
+}
+
+function isWordInRange(word, normRange, isFocusMode, hifzNormRange = null) {
+    if (!isFocusMode) return true;
+    const wS = Number(word.surah);
+    const wA = Number(word.ayah);
+    if (!wS) return true;
+
+    // Primary filter: today's session range (hifz or murajaah)
+    if (normRange) {
+        const { fromSurah, fromAyah, toSurah, toAyah } = normRange;
+        if (wS < fromSurah || wS > toSurah) return false;
+        if (wS === fromSurah && wA < fromAyah) return false;
+        if (wS === toSurah && wA > toAyah) return false;
+    }
+
+    // Secondary filter: student's total memorized content ceiling
+    if (hifzNormRange) {
+        const { fromSurah: hFS, fromAyah: hFA, toSurah: hTS, toAyah: hTA } = hifzNormRange;
+        if (wS < hFS || wS > hTS) return false;
+        if (wS === hFS && wA < hFA) return false;
+        if (wS === hTS && wA > hTA) return false;
+    }
+
+    return true;
+}
+
+function isSurahHeaderInRange(surahNum, normRange, isFocusMode, hifzNormRange = null) {
+    if (!isFocusMode) return true;
+    if (!surahNum) return true;
+    const sNum = Number(surahNum);
+
+    if (normRange) {
+        const { fromSurah, toSurah } = normRange;
+        if (sNum < fromSurah || sNum > toSurah) return false;
+    }
+
+    if (hifzNormRange) {
+        const { fromSurah: hFS, toSurah: hTS } = hifzNormRange;
+        if (sNum < hFS || sNum > hTS) return false;
+    }
+
+    return true;
+}
+
+function getRangeLabel(normRange) {
+    if (!normRange) return '';
+    const { fromSurah, fromAyah, toSurah, toAyah } = normRange;
+    const fromName = SURAH_NAMES[fromSurah - 1] || `سورة ${fromSurah}`;
+    if (fromSurah === toSurah) {
+        return `سورة ${fromName} (${fromAyah} - ${toAyah})`;
+    }
+    const toName = SURAH_NAMES[toSurah - 1] || `سورة ${toSurah}`;
+    return `سورة ${fromName} (${fromAyah}) إلى سورة ${toName} (${toAyah})`;
+}
+
+// Standalone Subcomponent for Single 15-Line Mushaf Page View
+function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, assignedRange, hifzLimitRange = null, isFocusMode = true }) {
+    if (!pageData) return <div className="flex-1" />;
+    const fontName = `QPC-V2-P${pageNum}`;
+    const normRange = getNormalizedRange(assignedRange);
+    const hifzNormRange = getNormalizedRange(hifzLimitRange);
+
+    return (
+        <div className="flex-1 flex flex-col justify-between py-0.5 my-auto h-full max-w-3xl mx-auto w-full px-2 py-1 sm:px-4 md:px-8 select-none">
+            {/* Page Top Header (Ayah App Style: Surah Name & Juz Number) */}
+            <div className="flex justify-between items-center text-[11px] sm:text-xs font-bold text-[#8c7853] pb-1 mb-0.5 shrink-0 border-b border-[#f4efe4]">
+                <div>سورة {pageData.surahNames?.join(' - ') || ''}</div>
+                <div>الجزء {pageData.juz || 1}</div>
+            </div>
+
+            {/* 15 Lines Page Content (Fills 100% vertical screen height) */}
+            <div className="flex-1 flex flex-col justify-between py-0 h-full min-h-0 space-y-0">
+                {pageData.lines?.map((line, idx) => {
+                    if (line.lineType === 'surah_name') {
+                        const surahNum = line.surahNumber || (pageData.surahNumber ? pageData.surahNumber : 1);
+                        const surahLigature = `surah${String(surahNum).padStart(3, '0')}`;
+                        const surahNameArabic = line.surahName || SURAH_NAMES[surahNum - 1] || '';
+                        const isHeaderActive = isSurahHeaderInRange(surahNum, normRange, isFocusMode, hifzNormRange);
+
+                        return (
+                            <div 
+                                key={idx} 
+                                className={`my-1 py-1 px-3 text-center rounded-xl border shrink-0 flex items-center justify-center transition-all ${
+                                    isHeaderActive
+                                        ? 'bg-gradient-to-r from-[#1c3a2f] via-[#0f281f] to-[#1c3a2f] text-white border-[#059669]/40 shadow-sm'
+                                        : 'border-transparent opacity-0 pointer-events-none select-none'
+                                }`}
+                            >
+                                <span 
+                                    style={{ 
+                                        fontFamily: 'QPC-Surah-Name-V2, serif',
+                                        fontSize: 'clamp(2.1rem, 8vw, 3.4rem)',
+                                        lineHeight: '1.1',
+                                        color: isHeaderActive ? '#ffffff' : '#cbd5e1'
+                                    }}
+                                    title={`سورة ${surahNameArabic}`}
+                                >
+                                    {surahLigature}
+                                </span>
+                            </div>
+                        );
+                    }
+
+                    if (line.lineType === 'basmallah') {
+                        let basmallahSurah = line.surahNumber;
+                        if (!basmallahSurah && pageData.lines) {
+                            for (let i = idx + 1; i < pageData.lines.length; i++) {
+                                const nextL = pageData.lines[i];
+                                if (nextL.surahNumber) {
+                                    basmallahSurah = nextL.surahNumber;
+                                    break;
+                                }
+                                if (nextL.words && nextL.words.length > 0 && nextL.words[0].surah) {
+                                    basmallahSurah = nextL.words[0].surah;
+                                    break;
+                                }
+                            }
+                        }
+                        const isBasmallahActive = isSurahHeaderInRange(basmallahSurah, normRange, isFocusMode, hifzNormRange);
+
+                        return (
+                            <div 
+                                key={idx} 
+                                className={`text-center py-0.5 my-0.5 shrink-0 select-none flex items-center justify-center transition-all ${
+                                    isBasmallahActive ? 'text-[#2d2210]' : 'opacity-0 pointer-events-none select-none'
+                                }`}
+                                style={{ 
+                                    fontFamily: 'QPC-Common, serif',
+                                    fontSize: 'clamp(1.3rem, 4.8vw, 2.2rem)',
+                                    lineHeight: '1.1'
+                                }}
+                                title="بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ"
+                            >
+                                &#xFDFD;
+                            </div>
+                        );
+                    }
+
+                    return (
+                        <div 
+                            key={idx} 
+                            className={`w-full flex-1 flex items-center px-0.5 my-0 text-slate-900 whitespace-nowrap ${line.isCentered ? 'justify-center gap-1' : 'justify-between'}`}
+                            style={{ 
+                                fontFamily: fontName, 
+                                fontSize: 'clamp(1.15rem, 4.9vw, 2.2rem)', 
+                                direction: 'rtl',
+                                lineHeight: '1.35',
+                                wordSpacing: '-0.5px'
+                            }}
+                        >
+                            {line.words?.map(word => {
+                                const isEndSymbol = Boolean(word.isEndSymbol);
+                                const wordActive = isWordInRange(word, normRange, isFocusMode, hifzNormRange);
+
+                                if (!wordActive) {
+                                    return (
+                                        <span
+                                            key={word.id}
+                                            className="inline-block px-[0.5px] py-0.5 select-none pointer-events-none opacity-0"
+                                            aria-hidden="true"
+                                        >
+                                            {word.text}
+                                        </span>
+                                    );
+                                }
+
+                                const mark = wordMarks[word.id];
+                                let bgClass = 'hover:bg-amber-100/60 rounded transition-all cursor-pointer';
+                                if (isEndSymbol) {
+                                    bgClass = 'cursor-default select-none pointer-events-none opacity-90';
+                                } else if (mark === 'ALERT') {
+                                    bgClass = 'bg-amber-300 text-amber-950 font-bold rounded ring-1 ring-amber-400 px-0.5 shadow-sm animate-pulse';
+                                } else if (mark === 'ERROR') {
+                                    bgClass = 'bg-rose-500 text-white font-bold rounded ring-1 ring-rose-600 px-0.5 shadow-sm';
+                                }
+
+                                return (
+                                    <span
+                                        key={word.id}
+                                        onClick={(e) => {
+                                            if (isEndSymbol) return;
+                                            handleWordClick(word.id, e);
+                                        }}
+                                        className={`inline-block px-[0.5px] py-0.5 select-none ${bgClass}`}
+                                        title={isEndSymbol ? `نهاية آية ${word.ayah}` : `سورة ${word.surah} - آية ${word.ayah}`}
+                                    >
+                                        {word.text}
+                                    </span>
+                                );
+                            })}
+                        </div>
+                    );
+                })}
+            </div>
+
+            {/* Page Footer (Ayah App Style: Hizb, Rub & Page Number) */}
+            <div className="pt-1 border-t border-[#f4efe4] mt-0.5 flex justify-between items-center text-[10px] text-[#8c7853] shrink-0">
+                <div>الحزب {pageData.hizb || 1} - الربع {pageData.rub || 1}</div>
+                <div className="font-bold">صفحة {pageNum}</div>
+            </div>
+        </div>
+    );
+}
+
+export default function InteractiveMushafModal({
+    isOpen,
+    onClose,
+    mode = 'HIFZ', // 'HIFZ' | 'MURAJAAH'
+    initialPage = 1,
+    assignedRange = null,
+    hifzLimitRange = null,
+    studentName = '',
+    onConfirmSession // Callback returning session evaluation data
+}) {
+    const [currentPage, setCurrentPage] = useState(initialPage);
+    const [pageData, setPageData] = useState(null);
+    const [loading, setLoading] = useState(false);
+
+    // Interactions state: maps word.id -> 'ALERT' | 'ERROR'
+    const [wordMarks, setWordMarks] = useState({});
+    const [pagesVisited, setPagesVisited] = useState(new Set([initialPage]));
+    const [isFocusMode, setIsFocusMode] = useState(true);
+
+    // Carousel Slider State & Gestures (Live finger-following & smooth physics)
+    const [dragOffset, setDragOffset] = useState(0);
+    const [isSwiping, setIsSwiping] = useState(false);
+
+    const containerRef = useRef(null);
+
+    const touchStartX = useRef(null);
+    const isMouseDown = useRef(false);
+    const mouseStartX = useRef(null);
+
+    const normRange = getNormalizedRange(assignedRange);
+    const rangeLabel = getRangeLabel(normRange);
+
+    const getThreshold = () => {
+        const width = containerRef.current ? containerRef.current.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 400);
+        return width * 0.45; // Require 45% page drag before committing to turn page
+    };
+
+    const handleTouchStart = (e) => {
+        touchStartX.current = e.targetTouches[0].clientX;
+        setIsSwiping(true);
+    };
+
+    const handleTouchMove = (e) => {
+        if (touchStartX.current === null) return;
+        const currentX = e.targetTouches[0].clientX;
+        const deltaX = currentX - touchStartX.current;
+        setDragOffset(deltaX);
+    };
+
+    const handleTouchEnd = () => {
+        setIsSwiping(false);
+        const threshold = getThreshold();
+        if (dragOffset > threshold && currentPage < 604) {
+            handleNextPage();
+        } else if (dragOffset < -threshold && currentPage > 1) {
+            handlePrevPage();
+        }
+        setDragOffset(0);
+        touchStartX.current = null;
+    };
+
+    const handleMouseDown = (e) => {
+        isMouseDown.current = true;
+        mouseStartX.current = e.clientX;
+        setIsSwiping(true);
+    };
+
+    const handleMouseMove = (e) => {
+        if (!isMouseDown.current || mouseStartX.current === null) return;
+        const deltaX = e.clientX - mouseStartX.current;
+        setDragOffset(deltaX);
+    };
+
+    const handleMouseUp = () => {
+        if (!isMouseDown.current) return;
+        setIsSwiping(false);
+        const threshold = getThreshold();
+        if (dragOffset > threshold && currentPage < 604) {
+            handleNextPage();
+        } else if (dragOffset < -threshold && currentPage > 1) {
+            handlePrevPage();
+        }
+        setDragOffset(0);
+        isMouseDown.current = false;
+        mouseStartX.current = null;
+    };
+
+    // Reset marks, visited pages, and set initial page whenever modal is opened
+    useEffect(() => {
+        if (isOpen) {
+            setCurrentPage(initialPage);
+            setWordMarks({});
+            setPagesVisited(new Set([initialPage]));
+            setIsFocusMode(true);
+        }
+    }, [isOpen, initialPage]);
+
+    // Inject dynamic font-face for QPC V2 font per page & Nastaleeq for Basmallah
+    useEffect(() => {
+        if (!isOpen) return;
+
+        // Nastaleeq for Basmallah
+        let nastaleeqTag = document.getElementById('font-style-nastaleeq');
+        if (!nastaleeqTag) {
+            nastaleeqTag = document.createElement('style');
+            nastaleeqTag.id = 'font-style-nastaleeq';
+            nastaleeqTag.innerHTML = `
+                @font-face {
+                    font-family: 'KFGQPCNastaleeq';
+                    src: url('/fonts/qpc-v2/KFGQPCNastaleeq-Regular.ttf') format('truetype');
+                    font-display: swap;
+                }
+            `;
+            document.head.appendChild(nastaleeqTag);
+        }
+
+        // QPC Surah Name Font V2
+        let surahNameFontTag = document.getElementById('font-style-surah-name-v2');
+        if (!surahNameFontTag) {
+            surahNameFontTag = document.createElement('style');
+            surahNameFontTag.id = 'font-style-surah-name-v2';
+            surahNameFontTag.innerHTML = `
+                @font-face {
+                    font-family: 'QPC-Surah-Name-V2';
+                    src: url('/fonts/qpc-v2/surah-name-v2.woff2') format('woff2');
+                    font-display: swap;
+                }
+            `;
+            document.head.appendChild(surahNameFontTag);
+        }
+    }, [isOpen]);
+
+    // Global / Client Cache for all 604 pages payload
+    const [allPagesCache, setAllPagesCache] = useState(null);
+    const [loadingAll, setLoadingAll] = useState(false);
+
+    // Fetch all 604 pages in background when modal opens
+    useEffect(() => {
+        if (!isOpen) return;
+
+        if (!allPagesCache) {
+            const loadAllPages = async () => {
+                setLoadingAll(true);
+                try {
+                    const res = await fetch('/api/mushaf/all-pages');
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data.pages) {
+                            setAllPagesCache(data.pages);
+                        }
+                    }
+                } catch (e) {
+                    console.error("Failed to load all pages:", e);
+                } finally {
+                    setLoadingAll(false);
+                }
+            };
+            loadAllPages();
+        }
+    }, [isOpen, allPagesCache]);
+
+    // Fetch current single page immediately whenever currentPage changes so pageData is never empty
+    useEffect(() => {
+        if (!isOpen || !currentPage) return;
+
+        // If we already have it in allPagesCache, use it immediately
+        if (allPagesCache && (allPagesCache[currentPage] || allPagesCache[String(currentPage)])) {
+            setPageData(allPagesCache[currentPage] || allPagesCache[String(currentPage)]);
+            setLoading(false);
+            return;
+        }
+
+        const fetchSingle = async () => {
+            setLoading(true);
+            try {
+                const res = await fetch(`/api/mushaf/page?page=${currentPage}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    setPageData(data);
+                }
+            } catch (e) {
+                console.error("Failed to fetch single page:", e);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchSingle();
+    }, [currentPage, isOpen, allPagesCache]);
+
+    // Inject dynamic font-face for QPC V2 font for current and neighboring pages
+    useEffect(() => {
+        if (!isOpen) return;
+
+        // Preload fonts for current page + 2 pages ahead and behind for instant swiping
+        const pagesToLoad = [currentPage - 2, currentPage - 1, currentPage, currentPage + 1, currentPage + 2].filter(p => p >= 1 && p <= 604);
+
+        pagesToLoad.forEach(p => {
+            const fontName = `QPC-V2-P${p}`;
+            const fontUrl = `/fonts/qpc-v2/p${p}.ttf`;
+            let styleTag = document.getElementById(`font-style-p${p}`);
+            if (!styleTag) {
+                styleTag = document.createElement('style');
+                styleTag.id = `font-style-p${p}`;
+                styleTag.innerHTML = `
+                    @font-face {
+                        font-family: '${fontName}';
+                        src: url('${fontUrl}') format('truetype');
+                        font-display: swap;
+                    }
+                `;
+                document.head.appendChild(styleTag);
+            }
+        });
+    }, [currentPage, isOpen]);
+
+    if (!isOpen) return null;
+
+    let alertsCount = 0;
+    let errorsCount = 0;
+    Object.values(wordMarks).forEach(status => {
+        if (status === 'ALERT') alertsCount++;
+        if (status === 'ERROR') errorsCount++;
+    });
+
+    const handleWordClick = (wordId, e) => {
+        if (e) e.stopPropagation();
+        setWordMarks(prev => {
+            const currentStatus = prev[wordId];
+            const updated = { ...prev };
+            if (!currentStatus) {
+                updated[wordId] = 'ALERT';
+            } else if (currentStatus === 'ALERT') {
+                updated[wordId] = 'ERROR';
+            } else {
+                delete updated[wordId];
+            }
+            return updated;
+        });
+    };
+
+    const handleClearAll = () => {
+        setWordMarks({});
+    };
+
+    const handleNextPage = (e) => {
+        if (e) e.stopPropagation();
+        if (currentPage < 604) {
+            const nextPage = currentPage + 1;
+            setCurrentPage(nextPage);
+            setPagesVisited(prev => new Set([...prev, nextPage]));
+        }
+    };
+
+    const handlePrevPage = (e) => {
+        if (e) e.stopPropagation();
+        if (currentPage > 1) {
+            const prevPage = currentPage - 1;
+            setCurrentPage(prevPage);
+            setPagesVisited(prev => new Set([...prev, prevPage]));
+        }
+    };
+
+    const cleanPagesCount = Math.max(0, pagesVisited.size - (errorsCount > 0 ? 1 : 0));
+
+    const handleSaveSession = (perfectMatch = false) => {
+        const finalErrors = perfectMatch ? 0 : errorsCount;
+        const finalAlerts = perfectMatch ? 0 : alertsCount;
+
+        onConfirmSession({
+            mode,
+            errorsCount: finalErrors,
+            alertsCount: finalAlerts,
+            cleanPagesCount: perfectMatch ? pagesVisited.size : cleanPagesCount,
+            startPage: initialPage,
+            endPage: currentPage,
+            isGoalAchieved: finalErrors <= 1,
+            wordMarks
+        });
+        onClose();
+    };
+
+    const fontFamily = `QPC-V2-P${currentPage}`;
+
+    return (
+        <div className="fixed inset-0 z-50 bg-[#fffefc] flex flex-col justify-between overflow-hidden rtl font-noto select-none" dir="rtl">
+            {/* Header / Top Control Bar (Sleek Ayah App Design) */}
+            <div className="bg-slate-900 text-white px-3 py-2 sm:px-5 sm:py-3 flex items-center justify-between gap-2 shadow-md shrink-0 z-20">
+                {/* Right: Student & Mode */}
+                <div className="flex items-center gap-2">
+                    <button 
+                        onClick={onClose}
+                        className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-colors font-bold text-xs"
+                        title="إغلاق"
+                    >
+                        ✕
+                    </button>
+                    <div>
+                        <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-xs sm:text-sm text-white">{studentName}</span>
+                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-black ${mode === 'HIFZ' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'}`}>
+                                {mode === 'HIFZ' ? '📖 تسميع الحفظ' : '🔄 تسميع المراجعة'}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Assigned Range Badge & Focus Mode Toggle */}
+                {normRange && (
+                    <div className="hidden md:flex items-center gap-2 bg-slate-800/90 px-3 py-1 rounded-full border border-slate-700/60 text-xs">
+                        <span className="text-amber-400 font-bold">🎯 النطاق:</span>
+                        <span className="text-slate-200 font-bold">{rangeLabel}</span>
+                        <button
+                            type="button"
+                            onClick={() => setIsFocusMode(!isFocusMode)}
+                            className={`mr-1 px-2.5 py-0.5 rounded-full text-[11px] font-black transition-all ${
+                                isFocusMode
+                                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30'
+                                    : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                            }`}
+                            title={isFocusMode ? "انقر لإظهار كامل الصفحة" : "انقر للتركيز على المقدار المحدد فقط"}
+                        >
+                            {isFocusMode ? '🔒 المقدار المحدد' : '👁️ كامل الصفحة'}
+                        </button>
+                    </div>
+                )}
+
+                {/* Center: Live Error & Alert Counters */}
+                <div className="flex items-center gap-1.5 bg-slate-800/90 px-2.5 py-1 rounded-full border border-slate-700/60">
+                    <div className="flex items-center gap-1 px-1.5 py-0.5 bg-amber-500/10 rounded-full text-amber-300 text-[11px] font-bold" title="تنبيهات">
+                        <span>🟡</span> <span className="font-black">{alertsCount}</span>
+                    </div>
+                    <div className="flex items-center gap-1 px-1.5 py-0.5 bg-rose-500/10 rounded-full text-rose-300 text-[11px] font-bold" title="أخطاء">
+                        <span>🔴</span> <span className="font-black">{errorsCount}</span>
+                    </div>
+                </div>
+
+                {/* Mobile Focus Toggle */}
+                {normRange && (
+                    <button
+                        type="button"
+                        onClick={() => setIsFocusMode(!isFocusMode)}
+                        className={`md:hidden px-2 py-1 rounded-lg text-[10px] font-black transition-all ${
+                            isFocusMode
+                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                                : 'bg-slate-700 text-slate-300'
+                        }`}
+                    >
+                        {isFocusMode ? '🔒 المقدار' : '👁️ الكل'}
+                    </button>
+                )}
+
+                {/* Left: Page Navigation */}
+                <div className="flex items-center gap-1.5">
+                    <button
+                        onClick={handlePrevPage}
+                        disabled={currentPage <= 1}
+                        className="w-7 h-7 sm:w-8 sm:h-8 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-200 text-xs font-bold rounded-lg border border-slate-700 flex items-center justify-center"
+                    >
+                        ⬅️
+                    </button>
+                    <div className="text-[11px] sm:text-xs font-bold text-slate-300 px-2 py-0.5 bg-slate-800 rounded-lg border border-slate-700">
+                        {currentPage}
+                    </div>
+                    <button
+                        onClick={handleNextPage}
+                        disabled={currentPage >= 604}
+                        className="w-7 h-7 sm:w-8 sm:h-8 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-200 text-xs font-bold rounded-lg border border-slate-700 flex items-center justify-center"
+                    >
+                        ➡️
+                    </button>
+                </div>
+            </div>
+
+            {/* Real Book Page Carousel Viewport Container (Ayah App Style) */}
+            <div 
+                ref={containerRef}
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
+                onMouseDown={handleMouseDown}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUp}
+                onMouseLeave={handleMouseUp}
+                className="flex-1 overflow-hidden relative w-full bg-[#fffefc] touch-pan-y cursor-grab active:cursor-grabbing select-none"
+            >
+                {loadingAll || loading ? (
+                    <div className="flex flex-col items-center justify-center my-auto gap-3 text-amber-900 py-20 h-full">
+                        <div className="w-9 h-9 border-4 border-amber-700 border-t-transparent rounded-full animate-spin"></div>
+                        <span className="text-xs sm:text-sm font-bold">
+                            {loadingAll ? 'جاري تحميل المصحف الشريف الشامل...' : 'جاري فتح الصفحة...'}
+                        </span>
+                    </div>
+                ) : !pageData ? (
+                    <div className="text-slate-400 text-sm my-auto text-center h-full flex items-center justify-center">عذراً، تعذر تحميل بيانات الصفحة</div>
+                ) : (() => {
+                    const nextPageData = allPagesCache?.[currentPage + 1] || allPagesCache?.[String(currentPage + 1)];
+                    const prevPageData = allPagesCache?.[currentPage - 1] || allPagesCache?.[String(currentPage - 1)];
+
+                    const transitionStyle = isSwiping ? 'none' : 'transform 380ms cubic-bezier(0.2, 0.9, 0.2, 1)';
+
+                    return (
+                        <div className="relative w-full h-full overflow-hidden">
+                            {/* Next Page (Page + 1 towards An-Nas): Positioned 100% to the LEFT (-100%) */}
+                            {nextPageData && (
+                                <div 
+                                    className="absolute inset-0 w-full h-full flex flex-col justify-between border-r border-[#e8dfcf]/60 shadow-[-10px_0_30px_rgba(0,0,0,0.05)]"
+                                    style={{
+                                        transform: `translateX(calc(-100% + ${dragOffset}px))`,
+                                        transition: transitionStyle,
+                                        willChange: 'transform'
+                                    }}
+                                >
+                                    <SinglePageView 
+                                        pageData={nextPageData} 
+                                        pageNum={currentPage + 1}
+                                        wordMarks={wordMarks}
+                                        handleWordClick={handleWordClick}
+                                        assignedRange={assignedRange}
+                                        hifzLimitRange={hifzLimitRange}
+                                        isFocusMode={isFocusMode}
+                                    />
+                                </div>
+                            )}
+
+                            {/* Active Current Page: Positioned in CENTER (0px) */}
+                            <div 
+                                className="absolute inset-0 w-full h-full flex flex-col justify-between shadow-[0_0_20px_rgba(0,0,0,0.03)]"
+                                style={{
+                                    transform: `translateX(${dragOffset}px)`,
+                                    transition: transitionStyle,
+                                    willChange: 'transform'
+                                }}
+                            >
+                                <SinglePageView 
+                                    pageData={pageData} 
+                                    pageNum={currentPage}
+                                    wordMarks={wordMarks}
+                                    handleWordClick={handleWordClick}
+                                    assignedRange={assignedRange}
+                                    hifzLimitRange={hifzLimitRange}
+                                    isFocusMode={isFocusMode}
+                                />
+                            </div>
+
+                            {/* Prev Page (Page - 1 towards Al-Baqarah): Positioned 100% to the RIGHT (+100%) */}
+                            {prevPageData && (
+                                <div 
+                                    className="absolute inset-0 w-full h-full flex flex-col justify-between border-l border-[#e8dfcf]/60 shadow-[10px_0_30px_rgba(0,0,0,0.05)]"
+                                    style={{
+                                        transform: `translateX(calc(100% + ${dragOffset}px))`,
+                                        transition: transitionStyle,
+                                        willChange: 'transform'
+                                    }}
+                                >
+                                    <SinglePageView 
+                                        pageData={prevPageData} 
+                                        pageNum={currentPage - 1}
+                                        wordMarks={wordMarks}
+                                        handleWordClick={handleWordClick}
+                                        assignedRange={assignedRange}
+                                        hifzLimitRange={hifzLimitRange}
+                                        isFocusMode={isFocusMode}
+                                    />
+                                </div>
+                            )}
+                        </div>
+                    );
+                })()}
+            </div>
+
+            {/* Floating Bottom Action Bar (Sleek & Unobtrusive) */}
+            <div className="bg-slate-900 border-t border-slate-800 p-2.5 sm:p-3 flex items-center justify-between gap-2 shrink-0 z-20">
+                <button
+                    onClick={handleClearAll}
+                    disabled={Object.keys(wordMarks).length === 0}
+                    className="px-3 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-300 text-xs font-bold rounded-xl transition-colors border border-slate-700"
+                >
+                    🗑️ مسح
+                </button>
+
+                <div className="flex items-center gap-2 flex-1 justify-end">
+                    <button
+                        onClick={() => handleSaveSession(true)}
+                        className="flex-1 sm:flex-initial px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm rounded-xl shadow-lg transition-all flex items-center justify-center gap-1 active:scale-95 whitespace-nowrap"
+                    >
+                        🎉 ممتاز - بدون أخطاء
+                    </button>
+                    <button
+                        onClick={() => handleSaveSession(false)}
+                        className="flex-1 sm:flex-initial px-4 py-2 bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 text-white font-black text-xs sm:text-sm rounded-xl shadow-xl transition-all flex items-center justify-center gap-1 active:scale-95 whitespace-nowrap"
+                    >
+                        ✅ اعتماد ({errorsCount} أخطاء)
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}

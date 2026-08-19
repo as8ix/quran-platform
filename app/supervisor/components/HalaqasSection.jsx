@@ -25,6 +25,7 @@ export default function HalaqasSection({
     const [mergeModal, setMergeModal] = useState(null); // { halaqa } | null
     const [mergeSearch, setMergeSearch] = useState('');
     const [merging, setMerging] = useState(false);
+    const [isOpen, setIsOpen] = useState(false);
 
     const filteredHalaqas = halaqas
         .filter(h => normalizeText(h.name).includes(normalizeText(searchHalaqa)))
@@ -77,16 +78,29 @@ export default function HalaqasSection({
 
             <div className="premium-glow-emerald opacity-30 group-hover:opacity-50 transition-opacity duration-700"></div>
             <div className="premium-glow-purple opacity-30 group-hover:opacity-50 transition-opacity duration-700"></div>
-            <div className="relative z-10 flex flex-col h-full">
-                <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-3">
-                        <span className="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center text-xl">🕌</span>
-                        الحلقات النشطة
-                    </h2>
+            
+            {/* Header / Toggle Button */}
+            <button
+                onClick={() => setIsOpen(!isOpen)}
+                className="w-full flex justify-between items-center z-20 relative outline-none mb-2"
+            >
+                <h2 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-3">
+                    <span className="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center text-xl">🕌</span>
+                    الحلقات النشطة
+                </h2>
+                <div className="flex items-center gap-4">
                     <span className="bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 px-3 py-1 rounded-full text-xs font-bold">
                         {getArabicCount(halaqas.length, 'حلقة واحدة', 'حلقتان', 'حلقات', 'حلقة')}
                     </span>
+                    <div className={`w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}>
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                    </div>
                 </div>
+            </button>
+
+            {/* Collapsible Content */}
+            {isOpen && (
+                <div className="relative z-10 flex flex-col h-full mt-6 animate-fadeIn">
                 <div className="mb-8">
                     <div className="relative group">
                         <div className="absolute inset-y-0 right-0 pr-5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-indigo-500 transition-colors">
@@ -248,7 +262,8 @@ export default function HalaqasSection({
                         );
                     })}
                 </div>
-            </div>
+                </div>
+            )}
         </div>
 
         {/* Merge Modal */}

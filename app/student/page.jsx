@@ -919,7 +919,7 @@ export default function StudentDashboard() {
                 )}
 
                 {/* Hero Header */}
-                <div className={`relative bg-gradient-to-br ${isKhatim ? 'from-amber-500 to-yellow-700' : 'from-emerald-600 to-teal-700'} rounded-[2.5rem] p-8 md:p-12 text-white mb-8 shadow-2xl ${isKhatim ? 'shadow-amber-100' : 'shadow-emerald-100'}  group`}>
+                <div className={`relative bg-gradient-to-br ${isKhatim ? 'from-amber-500 to-yellow-700' : 'from-emerald-600 to-teal-700'} rounded-[2.5rem] p-8 md:p-12 pb-6 md:pb-8 text-white mb-8 shadow-2xl ${isKhatim ? 'shadow-amber-100' : 'shadow-emerald-100'}  group`}>
                     {/* Background Layer with overflow-hidden */}
                     <div className="absolute inset-0 overflow-hidden rounded-[2.5rem] pointer-events-none z-0">
                         <div className="absolute top-0 right-0 p-12 opacity-10">
@@ -938,7 +938,7 @@ export default function StudentDashboard() {
                         </svg>
                     </button>
                     <div className="relative z-10 text-center md:text-right">
-                        <div className="flex flex-col md:flex-row items-center gap-6 mb-4">
+                        <div className="flex flex-col md:flex-row items-center gap-6 mb-2">
                             <input
                                 type="file"
                                 ref={fileInputRef}
@@ -994,9 +994,10 @@ export default function StudentDashboard() {
                                 </p>
                             </div>
                         </div>
-                        <div className="flex flex-col sm:flex-row items-center gap-3 justify-center md:justify-end mt-6">
-                            <h2 className="text-xl md:text-2xl font-bold bg-white/10 px-5 py-2.5 rounded-2xl border border-white/20 shadow-sm backdrop-blur-md">{student.name}</h2>
-                            {(() => {
+                        <div className="flex flex-col items-center md:items-start mt-10 gap-3">
+                            <div className="flex flex-col sm:flex-row items-center gap-3">
+                                <h2 className="text-xl md:text-2xl font-bold bg-white/10 px-5 py-2.5 rounded-2xl border border-white/20 shadow-sm backdrop-blur-md">{student.name}</h2>
+                                {(() => {
                                 const streak = calculateStreak();
 
                                 const formatDays = (count) => {
@@ -1057,6 +1058,17 @@ export default function StudentDashboard() {
                                     </div>
                                 );
                             })()}
+                            </div>
+                            
+                            {student.studentStamps && student.studentStamps.length > 0 && (
+                                <div className="flex gap-2 items-center px-2">
+                                    {student.studentStamps.map((stamp, idx) => stamp.halaqa?.logo && (
+                                        <div key={idx} className="w-10 h-10 rounded-full bg-white/20 p-1 backdrop-blur-md shadow-sm border border-white/30 hover:scale-110 transition-transform cursor-pointer" title={stamp.halaqa.name}>
+                                            <img src={stamp.halaqa.logo} alt={stamp.halaqa.name} className="w-full h-full object-cover rounded-full drop-shadow-md" />
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>

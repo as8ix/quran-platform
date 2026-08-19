@@ -21,9 +21,10 @@ const getRequestContext = cache(async () => {
     }
 });
 
-const globalModels = ['Mosque', 'Subscription', 'Invoice'];
+const globalModels = ['Mosque', 'Subscription', 'Invoice', 'StudentStamp'];
 const writeOps     = ['create', 'createMany'];
-const readWriteOps = ['findUnique', 'findFirst', 'findMany', 'count', 'update', 'updateMany', 'delete', 'deleteMany'];
+const whereOps     = ['findFirst', 'findMany', 'count', 'updateMany', 'deleteMany'];
+const whereUniqueOps = ['findUnique', 'update', 'delete'];
 
 const createPrismaClient = () => {
     const client = new PrismaClient({ log: ['error', 'warn'] });
@@ -38,7 +39,7 @@ const createPrismaClient = () => {
                         const parsedMosqueId = parseInt(mosqueId);
                         args = args || {};
 
-                        if (readWriteOps.includes(operation)) {
+                        if (whereOps.includes(operation)) {
                             args.where = { ...args.where, mosqueId: parsedMosqueId };
                         } else if (writeOps.includes(operation)) {
                             const injectMosque = (d, isCreateMany = false) => {

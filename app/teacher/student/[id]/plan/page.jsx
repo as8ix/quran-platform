@@ -8,6 +8,7 @@ import { quranData } from '../../../../data/quranData';
 import { pageAyahMap } from '../../../../data/pageAyahMap';
 import Navbar from '../../../../components/Navbar';
 import BackButton from '../../../../components/BackButton';
+import { ApiClient } from '@/app/services/apiClient';
 
 // Helper to get first name
 const getFirstName = (name) => {
@@ -96,9 +97,8 @@ export default function StudentQuranPlanPage() {
             }
 
             // Fetch current plan entries
-            const planRes = await fetch(`/api/students/plan?studentId=${id}`);
-            if (planRes.ok) {
-                const data = await planRes.json();
+            const data = await ApiClient.getStudentPlans(id);
+            if (data) {
                 setPlanEntries(data);
 
                 // Auto generate if empty and has valid settings

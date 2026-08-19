@@ -20,6 +20,7 @@ export default function ToasterProvider() {
             containerStyle={{
                 zIndex: 1000000,
                 visibility: 'visible',
+                top: '80px',
             }}
             toastOptions={{
                 duration: 4000,

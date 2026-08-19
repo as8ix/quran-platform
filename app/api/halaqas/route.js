@@ -112,14 +112,26 @@ export async function POST(request) {
 
 export async function PUT(request) {
     try {
-        // SECURITY: Only supervisors can update halaqas
         const role = request.headers.get('x-user-role');
-        if (role !== 'SUPERVISOR') {
-            return NextResponse.json({ error: 'Unauthorized: Only supervisors can update halaqas' }, { status: 403 });
-        }
-
+        const userId = parseInt(request.headers.get('x-user-id'));
         const body = await request.json();
         const { id, name, teacherId, assistantTeacherIds, pointsEnabled, logo, allowPeerPointsDelegation, wheelEnabled } = body;
+
+        if (role !== 'SUPERVISOR') {
+            const existing = await prisma.halaqa.findUnique({
+                where: { id: parseInt(id) },
+                select: { teacherId: true, assistants: { select: { id: true } } }
+            });
+            const isTeacher = existing && (existing.teacherId === userId || existing.assistants.some(a => a.id === userId));
+            if (!isTeacher) {
+                return NextResponse.json({ error: 'Unauthorized: Only supervisors or the assigned teacher can update halaqas' }, { status: 403 });
+            }
+            
+            // Only allow teacher to update logo and wheel/points settings, not reassigning the teacher
+            if (teacherId !== undefined && parseInt(teacherId) !== existing.teacherId) {
+                return NextResponse.json({ error: 'Unauthorized: Teacher cannot reassign the halaqa' }, { status: 403 });
+            }
+        }
 
         const data = {};
         if (name !== undefined) data.name = name;

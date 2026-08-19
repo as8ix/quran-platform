@@ -8,6 +8,7 @@ import BackButton from '../../../components/BackButton';
 import { useTheme } from '../../../components/ThemeProvider';
 import LoadingScreen from '../../../components/LoadingScreen';
 import { cReadStudents, cSaveStudents, cHasStudents } from '../../../lib/teacherCache';
+import { ApiClient } from '@/app/services/apiClient';
 
 const getFirstAndLastName = (name) => {
     if (!name) return '';
@@ -30,6 +31,8 @@ export default function FamiliesPage() {
     });
     const [halaqaId, setHalaqaId] = useState(null);
     const [halaqaName, setHalaqaName] = useState('');
+    const [halaqaLogo, setHalaqaLogo] = useState(null);
+    const [isUploadingLogo, setIsUploadingLogo] = useState(false);
 
     const [students, setStudents] = useState(() => {
         if (typeof window !== 'undefined' && user?.id) {
@@ -122,6 +125,7 @@ export default function FamiliesPage() {
                 const data = await infoRes.json();
                 if (data.length > 0) {
                     setHalaqaName(data[0].name);
+                    setHalaqaLogo(data[0].logo);
                 }
             }
 
@@ -146,15 +150,12 @@ export default function FamiliesPage() {
         if (isInitial) setLoading(true);
         try {
             // Fetch students & families
-            const [stRes, famRes] = await Promise.all([
-                fetch(`/api/students?halaqaId=${hId}&t=${Date.now()}`),
-                fetch(`/api/families?halaqaId=${hId}&t=${Date.now()}`)
+            const [studentsData, familiesData] = await Promise.all([
+                ApiClient.getHalaqaStudents(hId, { t: Date.now() }),
+                ApiClient.getHalaqaFamilies(hId, { t: Date.now() })
             ]);
 
-            if (stRes.ok && famRes.ok) {
-                const studentsData = await stRes.json();
-                const familiesData = await famRes.json();
-
+            if (studentsData && familiesData) {
                 setStudents(studentsData);
                 setFamilies(familiesData);
                 if (uid) {
@@ -232,6 +233,67 @@ export default function FamiliesPage() {
             }
         } catch (err) {
             toast.error('حدث خطأ أثناء الاتصال بالسيرفر');
+        }
+    };
+
+    // Upload Logo handler
+    const handleLogoUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+            toast.error('صيغة الملف غير مدعومة. الرجاء استخدام JPG, PNG أو WEBP');
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error('حجم الصورة كبير جداً. الحد الأقصى 5MB');
+            return;
+        }
+
+        setIsUploadingLogo(true);
+        const loadingToast = toast.loading('جاري رفع الشعار...');
+
+        try {
+            const presignRes = await fetch('/api/upload/presign', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filename: file.name, contentType: file.type })
+            });
+
+            if (!presignRes.ok) throw new Error('فشل في طلب الرفع');
+            const { uploadUrl, fileUrl } = await presignRes.json();
+
+            const uploadRes = await fetch(uploadUrl, {
+                method: 'PUT',
+                body: file,
+                headers: { 'Content-Type': file.type }
+            });
+
+            if (!uploadRes.ok) throw new Error('فشل في رفع الملف');
+
+            const updateRes = await fetch('/api/halaqas', {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-user-id': user?.id?.toString(),
+                    'x-user-role': user?.role
+                },
+                body: JSON.stringify({
+                    id: halaqaId,
+                    logo: fileUrl
+                })
+            });
+
+            if (!updateRes.ok) throw new Error('فشل في تحديث بيانات الحلقة');
+
+            setHalaqaLogo(fileUrl);
+            toast.success('تم تعيين شعار البرنامج بنجاح! 🏆', { id: loadingToast });
+        } catch (error) {
+            console.error(error);
+            toast.error(error.message || 'حدث خطأ أثناء الرفع', { id: loadingToast });
+        } finally {
+            setIsUploadingLogo(false);
+            e.target.value = '';
         }
     };
 
@@ -416,9 +478,24 @@ export default function FamiliesPage() {
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8">
                     <div>
                         <h1 className="text-4xl font-black text-slate-800 dark:text-white mb-2">توزيع الأسر والمجموعات 👥</h1>
-                        <p className="text-slate-500 dark:text-slate-400 font-bold text-lg">
-                            حلقة: <span className="text-indigo-600 dark:text-indigo-400 font-black">{halaqaName}</span>
-                        </p>
+                        <div className="flex items-center gap-4 mb-2">
+                            {halaqaLogo ? (
+                                <img src={halaqaLogo} alt={halaqaName} className="w-12 h-12 rounded-xl object-cover shadow-sm border border-slate-200 dark:border-slate-700" />
+                            ) : (
+                                <div className="w-12 h-12 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-500 border border-indigo-200 dark:border-indigo-800 shadow-sm text-2xl">
+                                    🏆
+                                </div>
+                            )}
+                            <div>
+                                <p className="text-slate-500 dark:text-slate-400 font-bold text-lg">
+                                    حلقة: <span className="text-indigo-600 dark:text-indigo-400 font-black">{halaqaName}</span>
+                                </p>
+                                <label className="text-xs font-bold text-indigo-600 dark:text-indigo-400 cursor-pointer hover:underline flex items-center gap-1 mt-1 transition-all">
+                                    {isUploadingLogo ? '⏳ جاري الرفع...' : halaqaLogo ? '✏️ تغيير شعار البرنامج (الختم)' : '➕ إضافة شعار البرنامج (الختم)'}
+                                    <input type="file" className="hidden" accept="image/jpeg, image/png, image/webp" onChange={handleLogoUpload} disabled={isUploadingLogo} />
+                                </label>
+                            </div>
+                        </div>
                         <p className="text-xs text-indigo-600 dark:text-indigo-400 font-black mt-2 bg-indigo-500/10 px-3 py-1.5 rounded-xl border border-indigo-500/15 w-fit animate-pulse">
                             💡 طريقة التوزيع: اختر طالباً من اليمين، ثم اضغط على الأسرة المطلوبة من اليسار لتوزيعه مباشرة.
                         </p>

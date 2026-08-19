@@ -1,11 +1,13 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 const chartColors = ['#10b981', '#6366f1', '#f59e0b', '#8b5cf6', '#ec4899', '#3b82f6'];
 
 export default function DistributionChart({ loading, students, halaqas, hoveredHalaqaId, setHoveredHalaqaId }) {
     const router = useRouter();
+    const [isOpen, setIsOpen] = useState(false);
     const halaqaDistribution = halaqas.map(h => ({
         id: h.id,
         name: h.name,
@@ -16,11 +18,28 @@ export default function DistributionChart({ loading, students, halaqas, hoveredH
     const totalStudentsCount = students.length;
 
     return (
-        <div className={`premium-glass rounded-[3rem] p-10 shadow-2xl shadow-slate-200/50 dark:shadow-none border border-white/20 dark:border-slate-800/50 mb-12 relative group`}>
+        <div className={`premium-glass rounded-[3rem] p-8 shadow-2xl shadow-slate-200/50 dark:shadow-none border border-white/20 dark:border-slate-800/50 mb-12 relative group`}>
 
             <div className="premium-glow-emerald opacity-40 group-hover:opacity-60 transition-opacity duration-700"></div>
             <div className="premium-glow-purple opacity-40 group-hover:opacity-60 transition-opacity duration-700"></div>
-            <div className="flex flex-col lg:flex-row items-center gap-12 relative z-10">
+            
+            {/* Header / Toggle Button */}
+            <button
+                onClick={() => setIsOpen(!isOpen)}
+                className="w-full flex items-center justify-between z-20 relative outline-none"
+            >
+                <div className="flex items-center gap-4">
+                    <div className="h-1 w-12 bg-gradient-to-r from-emerald-500 to-transparent rounded-full"></div>
+                    <h3 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">توزيع الطلاب على الحلقات</h3>
+                </div>
+                <div className={`w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}>
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                </div>
+            </button>
+
+            {/* Collapsible Content */}
+            {isOpen && (
+                <div className="flex flex-col lg:flex-row items-center gap-12 relative z-10 mt-10 animate-fadeIn">
                 <div className="relative w-64 h-64 flex-shrink-0 group/chart">
                     <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/10 to-indigo-500/10 rounded-full blur-2xl group-hover/chart:scale-110 transition-transform duration-700"></div>
                     <div className="w-full h-full relative z-10 flex items-center justify-center">
@@ -51,10 +70,6 @@ export default function DistributionChart({ loading, students, halaqas, hoveredH
                     </div>
                 </div>
                 <div className="flex-1 w-full">
-                    <div className="flex items-center gap-4 mb-8">
-                        <div className="h-1 w-12 bg-gradient-to-r from-emerald-500 to-transparent rounded-full"></div>
-                        <h3 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">توزيع الطلاب على الحلقات</h3>
-                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {loading ? (
                             <>
@@ -96,7 +111,8 @@ export default function DistributionChart({ loading, students, halaqas, hoveredH
                         })}
                     </div>
                 </div>
-            </div>
+                </div>
+            )}
         </div>
     );
 }

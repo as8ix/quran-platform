@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { formatHijri } from '../../../../utils/dateUtils';
 import { quranData } from '../../../../data/quranData';
+import { ApiClient } from '@/app/services/apiClient';
 
 const normalizeSurahName = (name) => {
     if (!name) return '';
@@ -53,29 +54,28 @@ export default function StudentReportPage() {
     const fetchStudentData = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`/api/students?id=${id}`);
-            if (res.ok) {
-                const students = await res.json();
-                const found = Array.isArray(students) ? students[0] : students;
+            const studentData = await ApiClient.getStudentFull(id);
+            if (studentData) {
+                const found = Array.isArray(studentData) ? studentData[0] : studentData;
                 setStudent(found);
             } else {
                 toast.error('حدث خطأ أثناء جلب بيانات الطالب');
             }
 
-            const historyRes = await fetch(`/api/sessions?studentId=${id}`);
-            if (historyRes.ok) {
-                const historyData = await historyRes.json();
-                setHistory(historyData);
-            }
+            try {
+                const historyData = await ApiClient.getStudentSessions(id);
+                if (historyData && !historyData.error) {
+                    setHistory(historyData.sort((a, b) => new Date(b.date) - new Date(a.date)));
+                }
+            } catch (e) { console.error(e); }
 
-            const attendanceRes = await fetch(`/api/attendance?studentId=${id}`);
-            if (attendanceRes.ok) {
-                const attendanceData = await attendanceRes.json();
+            const attendanceData = await ApiClient.getStudentAttendance(id);
+            if (attendanceData) {
                 setAttendance(attendanceData);
             }
         } catch (error) {
             console.error(error);
-            toast.error('حدث خطأ في الاتصال');
+            toast.error('حدث خطأ أثناء جلب البيانات');
         } finally {
             setLoading(false);
         }

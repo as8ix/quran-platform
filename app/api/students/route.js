@@ -307,13 +307,27 @@ export async function GET(request) {
             avatar: true,
             nfcUid: true,
             family: { select: { id: true, name: true } },
-            halaqa: { select: { id: true, name: true, mergedWithId: true, streakCriteria: true } }
+            halaqa: { select: { id: true, name: true, mergedWithId: true, streakCriteria: true } },
+            sessions: {
+                take: 1,
+                orderBy: { date: 'desc' },
+                select: { date: true }
+            }
         };
 
         let students = await prisma.student.findMany({
             where,
             select: selectFields,
-            include: isFull ? { halaqa: true, khayrukumCertificates: true, family: { select: { id: true, name: true } } } : undefined,
+            include: isFull ? { 
+                halaqa: true, 
+                khayrukumCertificates: true, 
+                family: { select: { id: true, name: true } },
+                studentStamps: {
+                    include: {
+                        halaqa: { select: { id: true, name: true, logo: true } }
+                    }
+                }
+            } : undefined,
             orderBy: { name: 'asc' }
         });
 

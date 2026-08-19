@@ -58,6 +58,16 @@ function TeacherWeeklyReportContent() {
         return wed.toISOString().split('T')[0];
     });
 
+    // === Custom Period Stats ===
+    const [statsStartDate, setStatsStartDate] = useState(() => {
+        const d = new Date();
+        d.setDate(1); // First of current month
+        return d.toISOString().split('T')[0];
+    });
+    const [statsEndDate, setStatsEndDate] = useState(() => new Date().toISOString().split('T')[0]);
+    const [statsData, setStatsData] = useState(null);
+    const [statsLoading, setStatsLoading] = useState(false);
+
     const [showCalendar, setShowCalendar] = useState(false);
     const [calYear, setCalYear] = useState(() => {
         const d = new Date();
@@ -222,6 +232,37 @@ function TeacherWeeklyReportContent() {
     useEffect(() => {
         if (user && (paramTeacherId || user.id) && startDate && endDate) fetchReport();
     }, [user, startDate, endDate, paramTeacherId]);
+
+    useEffect(() => {
+        if (user && (paramTeacherId || user.id) && statsStartDate && statsEndDate) fetchCustomStats();
+    }, [user, statsStartDate, statsEndDate, paramTeacherId]);
+
+    const fetchCustomStats = async () => {
+        const targetId = paramTeacherId || user?.id;
+        if (!targetId || targetId === 'undefined' || targetId === 'null') return;
+        setStatsLoading(true);
+        try {
+            const res = await fetch(`/api/reports/weekly?teacherId=${targetId}&startDate=${statsStartDate}&endDate=${statsEndDate}&t=${Date.now()}`, { cache: 'no-store' });
+            if (res.ok) {
+                const data = await res.json();
+                let sessions = 0, hifzPages = 0, reviewPages = 0;
+                data.forEach(s => {
+                    sessions += s.sessions.length;
+                    s.sessions.forEach(sess => {
+                        const hifz = (sess.hifzFromPage && sess.hifzToPage) ? (sess.hifzToPage - sess.hifzFromPage + 1) : 0;
+                        const total = sess.pagesCount || 0;
+                        hifzPages += hifz;
+                        reviewPages += Math.max(0, total - hifz);
+                    });
+                });
+                setStatsData({ sessions, hifzPages, reviewPages });
+            }
+        } catch (e) {
+            console.error(e);
+        } finally {
+            setStatsLoading(false);
+        }
+    };
 
     const fetchReport = async () => {
         const targetId = paramTeacherId || user?.id;
@@ -591,6 +632,58 @@ function TeacherWeeklyReportContent() {
                     {visibleColumns.reviewPages && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-blue-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">مراجعة كبرى</span><span className="text-2xl font-black">{parseFloat(totalReviewPages.toFixed(2))}</span></div>}
                     {visibleColumns.minorPages && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-sky-500"><span className="text-slate-400 text-xs font-bold mb-1 text-center">مراجعة صغرى</span><span className="text-2xl font-black">{parseFloat(totalMinorPages.toFixed(2))}</span></div>}
                     {visibleColumns.sessions && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-cyan-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">عدد الجلسات</span><span className="text-2xl font-black">{totalSessions}</span></div>}
+                </div>
+
+                {/* ===== Custom Period Stats ===== */}
+                <div className="no-print mt-6 border-t border-slate-200/60 pt-6">
+                    <div className="flex flex-wrap items-end gap-4 mb-4">
+                        <div>
+                            <label className="block text-xs font-black text-slate-500 mb-1.5">📊 إحصائيات لفترة مخصصة</label>
+                            <div className="flex items-center gap-2">
+                                <div className="flex flex-col gap-1">
+                                    <span className="text-[10px] text-slate-400 font-bold">من</span>
+                                    <input
+                                        type="date"
+                                        value={statsStartDate}
+                                        onChange={e => setStatsStartDate(e.target.value)}
+                                        className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:border-emerald-400 cursor-pointer shadow-sm"
+                                    />
+                                </div>
+                                <span className="text-slate-400 font-bold pb-0.5">—</span>
+                                <div className="flex flex-col gap-1">
+                                    <span className="text-[10px] text-slate-400 font-bold">إلى</span>
+                                    <input
+                                        type="date"
+                                        value={statsEndDate}
+                                        onChange={e => setStatsEndDate(e.target.value)}
+                                        className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:border-emerald-400 cursor-pointer shadow-sm"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {statsLoading ? (
+                        <div className="text-xs text-slate-400 font-bold animate-pulse py-2">جاري التحميل...</div>
+                    ) : statsData ? (
+                        <div className="grid grid-cols-3 gap-3">
+                            <div className="bg-gradient-to-br from-cyan-50 to-sky-50 border border-cyan-100 rounded-2xl px-5 py-4 flex flex-col items-center shadow-sm">
+                                <span className="text-2xl mb-1">🎯</span>
+                                <span className="text-3xl font-black text-cyan-700">{statsData.sessions}</span>
+                                <span className="text-xs font-black text-slate-500 mt-1 text-center">عدد الجلسات</span>
+                            </div>
+                            <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl px-5 py-4 flex flex-col items-center shadow-sm">
+                                <span className="text-2xl mb-1">📖</span>
+                                <span className="text-3xl font-black text-blue-700">{parseFloat(statsData.reviewPages.toFixed(2))}</span>
+                                <span className="text-xs font-black text-slate-500 mt-1 text-center">صفحات المراجعة</span>
+                            </div>
+                            <div className="bg-gradient-to-br from-indigo-50 to-violet-50 border border-indigo-100 rounded-2xl px-5 py-4 flex flex-col items-center shadow-sm">
+                                <span className="text-2xl mb-1">⭐</span>
+                                <span className="text-3xl font-black text-indigo-700">{statsData.hifzPages}</span>
+                                <span className="text-xs font-black text-slate-500 mt-1 text-center">صفحات الحفظ</span>
+                            </div>
+                        </div>
+                    ) : null}
                 </div>
 
                 {loading ? (

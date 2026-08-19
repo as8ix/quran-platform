@@ -5,7 +5,7 @@ import AnimatedCounter from '@/app/components/AnimatedCounter';
 import LandingNavLinks from '@/app/components/LandingNavLinks';
 import ThemeToggleBtn from '@/app/components/ThemeToggleBtn';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 3600; // إحصائيات الصفحة الرئيسية تُحدَّث كل ساعة
 
 const WHATSAPP_NUMBER = '966509762389';
 

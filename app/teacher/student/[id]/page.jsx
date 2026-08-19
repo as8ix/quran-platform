@@ -8,6 +8,7 @@ import LoadingScreen from '../../../components/LoadingScreen';
 import { quranData } from '../../../data/quranData';
 import { pageAyahMap } from '../../../data/pageAyahMap';
 import { formatHijri } from '../../../utils/dateUtils';
+import { ApiClient } from '@/app/services/apiClient';
 
 import AddStudentModal from '../../../components/AddStudentModal';
 import BackButton from '../../../components/BackButton';
@@ -183,9 +184,8 @@ export default function StudentDetailsPage() {
 
     const fetchTodayPlan = async () => {
         try {
-            const res = await fetch(`/api/students/plan?studentId=${studentId}`);
-            if (res.ok) {
-                const planEntries = await res.json();
+            const planEntries = await ApiClient.getStudentPlans(studentId);
+            if (planEntries) {
                 const today = new Date().toISOString().split('T')[0];
                 const todaysEntries = planEntries.filter(entry => {
                     if (!entry.date) return false;
@@ -276,15 +276,6 @@ export default function StudentDetailsPage() {
     const [selectedExam, setSelectedExam] = useState(null);
     const [examDate, setExamDate] = useState('');
     const [examTime, setExamTime] = useState('');
-
-    // const fetchExams = async () => {
-    //     try {
-    //         const res = await fetch(`/api/exams?studentId=${studentId}`);
-    //         if (res.ok) {
-    //             setExams(await res.json());
-    //         }
-    //     } catch (e) { console.error(e); }
-    // };
 
     const handleScheduleExam = async () => {
         if (!selectedExam) return;
@@ -560,10 +551,9 @@ export default function StudentDetailsPage() {
 
     const fetchHistory = async () => {
         try {
-            const response = await fetch(`/api/sessions?studentId=${studentId}`);
-            if (response.ok) {
-                const data = await response.json();
-                setHistory(data);
+            const data = await ApiClient.getStudentSessions(studentId);
+            if (data && !data.error) {
+                setHistory(data.sort((a, b) => new Date(b.date) - new Date(a.date)));
             }
         } catch (e) { console.error(e); }
         setLoading(false);

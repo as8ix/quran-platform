@@ -10,12 +10,26 @@ export default function KhatmCandidatesSection({ loading, students, halaqas }) {
 
         // مسار الحفظ: الفاتحة (1) أولاً → ثم الناس (114) نزولاً → البقرة (2) = ختم
         // "واصل سورة النساء وفوق" يعني currentHifzSurahId بين 2 و 4
+        const sixMonthsAgo = new Date();
+        sixMonthsAgo.setDate(sixMonthsAgo.getDate() - 180);
+
         return students
             .filter(s => {
                 const surahId = s.currentHifzSurahId ?? 114;
                 const juz = s.juzCount || 0;
+                
+                // استبعاد الطلاب الذين لم يختبروا أو يسمعوا منذ 6 أشهر
+                let isActive = true;
+                if (s.sessions && s.sessions.length > 0) {
+                    const lastSessionDate = new Date(s.sessions[0].date);
+                    if (lastSessionDate < sixMonthsAgo) isActive = false;
+                } else if (!s.sessions || s.sessions.length === 0) {
+                    // إذا لم يكن لديه أي جلسات على الإطلاق، فهو غير نشط
+                    isActive = false;
+                }
+
                 // وصل سورة النساء (4) أو آل عمران (3) أو البقرة (2) ولم يختم بعد
-                return surahId >= 2 && surahId <= 4 && juz < 30;
+                return isActive && surahId >= 2 && surahId <= 4 && juz < 30;
             })
             .map(s => {
                 const juz = s.juzCount || 0;

@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/app/lib/prisma';
 import fs from 'fs';
 import path from 'path';
 
-const prisma = new PrismaClient();
+
 const WA_SERVER = process.env.WA_SERVER_URL || 'http://localhost:3001';
 
 async function processMessages(students, messageTemplate, delayMode = 'normal', recipientType, mediaInfo = null) {

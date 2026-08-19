@@ -70,6 +70,8 @@ export async function GET(request) {
         const page = parseInt(searchParams.get('page') || '1');
         const limit = parseInt(searchParams.get('limit') || '50');
         const todayOnly = searchParams.get('today') === 'true';
+        const startDate = searchParams.get('startDate');
+        const endDate = searchParams.get('endDate');
 
         let where = {};
 
@@ -80,6 +82,18 @@ export async function GET(request) {
             const endOfDay = new Date(now);
             endOfDay.setHours(23, 59, 59, 999);
             where.date = { gte: startOfDay, lte: endOfDay };
+        } else if (startDate || endDate) {
+            where.date = {};
+            if (startDate) {
+                const start = new Date(startDate);
+                start.setHours(0, 0, 0, 0);
+                where.date.gte = start;
+            }
+            if (endDate) {
+                const end = new Date(endDate);
+                end.setHours(23, 59, 59, 999);
+                where.date.lte = end;
+            }
         }
 
         if (studentId) {
