@@ -204,6 +204,11 @@ function TeacherWeeklyReportContent() {
             try {
                 const targetId = paramTeacherId || user.id;
                 const res = await fetch(`/api/halaqas?teacherId=${targetId}`, { cache: 'no-store' });
+                if (res.status === 401) {
+                    localStorage.removeItem('user');
+                    router.push('/login');
+                    return;
+                }
                 if (res.ok) {
                     const myHalaqas = await res.json();
                     if (myHalaqas && myHalaqas.length > 0) {
@@ -243,6 +248,11 @@ function TeacherWeeklyReportContent() {
         setStatsLoading(true);
         try {
             const res = await fetch(`/api/reports/weekly?teacherId=${targetId}&startDate=${statsStartDate}&endDate=${statsEndDate}&t=${Date.now()}`, { cache: 'no-store' });
+            if (res.status === 401) {
+                localStorage.removeItem('user');
+                router.push('/login');
+                return;
+            }
             if (res.ok) {
                 const data = await res.json();
                 let sessions = 0, hifzPages = 0, reviewPages = 0;
@@ -270,6 +280,11 @@ function TeacherWeeklyReportContent() {
         setLoading(true);
         try {
             const res = await fetch(`/api/reports/weekly?teacherId=${targetId}&startDate=${startDate}&endDate=${endDate}&t=${Date.now()}`, { cache: 'no-store' });
+            if (res.status === 401) {
+                localStorage.removeItem('user');
+                router.push('/login');
+                return;
+            }
             if (res.ok) {
                 setReportData(await res.json());
             } else {
