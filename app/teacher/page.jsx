@@ -884,21 +884,7 @@ export default function TeacherDashboard() {
                             </button>
                         )}
 
-                        <button
-                            onClick={() => {
-                                if (!teacherHalaqas.length && !user?.halaqaId) {
-                                    toast.error('لم يتم العثور على حلقة مرتبطة بحسابك. يرجى التواصل مع المشرف.');
-                                    return;
-                                }
-                                setShowAddModal(true);
-                            }}
-                            className="flex items-center gap-2 px-6 py-3 bg-emerald-600 dark:bg-emerald-500 text-white rounded-2xl font-bold shadow-lg shadow-emerald-200 dark:shadow-none hover:bg-emerald-700 transition-all active:scale-95"
-                        >
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
-                            </svg>
-                            إضافة طالب
-                        </button>
+
                         {user && (
                             <SendNotification
                                 senderRole="TEACHER"
@@ -1229,17 +1215,37 @@ export default function TeacherDashboard() {
                         <p className="text-slate-500 dark:text-slate-400 mt-2 font-medium">جرب تغيير الفلتر أو البحث عن اسم آخر</p>
                     </div>
                 )}
-                {/* Floating Selection & Bulk Actions */}
+                {/* Floating Actions Bar */}
                 {!isSelectionMode ? (
-                    <button
-                        onClick={() => setIsSelectionMode(true)}
-                        className="fixed bottom-6 left-6 px-5 py-3.5 premium-glass bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-2 border-white/40 dark:border-slate-700/50 rounded-2xl font-black shadow-xl shadow-slate-200/50 dark:shadow-none z-[100] hover:scale-105 hover:bg-white/95 dark:hover:bg-slate-800/95 hover:border-slate-300 dark:hover:border-slate-600 active:scale-95 transition-all flex items-center gap-2 text-slate-800 dark:text-white"
-                    >
-                        <span className="text-lg">☑️</span>
-                        <span>تحديد الطلاب</span>
-                    </button>
+                    <div className="fixed bottom-6 right-6 flex items-center gap-2 z-[100]">
+                        {/* إضافة طالب */}
+                        <button
+                            onClick={() => {
+                                if (!teacherHalaqas.length && !user?.halaqaId) {
+                                    toast.error('لم يتم العثور على حلقة مرتبطة بحسابك. يرجى التواصل مع المشرف.');
+                                    return;
+                                }
+                                setShowAddModal(true);
+                            }}
+                            className="px-5 py-3.5 bg-emerald-600 dark:bg-emerald-500 text-white rounded-2xl font-black shadow-xl shadow-emerald-300/30 dark:shadow-none hover:scale-105 hover:bg-emerald-700 dark:hover:bg-emerald-600 active:scale-95 transition-all flex items-center gap-2"
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" />
+                            </svg>
+                            <span>إضافة طالب</span>
+                        </button>
+                        {/* تحديد الطلاب */}
+                        <button
+                            onClick={() => setIsSelectionMode(true)}
+                            className="px-5 py-3.5 premium-glass bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-2 border-white/40 dark:border-slate-700/50 rounded-2xl font-black shadow-xl shadow-slate-200/50 dark:shadow-none hover:scale-105 hover:bg-white/95 dark:hover:bg-slate-800/95 hover:border-slate-300 dark:hover:border-slate-600 active:scale-95 transition-all flex items-center gap-2 text-slate-800 dark:text-white"
+                        >
+                            <span className="text-lg">☑️</span>
+                            <span>تحديد الطلاب</span>
+                        </button>
+                    </div>
                 ) : (
-                    <div className="fixed bottom-6 left-6 p-3 md:p-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-2 border-emerald-200 dark:border-emerald-700 shadow-2xl shadow-emerald-500/20 rounded-2xl md:rounded-3xl flex flex-wrap justify-center items-center gap-2 md:gap-3 z-[100] w-[calc(100%-3rem)] sm:w-fit transition-all duration-300">
+
+                    <div className="fixed bottom-6 right-6 p-3 md:p-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-2 border-emerald-200 dark:border-emerald-700 shadow-2xl shadow-emerald-500/20 rounded-2xl md:rounded-3xl flex flex-wrap justify-center items-center gap-2 md:gap-3 z-[100] w-[calc(100%-3rem)] sm:w-fit transition-all duration-300">
                         <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-900/20 rounded-xl border border-emerald-100 dark:border-emerald-800">
                             <span className="text-lg">☑️</span>
                             <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm">{selectedStudents.size} محدد</span>

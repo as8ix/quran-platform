@@ -11,6 +11,7 @@ import { formatHijri } from '../../../utils/dateUtils';
 import { ApiClient } from '@/app/services/apiClient';
 
 import AddStudentModal from '../../../components/AddStudentModal';
+import InteractiveMushafModal from '../../../components/InteractiveMushafModal';
 import BackButton from '../../../components/BackButton';
 import { getExactPosition, getAyahAtPosition, normalizeSurahName, getSurahPages } from '../../../utils/quranUtils';
 
@@ -62,6 +63,29 @@ export default function StudentDetailsPage() {
     const [minorCleanPages, setMinorCleanPages] = useState(0); // For Minor Murajaah
 
     const [showEditModal, setShowEditModal] = useState(false);
+    const [showMushafModal, setShowMushafModal] = useState(false);
+    const [mushafMode, setMushafMode] = useState('HIFZ');
+    const skipAutoCalcRef = useRef({ HIFZ: false, MAJOR: false, MINOR: false });
+    
+    const handleMushafConfirm = (data) => {
+        if (data.mode === 'HIFZ') {
+            skipAutoCalcRef.current.HIFZ = true;
+            setHifzErrors(data.errorsCount);
+            setHifzAlerts(data.alertsCount);
+            setHifzCleanPages(data.cleanPagesCount);
+        } else if (data.mode === 'MURAJAAH') {
+            skipAutoCalcRef.current.MAJOR = true;
+            setErrorsCount(data.errorsCount);
+            setAlertsCount(data.alertsCount);
+            setCleanPagesCount(data.cleanPagesCount);
+        } else if (data.mode === 'MINOR_MURAJAAH') {
+            skipAutoCalcRef.current.MINOR = true;
+            setMinorErrors(data.errorsCount);
+            setMinorAlerts(data.alertsCount);
+            setMinorCleanPages(data.cleanPagesCount);
+        }
+        setShowMushafModal(false);
+    };
     const [deleting, setDeleting] = useState(false);
     const [activeEvent, setActiveEvent] = useState(null);
     const [isQuranicDaySession, setIsQuranicDaySession] = useState(false);
@@ -790,15 +814,26 @@ export default function StudentDetailsPage() {
         if (!isSessionActive || editingSessionId) return;
 
         // 1. Major Murajaah
-        const majorClean = Math.max(0, (parseFloat(pagesCount) || 0) - (parseInt(errorsCount) || 0) - (parseInt(alertsCount) || 0));
-        setCleanPagesCount(majorClean);
+        if (skipAutoCalcRef.current.MAJOR) {
+            skipAutoCalcRef.current.MAJOR = false;
+        } else {
+            const majorClean = Math.max(0, (parseFloat(pagesCount) || 0) - (parseInt(errorsCount) || 0) - (parseInt(alertsCount) || 0));
+            setCleanPagesCount(majorClean);
+        }
 
         // 2. Minor Murajaah
-        const minorClean = Math.max(0, (parseFloat(minorPagesCount) || 0) - (parseInt(minorErrors) || 0) - (parseInt(minorAlerts) || 0));
-        setMinorCleanPages(minorClean);
+        if (skipAutoCalcRef.current.MINOR) {
+            skipAutoCalcRef.current.MINOR = false;
+        } else {
+            const minorClean = Math.max(0, (parseFloat(minorPagesCount) || 0) - (parseInt(minorErrors) || 0) - (parseInt(minorAlerts) || 0));
+            setMinorCleanPages(minorClean);
+        }
 
         // 3. Hifz
-        let hifzDoneVal = 0;
+        if (skipAutoCalcRef.current.HIFZ) {
+            skipAutoCalcRef.current.HIFZ = false;
+        } else {
+            let hifzDoneVal = 0;
         if (hifzToPage && hifzFromPage && currentHifzSurah) {
             const startSId = currentHifzSurah.id;
             const startA = parseInt(hifzFromAyah);
@@ -833,9 +868,10 @@ export default function StudentDetailsPage() {
                 }
             }
             hifzDoneVal = Number(hifzDoneVal.toFixed(1));
+            const hifzClean = Math.max(0, hifzDoneVal - (parseInt(hifzErrors) || 0) - (parseInt(hifzAlerts) || 0));
+            setHifzCleanPages(hifzClean);
         }
-        const hifzClean = Math.max(0, hifzDoneVal - (parseInt(hifzErrors) || 0) - (parseInt(hifzAlerts) || 0));
-        setHifzCleanPages(hifzClean);
+        }
 
     }, [pagesCount, errorsCount, alertsCount, minorPagesCount, minorErrors, minorAlerts, hifzToPage, hifzFromPage, hifzFromAyah, hifzToAyah, hifzErrors, hifzAlerts, isSessionActive, editingSessionId, currentHifzSurah]);
 
@@ -1410,6 +1446,26 @@ export default function StudentDetailsPage() {
                                         {sessionType === 'HIFZ' ? 'تسجيل حفظ جديد' : sessionType === 'MURAJAAH' ? 'تسجيل مراجعة' : 'تسجيل حفظ ومراجعة'}
                                     </h2>
                                     <div className="flex flex-col sm:flex-row w-full md:w-auto flex-wrap items-stretch sm:items-center gap-3">
+                                        {/* زر المصحف */}
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const modes = [];
+                                                if (sessionType === 'HIFZ' || sessionType === 'BOTH') modes.push('HIFZ');
+                                                if (sessionType === 'MURAJAAH' || sessionType === 'BOTH') {
+                                                    if (murajaahType === 'MAJOR' || murajaahType === 'BOTH') modes.push('MURAJAAH');
+                                                    if (murajaahType === 'MINOR' || murajaahType === 'BOTH') modes.push('MINOR_MURAJAAH');
+                                                }
+                                                if (modes.length > 0) {
+                                                    setMushafMode(modes[0]);
+                                                }
+                                                setShowMushafModal(true);
+                                            }}
+                                            className="flex items-center gap-2 px-4 py-2.5 bg-amber-50 dark:bg-amber-900/20 border-2 border-amber-200 dark:border-amber-700 text-amber-700 dark:text-amber-400 rounded-2xl font-black text-sm hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-all active:scale-95"
+                                        >
+                                            <span>📖</span>
+                                            <span>المصحف</span>
+                                        </button>
                                         <div className="flex flex-row items-center justify-between sm:justify-start gap-2 sm:gap-4 bg-white dark:bg-slate-800 p-2 sm:p-3 rounded-[1.25rem] sm:rounded-[1.5rem] border-2 border-emerald-100 dark:border-emerald-500/30 w-full sm:w-auto shadow-md hover:shadow-lg transition-all">
                                             <style>{`
                                                 .custom-date-picker::-webkit-calendar-picker-indicator {
@@ -2674,6 +2730,65 @@ export default function StudentDetailsPage() {
                     student={student}
                 />
             )}
+
+            <InteractiveMushafModal
+                isOpen={showMushafModal}
+                onClose={() => setShowMushafModal(false)}
+                mode={mushafMode}
+                onModeToggle={(() => {
+                    const modes = [];
+                    if (sessionType === 'HIFZ' || sessionType === 'BOTH') modes.push('HIFZ');
+                    if (sessionType === 'MURAJAAH' || sessionType === 'BOTH') {
+                        if (murajaahType === 'MAJOR' || murajaahType === 'BOTH') modes.push('MURAJAAH');
+                        if (murajaahType === 'MINOR' || murajaahType === 'BOTH') modes.push('MINOR_MURAJAAH');
+                    }
+                    if (modes.length <= 1) return undefined;
+                    return () => {
+                        const currentIndex = modes.indexOf(mushafMode);
+                        const nextIndex = (currentIndex + 1) % modes.length;
+                        setMushafMode(modes[nextIndex]);
+                    };
+                })()}
+                onConfirmSession={handleMushafConfirm}
+                initialPage={
+                    mushafMode === 'MURAJAAH'
+                        ? (Math.floor(getExactPosition(Number(mFromSurah) || 1, Number(mFromAyah) || 1, false)) || 1)
+                        : mushafMode === 'MINOR_MURAJAAH'
+                        ? (Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1)
+                        : (parseInt(hifzFromPage) || student?.currentHifzPage || 1)
+                }
+                assignedStartPage={
+                    mushafMode === 'MURAJAAH'
+                        ? (Math.floor(getExactPosition(Number(mFromSurah) || 1, Number(mFromAyah) || 1, false)) || 1)
+                        : mushafMode === 'MINOR_MURAJAAH'
+                        ? (Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1)
+                        : (parseInt(hifzFromPage) || student?.currentHifzPage || 1)
+                }
+                assignedRange={
+                    mushafMode === 'MURAJAAH' ? {
+                        fromSurah: parseInt(mFromSurah) || 1,
+                        toSurah: parseInt(mToSurah) || 1,
+                        fromAyah: parseInt(mFromAyah) || 1,
+                        toAyah: parseInt(mToAyah) || 1,
+                        fromPage: Math.floor(getExactPosition(Number(mFromSurah) || 1, Number(mFromAyah) || 1, false)) || 1,
+                        toPage: Math.floor(getExactPosition(Number(mToSurah) || 1, Number(mToAyah) || 1, true)) || 1
+                    } : mushafMode === 'MINOR_MURAJAAH' ? {
+                        fromSurah: parseInt(minorMFromSurah) || 1,
+                        toSurah: parseInt(minorMToSurah) || 1,
+                        fromAyah: parseInt(minorMFromAyah) || 1,
+                        toAyah: parseInt(minorMToAyah) || 1,
+                        fromPage: Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1,
+                        toPage: Math.floor(getExactPosition(Number(minorMToSurah) || 1, Number(minorMToAyah) || 1, true)) || 1
+                    } : {
+                        fromSurah: currentHifzSurah?.id || 1,
+                        toSurah: currentHifzSurah?.id || 1,
+                        fromAyah: parseInt(hifzFromAyah) || 1,
+                        toAyah: parseInt(hifzToAyah) || 1,
+                        fromPage: parseInt(hifzFromPage) || student?.currentHifzPage || 1,
+                        toPage: parseInt(hifzToPage) || student?.currentHifzPage || 1
+                    }
+                }
+            />
         </div>
     );
 }
