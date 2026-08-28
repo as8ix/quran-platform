@@ -533,17 +533,31 @@ export default function InteractiveMushafModal({
         setDynamicRange(prev => {
             if (!prev || !originalNorm) return prev;
             
-            // If they clicked the boundary they just expanded to, revert back to original
+            // Revert forwards expansion
             if (wS === prev.toSurah && wA === prev.toAyah && (wS > originalNorm.toSurah || (wS === originalNorm.toSurah && wA > originalNorm.toAyah))) {
-                return { ...originalNorm };
+                return { ...prev, toSurah: originalNorm.toSurah, toAyah: originalNorm.toAyah };
+            }
+
+            // Revert backwards expansion
+            if (wS === prev.fromSurah && wA === prev.fromAyah && (wS < originalNorm.fromSurah || (wS === originalNorm.fromSurah && wA < originalNorm.fromAyah))) {
+                return { ...prev, fromSurah: originalNorm.fromSurah, fromAyah: originalNorm.fromAyah };
             }
             
-            // Otherwise, expand forwards
+            // Expand forwards
             if (wS > originalNorm.toSurah || (wS === originalNorm.toSurah && wA > originalNorm.toAyah)) {
                  const newRange = { ...prev };
                  newRange.toSurah = wS;
                  newRange.toAyah = wA;
                  if (pageNum > newRange.toPage) newRange.toPage = pageNum;
+                 return newRange;
+            }
+
+            // Expand backwards
+            if (wS < originalNorm.fromSurah || (wS === originalNorm.fromSurah && wA < originalNorm.fromAyah)) {
+                 const newRange = { ...prev };
+                 newRange.fromSurah = wS;
+                 newRange.fromAyah = wA;
+                 if (pageNum < newRange.fromPage) newRange.fromPage = pageNum;
                  return newRange;
             }
 
@@ -670,92 +684,80 @@ export default function InteractiveMushafModal({
 
     return (
         <div className={`fixed inset-0 z-50 flex flex-col justify-between overflow-hidden rtl font-noto select-none ${isDarkMode ? 'bg-[#121212]' : 'bg-[#fffefc]'}`} dir="rtl">
-            {/* Header / Top Control Bar (Sleek Ayah App Design) */}
-            <div className={`px-3 py-2 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2 shadow-md shrink-0 z-20 transition-all duration-300 ease-in-out overflow-hidden ${isDarkMode ? 'bg-[#1A1A1A] border-b border-[#2A2A2A] text-[#E8E0D5]' : 'bg-slate-900 text-white'} ${showChrome ? 'max-h-48 opacity-100' : 'max-h-0 opacity-0 !py-0 !border-transparent shadow-none'}`}>
-                {/* Right: Student & Mode */}
-                <div className="flex items-center gap-2">
-                    <button 
-                        onClick={onClose}
-                        className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-colors font-bold text-xs"
-                        title="إغلاق"
-                    >
-                        ✕
-                    </button>
-                    <button
-                        onClick={() => setIsDarkMode(!isDarkMode)}
-                        className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors font-bold text-sm ${isDarkMode ? 'bg-[#2A2A2A] hover:bg-[#333] text-amber-400' : 'bg-slate-800 hover:bg-slate-700 text-amber-300'}`}
-                        title="الوضع الداكن"
-                    >
-                        {isDarkMode ? '☀️' : '🌙'}
-                    </button>
-                    <div>
-                        <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-xs sm:text-sm text-white">{studentName}</span>
-                            <button 
-                                onClick={() => onModeToggle && onModeToggle()}
-                                disabled={!onModeToggle}
-                                className={`px-2 py-0.5 rounded text-[10px] font-black transition-all flex items-center gap-1 ${
-                                    mode === 'HIFZ' 
-                                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30' 
-                                        : mode === 'MURAJAAH'
-                                        ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/30'
-                                        : mode === 'MINOR_MURAJAAH'
-                                        ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30 hover:bg-blue-500/30'
-                                        : 'bg-slate-500/20 text-slate-300 border border-slate-500/30 hover:bg-slate-500/30'
-                                } ${!onModeToggle ? 'opacity-80 cursor-default' : 'cursor-pointer'}`}
-                            >
-                                {mode === 'HIFZ' ? '📖 تسميع الحفظ' : mode === 'MURAJAAH' ? '🔄 تسميع المراجعة الكبرى' : '🔁 تسميع المراجعة الصغرى'}
-                                {onModeToggle && <span className="text-[9px] opacity-70">⇌ تبديل</span>}
-                            </button>
-                        </div>
+            {/* Header / Top Control Bar (Sleek Stacked Design) */}
+            <div className={`px-3 py-2 sm:px-5 sm:py-3 flex flex-col gap-2 shadow-md shrink-0 z-20 transition-all duration-300 ease-in-out overflow-hidden ${isDarkMode ? 'bg-[#1A1A1A] border-b border-[#2A2A2A]' : 'bg-slate-900'} ${showChrome ? 'max-h-48 opacity-100' : 'max-h-0 opacity-0 !py-0 !border-transparent shadow-none'}`}>
+                
+                {/* Top Row: Utilities & Title */}
+                <div className="flex items-center justify-between w-full">
+                    {/* Right side (RTL): Utilities */}
+                    <div className="flex items-center gap-2 shrink-0">
+                        <button 
+                            onClick={onClose}
+                            className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-colors font-bold text-xs"
+                            title="إغلاق"
+                        >
+                            ✕
+                        </button>
+                        <button
+                            onClick={() => setIsDarkMode(!isDarkMode)}
+                            className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors font-bold text-sm ${isDarkMode ? 'bg-[#2A2A2A] hover:bg-[#333] text-amber-400' : 'bg-slate-800 hover:bg-slate-700 text-amber-300'}`}
+                            title="الوضع الداكن"
+                        >
+                            {isDarkMode ? '☀️' : '🌙'}
+                        </button>
                     </div>
+
+                    {/* Center Title (Flexible) */}
+                    <span className="font-bold text-sm sm:text-base text-white text-center flex-1 px-2 line-clamp-1">{studentName}</span>
+                    
+                    {/* Invisible spacer for perfect centering of title */}
+                    <div className="w-[72px] shrink-0"></div>
                 </div>
 
-                {/* Assigned Range Badge & Navigation Toggle */}
-                {dynamicRange && (
-                    <div className="hidden md:flex items-center gap-2 bg-slate-800/90 px-3 py-1 rounded-full border border-slate-700/60 text-xs">
-                        <span className="text-amber-400 font-bold">🎯 النطاق:</span>
-                        <span className="text-slate-200 font-bold">{rangeLabel}</span>
+                {/* Bottom Row: Badges */}
+                <div className="flex items-center justify-center gap-1.5 flex-wrap w-full">
+                    {/* Errors & Alerts Minimal Badge */}
+                    <div className="flex items-center gap-2 bg-slate-800 px-2.5 py-0.5 rounded-full border border-slate-700">
+                        <div className="flex items-center gap-1 text-amber-400 text-[11px] font-bold" title="تنبيهات">
+                            <span>🟡</span> <span>{alertsCount}</span>
+                        </div>
+                        <div className="w-[1px] h-3 bg-slate-600"></div>
+                        <div className="flex items-center gap-1 text-rose-400 text-[11px] font-bold" title="أخطاء">
+                            <span>🔴</span> <span>{errorsCount}</span>
+                        </div>
+                    </div>
+
+                    {/* Mode Badge (Read-only Indicator) */}
+                    <div 
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-black transition-all flex items-center gap-1 cursor-default ${
+                            mode === 'HIFZ' 
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' 
+                                : mode === 'MURAJAAH'
+                                ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                                : mode === 'MINOR_MURAJAAH'
+                                ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+                                : 'bg-slate-500/20 text-slate-300 border border-slate-500/30'
+                        }`}
+                    >
+                        {mode === 'HIFZ' ? '📖 حفظ' : mode === 'MURAJAAH' ? '🔄 مراجعة كبرى' : '🔁 مراجعة صغرى'}
+                    </div>
+
+                    {/* Lock Toggle */}
+                    {dynamicRange && (
                         <button
                             type="button"
                             onClick={() => setIsNavLocked(!isNavLocked)}
-                            className={`mr-1 px-2.5 py-0.5 rounded-full text-[11px] font-black transition-all ${
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-black transition-all flex items-center gap-1 ${
                                 isNavLocked
                                     ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30'
-                                    : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                    : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
                             }`}
                             title={isNavLocked ? "انقر لفتح التصفح" : "انقر لقفل التصفح"}
                         >
                             {isNavLocked ? '🔒 تصفح مغلق' : '🔓 تصفح مفتوح'}
                         </button>
-                    </div>
-                )}
-
-                {/* Center: Live Error & Alert Counters */}
-                <div className="flex items-center gap-1.5 bg-slate-800/90 px-2.5 py-1 rounded-full border border-slate-700/60">
-                    <div className="flex items-center gap-1 px-1.5 py-0.5 bg-amber-500/10 rounded-full text-amber-300 text-[11px] font-bold" title="تنبيهات">
-                        <span>🟡</span> <span className="font-black">{alertsCount}</span>
-                    </div>
-                    <div className="flex items-center gap-1 px-1.5 py-0.5 bg-rose-500/10 rounded-full text-rose-300 text-[11px] font-bold" title="أخطاء">
-                        <span>🔴</span> <span className="font-black">{errorsCount}</span>
-                    </div>
+                    )}
                 </div>
-
-                {/* Mobile Focus Toggle */}
-                {dynamicRange && (
-                    <button
-                        type="button"
-                        onClick={() => setIsNavLocked(!isNavLocked)}
-                        className={`md:hidden px-2 py-1 rounded-lg text-[10px] font-black transition-all ${
-                            isNavLocked
-                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                                : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                        }`}
-                    >
-                        {isNavLocked ? '🔒 تصفح مغلق' : '🔓 تصفح مفتوح'}
-                    </button>
-                )}
-
 
             </div>
 
@@ -835,25 +837,6 @@ export default function InteractiveMushafModal({
                                     isDarkMode={isDarkMode}
                                 />
                                 
-                                {/* Extend to Next Page Button (Floating at bottom of page) */}
-                                {isNavLocked && dynamicRange?.toPage === currentPage && currentPage < 604 && (
-                                    <button
-                                        onClick={(e) => { e.stopPropagation(); setDynamicRange(prev => ({...prev, toPage: prev.toPage + 1})); }}
-                                        className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 px-4 py-2 bg-indigo-600/90 backdrop-blur hover:bg-indigo-500 text-white text-xs font-bold rounded-full shadow-lg border border-indigo-400/50 flex items-center gap-2 transition-all active:scale-95 animate-bounce"
-                                    >
-                                        🔽 اكشف الصفحة التالية
-                                    </button>
-                                )}
-                                
-                                {/* Extend to Previous Page Button (Floating at top of page) */}
-                                {isNavLocked && dynamicRange?.fromPage === currentPage && currentPage > 1 && (
-                                    <button
-                                        onClick={(e) => { e.stopPropagation(); setDynamicRange(prev => ({...prev, fromPage: prev.fromPage - 1})); }}
-                                        className="absolute top-6 left-1/2 -translate-x-1/2 z-30 px-4 py-2 bg-indigo-600/90 backdrop-blur hover:bg-indigo-500 text-white text-xs font-bold rounded-full shadow-lg border border-indigo-400/50 flex items-center gap-2 transition-all active:scale-95 animate-bounce"
-                                    >
-                                        🔼 اكشف الصفحة السابقة
-                                    </button>
-                                )}
                             </div>
 
                             {/* Prev Page (Page - 1 towards Al-Baqarah): Positioned 100% to the RIGHT (+100%) */}
@@ -881,10 +864,45 @@ export default function InteractiveMushafModal({
                             )}
                             </div>
 
-                            {/* Static Navigation Pill Area (Always visible, fits into the white space) */}
-                            <div className="shrink-0 flex justify-center items-center pb-3 pt-1 z-30 w-full">
+                            {/* Expand Range Buttons (Moved from floating over text) */}
+                            {isNavLocked && ((dynamicRange?.toPage === currentPage && currentPage < 604) || (dynamicRange?.fromPage === currentPage && currentPage > 1)) && (
+                                <div className="shrink-0 flex justify-center items-center px-4 w-full gap-3 pt-2 z-30">
+                                    {dynamicRange?.fromPage === currentPage && currentPage > 1 && (
+                                        <button
+                                            onClick={(e) => { e.stopPropagation(); setDynamicRange(prev => ({...prev, fromPage: prev.fromPage - 1})); }}
+                                            className={`px-3 py-1.5 rounded-full shadow-sm text-[10px] sm:text-xs font-bold border transition-all active:scale-95 flex items-center gap-1 animate-pulse-slow ${isDarkMode ? 'bg-[#2A2A2A]/90 border-[#444] text-amber-400 hover:bg-[#333]' : 'bg-amber-100/90 border-amber-300 text-amber-800 hover:bg-amber-200'}`}
+                                        >
+                                            <span>🔼</span> اكشف السابقة
+                                        </button>
+                                    )}
+                                    {dynamicRange?.toPage === currentPage && currentPage < 604 && (
+                                        <button
+                                            onClick={(e) => { e.stopPropagation(); setDynamicRange(prev => ({...prev, toPage: prev.toPage + 1})); }}
+                                            className={`px-3 py-1.5 rounded-full shadow-sm text-[10px] sm:text-xs font-bold border transition-all active:scale-95 flex items-center gap-1 animate-pulse-slow ${isDarkMode ? 'bg-[#2A2A2A]/90 border-[#444] text-amber-400 hover:bg-[#333]' : 'bg-amber-100/90 border-amber-300 text-amber-800 hover:bg-amber-200'}`}
+                                        >
+                                            <span>🔽</span> اكشف التالية
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Navigation Pill & Mode Switchers */}
+                            <div className="shrink-0 flex justify-between items-center px-4 sm:px-8 pb-3 pt-2 z-30 w-full max-w-xl mx-auto">
+                                {/* Right Side: Switch to Hifz */}
+                                <div className="flex-1 flex justify-start">
+                                    {onModeToggle && mode !== 'HIFZ' ? (
+                                        <button 
+                                            onClick={(e) => { e.stopPropagation(); onModeToggle('HIFZ'); }} 
+                                            className={`flex items-center gap-1 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl transition-all shadow-sm border ${isDarkMode ? 'bg-[#0B2C24]/80 text-[#34d399] border-[#0B2C24] hover:bg-[#0B2C24]' : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'}`}
+                                        >
+                                            <span className="text-[11px] sm:text-xs font-black">🌱 للحفظ</span>
+                                        </button>
+                                    ) : <div />}
+                                </div>
+
+                                {/* Center: Navigation Pill */}
                                 <div 
-                                    className={`flex items-center p-1.5 rounded-full shadow-md border ${isDarkMode ? 'bg-[#1A1A1A] border-[#2A2A2A]' : 'bg-white border-slate-200'}`}
+                                    className={`flex items-center p-1.5 rounded-full shadow-md border shrink-0 mx-2 ${isDarkMode ? 'bg-[#1A1A1A] border-[#2A2A2A]' : 'bg-white border-slate-200'}`}
                                     onClick={(e) => e.stopPropagation()}
                                 >
                                     <button
@@ -895,7 +913,7 @@ export default function InteractiveMushafModal({
                                     >
                                         <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
                                     </button>
-                                    <div className={`px-4 font-bold text-[13px] sm:text-sm select-none ${isDarkMode ? 'text-[#E8E0D5]' : 'text-slate-800'}`}>
+                                    <div className={`px-2 sm:px-4 font-bold text-[13px] sm:text-sm select-none ${isDarkMode ? 'text-[#E8E0D5]' : 'text-slate-800'}`}>
                                         {currentPage}
                                     </div>
                                     <button
@@ -907,36 +925,46 @@ export default function InteractiveMushafModal({
                                         <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
                                     </button>
                                 </div>
+
+                                {/* Left Side: Switch to Murajaah */}
+                                <div className="flex-1 flex justify-end">
+                                    {onModeToggle && mode === 'HIFZ' ? (
+                                        <button 
+                                            onClick={(e) => { e.stopPropagation(); onModeToggle('MURAJAAH_ANY'); }} 
+                                            className={`flex items-center gap-1 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl transition-all shadow-sm border ${isDarkMode ? 'bg-[#1A1F36]/80 text-[#818cf8] border-[#1A1F36] hover:bg-[#1A1F36]' : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'}`}
+                                        >
+                                            <span className="text-[11px] sm:text-xs font-black">للمراجعة 🔄</span>
+                                        </button>
+                                    ) : <div />}
+                                </div>
                             </div>
                         </>
                     );
                 })()}
             </div>
 
-            {/* Floating Bottom Action Bar (Sleek & Unobtrusive) */}
-            <div className={`bg-slate-900 border-t border-slate-800 p-2.5 sm:p-3 flex items-center justify-between gap-2 shrink-0 z-20 transition-all duration-300 ease-in-out overflow-hidden ${showChrome ? 'max-h-32 opacity-100' : 'max-h-0 opacity-0 !py-0 !border-transparent shadow-none'}`}>
-                <button
+            {/* Floating Bottom Action Bar (Sleek Centered Design) */}
+            <div className={`bg-slate-900 border-t border-slate-800 p-2.5 sm:p-3 flex items-center justify-center gap-4 shrink-0 z-20 transition-all duration-300 ease-in-out overflow-hidden ${showChrome ? 'max-h-32 opacity-100' : 'max-h-0 opacity-0 !py-0 !border-transparent shadow-none'}`}>
+                 
+                 {/* Delete Button (Minimal Icon) */}
+                 <button
                     onClick={handleClearAll}
                     disabled={Object.keys(wordMarks).length === 0}
-                    className="px-3 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-300 text-xs font-bold rounded-xl transition-colors border border-slate-700"
-                >
-                    🗑️ مسح
-                </button>
+                    className="w-10 h-10 sm:w-11 sm:h-11 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-rose-400 rounded-full flex items-center justify-center transition-colors border border-slate-700 shadow-md shrink-0"
+                    title="مسح جميع الأخطاء"
+                 >
+                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                 </button>
 
-                <div className="flex items-center gap-2 flex-1 justify-end">
-                    <button
-                        onClick={() => handleSaveSession(true)}
-                        className="flex-1 sm:flex-initial px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm rounded-xl shadow-lg transition-all flex items-center justify-center gap-1 active:scale-95 whitespace-nowrap"
-                    >
-                        🎉 ممتاز - بدون أخطاء
-                    </button>
-                    <button
-                        onClick={() => handleSaveSession(false)}
-                        className="flex-1 sm:flex-initial px-4 py-2 bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 text-white font-black text-xs sm:text-sm rounded-xl shadow-xl transition-all flex items-center justify-center gap-1 active:scale-95 whitespace-nowrap"
-                    >
-                        ✅ اعتماد ({errorsCount} أخطاء)
-                    </button>
-                </div>
+                 {/* Approve Button */}
+                 <button
+                     onClick={() => handleSaveSession(false)}
+                     className="px-6 py-2.5 sm:px-8 sm:py-3 bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 text-white font-black text-sm sm:text-base rounded-full shadow-xl transition-all flex items-center justify-center gap-2 active:scale-95"
+                 >
+                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                     <span>اعتماد التسميع ({errorsCount} أخطاء)</span>
+                 </button>
+
             </div>
         </div>
     );

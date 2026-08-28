@@ -1459,26 +1459,7 @@ export default function StudentDetailsPage() {
                                         {sessionType === 'HIFZ' ? 'تسجيل حفظ جديد' : sessionType === 'MURAJAAH' ? 'تسجيل مراجعة' : 'تسجيل حفظ ومراجعة'}
                                     </h2>
                                     <div className="flex flex-col sm:flex-row w-full md:w-auto flex-wrap items-stretch sm:items-center gap-3">
-                                        {/* زر المصحف */}
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                const modes = [];
-                                                if (sessionType === 'HIFZ' || sessionType === 'BOTH') modes.push('HIFZ');
-                                                if (sessionType === 'MURAJAAH' || sessionType === 'BOTH') {
-                                                    if (murajaahType === 'MAJOR' || murajaahType === 'BOTH') modes.push('MURAJAAH');
-                                                    if (murajaahType === 'MINOR' || murajaahType === 'BOTH') modes.push('MINOR_MURAJAAH');
-                                                }
-                                                if (modes.length > 0) {
-                                                    setMushafMode(modes[0]);
-                                                }
-                                                setShowMushafModal(true);
-                                            }}
-                                            className="flex items-center gap-2 px-4 py-2.5 bg-amber-50 dark:bg-amber-900/20 border-2 border-amber-200 dark:border-amber-700 text-amber-700 dark:text-amber-400 rounded-2xl font-black text-sm hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-all active:scale-95"
-                                        >
-                                            <span>📖</span>
-                                            <span>المصحف</span>
-                                        </button>
+
                                         <div className="flex flex-row items-center justify-between sm:justify-start gap-2 sm:gap-4 bg-white dark:bg-slate-800 p-2 sm:p-3 rounded-[1.25rem] sm:rounded-[1.5rem] border-2 border-emerald-100 dark:border-emerald-500/30 w-full sm:w-auto shadow-md hover:shadow-lg transition-all">
                                             <style>{`
                                                 .custom-date-picker::-webkit-calendar-picker-indicator {
@@ -1499,16 +1480,17 @@ export default function StudentDetailsPage() {
                                                     background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%2334d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" stroke-width="3" stroke="%2334d399" stroke-linecap="round"/></svg>');
                                                 }
                                             `}</style>
-                                            <div className="flex items-center gap-1.5 sm:gap-2">
+                                            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                                                 <span className="p-1.5 sm:p-2 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 rounded-lg sm:rounded-xl text-xs sm:text-sm shadow-sm">📅</span>
                                                 <label className="text-[11px] sm:text-xs font-black text-slate-700 dark:text-slate-200 whitespace-nowrap">وقت التسميع</label>
                                             </div>
-                                            <div className="relative flex-1 sm:w-auto min-w-[140px]">
+                                            <div className="relative flex-1 min-w-0">
                                                 <input
                                                     type="datetime-local"
                                                     value={sessionDate}
                                                     onChange={(e) => setSessionDate(e.target.value)}
-                                                    className="w-full sm:w-auto px-3 sm:px-4 py-2 sm:py-2.5 bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-200 dark:border-slate-700 focus:border-emerald-500 dark:focus:border-emerald-400 rounded-lg sm:rounded-xl outline-none font-black text-[11px] sm:text-sm text-slate-800 dark:text-emerald-50 shadow-inner hover:bg-white dark:hover:bg-slate-900 transition-all cursor-pointer text-center sm:text-right dark:[color-scheme:dark] custom-date-picker"
+                                                    className="w-full px-2 sm:px-4 py-2 sm:py-2.5 bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-200 dark:border-slate-700 focus:border-emerald-500 dark:focus:border-emerald-400 rounded-lg sm:rounded-xl outline-none font-bold text-[10px] sm:text-sm text-slate-800 dark:text-emerald-50 shadow-inner hover:bg-white dark:hover:bg-slate-900 transition-all cursor-pointer text-center custom-date-picker"
+                                                    dir="ltr"
                                                     required
                                                 />
                                             </div>
@@ -2744,6 +2726,28 @@ export default function StudentDetailsPage() {
                 />
             )}
 
+            {isSessionActive && !showMushafModal && (
+                <button
+                    type="button"
+                    onClick={() => {
+                        const modes = [];
+                        if (sessionType === 'HIFZ' || sessionType === 'BOTH') modes.push('HIFZ');
+                        if (sessionType === 'MURAJAAH' || sessionType === 'BOTH') {
+                            if (murajaahType === 'MAJOR' || murajaahType === 'BOTH') modes.push('MURAJAAH');
+                            if (murajaahType === 'MINOR' || murajaahType === 'BOTH') modes.push('MINOR_MURAJAAH');
+                        }
+                        if (modes.length > 0) {
+                            setMushafMode(modes[0]);
+                        }
+                        setShowMushafModal(true);
+                    }}
+                    className="fixed bottom-8 right-8 z-40 flex items-center gap-3 bg-gradient-to-r from-emerald-600 to-teal-500 text-white px-5 py-4 rounded-full shadow-2xl hover:scale-105 active:scale-95 transition-all animate-bounce"
+                >
+                    <span className="text-2xl">📖</span>
+                    <span className="font-black text-sm">المصحف التفاعلي</span>
+                </button>
+            )}
+
             <InteractiveMushafModal
                 isOpen={showMushafModal}
                 onClose={() => setShowMushafModal(false)}
@@ -2756,10 +2760,17 @@ export default function StudentDetailsPage() {
                         if (murajaahType === 'MINOR' || murajaahType === 'BOTH') modes.push('MINOR_MURAJAAH');
                     }
                     if (modes.length <= 1) return undefined;
-                    return () => {
-                        const currentIndex = modes.indexOf(mushafMode);
-                        const nextIndex = (currentIndex + 1) % modes.length;
-                        setMushafMode(modes[nextIndex]);
+                    return (targetMode) => {
+                        if (targetMode && modes.includes(targetMode)) {
+                            setMushafMode(targetMode);
+                        } else if (targetMode === 'MURAJAAH_ANY') {
+                            if (modes.includes('MURAJAAH')) setMushafMode('MURAJAAH');
+                            else if (modes.includes('MINOR_MURAJAAH')) setMushafMode('MINOR_MURAJAAH');
+                        } else {
+                            const currentIndex = modes.indexOf(mushafMode);
+                            const nextIndex = (currentIndex + 1) % modes.length;
+                            setMushafMode(modes[nextIndex]);
+                        }
                     };
                 })()}
                 onConfirmSession={handleMushafConfirm}
