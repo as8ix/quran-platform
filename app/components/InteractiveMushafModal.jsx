@@ -94,7 +94,7 @@ function getRangeLabel(normRange) {
 }
 
 // Standalone Subcomponent for Single 15-Line Mushaf Page View
-function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, handleEndSymbolClick, dynamicRange, hifzLimitRange = null, mode = 'HIFZ' }) {
+function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, handleEndSymbolClick, dynamicRange, hifzLimitRange = null, mode = 'HIFZ', isDarkMode = false }) {
     if (!pageData) return <div className="flex-1" />;
     const fontName = `QPC-V2-P${pageNum}`;
     const normRange = dynamicRange;
@@ -116,13 +116,13 @@ function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, handleE
     }
 
     const pageBgColor = hasAssigned 
-        ? (mode === 'HIFZ' ? 'bg-emerald-100' : mode === 'MURAJAAH' ? 'bg-indigo-100' : mode === 'MINOR_MURAJAAH' ? 'bg-blue-100' : '') 
+        ? (mode === 'HIFZ' ? (isDarkMode ? 'bg-[#0B2C24]/80' : 'bg-emerald-100') : mode === 'MURAJAAH' ? (isDarkMode ? 'bg-[#1A1F36]/80' : 'bg-indigo-100') : mode === 'MINOR_MURAJAAH' ? (isDarkMode ? 'bg-[#152336]/80' : 'bg-blue-100') : '') 
         : '';
 
     return (
         <div className={`flex-1 flex flex-col justify-between py-0.5 my-auto h-full max-w-3xl mx-auto w-full px-2 py-1 sm:px-4 md:px-8 select-none ${pageBgColor}`}>
             {/* Page Top Header (Ayah App Style: Surah Name & Juz Number) */}
-            <div className="flex justify-between items-center text-[11px] sm:text-xs font-bold text-[#8c7853] pb-1 mb-0.5 shrink-0 border-b border-[#f4efe4]">
+            <div className={`flex justify-between items-center text-[11px] sm:text-xs font-bold pb-1 mb-0.5 shrink-0 border-b ${isDarkMode ? 'text-[#a38d68] border-[#2A2A2A]' : 'text-[#8c7853] border-[#f4efe4]'}`}>
                 <div>سورة {pageData.surahNames?.join(' - ') || ''}</div>
                 <div>الجزء {pageData.juz || 1}</div>
             </div>
@@ -142,7 +142,7 @@ function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, handleE
                                 className={`my-1 py-1 px-3 text-center rounded-xl border shrink-0 flex items-center justify-center transition-all ${
                                     isHeaderActive
                                         ? 'bg-gradient-to-r from-[#1c3a2f] via-[#0f281f] to-[#1c3a2f] text-white border-[#059669]/40 shadow-sm'
-                                        : 'bg-[#f4efe4]/30 border-transparent text-[#2d2210]/60 opacity-60'
+                                        : (isDarkMode ? 'bg-[#1A1A1A] border-[#2A2A2A] text-[#a38d68] opacity-80' : 'bg-[#f4efe4]/30 border-transparent text-[#2d2210]/60 opacity-60')
                                 }`}
                             >
                                 <span 
@@ -150,7 +150,7 @@ function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, handleE
                                         fontFamily: 'QPC-Surah-Name-V2, serif',
                                         fontSize: 'clamp(2.1rem, 8vw, 3.4rem)',
                                         lineHeight: '1.1',
-                                        color: isHeaderActive ? '#ffffff' : '#cbd5e1'
+                                        color: isHeaderActive ? '#ffffff' : (isDarkMode ? '#a38d68' : '#cbd5e1')
                                     }}
                                     title={`سورة ${surahNameArabic}`}
                                 >
@@ -181,7 +181,9 @@ function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, handleE
                             <div 
                                 key={idx} 
                                 className={`text-center py-0.5 my-0.5 shrink-0 select-none flex items-center justify-center transition-all ${
-                                    isBasmallahActive ? 'text-[#2d2210]' : 'text-[#2d2210]/40 opacity-60'
+                                    isBasmallahActive 
+                                        ? (isDarkMode ? 'text-[#E8E0D5]' : 'text-[#2d2210]') 
+                                        : (isDarkMode ? 'text-[#E8E0D5]/40 opacity-60' : 'text-[#2d2210]/40 opacity-60')
                                 }`}
                                 style={{ 
                                     fontFamily: 'QPC-Common, serif',
@@ -198,7 +200,7 @@ function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, handleE
                     return (
                         <div 
                             key={idx} 
-                            className={`w-full flex-1 flex items-center px-0.5 my-0 text-slate-900 whitespace-nowrap ${line.isCentered ? 'justify-center gap-1' : 'justify-between'}`}
+                            className={`w-full flex-1 flex items-center px-0.5 my-0 ${isDarkMode ? 'text-[#E8E0D5]' : 'text-slate-900'} whitespace-nowrap ${line.isCentered ? 'justify-center gap-1' : 'justify-between'}`}
                             style={{ 
                                 fontFamily: fontName, 
                                 fontSize: 'clamp(1.15rem, 4.9vw, 2.2rem)', 
@@ -216,9 +218,9 @@ function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, handleE
 
                                 const markObj = wordMarks[word.id];
                                 const mark = markObj ? markObj.status : null;
-                                let bgClass = 'hover:bg-amber-100/60 rounded transition-all cursor-pointer';
+                                let bgClass = isDarkMode ? 'hover:bg-[#2A2A2A]/80 rounded transition-all cursor-pointer' : 'hover:bg-amber-100/60 rounded transition-all cursor-pointer';
                                 if (isEndSymbol) {
-                                    bgClass = 'cursor-pointer select-none text-[#8c7853] hover:text-indigo-600 transition-colors';
+                                    bgClass = 'cursor-pointer select-none ' + (isDarkMode ? 'text-[#a38d68] hover:text-[#d4af37]' : 'text-[#8c7853] hover:text-indigo-600') + ' transition-colors';
                                 } else if (mark === 'ALERT') {
                                     bgClass = 'bg-amber-300 text-amber-950 font-bold rounded ring-1 ring-amber-400 px-0.5 shadow-sm animate-pulse';
                                 } else if (mark === 'ERROR') {
@@ -248,7 +250,7 @@ function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, handleE
             </div>
 
             {/* Page Footer (Ayah App Style: Hizb, Rub & Page Number) */}
-            <div className="pt-1 border-t border-[#f4efe4] mt-0.5 flex justify-between items-center text-[10px] text-[#8c7853] shrink-0">
+            <div className={`pt-1 border-t mt-0.5 flex justify-between items-center text-[10px] shrink-0 ${isDarkMode ? 'border-[#2A2A2A] text-[#a38d68]' : 'border-[#f4efe4] text-[#8c7853]'}`}>
                 <div>الحزب {pageData.hizb || 1} - الربع {pageData.rub || 1}</div>
                 <div className="font-bold">صفحة {pageNum}</div>
             </div>
@@ -270,10 +272,12 @@ export default function InteractiveMushafModal({
 }) {
     const [currentPage, setCurrentPage] = useState(initialPage);
     const [pageData, setPageData] = useState(null);
+    const [wordMarks, setWordMarks] = useState({});
     const [loading, setLoading] = useState(false);
+    const [isDarkMode, setIsDarkMode] = useState(false);
+    const [showChrome, setShowChrome] = useState(true);
 
     // Interactions state: maps word.id -> 'ALERT' | 'ERROR'
-    const [wordMarks, setWordMarks] = useState({});
     const [pagesVisited, setPagesVisited] = useState(new Set([initialPage]));
     const [isNavLocked, setIsNavLocked] = useState(true);
     const [dynamicRange, setDynamicRange] = useState(null);
@@ -300,24 +304,28 @@ export default function InteractiveMushafModal({
     const normRange = getNormalizedRange(assignedRange);
     const rangeLabel = getRangeLabel(dynamicRange || normRange);
 
+    const isAnimating = useRef(false);
+
     const getThreshold = () => {
         const width = containerRef.current ? containerRef.current.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 400);
         return width * 0.45; // Require 45% page drag before committing to turn page
     };
 
     const handleTouchStart = (e) => {
+        if (isAnimating.current) return;
         touchStartX.current = e.targetTouches[0].clientX;
         setIsSwiping(true);
     };
 
     const handleTouchMove = (e) => {
-        if (touchStartX.current === null) return;
+        if (touchStartX.current === null || isAnimating.current) return;
         const currentX = e.targetTouches[0].clientX;
         const deltaX = currentX - touchStartX.current;
         setDragOffset(deltaX);
     };
 
     const handleTouchEnd = () => {
+        if (isAnimating.current) return;
         setIsSwiping(false);
         const threshold = getThreshold();
         
@@ -333,25 +341,27 @@ export default function InteractiveMushafModal({
             handleNextPage();
         } else if (dragOffset < -threshold && canGoPrev) {
             handlePrevPage();
+        } else {
+            setDragOffset(0);
         }
-        setDragOffset(0);
         touchStartX.current = null;
     };
 
     const handleMouseDown = (e) => {
+        if (isAnimating.current) return;
         isMouseDown.current = true;
         mouseStartX.current = e.clientX;
         setIsSwiping(true);
     };
 
     const handleMouseMove = (e) => {
-        if (!isMouseDown.current || mouseStartX.current === null) return;
+        if (!isMouseDown.current || mouseStartX.current === null || isAnimating.current) return;
         const deltaX = e.clientX - mouseStartX.current;
         setDragOffset(deltaX);
     };
 
     const handleMouseUp = () => {
-        if (!isMouseDown.current) return;
+        if (!isMouseDown.current || isAnimating.current) return;
         setIsSwiping(false);
         const threshold = getThreshold();
 
@@ -367,8 +377,9 @@ export default function InteractiveMushafModal({
             handleNextPage();
         } else if (dragOffset < -threshold && canGoPrev) {
             handlePrevPage();
+        } else {
+            setDragOffset(0);
         }
-        setDragOffset(0);
         isMouseDown.current = false;
         mouseStartX.current = null;
     };
@@ -565,21 +576,51 @@ export default function InteractiveMushafModal({
 
     const handleNextPage = (e) => {
         if (e) e.stopPropagation();
+        if (isAnimating.current) return;
         if (isNavLocked && dynamicRange?.toPage && currentPage >= dynamicRange.toPage) return;
         if (currentPage < 604) {
-            const nextPage = currentPage + 1;
-            setCurrentPage(nextPage);
-            setPagesVisited(prev => new Set([...prev, nextPage]));
+            isAnimating.current = true;
+            setIsSwiping(false);
+            const width = containerRef.current ? containerRef.current.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 400);
+            setDragOffset(width);
+            
+            setTimeout(() => {
+                setIsSwiping(true);
+                setDragOffset(0);
+                const nextPage = currentPage + 1;
+                setCurrentPage(nextPage);
+                setPagesVisited(prev => new Set([...prev, nextPage]));
+                
+                setTimeout(() => {
+                    setIsSwiping(false);
+                    isAnimating.current = false;
+                }, 50);
+            }, 380);
         }
     };
 
     const handlePrevPage = (e) => {
         if (e) e.stopPropagation();
+        if (isAnimating.current) return;
         if (isNavLocked && dynamicRange?.fromPage && currentPage <= dynamicRange.fromPage) return;
         if (currentPage > 1) {
-            const prevPage = currentPage - 1;
-            setCurrentPage(prevPage);
-            setPagesVisited(prev => new Set([...prev, prevPage]));
+            isAnimating.current = true;
+            setIsSwiping(false);
+            const width = containerRef.current ? containerRef.current.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 400);
+            setDragOffset(-width);
+            
+            setTimeout(() => {
+                setIsSwiping(true);
+                setDragOffset(0);
+                const prevPage = currentPage - 1;
+                setCurrentPage(prevPage);
+                setPagesVisited(prev => new Set([...prev, prevPage]));
+                
+                setTimeout(() => {
+                    setIsSwiping(false);
+                    isAnimating.current = false;
+                }, 50);
+            }, 380);
         }
     };
 
@@ -628,9 +669,9 @@ export default function InteractiveMushafModal({
     };
 
     return (
-        <div className="fixed inset-0 z-50 bg-[#fffefc] flex flex-col justify-between overflow-hidden rtl font-noto select-none" dir="rtl">
+        <div className={`fixed inset-0 z-50 flex flex-col justify-between overflow-hidden rtl font-noto select-none ${isDarkMode ? 'bg-[#121212]' : 'bg-[#fffefc]'}`} dir="rtl">
             {/* Header / Top Control Bar (Sleek Ayah App Design) */}
-            <div className="bg-slate-900 text-white px-3 py-2 sm:px-5 sm:py-3 flex items-center justify-between gap-2 shadow-md shrink-0 z-20">
+            <div className={`px-3 py-2 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2 shadow-md shrink-0 z-20 transition-all duration-300 ease-in-out overflow-hidden ${isDarkMode ? 'bg-[#1A1A1A] border-b border-[#2A2A2A] text-[#E8E0D5]' : 'bg-slate-900 text-white'} ${showChrome ? 'max-h-48 opacity-100' : 'max-h-0 opacity-0 !py-0 !border-transparent shadow-none'}`}>
                 {/* Right: Student & Mode */}
                 <div className="flex items-center gap-2">
                     <button 
@@ -639,6 +680,13 @@ export default function InteractiveMushafModal({
                         title="إغلاق"
                     >
                         ✕
+                    </button>
+                    <button
+                        onClick={() => setIsDarkMode(!isDarkMode)}
+                        className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors font-bold text-sm ${isDarkMode ? 'bg-[#2A2A2A] hover:bg-[#333] text-amber-400' : 'bg-slate-800 hover:bg-slate-700 text-amber-300'}`}
+                        title="الوضع الداكن"
+                    >
+                        {isDarkMode ? '☀️' : '🌙'}
                     </button>
                     <div>
                         <div className="flex items-center gap-1.5">
@@ -708,33 +756,13 @@ export default function InteractiveMushafModal({
                     </button>
                 )}
 
-                {/* Left: Page Navigation (Swapped for RTL) */}
-                <div className="flex items-center gap-1.5">
-                    <button
-                        onClick={handleNextPage}
-                        disabled={currentPage >= 604 || (isNavLocked && dynamicRange?.toPage && currentPage >= dynamicRange.toPage)}
-                        className="w-7 h-7 sm:w-8 sm:h-8 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-200 text-xs font-bold rounded-lg border border-slate-700 flex items-center justify-center transition-all"
-                        title="الصفحة التالية"
-                    >
-                        ⬅️
-                    </button>
-                    <div className="text-[11px] sm:text-xs font-bold text-slate-300 px-2 py-0.5 bg-slate-800 rounded-lg border border-slate-700">
-                        {currentPage}
-                    </div>
-                    <button
-                        onClick={handlePrevPage}
-                        disabled={currentPage <= 1 || (isNavLocked && dynamicRange?.fromPage && currentPage <= dynamicRange.fromPage)}
-                        className="w-7 h-7 sm:w-8 sm:h-8 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-200 text-xs font-bold rounded-lg border border-slate-700 flex items-center justify-center transition-all"
-                        title="الصفحة السابقة"
-                    >
-                        ➡️
-                    </button>
-                </div>
+
             </div>
 
             {/* Real Book Page Carousel Viewport Container (Ayah App Style) */}
             <div 
                 ref={containerRef}
+                onClick={() => setShowChrome(!showChrome)}
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
@@ -742,7 +770,7 @@ export default function InteractiveMushafModal({
                 onMouseMove={handleMouseMove}
                 onMouseUp={handleMouseUp}
                 onMouseLeave={handleMouseUp}
-                className="flex-1 overflow-hidden relative w-full bg-[#fffefc] touch-pan-y cursor-grab active:cursor-grabbing select-none"
+                className={`flex-1 flex flex-col overflow-hidden relative w-full touch-pan-y cursor-grab active:cursor-grabbing select-none transition-all duration-300 ${isDarkMode ? 'bg-[#121212]' : 'bg-[#fffefc]'}`}
             >
                 {loadingAll || loading ? (
                     <div className="flex flex-col items-center justify-center my-auto gap-3 text-amber-900 py-20 h-full">
@@ -760,8 +788,9 @@ export default function InteractiveMushafModal({
                     const transitionStyle = isSwiping ? 'none' : 'transform 380ms cubic-bezier(0.2, 0.9, 0.2, 1)';
 
                     return (
-                        <div className="relative w-full h-full overflow-hidden">
-                            {/* Next Page (Page + 1 towards An-Nas): Positioned 100% to the LEFT (-100%) */}
+                        <>
+                            <div className="flex-1 relative w-full h-full overflow-hidden">
+                                {/* Next Page (Page + 1 towards An-Nas): Positioned 100% to the LEFT (-100%) */}
                             {nextPageData && (
                                 <div 
                                     className="absolute inset-0 w-full h-full flex flex-col justify-between border-r border-[#e8dfcf]/60 shadow-[-10px_0_30px_rgba(0,0,0,0.05)]"
@@ -780,13 +809,14 @@ export default function InteractiveMushafModal({
                                         dynamicRange={dynamicRange}
                                         hifzLimitRange={hifzLimitRange}
                                         mode={mode}
+                                        isDarkMode={isDarkMode}
                                     />
                                 </div>
                             )}
 
                             {/* Active Current Page: Positioned in CENTER (0px) */}
                             <div 
-                                className="absolute inset-0 w-full h-full flex flex-col justify-between shadow-[0_0_20px_rgba(0,0,0,0.03)]"
+                                className={`absolute inset-0 w-full h-full flex flex-col justify-between ${isDarkMode ? '' : 'shadow-[0_0_20px_rgba(0,0,0,0.03)]'}`}
                                 style={{
                                     transform: `translateX(${dragOffset}px)`,
                                     transition: transitionStyle,
@@ -802,6 +832,7 @@ export default function InteractiveMushafModal({
                                     dynamicRange={dynamicRange}
                                     hifzLimitRange={hifzLimitRange}
                                     mode={mode}
+                                    isDarkMode={isDarkMode}
                                 />
                                 
                                 {/* Extend to Next Page Button (Floating at bottom of page) */}
@@ -844,16 +875,46 @@ export default function InteractiveMushafModal({
                                         dynamicRange={dynamicRange}
                                         hifzLimitRange={hifzLimitRange}
                                         mode={mode}
+                                        isDarkMode={isDarkMode}
                                     />
                                 </div>
                             )}
-                        </div>
+                            </div>
+
+                            {/* Static Navigation Pill Area (Always visible, fits into the white space) */}
+                            <div className="shrink-0 flex justify-center items-center pb-3 pt-1 z-30 w-full">
+                                <div 
+                                    className={`flex items-center p-1.5 rounded-full shadow-md border ${isDarkMode ? 'bg-[#1A1A1A] border-[#2A2A2A]' : 'bg-white border-slate-200'}`}
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <button
+                                        onClick={handlePrevPage}
+                                        disabled={currentPage <= 1 || (isNavLocked && dynamicRange?.fromPage && currentPage <= dynamicRange.fromPage)}
+                                        className={`w-10 h-10 flex items-center justify-center rounded-full transition-colors disabled:opacity-30 ${isDarkMode ? 'text-slate-300 hover:bg-[#2A2A2A]' : 'text-slate-700 hover:bg-slate-100'}`}
+                                        title="الصفحة السابقة"
+                                    >
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                                    </button>
+                                    <div className={`px-4 font-bold text-[13px] sm:text-sm select-none ${isDarkMode ? 'text-[#E8E0D5]' : 'text-slate-800'}`}>
+                                        {currentPage}
+                                    </div>
+                                    <button
+                                        onClick={handleNextPage}
+                                        disabled={currentPage >= 604 || (isNavLocked && dynamicRange?.toPage && currentPage >= dynamicRange.toPage)}
+                                        className={`w-10 h-10 flex items-center justify-center rounded-full transition-colors disabled:opacity-30 ${isDarkMode ? 'text-slate-300 hover:bg-[#2A2A2A]' : 'text-slate-700 hover:bg-slate-100'}`}
+                                        title="الصفحة التالية"
+                                    >
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </>
                     );
                 })()}
             </div>
 
             {/* Floating Bottom Action Bar (Sleek & Unobtrusive) */}
-            <div className="bg-slate-900 border-t border-slate-800 p-2.5 sm:p-3 flex items-center justify-between gap-2 shrink-0 z-20">
+            <div className={`bg-slate-900 border-t border-slate-800 p-2.5 sm:p-3 flex items-center justify-between gap-2 shrink-0 z-20 transition-all duration-300 ease-in-out overflow-hidden ${showChrome ? 'max-h-32 opacity-100' : 'max-h-0 opacity-0 !py-0 !border-transparent shadow-none'}`}>
                 <button
                     onClick={handleClearAll}
                     disabled={Object.keys(wordMarks).length === 0}
