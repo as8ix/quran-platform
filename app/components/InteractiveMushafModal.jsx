@@ -94,10 +94,10 @@ function getRangeLabel(normRange) {
 }
 
 // Standalone Subcomponent for Single 15-Line Mushaf Page View
-function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, assignedRange, hifzLimitRange = null, mode = 'HIFZ' }) {
+function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, handleEndSymbolClick, dynamicRange, hifzLimitRange = null, mode = 'HIFZ' }) {
     if (!pageData) return <div className="flex-1" />;
     const fontName = `QPC-V2-P${pageNum}`;
-    const normRange = getNormalizedRange(assignedRange);
+    const normRange = dynamicRange;
     const hifzNormRange = getNormalizedRange(hifzLimitRange);
 
     let hasAssigned = false;
@@ -209,7 +209,7 @@ function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, assigne
                         >
                             {line.words?.map(word => {
                                 const isEndSymbol = Boolean(word.isEndSymbol);
-                                const wordActive = isWordInRange(word, normRange, hifzLimitRange);
+                                const wordActive = isWordInRange(word, normRange, hifzNormRange);
 
                                 // If not active, we still show it but maybe slightly dimmer so they can read context
                                 const inactiveClass = wordActive ? '' : 'opacity-40';
@@ -218,7 +218,7 @@ function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, assigne
                                 const mark = markObj ? markObj.status : null;
                                 let bgClass = 'hover:bg-amber-100/60 rounded transition-all cursor-pointer';
                                 if (isEndSymbol) {
-                                    bgClass = 'cursor-default select-none pointer-events-none';
+                                    bgClass = 'cursor-pointer select-none text-[#8c7853] hover:text-indigo-600 transition-colors';
                                 } else if (mark === 'ALERT') {
                                     bgClass = 'bg-amber-300 text-amber-950 font-bold rounded ring-1 ring-amber-400 px-0.5 shadow-sm animate-pulse';
                                 } else if (mark === 'ERROR') {
@@ -229,10 +229,13 @@ function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, assigne
                                     <span
                                         key={word.id}
                                         onClick={(e) => {
-                                            if (isEndSymbol) return;
-                                            handleWordClick(word.id, e, pageNum);
+                                            if (isEndSymbol) {
+                                                if (handleEndSymbolClick) handleEndSymbolClick(word, e, pageNum);
+                                                return;
+                                            }
+                                            handleWordClick(word, e, pageNum, wordActive);
                                         }}
-                                        className={`inline-block px-[0.5px] py-0.5 select-none ${bgClass} ${inactiveClass}`}
+                                        className={`inline-block px-[0.5px] py-0.5 select-none ${bgClass} ${inactiveClass} ${isEndSymbol ? 'hover:scale-110 active:scale-95 transition-transform' : ''}`}
                                         title={isEndSymbol ? `نهاية آية ${word.ayah}` : `سورة ${word.surah} - آية ${word.ayah}`}
                                     >
                                         {word.text}
@@ -273,6 +276,8 @@ export default function InteractiveMushafModal({
     const [wordMarks, setWordMarks] = useState({});
     const [pagesVisited, setPagesVisited] = useState(new Set([initialPage]));
     const [isNavLocked, setIsNavLocked] = useState(true);
+    const [dynamicRange, setDynamicRange] = useState(null);
+    const [unlockedPages, setUnlockedPages] = useState(new Set());
 
     // Carousel Slider State & Gestures (Live finger-following & smooth physics)
     const [dragOffset, setDragOffset] = useState(0);
@@ -290,8 +295,10 @@ export default function InteractiveMushafModal({
     const isMouseDown = useRef(false);
     const mouseStartX = useRef(null);
 
+    // We no longer use normRange directly for bounds, we use dynamicRange.
+    // However, rangeLabel uses the original normRange to show what was ASSIGNED.
     const normRange = getNormalizedRange(assignedRange);
-    const rangeLabel = getRangeLabel(normRange);
+    const rangeLabel = getRangeLabel(dynamicRange || normRange);
 
     const getThreshold = () => {
         const width = containerRef.current ? containerRef.current.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 400);
@@ -317,15 +324,15 @@ export default function InteractiveMushafModal({
         let canGoPrev = currentPage > 1;
         let canGoNext = currentPage < 604;
         
-        if (isNavLocked && normRange?.fromPage && normRange?.toPage) {
-            canGoPrev = canGoPrev && currentPage > normRange.fromPage;
-            canGoNext = canGoNext && currentPage < normRange.toPage;
+        if (isNavLocked && dynamicRange?.fromPage && dynamicRange?.toPage) {
+            canGoPrev = canGoPrev && currentPage > dynamicRange.fromPage;
+            canGoNext = canGoNext && currentPage < dynamicRange.toPage;
         }
 
-        if (dragOffset > threshold && canGoPrev) {
-            handlePrevPage();
-        } else if (dragOffset < -threshold && canGoNext) {
+        if (dragOffset > threshold && canGoNext) {
             handleNextPage();
+        } else if (dragOffset < -threshold && canGoPrev) {
+            handlePrevPage();
         }
         setDragOffset(0);
         touchStartX.current = null;
@@ -351,15 +358,15 @@ export default function InteractiveMushafModal({
         let canGoPrev = currentPage > 1;
         let canGoNext = currentPage < 604;
         
-        if (isNavLocked && normRange?.fromPage && normRange?.toPage) {
-            canGoPrev = canGoPrev && currentPage > normRange.fromPage;
-            canGoNext = canGoNext && currentPage < normRange.toPage;
+        if (isNavLocked && dynamicRange?.fromPage && dynamicRange?.toPage) {
+            canGoPrev = canGoPrev && currentPage > dynamicRange.fromPage;
+            canGoNext = canGoNext && currentPage < dynamicRange.toPage;
         }
 
-        if (dragOffset > threshold && canGoPrev) {
-            handlePrevPage();
-        } else if (dragOffset < -threshold && canGoNext) {
+        if (dragOffset > threshold && canGoNext) {
             handleNextPage();
+        } else if (dragOffset < -threshold && canGoPrev) {
+            handlePrevPage();
         }
         setDragOffset(0);
         isMouseDown.current = false;
@@ -373,8 +380,10 @@ export default function InteractiveMushafModal({
             setWordMarks({});
             setPagesVisited(new Set([initialPage]));
             setIsNavLocked(true);
+            setDynamicRange(getNormalizedRange(assignedRange));
+            setUnlockedPages(new Set());
         }
-    }, [isOpen, initialPage]);
+    }, [isOpen, initialPage, assignedRange]);
 
     // Inject dynamic font-face for QPC V2 font per page & Nastaleeq for Basmallah
     useEffect(() => {
@@ -503,8 +512,38 @@ export default function InteractiveMushafModal({
         if (markObj.status === 'ERROR') errorsCount++;
     });
 
-    const handleWordClick = (wordId, e, pageNum) => {
+    const handleEndSymbolClick = (word, e, pageNum) => {
         if (e) e.stopPropagation();
+        
+        const wS = Number(word.surah);
+        const wA = Number(word.ayah);
+        const originalNorm = getNormalizedRange(assignedRange);
+
+        setDynamicRange(prev => {
+            if (!prev || !originalNorm) return prev;
+            
+            // If they clicked the boundary they just expanded to, revert back to original
+            if (wS === prev.toSurah && wA === prev.toAyah && (wS > originalNorm.toSurah || (wS === originalNorm.toSurah && wA > originalNorm.toAyah))) {
+                return { ...originalNorm };
+            }
+            
+            // Otherwise, expand forwards
+            if (wS > originalNorm.toSurah || (wS === originalNorm.toSurah && wA > originalNorm.toAyah)) {
+                 const newRange = { ...prev };
+                 newRange.toSurah = wS;
+                 newRange.toAyah = wA;
+                 if (pageNum > newRange.toPage) newRange.toPage = pageNum;
+                 return newRange;
+            }
+
+            return prev;
+        });
+    };
+
+    const handleWordClick = (word, e, pageNum, wordActive) => {
+        if (e) e.stopPropagation();
+
+        const wordId = word.id;
         setWordMarks(prev => {
             const currentObj = prev[wordId];
             const currentStatus = currentObj ? currentObj.status : null;
@@ -526,7 +565,7 @@ export default function InteractiveMushafModal({
 
     const handleNextPage = (e) => {
         if (e) e.stopPropagation();
-        if (isNavLocked && normRange?.toPage && currentPage >= normRange.toPage) return;
+        if (isNavLocked && dynamicRange?.toPage && currentPage >= dynamicRange.toPage) return;
         if (currentPage < 604) {
             const nextPage = currentPage + 1;
             setCurrentPage(nextPage);
@@ -536,7 +575,7 @@ export default function InteractiveMushafModal({
 
     const handlePrevPage = (e) => {
         if (e) e.stopPropagation();
-        if (isNavLocked && normRange?.fromPage && currentPage <= normRange.fromPage) return;
+        if (isNavLocked && dynamicRange?.fromPage && currentPage <= dynamicRange.fromPage) return;
         if (currentPage > 1) {
             const prevPage = currentPage - 1;
             setCurrentPage(prevPage);
@@ -544,11 +583,10 @@ export default function InteractiveMushafModal({
         }
     };
 
-    // 1. Calculate the total assigned pages based on fromPage and toPage in assignedRange.
-    // Ensure we have a valid assignedRange with fromPage and toPage.
+    // 1. Calculate the total assigned pages based on fromPage and toPage in dynamicRange.
     let totalAssignedPages = 1;
-    if (assignedRange?.fromPage && assignedRange?.toPage) {
-        totalAssignedPages = (assignedRange.toPage - assignedRange.fromPage) + 1;
+    if (dynamicRange?.fromPage && dynamicRange?.toPage) {
+        totalAssignedPages = (dynamicRange.toPage - dynamicRange.fromPage) + 1;
         if (totalAssignedPages < 1) totalAssignedPages = 1;
     }
 
@@ -556,13 +594,11 @@ export default function InteractiveMushafModal({
     const uncleanPagesSet = new Set();
     Object.values(wordMarks).forEach(markObj => {
         if (markObj.status === 'ERROR' || markObj.status === 'ALERT') {
-            // We only count it against them if it falls within their assigned pages!
-            if (assignedRange?.fromPage && assignedRange?.toPage) {
-                if (markObj.pageNum >= assignedRange.fromPage && markObj.pageNum <= assignedRange.toPage) {
+            if (dynamicRange?.fromPage && dynamicRange?.toPage) {
+                if (markObj.pageNum >= dynamicRange.fromPage && markObj.pageNum <= dynamicRange.toPage) {
                     uncleanPagesSet.add(markObj.pageNum);
                 }
             } else {
-                // Fallback if fromPage/toPage aren't provided for some reason
                 uncleanPagesSet.add(markObj.pageNum);
             }
         }
@@ -583,13 +619,13 @@ export default function InteractiveMushafModal({
             cleanPagesCount: finalCleanPages,
             startPage: initialPage,
             endPage: currentPage,
-            isGoalAchieved: finalErrors <= 1,
-            wordMarks
+            isGoalAchieved: perfectMatch || (finalErrors === 0 && finalAlerts === 0),
+            wordMarks,
+            newToSurah: dynamicRange?.toSurah,
+            newToAyah: dynamicRange?.toAyah
         });
         onClose();
     };
-
-    const fontFamily = `QPC-V2-P${currentPage}`;
 
     return (
         <div className="fixed inset-0 z-50 bg-[#fffefc] flex flex-col justify-between overflow-hidden rtl font-noto select-none" dir="rtl">
@@ -628,7 +664,7 @@ export default function InteractiveMushafModal({
                 </div>
 
                 {/* Assigned Range Badge & Navigation Toggle */}
-                {normRange && (
+                {dynamicRange && (
                     <div className="hidden md:flex items-center gap-2 bg-slate-800/90 px-3 py-1 rounded-full border border-slate-700/60 text-xs">
                         <span className="text-amber-400 font-bold">🎯 النطاق:</span>
                         <span className="text-slate-200 font-bold">{rangeLabel}</span>
@@ -658,7 +694,7 @@ export default function InteractiveMushafModal({
                 </div>
 
                 {/* Mobile Focus Toggle */}
-                {normRange && (
+                {dynamicRange && (
                     <button
                         type="button"
                         onClick={() => setIsNavLocked(!isNavLocked)}
@@ -676,7 +712,7 @@ export default function InteractiveMushafModal({
                 <div className="flex items-center gap-1.5">
                     <button
                         onClick={handleNextPage}
-                        disabled={currentPage >= 604 || (isNavLocked && normRange?.toPage && currentPage >= normRange.toPage)}
+                        disabled={currentPage >= 604 || (isNavLocked && dynamicRange?.toPage && currentPage >= dynamicRange.toPage)}
                         className="w-7 h-7 sm:w-8 sm:h-8 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-200 text-xs font-bold rounded-lg border border-slate-700 flex items-center justify-center transition-all"
                         title="الصفحة التالية"
                     >
@@ -687,7 +723,7 @@ export default function InteractiveMushafModal({
                     </div>
                     <button
                         onClick={handlePrevPage}
-                        disabled={currentPage <= 1 || (isNavLocked && normRange?.fromPage && currentPage <= normRange.fromPage)}
+                        disabled={currentPage <= 1 || (isNavLocked && dynamicRange?.fromPage && currentPage <= dynamicRange.fromPage)}
                         className="w-7 h-7 sm:w-8 sm:h-8 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-200 text-xs font-bold rounded-lg border border-slate-700 flex items-center justify-center transition-all"
                         title="الصفحة السابقة"
                     >
@@ -740,7 +776,8 @@ export default function InteractiveMushafModal({
                                         pageNum={currentPage + 1}
                                         wordMarks={wordMarks}
                                         handleWordClick={handleWordClick}
-                                        assignedRange={assignedRange}
+                                        handleEndSymbolClick={handleEndSymbolClick}
+                                        dynamicRange={dynamicRange}
                                         hifzLimitRange={hifzLimitRange}
                                         mode={mode}
                                     />
@@ -758,13 +795,34 @@ export default function InteractiveMushafModal({
                             >
                                 <SinglePageView 
                                     pageData={pageData} 
-                                    pageNum={currentPage}
-                                    wordMarks={wordMarks}
+                                    pageNum={currentPage} 
+                                    wordMarks={wordMarks} 
                                     handleWordClick={handleWordClick}
-                                    assignedRange={assignedRange}
+                                    handleEndSymbolClick={handleEndSymbolClick}
+                                    dynamicRange={dynamicRange}
                                     hifzLimitRange={hifzLimitRange}
                                     mode={mode}
                                 />
+                                
+                                {/* Extend to Next Page Button (Floating at bottom of page) */}
+                                {isNavLocked && dynamicRange?.toPage === currentPage && currentPage < 604 && (
+                                    <button
+                                        onClick={(e) => { e.stopPropagation(); setDynamicRange(prev => ({...prev, toPage: prev.toPage + 1})); }}
+                                        className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 px-4 py-2 bg-indigo-600/90 backdrop-blur hover:bg-indigo-500 text-white text-xs font-bold rounded-full shadow-lg border border-indigo-400/50 flex items-center gap-2 transition-all active:scale-95 animate-bounce"
+                                    >
+                                        🔽 اكشف الصفحة التالية
+                                    </button>
+                                )}
+                                
+                                {/* Extend to Previous Page Button (Floating at top of page) */}
+                                {isNavLocked && dynamicRange?.fromPage === currentPage && currentPage > 1 && (
+                                    <button
+                                        onClick={(e) => { e.stopPropagation(); setDynamicRange(prev => ({...prev, fromPage: prev.fromPage - 1})); }}
+                                        className="absolute top-6 left-1/2 -translate-x-1/2 z-30 px-4 py-2 bg-indigo-600/90 backdrop-blur hover:bg-indigo-500 text-white text-xs font-bold rounded-full shadow-lg border border-indigo-400/50 flex items-center gap-2 transition-all active:scale-95 animate-bounce"
+                                    >
+                                        🔼 اكشف الصفحة السابقة
+                                    </button>
+                                )}
                             </div>
 
                             {/* Prev Page (Page - 1 towards Al-Baqarah): Positioned 100% to the RIGHT (+100%) */}
@@ -782,7 +840,8 @@ export default function InteractiveMushafModal({
                                         pageNum={currentPage - 1}
                                         wordMarks={wordMarks}
                                         handleWordClick={handleWordClick}
-                                        assignedRange={assignedRange}
+                                        handleEndSymbolClick={handleEndSymbolClick}
+                                        dynamicRange={dynamicRange}
                                         hifzLimitRange={hifzLimitRange}
                                         mode={mode}
                                     />

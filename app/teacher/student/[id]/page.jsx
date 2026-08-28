@@ -73,16 +73,29 @@ export default function StudentDetailsPage() {
             setHifzErrors(data.errorsCount);
             setHifzAlerts(data.alertsCount);
             setHifzCleanPages(data.cleanPagesCount);
+            if (data.newToSurah && data.newToAyah) {
+                const newPos = Math.floor(getExactPosition(data.newToSurah, data.newToAyah));
+                if (newPos) setHifzToPage(newPos);
+                setHifzToAyah(data.newToAyah);
+            }
         } else if (data.mode === 'MURAJAAH') {
             skipAutoCalcRef.current.MAJOR = true;
             setErrorsCount(data.errorsCount);
             setAlertsCount(data.alertsCount);
             setCleanPagesCount(data.cleanPagesCount);
+            if (data.newToSurah && data.newToAyah) {
+                setMToSurah(data.newToSurah);
+                setMToAyah(data.newToAyah);
+            }
         } else if (data.mode === 'MINOR_MURAJAAH') {
             skipAutoCalcRef.current.MINOR = true;
             setMinorErrors(data.errorsCount);
             setMinorAlerts(data.alertsCount);
             setMinorCleanPages(data.cleanPagesCount);
+            if (data.newToSurah && data.newToAyah) {
+                setMinorMToSurah(data.newToSurah);
+                setMinorMToAyah(data.newToAyah);
+            }
         }
         setShowMushafModal(false);
     };
