@@ -871,6 +871,18 @@ export default function TeacherDashboard() {
                                 رصد النقاط
                             </button>
                         )}
+                        {pointsEnabled && (
+                            <button
+                                onClick={() => navPush('/teacher/auto-points', 'auto-points')}
+                                disabled={navigatingTo !== null}
+                                className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-amber-50 dark:bg-amber-900/30 border-2 border-amber-100 dark:border-amber-800 rounded-2xl font-bold text-amber-600 dark:text-amber-500 hover:border-amber-400 hover:text-amber-700 transition-all shadow-sm active:scale-95 disabled:opacity-70"
+                            >
+                                {navigatingTo === 'auto-points' ? (
+                                    <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                                ) : <span>🤖</span>}
+                                النقاط التلقائية
+                            </button>
+                        )}
                         {wheelEnabled && (
                             <button
                                 onClick={() => navPush(`/teacher/wheel?halaqaId=${teacherHalaqas[0]?.id}`, 'wheel')}

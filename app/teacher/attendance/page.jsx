@@ -13,9 +13,10 @@ export default function AttendancePage() {
     const router = useRouter();
     const [students, setStudents] = useState([]);
     const [attendance, setAttendance] = useState({}); // { studentId: status }
+    const [initialAttendance, setInitialAttendance] = useState({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+    const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
     const [user, setUser] = useState(null);
     const [holidays, setHolidays] = useState([]);
 
@@ -160,6 +161,7 @@ export default function AttendancePage() {
                 });
 
                 setAttendance(newMap);
+                setInitialAttendance({...newMap});
             }
         } catch (e) {
             console.error(e);
@@ -222,6 +224,48 @@ export default function AttendancePage() {
             });
 
             if (response.ok) {
+                // Auto points logic
+                try {
+                    if (primaryHalaqaId) {
+                        const settingsRes = await fetch(`/api/auto-points/settings?halaqaId=${primaryHalaqaId}`);
+                        if (settingsRes.ok) {
+                            const settings = await settingsRes.json();
+                            
+                            if (settings.isActive) {
+                                const autoPointsToCreate = [];
+                                
+                                Object.entries(attendance).forEach(([id, status]) => {
+                                    const initialStatus = initialAttendance[id];
+                                    if (status !== initialStatus && status !== 'HOLIDAY' && status !== 'NONE') {
+                                        let amount = 0;
+                                        let reason = '';
+                                        if (status === 'PRESENT') { amount = settings.presentPoints; reason = 'حضور'; }
+                                        else if (status === 'LATE') { amount = settings.latePoints; reason = 'تأخر'; }
+                                        else if (status === 'ABSENT') { amount = settings.absentPoints; reason = 'غياب'; }
+                                        
+                                        if (amount !== 0) {
+                                            autoPointsToCreate.push({
+                                                studentId: parseInt(id),
+                                                amount,
+                                                reason: `رصد آلي (${reason})`,
+                                                teacherId: user.id
+                                            });
+                                        }
+                                    }
+                                });
+
+                                if (autoPointsToCreate.length > 0) {
+                                    await fetch('/api/auto-points', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ points: autoPointsToCreate })
+                                    });
+                                }
+                            }
+                        }
+                    }
+                } catch (e) { console.error('Auto points error:', e); }
+
                 toast.success('تم تسجيل الحضور بنجاح');
                 router.refresh(); // Purge Next.js client cache
                 setTimeout(() => router.push('/teacher'), 1000); // Wait a bit for toast

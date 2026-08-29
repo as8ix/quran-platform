@@ -1111,6 +1111,45 @@ export default function StudentDetailsPage() {
             });
 
             if (response.ok) {
+                // Auto points logic
+                if (!editingSessionId && student?.halaqaId) {
+                    try {
+                        const settingsRes = await fetch(`/api/auto-points/settings?halaqaId=${student.halaqaId}`);
+                        if (settingsRes.ok) {
+                            const settings = await settingsRes.json();
+                            
+                            if (settings.isActive) {
+                                const autoPointsToCreate = [];
+                                
+                                if (includesHifz && settings.hifzPoints !== 0 && hifzDone > 0) {
+                                    autoPointsToCreate.push({
+                                        studentId: parseInt(studentId),
+                                        amount: settings.hifzPoints,
+                                        reason: 'رصد آلي (حفظ جديد)',
+                                        teacherId: user.id
+                                    });
+                                }
+                                if (includesReview && settings.murajaahPoints !== 0 && reviewDone > 0) {
+                                    autoPointsToCreate.push({
+                                        studentId: parseInt(studentId),
+                                        amount: settings.murajaahPoints,
+                                        reason: 'رصد آلي (مراجعة)',
+                                        teacherId: user.id
+                                    });
+                                }
+                                
+                                if (autoPointsToCreate.length > 0) {
+                                    await fetch('/api/auto-points', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ points: autoPointsToCreate })
+                                    });
+                                }
+                            }
+                        }
+                    } catch (e) { console.error('Auto points error:', e); }
+                }
+
                 toast.success(editingSessionId ? 'تم تحديث التسميع بنجاح' : 'تم تسجيل التسميع بنجاح');
                 setNotes('');
                 setHifzErrors(0);

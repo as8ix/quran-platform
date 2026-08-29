@@ -27,6 +27,7 @@ model User {
   assistantHalaqas      Halaqa[]               @relation("AssistantTeachers")
   participatingEvents   QuranicEvent[]         @relation("EventTeachers")
   pointsGiven           Point[]                @relation("TeacherPoints")
+  autoPointsGiven       AutoPoint[]            @relation("AutoPointTeacher")
 
   @@index([mosqueId])
   @@index([role])
@@ -55,6 +56,7 @@ model Halaqa {
   students                  Student[]
   assistants                User[]    @relation("AssistantTeachers")
   studentStamps             StudentStamp[]
+  autoPointSetting          AutoPointSetting?
 
   @@index([mosqueId])
   @@index([teacherId])
@@ -104,6 +106,7 @@ model Student {
   mosque                Mosque?                @relation(fields: [mosqueId], references: [id])
   StudyPlanEntry        StudyPlanEntry[]
   studentStamps         StudentStamp[]
+  autoPoints            AutoPoint[]
 
   @@index([mosqueId])
   @@index([halaqaId])
@@ -363,6 +366,7 @@ model Mosque {
   students              Student[]
   studyPlanEntries      StudyPlanEntry[]
   users                 User[]
+  autoPoints            AutoPoint[]
 }
 
 model StudentStamp {
@@ -377,4 +381,39 @@ model StudentStamp {
   @@unique([studentId, halaqaId])
   @@index([studentId])
   @@index([halaqaId])
+}
+
+model AutoPointSetting {
+  id        Int      @id @default(autoincrement())
+  halaqaId  Int      @unique
+  halaqa    Halaqa   @relation(fields: [halaqaId], references: [id], onDelete: Cascade)
+  
+  presentPoints  Int @default(1)
+  latePoints     Int @default(0)
+  absentPoints   Int @default(-1)
+  hifzPoints     Int @default(2)
+  murajaahPoints Int @default(1)
+  
+  isActive       Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AutoPoint {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  amount    Int
+  reason    String
+  createdAt DateTime @default(now())
+  mosqueId  Int?     @default(1)
+  teacherId Int?
+  
+  mosque    Mosque?  @relation(fields: [mosqueId], references: [id])
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  teacher   User?    @relation("AutoPointTeacher", fields: [teacherId], references: [id])
+
+  @@index([studentId])
+  @@index([mosqueId])
+  @@index([teacherId])
 }
