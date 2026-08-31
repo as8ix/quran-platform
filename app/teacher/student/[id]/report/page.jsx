@@ -327,8 +327,8 @@ export default function StudentReportPage() {
                                         <td className="p-4 text-center border-r border-slate-50 print:border-slate-200">
                                             {session.murajaahFromSurah ? (
                                                 <div className="text-indigo-700 font-black">
-                                                    من {session.murajaahFromSurah}
-                                                    <div className="text-xs font-normal mt-0.5">إلى {session.murajaahToSurah}</div>
+                                                    من {session.murajaahToSurah}
+                                                    <div className="text-xs font-normal mt-0.5">إلى {session.murajaahFromSurah}</div>
                                                 </div>
                                             ) : (
                                                 <span className="text-slate-300">—</span>
@@ -337,8 +337,8 @@ export default function StudentReportPage() {
                                         <td className="p-4 text-center border-r border-slate-50 print:border-slate-200">
                                             {session.minorMurajaahFromSurah ? (
                                                 <div className="text-indigo-600 font-black">
-                                                    من {session.minorMurajaahFromSurah}
-                                                    <div className="text-xs font-normal mt-0.5">إلى {session.minorMurajaahToSurah}</div>
+                                                    من {session.minorMurajaahToSurah}
+                                                    <div className="text-xs font-normal mt-0.5">إلى {session.minorMurajaahFromSurah}</div>
                                                 </div>
                                             ) : (
                                                 <span className="text-slate-300">—</span>

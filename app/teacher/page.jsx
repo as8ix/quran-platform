@@ -1026,7 +1026,7 @@ export default function TeacherDashboard() {
                                                                 <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
                                                                 <span className="text-indigo-700 dark:text-indigo-400">مراجعة كبرى:</span>
                                                                 <span className="text-slate-700 dark:text-slate-300 font-medium">
-                                                                    سورة {session.murajaahFromSurah} (من آية {session.murajaahFromAyah} إلى {session.murajaahToSurah} آية {session.murajaahToAyah})
+                                                                    من سورة {session.murajaahToSurah} (آية {session.murajaahToAyah}) إلى سورة {session.murajaahFromSurah} (آية {session.murajaahFromAyah})
                                                                 </span>
                                                             </div>
                                                         )}
@@ -1035,7 +1035,7 @@ export default function TeacherDashboard() {
                                                                 <span className="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
                                                                 <span className="text-sky-700 dark:text-sky-400">مراجعة صغرى:</span>
                                                                 <span className="text-slate-700 dark:text-slate-300 font-medium">
-                                                                    سورة {session.minorMurajaahFromSurah} (من آية {session.minorMurajaahFromAyah} إلى {session.minorMurajaahToSurah} آية {session.minorMurajaahToAyah})
+                                                                    من سورة {session.minorMurajaahToSurah} (آية {session.minorMurajaahToAyah}) إلى سورة {session.minorMurajaahFromSurah} (آية {session.minorMurajaahFromAyah})
                                                                 </span>
                                                             </div>
                                                         )}
