@@ -565,7 +565,7 @@ export default function TeacherDashboard() {
                     setMergedHalaqas([]);
                     setVisibleMergedHalaqas({});
                 }
-                if (uid && listToStore.length > 0) {
+                if (uid) {
                     cSaveMergedHalaqas(uid, listToStore);
                 }
             }
