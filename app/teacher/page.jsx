@@ -83,7 +83,7 @@ const MeetingLinkModal = ({ isOpen, onClose, halaqa, onSuccess }) => {
                             dir="ltr"
                         />
                     </div>
-                    
+
                     <div className="bg-sky-50 dark:bg-sky-900/20 text-sky-700 dark:text-sky-300 p-3 rounded-xl text-[11px] font-bold border border-sky-100 dark:border-sky-900/30 flex items-start gap-2">
                         <span className="text-lg">💡</span>
                         <p>لن يظهر زر الدخول للطلاب إلا عندما تقوم بتفعيل الحلقة من الزر أدناه.</p>
@@ -97,14 +97,12 @@ const MeetingLinkModal = ({ isOpen, onClose, halaqa, onSuccess }) => {
                         <button
                             type="button"
                             onClick={() => setIsActive(!isActive)}
-                            className={`relative inline-flex h-7 w-14 items-center rounded-full transition-colors ${
-                                isActive ? 'bg-sky-500' : 'bg-slate-300 dark:bg-slate-700'
-                            }`}
+                            className={`relative inline-flex h-7 w-14 items-center rounded-full transition-colors ${isActive ? 'bg-sky-500' : 'bg-slate-300 dark:bg-slate-700'
+                                }`}
                         >
                             <span
-                                className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
-                                    isActive ? '-translate-x-1' : '-translate-x-8'
-                                }`}
+                                className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${isActive ? '-translate-x-1' : '-translate-x-8'
+                                    }`}
                             />
                         </button>
                     </div>
@@ -163,117 +161,114 @@ const formatStudentName = (studentName, allStudents) => {
 const StudentCard = ({ student, router, displayName, onResetPassword, isSelectionMode, isSelected, onToggleSelect }) => {
     const pendingBranches = getPendingEligibleBranches(student.juzCount, student.currentHifzSurahId, student.khayrukumCertificates || []);
     const highestPendingBranch = pendingBranches.length > 0 ? pendingBranches[0] : null;
-    
+
     const almostEligibleBranch = getAlmostEligibleBranch(student.currentHifzSurahId, student.khayrukumCertificates || []);
 
     return (
-    <div
-        className={`group premium-glass rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-7 transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl cursor-pointer relative overflow-hidden border-2 ${
-            isSelected 
-                ? 'border-emerald-400 dark:border-emerald-500 shadow-xl shadow-emerald-500/20 bg-emerald-50/30 dark:bg-emerald-900/10' 
-                : 'border-white/20 dark:border-slate-800/50 hover:shadow-emerald-500/20'
-        }`}
-        onClick={() => isSelectionMode ? onToggleSelect(student.id) : router.push(`/teacher/student/${student.id}`)}
-    >
-        {/* Selection Checkbox - Only visible in selection mode */}
-        {isSelectionMode && (
-            <div 
-                className={`absolute top-4 left-4 z-30 w-7 h-7 rounded-xl border-2 flex items-center justify-center transition-all duration-300 ${
-                    isSelected 
-                        ? 'bg-emerald-500 border-emerald-500 scale-110 shadow-lg shadow-emerald-500/30' 
-                        : 'bg-white/80 dark:bg-slate-800/80 border-slate-300 dark:border-slate-600'
-                }`}>
-                {isSelected && (
-                    <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
-                    </svg>
-                )}
-            </div>
-        )}
-        {/* Glow Effects */}
-        <div className="absolute -top-10 -right-10 w-24 h-24 sm:w-32 sm:h-32 bg-emerald-500/10 rounded-full blur-3xl group-hover:bg-emerald-500/20 transition-all duration-700"></div>
-        <div className="absolute -bottom-10 -left-10 w-24 h-24 sm:w-32 sm:h-32 bg-indigo-500/5 rounded-full blur-3xl group-hover:bg-indigo-500/10 transition-all duration-700"></div>
-
-        <div className="flex items-start justify-between mb-4 sm:mb-6 relative z-10">
-            <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-emerald-50 to-white dark:from-emerald-900/40 dark:to-slate-900 text-emerald-600 dark:text-emerald-400 rounded-2xl sm:rounded-3xl flex items-center justify-center text-xl sm:text-3xl font-black shadow-inner group-hover:rotate-6 transition-transform">
-                {student.name?.charAt(0)}
-            </div>
-            <div className="flex flex-col items-end gap-1.5 sm:gap-2">
-                <div className="flex items-center gap-2 relative z-20">
-                    <button
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onResetPassword(student.id, student.name);
-                        }}
-                        className="p-1.5 bg-rose-50 dark:bg-rose-900/20 text-rose-600 rounded-lg hover:bg-rose-600 hover:text-white transition-all shadow-sm"
-                        title="إعادة تعيين كلمة المرور"
-                    >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-                        </svg>
-                    </button>
-                    <div className="bg-white/50 dark:bg-slate-900/50 px-2.5 py-1 rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-black text-slate-400 dark:text-slate-500 border border-white/20 dark:border-slate-800">
-                        ID: #{student.displayId || student.id}
-                    </div>
-                </div>
-                {student.isEventGuest && (
-                    <div className={`px-2.5 py-1 rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-black border ${
-                        student.isSpecificallyAssigned 
-                        ? 'bg-amber-500/10 dark:bg-amber-900/30 text-amber-600 dark:text-amber-500 border-amber-500/20 dark:border-amber-800 animate-pulse'
-                        : 'bg-indigo-500/10 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 border-indigo-500/20 dark:border-indigo-800'
-                    }`}>
-                        🏆 {student.isSpecificallyAssigned ? 'ضيف: مسند' : 'متاح (عام)'}
-                    </div>
-                )}
-                {false && highestPendingBranch && (
-                    <div className="px-2.5 py-1 rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-black border bg-gradient-to-r from-amber-400 to-orange-400 text-white border-amber-400/50 shadow-sm shadow-amber-500/20 animate-pulse">
-                        🌟 مؤهل: {highestPendingBranch.label}
-                    </div>
-                )}
-                {false && almostEligibleBranch && (
-                    <div className="px-2.5 py-1 rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-black border bg-gradient-to-r from-emerald-500 to-teal-500 text-white border-emerald-400/50 shadow-sm shadow-emerald-500/20 animate-pulse mt-1">
-                        ⏳ مرشح قريب: {almostEligibleBranch.label}
-                    </div>
-                )}
-            </div>
-        </div>
-
-        <h3 className="text-lg sm:text-2xl font-black text-slate-800 dark:text-white mb-0.5 sm:mb-1 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors relative z-10">
-            {displayName || student.name}
-        </h3>
-        {student.halaqa && (
-            <p className="text-[10px] sm:text-xs font-bold text-slate-400 dark:text-slate-500 mb-1.5 sm:mb-2 flex items-center gap-1 relative z-10">
-                <span>📍</span> {student.halaqa.name}
-            </p>
-        )}
-        <p className="text-slate-500 dark:text-slate-400 text-[11px] sm:text-sm mb-4 sm:mb-6 font-medium line-clamp-1 italic relative z-10">
-            وصل إلى: <span className="text-emerald-600 dark:text-emerald-500 font-bold">
-                {student.hifzProgress || 'بداية الحفظ'}
-                {student.currentHifzPage ? ` - صفحة ${student.currentHifzPage}` : ''}
-                {student.currentHifzAyah ? ` - آية ${student.currentHifzAyah}` : ''}
-            </span>
-        </p>
-
-        <div className="space-y-3 sm:space-y-4 mb-5 sm:mb-8 bg-white/30 dark:bg-slate-950/40 p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-white/20 dark:border-slate-800/50 relative z-10">
-            <div className="flex justify-between items-center text-[10px] sm:text-xs">
-                <span className="text-slate-400 dark:text-slate-500 font-bold uppercase">إجمالي الحفظ</span>
-                <span className="font-black text-slate-800 dark:text-white bg-white/50 dark:bg-slate-800/50 px-2 sm:py-1 rounded-lg border border-white/20 dark:border-slate-700 shadow-sm">{student.juzCount} أجزاء</span>
-            </div>
-            <div className="w-full h-2 sm:h-2.5 bg-slate-100/50 dark:bg-slate-800/50 rounded-full overflow-hidden p-0.5 border border-white/10 dark:border-slate-700">
+        <div
+            className={`group premium-glass rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-7 transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl cursor-pointer relative overflow-hidden border-2 ${isSelected
+                    ? 'border-emerald-400 dark:border-emerald-500 shadow-xl shadow-emerald-500/20 bg-emerald-50/30 dark:bg-emerald-900/10'
+                    : 'border-white/20 dark:border-slate-800/50 hover:shadow-emerald-500/20'
+                }`}
+            onClick={() => isSelectionMode ? onToggleSelect(student.id) : router.push(`/teacher/student/${student.id}`)}
+        >
+            {/* Selection Checkbox - Only visible in selection mode */}
+            {isSelectionMode && (
                 <div
-                    className="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 rounded-full transition-all duration-1000 ease-out"
-                    style={{ width: `${(student.juzCount / 30) * 100}%` }}
-                ></div>
-            </div>
-        </div>
+                    className={`absolute top-4 left-4 z-30 w-7 h-7 rounded-xl border-2 flex items-center justify-center transition-all duration-300 ${isSelected
+                            ? 'bg-emerald-500 border-emerald-500 scale-110 shadow-lg shadow-emerald-500/30'
+                            : 'bg-white/80 dark:bg-slate-800/80 border-slate-300 dark:border-slate-600'
+                        }`}>
+                    {isSelected && (
+                        <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
+                        </svg>
+                    )}
+                </div>
+            )}
+            {/* Glow Effects */}
+            <div className="absolute -top-10 -right-10 w-24 h-24 sm:w-32 sm:h-32 bg-emerald-500/10 rounded-full blur-3xl group-hover:bg-emerald-500/20 transition-all duration-700"></div>
+            <div className="absolute -bottom-10 -left-10 w-24 h-24 sm:w-32 sm:h-32 bg-indigo-500/5 rounded-full blur-3xl group-hover:bg-indigo-500/10 transition-all duration-700"></div>
 
-        <div className="flex items-center justify-between text-xs sm:text-sm text-emerald-600 dark:text-emerald-400 font-black pt-2 border-t border-white/10 dark:border-slate-900/50 relative z-10">
-            <span className="group-hover:translate-x-1 transition-transform inline-block">تسجيل التسميع</span>
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/50 dark:bg-emerald-900/40 flex items-center justify-center text-lg sm:text-xl transform group-hover:rotate-45 transition-transform duration-300 shadow-sm">
-                ←
+            <div className="flex items-start justify-between mb-4 sm:mb-6 relative z-10">
+                <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-emerald-50 to-white dark:from-emerald-900/40 dark:to-slate-900 text-emerald-600 dark:text-emerald-400 rounded-2xl sm:rounded-3xl flex items-center justify-center text-xl sm:text-3xl font-black shadow-inner group-hover:rotate-6 transition-transform">
+                    {student.name?.charAt(0)}
+                </div>
+                <div className="flex flex-col items-end gap-1.5 sm:gap-2">
+                    <div className="flex items-center gap-2 relative z-20">
+                        <button
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onResetPassword(student.id, student.name);
+                            }}
+                            className="p-1.5 bg-rose-50 dark:bg-rose-900/20 text-rose-600 rounded-lg hover:bg-rose-600 hover:text-white transition-all shadow-sm"
+                            title="إعادة تعيين كلمة المرور"
+                        >
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                            </svg>
+                        </button>
+                        <div className="bg-white/50 dark:bg-slate-900/50 px-2.5 py-1 rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-black text-slate-400 dark:text-slate-500 border border-white/20 dark:border-slate-800">
+                            ID: #{student.displayId || student.id}
+                        </div>
+                    </div>
+                    {student.isEventGuest && (
+                        <div className={`px-2.5 py-1 rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-black border ${student.isSpecificallyAssigned
+                                ? 'bg-amber-500/10 dark:bg-amber-900/30 text-amber-600 dark:text-amber-500 border-amber-500/20 dark:border-amber-800 animate-pulse'
+                                : 'bg-indigo-500/10 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 border-indigo-500/20 dark:border-indigo-800'
+                            }`}>
+                            🏆 {student.isSpecificallyAssigned ? 'ضيف: مسند' : 'متاح (عام)'}
+                        </div>
+                    )}
+                    {false && highestPendingBranch && (
+                        <div className="px-2.5 py-1 rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-black border bg-gradient-to-r from-amber-400 to-orange-400 text-white border-amber-400/50 shadow-sm shadow-amber-500/20 animate-pulse">
+                            🌟 مؤهل: {highestPendingBranch.label}
+                        </div>
+                    )}
+                    {false && almostEligibleBranch && (
+                        <div className="px-2.5 py-1 rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-black border bg-gradient-to-r from-emerald-500 to-teal-500 text-white border-emerald-400/50 shadow-sm shadow-emerald-500/20 animate-pulse mt-1">
+                            ⏳ مرشح قريب: {almostEligibleBranch.label}
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            <h3 className="text-lg sm:text-2xl font-black text-slate-800 dark:text-white mb-0.5 sm:mb-1 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors relative z-10">
+                {displayName || student.name}
+            </h3>
+            {student.halaqa && (
+                <p className="text-[10px] sm:text-xs font-bold text-slate-400 dark:text-slate-500 mb-1.5 sm:mb-2 flex items-center gap-1 relative z-10">
+                    <span>📍</span> {student.halaqa.name}
+                </p>
+            )}
+            <p className="text-slate-500 dark:text-slate-400 text-[11px] sm:text-sm mb-4 sm:mb-6 font-medium line-clamp-1 italic relative z-10">
+                وصل إلى: <span className="text-emerald-600 dark:text-emerald-500 font-bold">
+                    {student.hifzProgress || 'بداية الحفظ'}
+                    {student.currentHifzPage ? ` - صفحة ${student.currentHifzPage}` : ''}
+                    {student.currentHifzAyah ? ` - آية ${student.currentHifzAyah}` : ''}
+                </span>
+            </p>
+
+            <div className="space-y-3 sm:space-y-4 mb-5 sm:mb-8 bg-white/30 dark:bg-slate-950/40 p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-white/20 dark:border-slate-800/50 relative z-10">
+                <div className="flex justify-between items-center text-[10px] sm:text-xs">
+                    <span className="text-slate-400 dark:text-slate-500 font-bold uppercase">إجمالي الحفظ</span>
+                    <span className="font-black text-slate-800 dark:text-white bg-white/50 dark:bg-slate-800/50 px-2 sm:py-1 rounded-lg border border-white/20 dark:border-slate-700 shadow-sm">{student.juzCount} أجزاء</span>
+                </div>
+                <div className="w-full h-2 sm:h-2.5 bg-slate-100/50 dark:bg-slate-800/50 rounded-full overflow-hidden p-0.5 border border-white/10 dark:border-slate-700">
+                    <div
+                        className="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 rounded-full transition-all duration-1000 ease-out"
+                        style={{ width: `${(student.juzCount / 30) * 100}%` }}
+                    ></div>
+                </div>
+            </div>
+
+            <div className="flex items-center justify-between text-xs sm:text-sm text-emerald-600 dark:text-emerald-400 font-black pt-2 border-t border-white/10 dark:border-slate-900/50 relative z-10">
+                <span className="group-hover:translate-x-1 transition-transform inline-block">تسجيل التسميع</span>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/50 dark:bg-emerald-900/40 flex items-center justify-center text-lg sm:text-xl transform group-hover:rotate-45 transition-transform duration-300 shadow-sm">
+                    ←
+                </div>
             </div>
         </div>
-    </div>
     );
 };
 
@@ -315,7 +310,7 @@ export default function TeacherDashboard() {
                 const u = JSON.parse(uStr);
                 if (cHasStudents(u.id)) return false; // memory or localStorage cache exists
             }
-        } catch(e) {}
+        } catch (e) { }
         return true;
     });
 
@@ -328,7 +323,7 @@ export default function TeacherDashboard() {
                 const cached = cReadStudents(u.id); // memory first, then localStorage
                 if (cached) return cached;
             }
-        } catch(e) {}
+        } catch (e) { }
         return [];
     });
 
@@ -341,7 +336,7 @@ export default function TeacherDashboard() {
                 const cached = cReadHalaqas(u.id); // memory first, then localStorage
                 if (cached) return cached;
             }
-        } catch(e) {}
+        } catch (e) { }
         return [];
     });
 
@@ -354,7 +349,7 @@ export default function TeacherDashboard() {
                     const cache = localStorage.getItem(`teacher_halaqas_${u.id}`);
                     if (cache) return JSON.parse(cache).some(hq => hq.pointsEnabled);
                 }
-            } catch(e) {}
+            } catch (e) { }
         }
         return false;
     });
@@ -368,7 +363,7 @@ export default function TeacherDashboard() {
                     const cache = localStorage.getItem(`teacher_halaqas_${u.id}`);
                     if (cache) return JSON.parse(cache).some(hq => hq.wheelEnabled !== false);
                 }
-            } catch(e) {}
+            } catch (e) { }
         }
         return true; // default enabled
     });
@@ -385,7 +380,7 @@ export default function TeacherDashboard() {
                     const cache = localStorage.getItem(`teacher_sessions_${u.id}`);
                     if (cache) return JSON.parse(cache);
                 }
-            } catch(e) {}
+            } catch (e) { }
         }
         return [];
     });
@@ -398,7 +393,7 @@ export default function TeacherDashboard() {
                     const u = JSON.parse(uStr);
                     if (localStorage.getItem(`teacher_sessions_${u.id}`)) return false;
                 }
-            } catch(e) {}
+            } catch (e) { }
         }
         return true;
     });
@@ -413,7 +408,7 @@ export default function TeacherDashboard() {
                 const cached = cReadMergedHalaqas(u.id);
                 if (cached) return cached;
             }
-        } catch(e) {}
+        } catch (e) { }
         return [];
     }); // [{ id, name, students }]
     const [visibleMergedHalaqas, setVisibleMergedHalaqas] = useState({}); // { [id]: boolean }
@@ -438,7 +433,7 @@ export default function TeacherDashboard() {
 
     const selectAllVisible = () => {
         let allIds = [];
-        
+
         if (showRegularStudents) {
             allIds = [...allIds, ...filteredStudents.filter(s => !s.isInActiveEvent).map(s => s.id)];
         }
@@ -532,7 +527,7 @@ export default function TeacherDashboard() {
             if (res.ok) {
                 const data = await res.json();
                 setRecentSessions(data);
-                try { localStorage.setItem(`teacher_sessions_${uId}`, JSON.stringify(data)); } catch (e) {}
+                try { localStorage.setItem(`teacher_sessions_${uId}`, JSON.stringify(data)); } catch (e) { }
             }
         } catch (err) {
             console.error("Error fetching recent sessions:", err);
@@ -775,7 +770,7 @@ export default function TeacherDashboard() {
 
     // ThemeProvider no longer blocks on mounted — guard removed
 
-    
+
     return (
         <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] font-noto rtl transition-colors duration-300 relative overflow-hidden" dir="rtl">
             {/* Premium Edge Glows */}
@@ -802,7 +797,7 @@ export default function TeacherDashboard() {
                             </p>
                         </div>
                         {teacherHalaqas.length > 0 && (
-                            <button 
+                            <button
                                 onClick={() => router.push('/teacher/settings')}
                                 className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center transition-all text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-sm active:scale-95 flex-shrink-0"
                                 title="إعدادات الحلقة"
@@ -821,7 +816,7 @@ export default function TeacherDashboard() {
                             className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-emerald-50 dark:bg-emerald-900/30 border-2 border-emerald-100 dark:border-emerald-800 rounded-2xl font-bold text-emerald-600 dark:text-emerald-400 hover:border-emerald-400 hover:text-emerald-700 transition-all shadow-sm active:scale-95 disabled:opacity-70"
                         >
                             {navigatingTo === 'attendance' ? (
-                                <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                                <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
                             ) : (
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
                             )}
@@ -846,7 +841,7 @@ export default function TeacherDashboard() {
                             className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-sky-50 dark:bg-sky-900/30 border-2 border-sky-100 dark:border-sky-800 rounded-2xl font-bold text-sky-600 dark:text-sky-400 hover:border-sky-400 hover:text-sky-700 transition-all shadow-sm active:scale-95 disabled:opacity-70"
                         >
                             {navigatingTo === 'certificates' ? (
-                                <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                                <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
                             ) : <span className="text-xl">📜</span>}
                             شهادات خيركم
                         </button>
@@ -866,7 +861,7 @@ export default function TeacherDashboard() {
                                 className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-amber-50 dark:bg-amber-900/30 border-2 border-amber-100 dark:border-amber-800 rounded-2xl font-bold text-amber-600 dark:text-amber-500 hover:border-amber-400 hover:text-amber-700 transition-all shadow-sm active:scale-95 disabled:opacity-70"
                             >
                                 {navigatingTo === 'points' ? (
-                                    <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                                    <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
                                 ) : <span>🪙</span>}
                                 رصد النقاط
                             </button>
@@ -878,7 +873,7 @@ export default function TeacherDashboard() {
                                 className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-amber-50 dark:bg-amber-900/30 border-2 border-amber-100 dark:border-amber-800 rounded-2xl font-bold text-amber-600 dark:text-amber-500 hover:border-amber-400 hover:text-amber-700 transition-all shadow-sm active:scale-95 disabled:opacity-70"
                             >
                                 {navigatingTo === 'auto-points' ? (
-                                    <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                                    <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
                                 ) : <span>🤖</span>}
                                 النقاط التلقائية
                             </button>
@@ -890,7 +885,7 @@ export default function TeacherDashboard() {
                                 className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-emerald-50 dark:bg-emerald-900/30 border-2 border-emerald-100 dark:border-emerald-800 rounded-2xl font-bold text-emerald-600 dark:text-emerald-400 hover:border-emerald-400 hover:text-emerald-700 transition-all shadow-sm active:scale-95 disabled:opacity-70"
                             >
                                 {navigatingTo === 'wheel' ? (
-                                    <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                                    <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
                                 ) : <span>🎡</span>}
                                 عجلة الأسماء
                             </button>
@@ -952,7 +947,7 @@ export default function TeacherDashboard() {
 
                 {/* Recent recordings section */}
                 <div className="premium-glass p-6 sm:p-8 rounded-[3rem] shadow-xl border border-white/20 dark:border-slate-800/50 mb-10 transition-all relative overflow-hidden group">
-                    <div 
+                    <div
                         onClick={() => setIsSessionsExpanded(!isSessionsExpanded)}
                         className="flex items-center justify-between cursor-pointer select-none mb-2"
                     >
@@ -967,10 +962,10 @@ export default function TeacherDashboard() {
                             <span className="text-[10px] font-black text-slate-400 dark:text-slate-500 bg-slate-100/50 dark:bg-slate-900/50 px-3 py-1 rounded-full border border-white/10 dark:border-slate-800 animate-pulse-slow">
                                 تحديث مباشر
                             </span>
-                            <svg 
-                                className={`w-6 h-6 text-slate-400 dark:text-slate-500 transform transition-transform duration-500 ${isSessionsExpanded ? 'rotate-180' : 'rotate-0'}`} 
-                                fill="none" 
-                                stroke="currentColor" 
+                            <svg
+                                className={`w-6 h-6 text-slate-400 dark:text-slate-500 transform transition-transform duration-500 ${isSessionsExpanded ? 'rotate-180' : 'rotate-0'}`}
+                                fill="none"
+                                stroke="currentColor"
                                 viewBox="0 0 24 24"
                             >
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
@@ -992,10 +987,10 @@ export default function TeacherDashboard() {
                                         const isHifz = session.hifzSurah;
                                         const isMajor = session.murajaahFromSurah;
                                         const isMinor = session.minorMurajaahFromSurah;
-                                        
+
                                         return (
-                                            <div 
-                                                key={session.id} 
+                                            <div
+                                                key={session.id}
                                                 onClick={() => router.push(`/teacher/student/${session.studentId}`)}
                                                 className="p-4 sm:p-5 rounded-2xl bg-white/40 dark:bg-slate-950/40 border border-white/20 dark:border-slate-800/50 shadow-sm hover:scale-[1.01] hover:bg-white/60 dark:hover:bg-slate-950/60 transition-all cursor-pointer flex flex-col justify-between"
                                             >
@@ -1015,7 +1010,7 @@ export default function TeacherDashboard() {
                                                             {getRelativeTimeArabic(session.date)}
                                                         </span>
                                                     </div>
-                                                    
+
                                                     <div className="space-y-1.5 mb-3 text-xs text-slate-600 dark:text-slate-400 font-bold">
                                                         {isHifz && (
                                                             <div className="flex items-center gap-1.5">
@@ -1070,7 +1065,7 @@ export default function TeacherDashboard() {
                                 </div>
                             ) : (
                                 <div className="text-center py-6 text-slate-400 dark:text-slate-500 font-bold text-sm">
-                                لا توجد عمليات رصد مسجلة لطلابك اليوم.
+                                    لا توجد عمليات رصد مسجلة لطلابك اليوم.
                                 </div>
                             )}
                         </div>
@@ -1094,32 +1089,31 @@ export default function TeacherDashboard() {
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                                     {filteredStudents.filter(s => s.isInActiveEvent).map((student) => (
-                                            <StudentCard 
-                                                key={student.id} 
-                                                student={student} 
-                                                router={router} 
-                                                displayName={formatStudentName(student.name, filteredStudents)}
-                                                onResetPassword={(id, name) => setResetModalConfig({ isOpen: true, targetId: id, targetName: name, role: 'STUDENT' })}
-                                                isSelectionMode={isSelectionMode}
-                                                isSelected={selectedStudents.has(student.id)}
-                                                onToggleSelect={toggleSelectStudent}
-                                            />
-                                        ))}
+                                        <StudentCard
+                                            key={student.id}
+                                            student={student}
+                                            router={router}
+                                            displayName={formatStudentName(student.name, filteredStudents)}
+                                            onResetPassword={(id, name) => setResetModalConfig({ isOpen: true, targetId: id, targetName: name, role: 'STUDENT' })}
+                                            isSelectionMode={isSelectionMode}
+                                            isSelected={selectedStudents.has(student.id)}
+                                            onToggleSelect={toggleSelectStudent}
+                                        />
+                                    ))}
                                 </div>
                             </div>
                         )}
- 
+
                         {/* Toggle Controls Bar */}
                         <div className="flex flex-wrap items-center gap-4 mb-6 border-b border-slate-200/60 dark:border-slate-800/50 pb-6">
                             {/* Regular Students Toggle Button */}
                             {filteredStudents.some(s => !s.isInActiveEvent) && (
                                 <button
                                     onClick={() => setShowRegularStudents(v => !v)}
-                                    className={`flex items-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm md:text-base font-black transition-all border cursor-pointer ${
-                                        showRegularStudents
+                                    className={`flex items-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm md:text-base font-black transition-all border cursor-pointer ${showRegularStudents
                                             ? 'bg-emerald-600 text-white border-emerald-600 shadow-lg shadow-emerald-500/20'
                                             : 'bg-emerald-50/50 dark:bg-emerald-900/10 text-emerald-600 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-800/40 hover:bg-emerald-100/50 dark:hover:bg-emerald-900/20'
-                                    }`}
+                                        }`}
                                 >
                                     <span>👥</span>
                                     <span>طلاب حلقة {teacherHalaqas[0]?.name || 'الحلقة'} ({filteredStudents.filter(s => !s.isInActiveEvent).length})</span>
@@ -1147,11 +1141,10 @@ export default function TeacherDashboard() {
                                     <button
                                         key={h.id}
                                         onClick={() => setVisibleMergedHalaqas(prev => ({ ...prev, [h.id]: !prev[h.id] }))}
-                                        className={`flex items-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm md:text-base font-black transition-all border cursor-pointer ${
-                                            isVisible
+                                        className={`flex items-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm md:text-base font-black transition-all border cursor-pointer ${isVisible
                                                 ? 'bg-violet-600 text-white border-violet-600 shadow-lg shadow-violet-500/20'
                                                 : 'bg-violet-50/50 dark:bg-violet-900/10 text-violet-600 dark:text-violet-400 border-violet-200/50 dark:border-violet-800/40 hover:bg-violet-100/50 dark:hover:bg-violet-900/20'
-                                        }`}
+                                            }`}
                                     >
                                         <span>👥</span>
                                         <span>طلاب حلقة {h.name} ({filteredHStudents.length})</span>
@@ -1169,10 +1162,10 @@ export default function TeacherDashboard() {
                                 <div className="overflow-hidden">
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 pt-2">
                                         {filteredStudents.filter(s => !s.isInActiveEvent).map((student) => (
-                                            <StudentCard 
-                                                key={student.id} 
-                                                student={student} 
-                                                router={router} 
+                                            <StudentCard
+                                                key={student.id}
+                                                student={student}
+                                                router={router}
                                                 displayName={formatStudentName(student.name, filteredStudents)}
                                                 onResetPassword={(id, name) => setResetModalConfig({ isOpen: true, targetId: id, targetName: name, role: 'STUDENT' })}
                                                 isSelectionMode={isSelectionMode}
@@ -1203,10 +1196,10 @@ export default function TeacherDashboard() {
                                     <div className="overflow-hidden">
                                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 pt-2">
                                             {filteredHStudents.map((student) => (
-                                                <StudentCard 
-                                                    key={`merged-${student.id}`} 
-                                                    student={student} 
-                                                    router={router} 
+                                                <StudentCard
+                                                    key={`merged-${student.id}`}
+                                                    student={student}
+                                                    router={router}
                                                     displayName={formatStudentName(student.name, allMergedStudentsFromState)}
                                                     onResetPassword={(id, name) => setResetModalConfig({ isOpen: true, targetId: id, targetName: name, role: 'STUDENT' })}
                                                     isSelectionMode={isSelectionMode}
@@ -1227,7 +1220,7 @@ export default function TeacherDashboard() {
                         <p className="text-slate-500 dark:text-slate-400 mt-2 font-medium">جرب تغيير الفلتر أو البحث عن اسم آخر</p>
                     </div>
                 )}
-                {/* Floating Actions Bar */}
+                {/* Floating Actions Bar kk */}
                 {!isSelectionMode ? (
                     <div className="fixed bottom-6 right-6 flex items-center gap-2 z-[100]">
                         {/* إضافة طالب */}
@@ -1262,16 +1255,16 @@ export default function TeacherDashboard() {
                             <span className="text-lg">☑️</span>
                             <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm">{selectedStudents.size} محدد</span>
                         </div>
-                        <button 
-                            onClick={selectAllVisible} 
+                        <button
+                            onClick={selectAllVisible}
                             className="px-3 py-2.5 text-xs font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 rounded-xl border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 transition-all active:scale-95"
                         >
                             تحديد الكل
                         </button>
                         {selectedStudents.size > 0 && (
                             <>
-                                <button 
-                                    onClick={deselectAll} 
+                                <button
+                                    onClick={deselectAll}
                                     className="px-3 py-2.5 text-xs font-black text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all active:scale-95"
                                 >
                                     إلغاء الكل
@@ -1305,7 +1298,7 @@ export default function TeacherDashboard() {
                 halaqaId={teacherHalaqas.length > 0 ? teacherHalaqas[0].id : (user?.halaqaId || null)}
             />
 
-            <ResetPasswordModal 
+            <ResetPasswordModal
                 isOpen={resetModalConfig.isOpen}
                 onClose={() => setResetModalConfig({ ...resetModalConfig, isOpen: false })}
                 targetId={resetModalConfig.targetId}
@@ -1353,11 +1346,10 @@ export default function TeacherDashboard() {
                                     <button
                                         key={val}
                                         onClick={() => setBulkReviewPlan(val)}
-                                        className={`py-3 rounded-xl font-black text-sm transition-all border-2 ${
-                                            bulkReviewPlan === val
+                                        className={`py-3 rounded-xl font-black text-sm transition-all border-2 ${bulkReviewPlan === val
                                                 ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-200 dark:shadow-none scale-105'
                                                 : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
-                                        }`}
+                                            }`}
                                     >
                                         {val} صفحة
                                     </button>
