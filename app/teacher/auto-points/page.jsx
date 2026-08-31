@@ -118,7 +118,7 @@ export default function AutoPointsPage() {
 
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 rtl font-noto pb-20">
-            <Navbar userType={user?.role === 'SUPERVISOR' ? 'supervisor' : 'teacher'} userName="النقاط التلقائية" />
+            <Navbar userType={user?.role === 'SUPERVISOR' ? 'supervisor' : 'teacher'} userName={user?.name} />
 
             <main className="max-w-4xl mx-auto px-4 pt-24">
                 <BackButton href="/teacher" text="العودة للرئيسية" className="mb-6" />
