@@ -607,8 +607,17 @@ export default function TeacherDashboard() {
                             cSaveHalaqas(storedUser.id, myHalaqas);
                             if (myHalaqas.length > 0) {
                                 const primaryHalaqa = myHalaqas[0];
-                                if (primaryHalaqa.mergedWith || primaryHalaqa.mergedPartners?.[0])
+                                if (primaryHalaqa.mergedWith || primaryHalaqa.mergedPartners?.[0]) {
                                     fetchMergedStudents(primaryHalaqa.id, storedUser.id);
+                                } else {
+                                    setMergedHalaqas([]);
+                                    setVisibleMergedHalaqas({});
+                                    cSaveMergedHalaqas(storedUser.id, []);
+                                }
+                            } else {
+                                setMergedHalaqas([]);
+                                setVisibleMergedHalaqas({});
+                                cSaveMergedHalaqas(storedUser.id, []);
                             }
                         }
                         const data = await studentsRes.json();
@@ -642,8 +651,17 @@ export default function TeacherDashboard() {
                     cSaveHalaqas(storedUser.id, myHalaqas);
                     if (myHalaqas.length > 0) {
                         const primaryHalaqa = myHalaqas[0];
-                        if (primaryHalaqa.mergedWith || primaryHalaqa.mergedPartners?.[0])
+                        if (primaryHalaqa.mergedWith || primaryHalaqa.mergedPartners?.[0]) {
                             fetchMergedStudents(primaryHalaqa.id, storedUser.id);
+                        } else {
+                            setMergedHalaqas([]);
+                            setVisibleMergedHalaqas({});
+                            cSaveMergedHalaqas(storedUser.id, []);
+                        }
+                    } else {
+                        setMergedHalaqas([]);
+                        setVisibleMergedHalaqas({});
+                        cSaveMergedHalaqas(storedUser.id, []);
                     }
                 }
 
