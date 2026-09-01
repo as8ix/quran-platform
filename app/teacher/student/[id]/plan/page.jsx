@@ -553,16 +553,24 @@ export default function StudentQuranPlanPage() {
                                                     });
                                                 }
                                             }
+                                            
+                                            const maxP = Math.max(fromPage, toPage);
+                                            const minP = Math.min(fromPage, toPage);
+                                            
                                             if (surahIds.size === 0) {
-                                                return `مراجعة صفحات (${fromPage} - ${toPage})`;
+                                                return maxP === minP ? `مراجعة (صفحة ${maxP})` : `مراجعة صفحات (${maxP} - ${minP})`;
                                             }
-                                            const sortedIds = Array.from(surahIds).sort((a, b) => isBackward ? b - a : a - b);
+                                            
+                                            // Always sort descending to read from highest Surah ID (An-Nas) towards Al-Fatihah
+                                            const sortedIds = Array.from(surahIds).sort((a, b) => b - a);
                                             const firstSurah = quranData.find(s => s.id === sortedIds[0]);
                                             const lastSurah = quranData.find(s => s.id === sortedIds[sortedIds.length - 1]);
+                                            
                                             if (sortedIds.length === 1 || firstSurah?.id === lastSurah?.id) {
-                                                return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة ${fromPage} - ${toPage})`;
+                                                if (maxP === minP) return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة ${maxP})`;
+                                                return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة ${maxP} - ${minP})`;
                                             } else {
-                                                return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة ${fromPage} - ${toPage})`;
+                                                return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة ${maxP} - ${minP})`;
                                             }
                                         };
 
