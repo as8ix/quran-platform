@@ -57,6 +57,23 @@ export default function StudentQuranPlanPage() {
     const [showPrintMenu, setShowPrintMenu] = useState(false);
     const [showTopPrintMenu, setShowTopPrintMenu] = useState(false);
 
+    const topPrintMenuRef = useRef(null);
+    const bottomPrintMenuRef = useRef(null);
+
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (topPrintMenuRef.current && !topPrintMenuRef.current.contains(event.target)) {
+                setShowTopPrintMenu(false);
+            }
+            if (bottomPrintMenuRef.current && !bottomPrintMenuRef.current.contains(event.target)) {
+                setShowPrintMenu(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
         if (storedUser) {
@@ -366,7 +383,7 @@ export default function StudentQuranPlanPage() {
                         text="عودة لملف الطالب"
                     />
                     {planEntries.length > 0 && (
-                        <div className="relative">
+                        <div className="relative" ref={topPrintMenuRef}>
                             <button
                                 onClick={() => setShowTopPrintMenu(!showTopPrintMenu)}
                                 className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold shadow-lg hover:bg-slate-800 transition-all transform hover:-translate-y-0.5"
@@ -503,7 +520,7 @@ export default function StudentQuranPlanPage() {
 
                         {planEntries.length > 0 && (
                             <div className="mt-6 flex justify-end gap-3 no-print">
-                                <div className="relative">
+                                <div className="relative" ref={bottomPrintMenuRef}>
                                     <button
                                         onClick={() => setShowPrintMenu(!showPrintMenu)}
                                         className="px-6 py-3 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl font-bold transition-all flex items-center gap-2 shadow-sm disabled:opacity-50"
