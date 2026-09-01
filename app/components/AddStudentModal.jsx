@@ -300,7 +300,40 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {/* Khatim Toggle */}
+                        <div 
+                            className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between ${hifzProgress === 'خاتم' ? 'bg-emerald-50 dark:bg-emerald-900/30 border-emerald-500 shadow-sm' : 'bg-slate-50 dark:bg-slate-900 border-transparent hover:border-slate-200 dark:hover:border-slate-700'}`}
+                            onClick={() => {
+                                if (hifzProgress === 'خاتم') {
+                                    handleSurahChange('');
+                                    setJuzCount('');
+                                } else {
+                                    handleSurahChange('خاتم');
+                                    setJuzCount('30');
+                                    setCurrentHifzPage('');
+                                    setCurrentHifzAyah('');
+                                }
+                            }}
+                        >
+                            <div className="flex items-center gap-3">
+                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl transition-all ${hifzProgress === 'خاتم' ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30' : 'bg-slate-200 dark:bg-slate-800 text-slate-500'}`}>
+                                    👑
+                                </div>
+                                <div>
+                                    <h4 className={`font-black ${hifzProgress === 'خاتم' ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                                        الطالب خاتم للقرآن الكريم
+                                    </h4>
+                                    <p className="text-[10px] text-slate-500 font-bold mt-1">تفعيل هذا الخيار سيجعل وعاء المراجعة يشمل المصحف كاملاً</p>
+                                </div>
+                            </div>
+                            
+                            {/* Toggle Switch */}
+                            <div className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${hifzProgress === 'خاتم' ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`}>
+                                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${hifzProgress === 'خاتم' ? '-translate-x-1' : '-translate-x-6'}`} />
+                            </div>
+                        </div>
+
+                        <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 transition-all duration-500 ${hifzProgress === 'خاتم' ? 'opacity-50 pointer-events-none grayscale' : 'opacity-100'}`}>
                             <div>
                                 <label className="block text-sm font-bold text-slate-500 dark:text-slate-400 mb-2 mr-1">وين واصل في الحفظ؟</label>
                                 <div className="relative">
@@ -333,7 +366,7 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
                         </div>
 
                         {/* Optional Page and Ayah Inputs (Animated) */}
-                        <div className={`grid grid-cols-2 gap-4 transition-all duration-500 ease-in-out ${hifzProgress ? 'max-h-40 opacity-100 mt-4' : 'max-h-0 opacity-0 mt-0'} ${isAyahDropdownOpen ? 'overflow-visible' : 'overflow-hidden'}`}>
+                        <div className={`grid grid-cols-2 gap-4 transition-all duration-500 ease-in-out ${hifzProgress && hifzProgress !== 'خاتم' ? 'max-h-40 opacity-100 mt-4' : 'max-h-0 opacity-0 mt-0'} ${isAyahDropdownOpen ? 'overflow-visible' : 'overflow-hidden'}`}>
                             <div>
                                 <label className="block text-sm font-bold text-slate-500 dark:text-slate-400 mb-2 mr-1">رقم الصفحة (اختياري)</label>
                                 <div className="relative">

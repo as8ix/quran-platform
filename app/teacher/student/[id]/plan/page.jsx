@@ -48,6 +48,10 @@ export default function StudentQuranPlanPage() {
     const [isEndSurahOpen, setIsEndSurahOpen] = useState(false);
     const [endSurahSearch, setEndSurahSearch] = useState('');
 
+    // Khatim Plan states
+    const [isKhatimPlan, setIsKhatimPlan] = useState(false);
+    const [khatimPlanDays, setKhatimPlanDays] = useState(30);
+
     // Operations states
     const [generating, setGenerating] = useState(false);
     const [clearing, setClearing] = useState(false);
@@ -120,11 +124,6 @@ export default function StudentQuranPlanPage() {
             const data = await ApiClient.getStudentPlans(id);
             if (data) {
                 setPlanEntries(data);
-
-                // Auto generate if empty and has valid settings
-                if (data.length === 0 && found && found.dailyTargetPages && found.reviewPlan) {
-                    handleGeneratePlan(null, found);
-                }
             }
         } catch (error) {
             console.error(error);
@@ -134,7 +133,7 @@ export default function StudentQuranPlanPage() {
         }
     };
 
-    const handleGeneratePlan = async (e, autoStudent = null) => {
+    const handleGeneratePlan = async (e = null) => {
         if (e) e.preventDefault();
         setGenerating(true);
         setLoadingStep('جاري البدء وتصفية خطة الطالب...');
@@ -158,21 +157,24 @@ export default function StudentQuranPlanPage() {
         }, 1200);
 
         try {
-            const reqStartSurahId = autoStudent ? (autoStudent.currentHifzSurahId || 1) : startSurahId;
-            const reqEndSurahId = autoStudent ? 2 : endSurahId;
-            const reqStartDate = autoStudent ? new Date().toISOString().split('T')[0] : startDate;
+            const reqBody = {
+                action: isKhatimPlan ? 'generate_review_only' : 'generate',
+                studentId: id,
+                startDate: startDate,
+                direction: 'backward'
+            };
+
+            if (isKhatimPlan) {
+                reqBody.days = khatimPlanDays;
+            } else {
+                reqBody.startSurahId = startSurahId;
+                reqBody.endSurahId = endSurahId;
+            }
 
             const res = await fetch('/api/students/plan', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: 'generate',
-                    studentId: id,
-                    startSurahId: reqStartSurahId,
-                    endSurahId: reqEndSurahId,
-                    startDate: reqStartDate,
-                    direction: 'backward'
-                })
+                body: JSON.stringify(reqBody)
             });
 
             const data = await res.json();
@@ -420,34 +422,94 @@ export default function StudentQuranPlanPage() {
                             <span>⚡</span> توليد الخطة التلقائية
                         </h2>
 
-                        {!hasValidPlanSettings ? (
-                            <div className="p-4 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-xl mb-4">
-                                <p className="text-xs text-amber-800 dark:text-amber-400 font-bold flex items-start gap-2">
-                                    <span className="text-base">⚠️</span>
-                                    <span>
-                                        بيانات الطالب (الهدف اليومي أو خطة المراجعة) غير مكتملة. لا يمكن توليد خطة تلقائية الآن، يرجى تحديث بيانات الطالب من ملفه للحصول على خطة دقيقة.
-                                    </span>
-                                </p>
+                        {planEntries.length === 0 && !generating && (
+                            <div className="mt-4 p-5 bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 border border-indigo-100 dark:border-indigo-800/50 rounded-2xl shadow-sm relative overflow-hidden">
+                                <div className="absolute top-0 right-0 p-4 opacity-10">
+                                    <span className="text-6xl">⚙️</span>
+                                </div>
+                                
+                                <h3 className="text-sm font-black text-indigo-800 dark:text-indigo-400 mb-4 flex items-center gap-2 relative z-10">
+                                    <span>🎯</span> خيارات التوليد
+                                </h3>
+
+                                <div className="space-y-4 relative z-10">
+                                    {/* Plan Type Selector */}
+                                    <div className="flex gap-2 p-1 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                                        <button 
+                                            onClick={() => setIsKhatimPlan(false)}
+                                            className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${!isKhatimPlan ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
+                                        >
+                                            حفظ ومراجعة
+                                        </button>
+                                        <button 
+                                            onClick={() => setIsKhatimPlan(true)}
+                                            className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${isKhatimPlan ? 'bg-purple-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
+                                        >
+                                            مراجعة فقط
+                                        </button>
+                                    </div>
+
+                                    {/* Options based on type */}
+                                    {!isKhatimPlan ? (
+                                        <div className="space-y-3 p-3 bg-white/50 dark:bg-slate-800/50 rounded-xl border border-indigo-50 dark:border-indigo-900/30">
+                                            <div className="flex flex-col gap-1">
+                                                <label className="text-[10px] font-bold text-slate-500">سورة البداية (الحفظ)</label>
+                                                <select 
+                                                    value={startSurahId}
+                                                    onChange={(e) => setStartSurahId(parseInt(e.target.value))}
+                                                    className="text-xs p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                >
+                                                    {quranData.map(s => <option key={s.id} value={s.id}>{s.id} - سورة {s.name}</option>)}
+                                                </select>
+                                            </div>
+                                            <div className="flex flex-col gap-1">
+                                                <label className="text-[10px] font-bold text-slate-500">سورة النهاية (الهدف)</label>
+                                                <select 
+                                                    value={endSurahId}
+                                                    onChange={(e) => setEndSurahId(parseInt(e.target.value))}
+                                                    className="text-xs p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                >
+                                                    {quranData.map(s => <option key={s.id} value={s.id}>{s.id} - سورة {s.name}</option>)}
+                                                </select>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-3 p-3 bg-white/50 dark:bg-slate-800/50 rounded-xl border border-purple-50 dark:border-purple-900/30">
+                                            <div className="flex flex-col gap-1">
+                                                <label className="text-[10px] font-bold text-purple-600">مدة خطة المراجعة (بالأيام)</label>
+                                                <input 
+                                                    type="number" 
+                                                    min="1" 
+                                                    max="365"
+                                                    placeholder="مثال: 30" 
+                                                    value={khatimPlanDays || ''}
+                                                    onChange={(e) => setKhatimPlanDays(parseInt(e.target.value))}
+                                                    className="text-xs p-2 rounded-lg border border-purple-200 dark:border-purple-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                                />
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <div className="flex flex-col gap-1">
+                                        <label className="text-[10px] font-bold text-slate-500">تاريخ البدء</label>
+                                        <input 
+                                            type="date"
+                                            value={startDate}
+                                            onChange={(e) => setStartDate(e.target.value)}
+                                            className="text-xs p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                        />
+                                    </div>
+
+                                    <button 
+                                        onClick={handleGeneratePlan}
+                                        disabled={generating || (isKhatimPlan && !khatimPlanDays)}
+                                        className={`w-full py-3 rounded-xl text-white text-sm font-bold shadow-lg transition-all ${!isKhatimPlan ? 'bg-indigo-600 hover:bg-indigo-700 hover:shadow-indigo-500/30' : 'bg-purple-600 hover:bg-purple-700 hover:shadow-purple-500/30'} disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2`}
+                                    >
+                                        <span>✨</span> توليد الخطة الآن
+                                    </button>
+                                </div>
                             </div>
-                        ) : planEntries.length === 0 && !generating ? (
-                            <div className="p-4 bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-xl mb-4">
-                                <p className="text-xs text-blue-800 dark:text-blue-400 font-bold flex items-start gap-2">
-                                    <span className="text-base">ℹ️</span>
-                                    <span>
-                                        سيتم توليد الخطة القرآنية تلقائياً الآن...
-                                    </span>
-                                </p>
-                            </div>
-                        ) : planEntries.length > 0 ? (
-                            <div className="p-4 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-xl mb-4">
-                                <p className="text-xs text-emerald-800 dark:text-emerald-400 font-bold flex items-start gap-2">
-                                    <span className="text-base">✅</span>
-                                    <span>
-                                        الخطة القرآنية مُولّدة وجاهزة.
-                                    </span>
-                                </p>
-                            </div>
-                        ) : null}
+                        )}
 
                         {/* Daily Pages & Review Options (Read-Only) */}
                         <div className="grid grid-cols-2 gap-3 mt-4">

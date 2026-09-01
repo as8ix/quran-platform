@@ -235,6 +235,175 @@ export async function POST(request) {
             return NextResponse.json(newEntry);
         }
 
+        if (action === 'generate_review_only') {
+            const { startDate, days, direction } = body;
+            const targetDays = parseInt(days) || 30;
+            const isBackward = direction !== 'forward';
+
+            const student = await prisma.student.findUnique({
+                where: { id: targetStudentId },
+                select: { reviewPlan: true, hifzProgress: true, currentHifzSurahId: true, currentHifzPage: true }
+            });
+
+            if (!student) {
+                return NextResponse.json({ error: 'الطالب غير موجود' }, { status: 404 });
+            }
+
+            const parseReviewPlan = (str) => {
+                if (!str) return 0;
+                const cleanStr = str.trim();
+                if (cleanStr.includes('وجهين') || cleanStr.includes('2 وجه')) return 2;
+                if (cleanStr.includes('وجه') || cleanStr === '.') return 1;
+                if (cleanStr.includes('نصف جزء')) return 10;
+                if (cleanStr.includes('جزء')) return 20;
+                const match = cleanStr.match(/\d+/);
+                if (match) return parseInt(match[0]);
+                return 0;
+            };
+
+            const numDailyReview = parseReviewPlan(student.reviewPlan);
+            if (numDailyReview <= 0) {
+                return NextResponse.json({ error: 'عذراً، يجب تحديد مقدار المراجعة اليومية للطالب في ملفه أولاً لتوليد الخطة.' }, { status: 400 });
+            }
+
+            // Clear old plan
+            await prisma.studyPlanEntry.deleteMany({
+                where: { studentId: targetStudentId }
+            });
+
+            const allowedPlanDays = [0, 1, 2, 3]; // Sun, Mon, Tue, Wed
+            let currentDate = new Date(startDate || new Date());
+            if (isNaN(currentDate.getTime())) currentDate = new Date();
+            currentDate.setHours(0, 0, 0, 0);
+
+            const getNextActiveDate = (date) => {
+                const d = new Date(date);
+                if (isNaN(d.getTime())) return new Date();
+                let safety = 0;
+                while (!allowedPlanDays.includes(d.getDay()) && safety < 100) {
+                    d.setDate(d.getDate() + 1);
+                    safety++;
+                }
+                return d;
+            };
+
+            const getSurahEndPage = (sId) => {
+                const nextS = quranData.find(s => s.id === sId + 1);
+                return nextS ? nextS.startPage - 1 : 604;
+            };
+
+            const cumulativePool = [];
+            
+            // Dynamic cumulativePool based on Khatim status
+            if (student.hifzProgress === 'خاتم') {
+                for (let p = 604; p >= 1; p--) cumulativePool.push(p); 
+            } else {
+                const startSId = student.currentHifzSurahId || 114;
+                const startPage = student.currentHifzPage || (quranData.find(s => s.id === startSId)?.startPage || 604);
+                
+                if (isBackward) {
+                    // Include pages from the current surah they have already memorized (pages > startPage)
+                    const surahEndPage = getSurahEndPage(startSId);
+                    for (let p = surahEndPage; p > startPage; p--) {
+                        cumulativePool.push(p);
+                    }
+                    
+                    // Include all surahs after the current surah up to Nas
+                    if (startSId !== 1) {
+                        for (let p = surahEndPage + 1; p <= 604; p++) {
+                            cumulativePool.push(p);
+                        }
+                    }
+                    if (cumulativePool.includes(2) && !cumulativePool.includes(1)) {
+                        cumulativePool.push(1);
+                    }
+                    cumulativePool.sort((a, b) => b - a); // Nas -> Baqarah -> Fatihah
+                } else {
+                    for (let p = 1; p < startPage; p++) {
+                        cumulativePool.push(p);
+                    }
+                    cumulativePool.sort((a, b) => a - b);
+                }
+            }
+
+            if (cumulativePool.length === 0) {
+                return NextResponse.json({ error: 'الطالب ليس لديه حفظ سابق لمراجعته.' }, { status: 400 });
+            }
+
+            let reviewPointer = 0;
+            const entriesToCreate = [];
+
+            for (let i = 0; i < targetDays; i++) {
+                currentDate = getNextActiveDate(currentDate);
+
+                const reviewPages = [];
+                let added = 0;
+                let loops = 0;
+                while (added < numDailyReview && loops < cumulativePool.length) {
+                    const pIdx = (reviewPointer + loops) % cumulativePool.length;
+                    reviewPages.push(cumulativePool[pIdx]);
+                    added++;
+                    loops++;
+                }
+                reviewPointer = (reviewPointer + added) % cumulativePool.length;
+
+                reviewPages.sort((a, b) => a - b);
+                const groups = [];
+                let currentGrp = [reviewPages[0]];
+                for (let j = 1; j < reviewPages.length; j++) {
+                    if (reviewPages[j] === reviewPages[j - 1] + 1) {
+                        currentGrp.push(reviewPages[j]);
+                    } else {
+                        groups.push(currentGrp);
+                        currentGrp = [reviewPages[j]];
+                    }
+                }
+                if (currentGrp.length > 0 && currentGrp[0] !== undefined) {
+                    groups.push(currentGrp);
+                }
+
+                for (const grp of groups) {
+                    const fromPage = grp[0];
+                    const toPage = grp[grp.length - 1];
+                    let startSurahId = 114;
+                    let endSurahId = 1;
+                    
+                    const fromMapping = Object.keys(pageAyahMap[fromPage.toString()] || {});
+                    const toMapping = Object.keys(pageAyahMap[toPage.toString()] || {});
+                    
+                    if (fromMapping.length > 0) {
+                        const sIds = fromMapping.filter(k => k !== 'totalWeight' && !isNaN(parseInt(k))).map(k => parseInt(k));
+                        if (sIds.length > 0) startSurahId = Math.min(...sIds);
+                    }
+                    if (toMapping.length > 0) {
+                        const sIds = toMapping.filter(k => k !== 'totalWeight' && !isNaN(parseInt(k))).map(k => parseInt(k));
+                        if (sIds.length > 0) endSurahId = Math.max(...sIds);
+                    }
+
+                    entriesToCreate.push({
+                        studentId: targetStudentId,
+                        date: new Date(currentDate),
+                        type: 'MURAJAAH',
+                        surahId: startSurahId,
+                        fromAyah: fromPage,
+                        toAyah: toPage,
+                        isCompleted: false
+                    });
+                }
+                
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
+
+            // Chunk inserts
+            const chunkSize = 50;
+            for (let i = 0; i < entriesToCreate.length; i += chunkSize) {
+                const chunk = entriesToCreate.slice(i, i + chunkSize);
+                await prisma.studyPlanEntry.createMany({ data: chunk });
+            }
+
+            return NextResponse.json({ message: 'تم التوليد بنجاح', daysGenerated: targetDays });
+        }
+
         if (action === 'generate') {
             const { startSurahId, endSurahId, startDate, direction } = body;
             
