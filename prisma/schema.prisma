@@ -105,8 +105,9 @@ model Student {
   halaqa                Halaqa?                @relation(fields: [halaqaId], references: [id])
   mosque                Mosque?                @relation(fields: [mosqueId], references: [id])
   StudyPlanEntry        StudyPlanEntry[]
-  studentStamps         StudentStamp[]
-  autoPoints            AutoPoint[]
+  studentStamps       StudentStamp[]
+  autoPoints          AutoPoint[]
+  delayedDaysCount    Int                    @default(0)
 
   @@index([mosqueId])
   @@index([halaqaId])

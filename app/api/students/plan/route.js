@@ -241,7 +241,7 @@ export async function POST(request) {
             // Get student data
             const student = await prisma.student.findUnique({
                 where: { id: targetStudentId },
-                select: { currentHifzSurahId: true, dailyTargetPages: true, reviewPlan: true }
+                select: { currentHifzSurahId: true, currentHifzPage: true, dailyTargetPages: true, reviewPlan: true }
             });
 
             if (!student) {
@@ -309,7 +309,7 @@ export async function POST(request) {
             const portionsToSchedule = [];
             
             surahIds.forEach(sId => {
-                const pages = [];
+                let pages = [];
                 Object.keys(pageAyahMap).forEach(pageStr => {
                     const pageMapping = pageAyahMap[pageStr];
                     if (pageMapping && pageMapping[sId.toString()]) {
@@ -318,6 +318,13 @@ export async function POST(request) {
                 });
                 pages.sort((a, b) => a - b);
                 
+                // If this is the starting Surah, and the teacher left it as the student's current Surah, start from their exact page
+                if (sId === startSId && sId === student.currentHifzSurahId && student.currentHifzPage) {
+                    if (pages.includes(student.currentHifzPage)) {
+                        pages = pages.filter(p => p >= student.currentHifzPage);
+                    }
+                }
+
                 pages.forEach(p => {
                     const pageMapping = pageAyahMap[p.toString()];
                     if (pageMapping && pageMapping[sId.toString()]) {

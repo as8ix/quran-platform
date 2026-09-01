@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { formatHijri } from '../../../../utils/dateUtils';
@@ -222,39 +222,7 @@ export default function StudentQuranPlanPage() {
         }
     };
 
-    const handleShiftPlanClick = () => {
-        setShowShiftConfirmModal(true);
-    };
-
-    const executeShiftPlan = async () => {
-        setShowShiftConfirmModal(false);
-        setShifting(true);
-        const toastId = toast.loading('جاري ترحيل الواجبات...');
-        try {
-            const res = await fetch('/api/students/plan', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    action: 'shift',
-                    studentId: id,
-                    fromDate: new Date().toISOString()
-                })
-            });
-
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'فشل الترحيل');
-
-            toast.success(data.message || 'تم ترحيل الخطة بنجاح', { id: toastId });
-            await fetchData();
-        } catch (error) {
-            console.error('Error shifting plan:', error);
-            toast.error(error.message || 'حدث خطأ أثناء ترحيل الخطة', { id: toastId });
-        } finally {
-            setShifting(false);
-        }
-    };
+    // Shift logic removed as it's now handled automatically via Cron Job
 
     const handleDeleteEntry = async (entryId) => {
         try {
@@ -519,7 +487,12 @@ export default function StudentQuranPlanPage() {
                         </div>
 
                         {planEntries.length > 0 && (
-                            <div className="mt-6 flex justify-end gap-3 no-print">
+                            <div className="mt-6 flex justify-end gap-3 items-center no-print">
+                                {student?.delayedDaysCount > 0 && (
+                                    <div className="px-4 py-3 bg-rose-50 text-rose-600 rounded-xl font-bold flex items-center gap-2 shadow-sm border border-rose-100">
+                                        <span>⚠️</span> عدد الأيام المتأخرة: {student.delayedDaysCount}
+                                    </div>
+                                )}
                                 <div className="relative" ref={bottomPrintMenuRef}>
                                     <button
                                         onClick={() => setShowPrintMenu(!showPrintMenu)}
@@ -541,15 +514,8 @@ export default function StudentQuranPlanPage() {
                                     )}
                                 </div>
                                 <button
-                                    onClick={handleShiftPlanClick}
-                                    disabled={shifting || clearing || generating}
-                                    className="px-6 py-3 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-xl font-bold transition-all flex items-center gap-2 shadow-sm disabled:opacity-50"
-                                >
-                                    <span>⏩</span> ترحيل الواجبات غير المكتملة
-                                </button>
-                                <button
                                     onClick={handleClearPlan}
-                                    disabled={clearing || shifting || generating}
+                                    disabled={clearing || generating}
                                     className="px-6 py-3 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-xl font-bold transition-all flex items-center gap-2 shadow-sm disabled:opacity-50"
                                 >
                                     <span>🗑️</span> مسح الخطة بالكامل
@@ -791,7 +757,7 @@ export default function StudentQuranPlanPage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-teal-100">
-                                {groupedEntries.map((group, idx) => {
+                                {displayEntries.map((group, idx) => {
                                     const entryDate = new Date(group.date);
                                     const isBackward = startSurahId > endSurahId;
                                     
@@ -833,16 +799,24 @@ export default function StudentQuranPlanPage() {
                                                 });
                                             }
                                         }
+
+                                        const maxP = Math.max(fromPage, toPage);
+                                        const minP = Math.min(fromPage, toPage);
+
                                         if (surahIds.size === 0) {
-                                            return `مراجعة صفحات (${fromPage} - ${toPage})`;
+                                            return maxP === minP ? `مراجعة (صفحة ${maxP})` : `مراجعة صفحات (${maxP} - ${minP})`;
                                         }
-                                        const sortedIds = Array.from(surahIds).sort((a, b) => isBackward ? b - a : a - b);
+
+                                        // Always sort descending to read from highest Surah ID (An-Nas) towards Al-Fatihah
+                                        const sortedIds = Array.from(surahIds).sort((a, b) => b - a);
                                         const firstSurah = quranData.find(s => s.id === sortedIds[0]);
                                         const lastSurah = quranData.find(s => s.id === sortedIds[sortedIds.length - 1]);
+
                                         if (sortedIds.length === 1 || firstSurah?.id === lastSurah?.id) {
-                                            return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة ${fromPage} - ${toPage})`;
+                                            if (maxP === minP) return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة ${maxP})`;
+                                            return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة ${maxP} - ${minP})`;
                                         } else {
-                                            return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة ${fromPage} - ${toPage})`;
+                                            return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة ${maxP} - ${minP})`;
                                         }
                                     };
 
