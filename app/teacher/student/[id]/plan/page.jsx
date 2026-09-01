@@ -53,6 +53,9 @@ export default function StudentQuranPlanPage() {
     const [clearing, setClearing] = useState(false);
     const [shifting, setShifting] = useState(false);
     const [showShiftConfirmModal, setShowShiftConfirmModal] = useState(false);
+    const [printLimit, setPrintLimit] = useState(null);
+    const [showPrintMenu, setShowPrintMenu] = useState(false);
+    const [showTopPrintMenu, setShowTopPrintMenu] = useState(false);
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
@@ -254,6 +257,22 @@ export default function StudentQuranPlanPage() {
         }
     };
 
+    const handlePrint = (days) => {
+        setShowPrintMenu(false);
+        setShowTopPrintMenu(false);
+        if (days === null) {
+            setPrintLimit(null);
+            setTimeout(() => window.print(), 100);
+        } else {
+            setPrintLimit(days);
+            setTimeout(() => {
+                window.print();
+                // We keep the limit so the print stays trimmed, and reset it after printing dialog closes
+                setTimeout(() => setPrintLimit(null), 1000); 
+            }, 300);
+        }
+    };
+
     const handleDeleteDay = async (entryIds) => {
         if (!window.confirm('هل أنت متأكد من رغبتك في حذف جدول هذا اليوم بالكامل؟')) {
             return;
@@ -327,6 +346,8 @@ export default function StudentQuranPlanPage() {
         }
     });
 
+    const displayEntries = printLimit ? groupedEntries.slice(0, printLimit) : groupedEntries;
+
     return (
         <>
         {/* ===================== Screen UI ===================== */}
@@ -345,12 +366,26 @@ export default function StudentQuranPlanPage() {
                         text="عودة لملف الطالب"
                     />
                     {planEntries.length > 0 && (
-                        <button
-                            onClick={() => window.print()}
-                            className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold shadow-lg hover:bg-slate-800 transition-all transform hover:-translate-y-0.5"
-                        >
-                            <span>🖨️</span> طباعة الخطة القرآنية / PDF
-                        </button>
+                        <div className="relative">
+                            <button
+                                onClick={() => setShowTopPrintMenu(!showTopPrintMenu)}
+                                className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold shadow-lg hover:bg-slate-800 transition-all transform hover:-translate-y-0.5"
+                            >
+                                <span>🖨️</span> طباعة الخطة القرآنية / PDF
+                            </button>
+                            
+                            {showTopPrintMenu && (
+                                <div className="absolute top-full mt-2 left-0 w-56 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-50">
+                                    <button onClick={() => handlePrint(4)} className="w-full text-right px-4 py-2 hover:bg-slate-50 rounded-lg text-sm font-bold text-slate-700">أسبوع (4 أيام خطة)</button>
+                                    <button onClick={() => handlePrint(8)} className="w-full text-right px-4 py-2 hover:bg-slate-50 rounded-lg text-sm font-bold text-slate-700">أسبوعين (8 أيام خطة)</button>
+                                    <button onClick={() => handlePrint(16)} className="w-full text-right px-4 py-2 hover:bg-slate-50 rounded-lg text-sm font-bold text-slate-700">شهر (16 يوم خطة)</button>
+                                    <button onClick={() => handlePrint(32)} className="w-full text-right px-4 py-2 hover:bg-slate-50 rounded-lg text-sm font-bold text-slate-700">شهرين (32 يوم خطة)</button>
+                                    <button onClick={() => handlePrint(64)} className="w-full text-right px-4 py-2 hover:bg-slate-50 rounded-lg text-sm font-bold text-slate-700">فصل دراسي (64 يوم خطة)</button>
+                                    <hr className="my-1 border-slate-100" />
+                                    <button onClick={() => handlePrint(null)} className="w-full text-right px-4 py-2 hover:bg-blue-50 rounded-lg text-sm font-bold text-blue-600">الخطة كاملة</button>
+                                </div>
+                            )}
+                        </div>
                     )}
                 </div>
 
@@ -468,12 +503,26 @@ export default function StudentQuranPlanPage() {
 
                         {planEntries.length > 0 && (
                             <div className="mt-6 flex justify-end gap-3 no-print">
-                                <button
-                                    onClick={() => window.print()}
-                                    className="px-6 py-3 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl font-bold transition-all flex items-center gap-2 shadow-sm disabled:opacity-50"
-                                >
-                                    <span>🖨️</span> طباعة التقرير
-                                </button>
+                                <div className="relative">
+                                    <button
+                                        onClick={() => setShowPrintMenu(!showPrintMenu)}
+                                        className="px-6 py-3 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl font-bold transition-all flex items-center gap-2 shadow-sm disabled:opacity-50"
+                                    >
+                                        <span>🖨️</span> طباعة التقرير
+                                    </button>
+                                    
+                                    {showPrintMenu && (
+                                        <div className="absolute top-full mt-2 right-0 w-56 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-50">
+                                            <button onClick={() => handlePrint(4)} className="w-full text-right px-4 py-2 hover:bg-slate-50 rounded-lg text-sm font-bold text-slate-700">أسبوع (4 أيام خطة)</button>
+                                            <button onClick={() => handlePrint(8)} className="w-full text-right px-4 py-2 hover:bg-slate-50 rounded-lg text-sm font-bold text-slate-700">أسبوعين (8 أيام خطة)</button>
+                                            <button onClick={() => handlePrint(16)} className="w-full text-right px-4 py-2 hover:bg-slate-50 rounded-lg text-sm font-bold text-slate-700">شهر (16 يوم خطة)</button>
+                                            <button onClick={() => handlePrint(32)} className="w-full text-right px-4 py-2 hover:bg-slate-50 rounded-lg text-sm font-bold text-slate-700">شهرين (32 يوم خطة)</button>
+                                            <button onClick={() => handlePrint(64)} className="w-full text-right px-4 py-2 hover:bg-slate-50 rounded-lg text-sm font-bold text-slate-700">فصل دراسي (64 يوم خطة)</button>
+                                            <hr className="my-1 border-slate-100" />
+                                            <button onClick={() => handlePrint(null)} className="w-full text-right px-4 py-2 hover:bg-blue-50 rounded-lg text-sm font-bold text-blue-600">الخطة كاملة</button>
+                                        </div>
+                                    )}
+                                </div>
                                 <button
                                     onClick={handleShiftPlanClick}
                                     disabled={shifting || clearing || generating}
@@ -497,7 +546,7 @@ export default function StudentQuranPlanPage() {
                 <div className="bg-white dark:bg-slate-900/60 rounded-[2.5rem] p-8 border border-slate-100 dark:border-slate-800/80 shadow-xl shadow-slate-200/50 dark:shadow-none">
                     <h2 className="text-xl font-black text-slate-800 dark:text-white mb-6 flex items-center gap-2">
                         <span>📅</span> جدول تفاصيل الخطة
-                        <span className="text-xs font-bold text-slate-400">({groupedEntries.length} يومًا مجدولًا)</span>
+                        <span className="text-xs font-bold text-slate-400">({displayEntries.length} يومًا مجدولًا)</span>
                     </h2>
 
                     {generating ? (
@@ -521,7 +570,7 @@ export default function StudentQuranPlanPage() {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 print:divide-slate-200">
-                                    {groupedEntries.map((group, idx) => {
+                                    {displayEntries.map((group, idx) => {
                                         const entryDate = new Date(group.date);
                                         const isBackward = startSurahId > endSurahId;
 
