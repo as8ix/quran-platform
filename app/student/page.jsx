@@ -1486,7 +1486,7 @@ export default function StudentDashboard() {
                             const sortedH = [...entryToShow.hifzEntries].sort((a, b) => b.surahId - a.surahId); // Assuming descending like in generation
                             hifzText = sortedH.map(h => {
                                 const surah = quranData.find(s => s.id === h.surahId);
-                                return `سورة ${surah ? surah.name : h.surahId} (الآيات: ${h.fromAyah} - ${h.toAyah})`;
+                                return `سورة ${surah ? surah.name : h.surahId} (الآيات:\u00A0${h.fromAyah}\u00A0\u2011\u00A0${h.toAyah})`;
                             }).join(' و ');
                         }
 
@@ -1504,16 +1504,16 @@ export default function StudentDashboard() {
                                         Object.keys(mapping).forEach(id => { if (id !== 'totalWeight' && !isNaN(parseInt(id))) { surahIds.add(parseInt(id)); } });
                                     }
                                 }
-                                if (surahIds.size === 0) return `صفحات (${fromPage} - ${toPage})`;
+                                if (surahIds.size === 0) return `صفحات (${fromPage}\u00A0\u2011\u00A0${toPage})`;
                                 
-                                const sortedIds = Array.from(surahIds).sort((a, b) => a - b);
+                                const sortedIds = Array.from(surahIds).sort((a, b) => b - a);
                                 const firstSurah = quranData.find(s => s.id === sortedIds[0]);
                                 const lastSurah = quranData.find(s => s.id === sortedIds[sortedIds.length - 1]);
                                 
                                 if (sortedIds.length === 1 || firstSurah?.id === lastSurah?.id) {
-                                    return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة ${fromPage} - ${toPage})`;
+                                    return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة\u00A0${fromPage}\u00A0\u2011\u00A0${toPage})`;
                                 } else {
-                                    return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة ${fromPage} - ${toPage})`;
+                                    return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة\u00A0${fromPage}\u00A0\u2011\u00A0${toPage})`;
                                 }
                             }).join(' و ');
                         }

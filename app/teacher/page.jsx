@@ -864,6 +864,20 @@ export default function TeacherDashboard() {
                             شهادات خيركم
                         </button>
                         <button
+                            onClick={() => navPush('/teacher/plans-print', 'plans-print')}
+                            disabled={navigatingTo !== null}
+                            className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-teal-50 dark:bg-teal-900/30 border-2 border-teal-100 dark:border-teal-800 rounded-2xl font-bold text-teal-600 dark:text-teal-400 hover:border-teal-400 hover:text-teal-700 transition-all shadow-sm active:scale-95 disabled:opacity-70"
+                        >
+                            {navigatingTo === 'plans-print' ? (
+                                <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
+                            ) : (
+                                <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                                </svg>
+                            )}
+                            طباعة الخطط
+                        </button>
+                        <button
                             onClick={() => setShowReportModal(true)}
                             className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-indigo-50 dark:bg-indigo-900/30 border-2 border-indigo-100 dark:border-indigo-800 rounded-2xl font-bold text-indigo-600 dark:text-indigo-400 hover:border-indigo-400 hover:text-indigo-700 transition-all shadow-sm active:scale-95"
                         >

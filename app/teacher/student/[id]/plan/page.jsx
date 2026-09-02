@@ -29,7 +29,9 @@ export default function StudentQuranPlanPage() {
     
     // Generator parameters
     const [startSurahId, setStartSurahId] = useState(114); // Default to An-Nas for backward
-    const [endSurahId, setEndSurahId] = useState(78); // Default to An-Naba for backward
+    const [endSurahId, setEndSurahId] = useState(1); // Default to Al-Fatihah
+    const [planDays, setPlanDays] = useState(30);
+    const [khatimPlanDays, setKhatimPlanDays] = useState(30);
     const [dailyPages, setDailyPages] = useState('1.0');
     const [dailyReview, setDailyReview] = useState('0');
 
@@ -50,7 +52,6 @@ export default function StudentQuranPlanPage() {
 
     // Khatim Plan states
     const [isKhatimPlan, setIsKhatimPlan] = useState(false);
-    const [khatimPlanDays, setKhatimPlanDays] = useState(30);
 
     // Operations states
     const [generating, setGenerating] = useState(false);
@@ -165,10 +166,10 @@ export default function StudentQuranPlanPage() {
             };
 
             if (isKhatimPlan) {
-                reqBody.days = khatimPlanDays;
+                reqBody.days = planDays;
             } else {
                 reqBody.startSurahId = startSurahId;
-                reqBody.endSurahId = endSurahId;
+                reqBody.planDays = planDays;
             }
 
             const res = await fetch('/api/students/plan', {
@@ -337,6 +338,16 @@ export default function StudentQuranPlanPage() {
 
     return (
         <>
+        <style dangerouslySetInnerHTML={{__html: `
+            @media print {
+                @page {
+                    margin-top: 10mm !important;
+                    margin-bottom: 10mm !important;
+                    margin-left: 10mm !important;
+                    margin-right: 10mm !important;
+                }
+            }
+        `}} />
         {/* ===================== Screen UI ===================== */}
         <div className="print:hidden min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] font-noto rtl transition-colors duration-300" dir="rtl">
             <Navbar
@@ -625,7 +636,7 @@ export default function StudentQuranPlanPage() {
                                             const sortedH = [...group.hifzEntries].sort((a, b) => isBackward ? b.surahId - a.surahId : a.surahId - b.surahId);
                                             hifzDisplayText = sortedH.map(h => {
                                                 const surah = quranData.find(s => s.id === h.surahId);
-                                                return `سورة ${surah ? surah.name : h.surahId} (الآيات: ${h.fromAyah} - ${h.toAyah})`;
+                                                return `سورة ${surah ? surah.name : h.surahId} (الآيات:\u00A0${h.fromAyah}\u00A0\u2011\u00A0${h.toAyah})`;
                                             }).join(' و ');
                                         }
 
@@ -652,7 +663,7 @@ export default function StudentQuranPlanPage() {
                                             const minP = Math.min(fromPage, toPage);
                                             
                                             if (surahIds.size === 0) {
-                                                return maxP === minP ? `مراجعة (صفحة ${maxP})` : `مراجعة صفحات (${maxP} - ${minP})`;
+                                                return maxP === minP ? `مراجعة (صفحة\u00A0${maxP})` : `مراجعة صفحات (${maxP}\u00A0\u2011\u00A0${minP})`;
                                             }
                                             
                                             // Always sort descending to read from highest Surah ID (An-Nas) towards Al-Fatihah
@@ -661,10 +672,10 @@ export default function StudentQuranPlanPage() {
                                             const lastSurah = quranData.find(s => s.id === sortedIds[sortedIds.length - 1]);
                                             
                                             if (sortedIds.length === 1 || firstSurah?.id === lastSurah?.id) {
-                                                if (maxP === minP) return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة ${maxP})`;
-                                                return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة ${maxP} - ${minP})`;
+                                                if (maxP === minP) return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة\u00A0${maxP})`;
+                                                return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة\u00A0${maxP}\u00A0\u2011\u00A0${minP})`;
                                             } else {
-                                                return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة ${maxP} - ${minP})`;
+                                                return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة\u00A0${maxP}\u00A0\u2011\u00A0${minP})`;
                                             }
                                         };
 
@@ -775,7 +786,7 @@ export default function StudentQuranPlanPage() {
         </div>
 
         {/* ===================== Dedicated Print UI ===================== */}
-        <div className="hidden print:block w-full min-h-screen bg-white text-black rtl font-noto relative z-0" dir="rtl">
+        <div className="hidden print:block w-full min-h-screen bg-white text-black rtl relative z-0" dir="rtl" style={{ fontFamily: "'Tajawal', sans-serif" }}>
             {/* Elegant Islamic Watermark Background */}
             <div className="absolute inset-0 z-[-1] opacity-5 pointer-events-none" style={{ backgroundImage: "url('data:image/svg+xml,%3Csvg width=\\'60\\' height=\\'60\\' viewBox=\\'0 0 60 60\\' xmlns=\\'http://www.w3.org/2000/svg\\'%3E%3Cg fill=\\'none\\' fill-rule=\\'evenodd\\'%3E%3Cg fill=\\'%23059669\\' fill-opacity=\\'1\\'%3E%3Cpath d=\\'M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z\\'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')", backgroundSize: "100px 100px" }}></div>
 
@@ -792,13 +803,13 @@ export default function StudentQuranPlanPage() {
                             </div>
                         )}
                         <div>
-                            <h1 className="text-4xl font-black text-teal-700 mb-2">{student?.halaqa?.name || 'الخطة القرآنية'}</h1>
-                            <p className="text-xl font-bold text-slate-800">الاسم: {student?.name}</p>
+                            <h1 className="text-2xl font-black text-teal-700 mb-1">{student?.halaqa?.name || 'الخطة القرآنية'}</h1>
+                            <p className="text-base font-bold text-slate-800">الاسم: {student?.name}</p>
                         </div>
                     </div>
-                    <div className="text-left bg-teal-50/80 p-4 rounded-2xl border border-teal-100">
-                        <div className="text-sm font-bold text-teal-800 mb-1">المقدار اليومي المعتمد</div>
-                        <div className="text-lg font-black text-teal-900">
+                    <div className="text-left bg-teal-50/80 p-3 rounded-xl border border-teal-100">
+                        <div className="text-xs font-bold text-teal-800 mb-1">المقدار اليومي المعتمد</div>
+                        <div className="text-base font-black text-teal-900">
                             {student?.dailyTargetPages || '1'} حفظ / {student?.reviewPlan || '0'} مراجعة
                         </div>
                         <div className="text-xs font-bold text-teal-600 mt-2">تاريخ الإصدار: {new Date().toLocaleDateString('ar-SA')}</div>
@@ -808,14 +819,14 @@ export default function StudentQuranPlanPage() {
                 {/* Print Table */}
                 {planEntries.length > 0 ? (
                     <div className="rounded-2xl overflow-hidden border-2 border-teal-600">
-                        <table className="w-full border-collapse text-sm text-right">
+                        <table className="w-full border-collapse text-xs text-right">
                             <thead>
                                 <tr className="bg-teal-600 text-white">
-                                    <th className="p-4 font-black border-l border-teal-500/50 w-32">التاريخ</th>
-                                    <th className="p-4 font-black border-l border-teal-500/50 w-24">اليوم</th>
-                                    <th className="p-4 font-black border-l border-teal-500/50">الحفظ المقرر</th>
-                                    <th className="p-4 font-black border-l border-teal-500/50">المراجعة</th>
-                                    <th className="p-4 font-black w-24 text-center">الإنجاز</th>
+                                    <th className="px-3 py-2 font-black border-l border-teal-500/50 w-24">التاريخ</th>
+                                    <th className="px-3 py-2 font-black border-l border-teal-500/50 w-20">اليوم</th>
+                                    <th className="px-3 py-2 font-black border-l border-teal-500/50">الحفظ المقرر</th>
+                                    <th className="px-3 py-2 font-black border-l border-teal-500/50">المراجعة</th>
+                                    <th className="px-3 py-2 font-black w-20 text-center">الإنجاز</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-teal-100">
@@ -839,7 +850,7 @@ export default function StudentQuranPlanPage() {
                                         const sortedH = [...group.hifzEntries].sort((a, b) => isBackward ? b.surahId - a.surahId : a.surahId - b.surahId);
                                         hifzDisplayText = sortedH.map(h => {
                                             const surah = quranData.find(s => s.id === h.surahId);
-                                            return `سورة ${surah ? surah.name : h.surahId} (الآيات: ${h.fromAyah} - ${h.toAyah})`;
+                                            return `سورة ${surah ? surah.name : h.surahId} (الآيات:\u00A0${h.fromAyah}\u00A0\u2011\u00A0${h.toAyah})`;
                                         }).join(' و ');
                                     }
 
@@ -866,7 +877,7 @@ export default function StudentQuranPlanPage() {
                                         const minP = Math.min(fromPage, toPage);
 
                                         if (surahIds.size === 0) {
-                                            return maxP === minP ? `مراجعة (صفحة ${maxP})` : `مراجعة صفحات (${maxP} - ${minP})`;
+                                            return maxP === minP ? `مراجعة (صفحة\u00A0${maxP})` : `مراجعة صفحات (${maxP}\u00A0\u2011\u00A0${minP})`;
                                         }
 
                                         // Always sort descending to read from highest Surah ID (An-Nas) towards Al-Fatihah
@@ -875,52 +886,52 @@ export default function StudentQuranPlanPage() {
                                         const lastSurah = quranData.find(s => s.id === sortedIds[sortedIds.length - 1]);
 
                                         if (sortedIds.length === 1 || firstSurah?.id === lastSurah?.id) {
-                                            if (maxP === minP) return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة ${maxP})`;
-                                            return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة ${maxP} - ${minP})`;
+                                            if (maxP === minP) return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة\u00A0${maxP})`;
+                                            return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة\u00A0${maxP}\u00A0\u2011\u00A0${minP})`;
                                         } else {
-                                            return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة ${maxP} - ${minP})`;
+                                            return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة\u00A0${maxP}\u00A0\u2011\u00A0${minP})`;
                                         }
                                     };
 
                                     return (
                                         <tr key={group.date} className={`${idx % 2 === 0 ? 'bg-white' : 'bg-teal-50/40'} break-inside-avoid text-slate-800`}>
-                                            <td className="p-4 font-bold border-l border-teal-100">{formatHijri(group.date)}</td>
-                                            <td className="p-4 font-bold border-l border-teal-100">{dayName}</td>
-                                            <td className="p-4 border-l border-teal-100">
+                                            <td className="px-3 py-2 font-bold border-l border-teal-100">{formatHijri(group.date)}</td>
+                                            <td className="px-3 py-2 font-bold border-l border-teal-100">{dayName}</td>
+                                            <td className="px-3 py-2 border-l border-teal-100">
                                                 {group.hifzEntries.length > 0 ? (
-                                                    <div className="font-bold text-sm leading-relaxed">{hifzDisplayText}</div>
+                                                    <div className="font-bold text-xs leading-relaxed">{hifzDisplayText}</div>
                                                 ) : (
-                                                    <span className="text-xs text-slate-400 font-bold italic">-</span>
+                                                    <span className="text-[10px] text-slate-400 font-bold italic">-</span>
                                                 )}
                                             </td>
-                                            <td className="p-4 border-l border-teal-100">
+                                            <td className="px-3 py-2 border-l border-teal-100">
                                                 {group.reviewEntries.length > 0 ? (
-                                                    <div className="space-y-1.5">
+                                                    <div className="space-y-1">
                                                         {group.reviewEntries.map((entry, i) => (
-                                                            <div key={i} className="font-semibold text-sm">{getReviewRangeText(entry)}</div>
+                                                            <div key={i} className="font-semibold text-xs">{getReviewRangeText(entry)}</div>
                                                         ))}
                                                     </div>
                                                 ) : (
-                                                    <span className="text-xs text-slate-400 font-bold italic">-</span>
+                                                    <span className="text-[10px] text-slate-400 font-bold italic">-</span>
                                                 )}
                                             </td>
-                                            <td className="p-4 text-center">
+                                            <td className="px-3 py-2 text-center">
                                                 {group.isCompleted ? (() => {
                                                     const sessionData = [...group.hifzEntries, ...group.reviewEntries].find(e => e.sessionData)?.sessionData;
                                                     return (
                                                         <div className="flex flex-col items-center justify-center gap-1">
-                                                            <div className="w-8 h-8 rounded border-2 border-teal-500 bg-teal-50 text-teal-600 flex items-center justify-center font-black text-lg">
+                                                            <div className="w-5 h-5 rounded border border-teal-500 bg-teal-50 text-teal-600 flex items-center justify-center font-black text-sm">
                                                                 ✓
                                                             </div>
                                                             {sessionData && (
-                                                                <div className="text-[9px] text-slate-500 font-bold whitespace-nowrap">
+                                                                <div className="text-[8px] text-slate-500 font-bold whitespace-nowrap">
                                                                     {`أخطاء: ${sessionData.hifzErrors + sessionData.errorsCount} | تنبيهات: ${sessionData.hifzAlerts + sessionData.alertsCount}`}
                                                                 </div>
                                                             )}
                                                         </div>
                                                     );
                                                 })() : (
-                                                    <div className="w-8 h-8 rounded border-2 border-slate-300 mx-auto"></div>
+                                                    <div className="w-5 h-5 rounded border border-slate-300 mx-auto"></div>
                                                 )}
                                             </td>
                                         </tr>

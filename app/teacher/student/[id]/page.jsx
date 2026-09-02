@@ -2442,7 +2442,7 @@ export default function StudentDetailsPage() {
                                                             <div className="text-xs font-black text-indigo-500 dark:text-indigo-400 mb-1 uppercase tracking-tighter">المراجعة الكبرى</div>
                                                             <div className="text-sm font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
                                                                 <div className="mb-1 text-slate-800 dark:text-slate-200 font-bold">
-                                                                    من سورة {session.murajaahToSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.murajaahToAyah})</span> إلى سورة {session.murajaahFromSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.murajaahFromAyah})</span>
+                                                                    من سورة {session.murajaahFromSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.murajaahFromAyah})</span> إلى سورة {session.murajaahToSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.murajaahToAyah})</span>
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -2453,7 +2453,7 @@ export default function StudentDetailsPage() {
                                                             <div className="text-xs font-black text-indigo-500 dark:text-indigo-400 mb-1 uppercase tracking-tighter">المراجعة الصغرى</div>
                                                             <div className="text-sm font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
                                                                 <div className="mb-1 text-slate-800 dark:text-slate-200 font-bold">
-                                                                    من سورة {session.minorMurajaahToSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.minorMurajaahToAyah})</span> إلى سورة {session.minorMurajaahFromSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.minorMurajaahFromAyah})</span>
+                                                                    من سورة {session.minorMurajaahFromSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.minorMurajaahFromAyah})</span> إلى سورة {session.minorMurajaahToSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.minorMurajaahToAyah})</span>
                                                                 </div>
                                                             </div>
                                                         </div>

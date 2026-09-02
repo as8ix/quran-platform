@@ -94,7 +94,10 @@ export async function GET(request) {
 
         const entries = await prisma.studyPlanEntry.findMany({
             where: { studentId: targetStudentId },
-            orderBy: { date: 'asc' }
+            orderBy: [
+                { date: 'asc' },
+                { id: 'asc' }
+            ]
         });
 
         // Manually join sessions
@@ -405,7 +408,7 @@ export async function POST(request) {
         }
 
         if (action === 'generate') {
-            const { startSurahId, endSurahId, startDate, direction } = body;
+            const { startSurahId, planDays, startDate, direction } = body;
             
             // Get student data
             const student = await prisma.student.findUnique({
@@ -418,7 +421,7 @@ export async function POST(request) {
             }
 
             const startSId = parseInt(startSurahId);
-            const endSId = parseInt(endSurahId);
+            const targetDays = parseInt(planDays) || 30;
             const numDailyPages = student.dailyTargetPages || 1.0;
             
             // Helper to parse review plan string to number of pages
@@ -437,9 +440,8 @@ export async function POST(request) {
             const numDailyReview = parseReviewPlan(student.reviewPlan);
 
             const startSurah = quranData.find(s => s.id === startSId);
-            const endSurah = quranData.find(s => s.id === endSId);
 
-            if (!startSurah || !endSurah) {
+            if (!startSurah) {
                 return NextResponse.json({ error: 'السورة المحددة غير صالحة' }, { status: 400 });
             }
 
@@ -453,25 +455,17 @@ export async function POST(request) {
             const surahIds = [];
             if (direction === 'backward') {
                 let current = startSId;
-                while (true) {
+                while (surahIds.length < 114) {
                     surahIds.push(current);
-                    if (current === endSId) break;
-                    
                     if (current === 1) current = 114;
                     else current = current - 1;
-
-                    if (surahIds.length > 114) break;
                 }
             } else {
                 let current = startSId;
-                while (true) {
+                while (surahIds.length < 114) {
                     surahIds.push(current);
-                    if (current === endSId) break;
-
                     if (current === 114) current = 1;
                     else current = current + 1;
-
-                    if (surahIds.length > 114) break;
                 }
             }
 
@@ -561,6 +555,8 @@ export async function POST(request) {
             const cumulativePool = [];
             const isBackward = direction === 'backward';
             if (isBackward) {
+                const currentSurah = quranData.find(s => s.id === startSId);
+                const limitPage = currentSurah ? currentSurah.startPage : startPage;
                 if (startSId !== 1) {
                     for (let p = getSurahEndPage(startSId) + 1; p <= 604; p++) {
                         cumulativePool.push(p);
@@ -571,7 +567,9 @@ export async function POST(request) {
                 }
                 cumulativePool.sort((a, b) => b - a); // Nas -> Baqarah -> Fatihah
             } else {
-                for (let p = 1; p < startPage; p++) {
+                const currentSurah = quranData.find(s => s.id === startSId);
+                const limitPage = currentSurah ? currentSurah.startPage : startPage;
+                for (let p = 1; p < limitPage; p++) {
                     cumulativePool.push(p);
                 }
                 cumulativePool.sort((a, b) => a - b);
@@ -602,16 +600,17 @@ export async function POST(request) {
                 }
                 reviewPointer = (reviewPointer + added) % cumulativePool.length;
                 
-                // Group contiguous pages to avoid huge ranges like 1 - 604
-                reviewPages.sort((a, b) => a - b);
+                // Group contiguous pages in their exact logical cycle order
                 const groups = [];
                 let currentGrp = [reviewPages[0]];
                 for (let i = 1; i < reviewPages.length; i++) {
-                    if (reviewPages[i] === reviewPages[i - 1] + 1) {
-                        currentGrp.push(reviewPages[i]);
+                    const curr = reviewPages[i];
+                    const prev = reviewPages[i - 1];
+                    if (Math.abs(curr - prev) === 1) {
+                        currentGrp.push(curr);
                     } else {
                         groups.push(currentGrp);
-                        currentGrp = [reviewPages[i]];
+                        currentGrp = [curr];
                     }
                 }
                 if (currentGrp.length > 0 && currentGrp[0] !== undefined) {
@@ -619,8 +618,9 @@ export async function POST(request) {
                 }
 
                 return groups.map(grp => {
-                    const minPage = grp[0];
-                    const maxPage = grp[grp.length - 1];
+                    // Because they might be descending, min and max can be at either end
+                    const minPage = Math.min(grp[0], grp[grp.length - 1]);
+                    const maxPage = Math.max(grp[0], grp[grp.length - 1]);
                     const reviewSurahId = getSurahAtPage(minPage);
 
                     return {
@@ -638,13 +638,18 @@ export async function POST(request) {
             const entriesToCreate = [];
 
             let dayIdx = 0;
-            while (dayIdx < groupedDays.length) {
+            let daysGeneratedCount = 0;
+            let currentHifzSurahForReviewTracking = startSId;
+            
+            while (dayIdx < groupedDays.length && daysGeneratedCount < targetDays) {
                 currentDate = getNextActiveDate(currentDate);
 
                 if (numDailyPages >= 1) {
                     const group = groupedDays[dayIdx];
                     const rEntries = getReviewEntriesForDate(currentDate);
                     rEntries.forEach(r => entriesToCreate.push(r));
+                    
+                    let addedNewPages = false;
                     group.portions.forEach(portion => {
                         entriesToCreate.push({
                             studentId: targetStudentId,
@@ -655,32 +660,36 @@ export async function POST(request) {
                             toAyah: portion.end,
                             isCompleted: false
                         });
+
+                        if (portion.surahId !== currentHifzSurahForReviewTracking) {
+                            const oldSurah = currentHifzSurahForReviewTracking;
+                            currentHifzSurahForReviewTracking = portion.surahId;
+                            const finishedSurah = quranData.find(s => s.id === oldSurah);
+                            if (finishedSurah && oldSurah !== startSId) {
+                                const startP = finishedSurah.startPage;
+                                const endP = getSurahEndPage(oldSurah);
+                                for (let p = startP; p <= endP; p++) {
+                                    if (!cumulativePool.includes(p)) {
+                                        cumulativePool.push(p);
+                                        addedNewPages = true;
+                                    }
+                                }
+                            }
+                        }
                     });
 
-                    if (!cumulativePool.includes(group.page)) {
-                        if (isBackward && group.page === 1) {
-                            // Hide Fatihah from review until Baqarah is reached
-                        } else {
-                            cumulativePool.push(group.page);
-                        }
-
+                    if (addedNewPages) {
                         if (isBackward && cumulativePool.includes(2) && !cumulativePool.includes(1)) {
                             cumulativePool.push(1);
                         }
-
                         if (isBackward) {
-                            cumulativePool.sort((a, b) => b - a); // Nas to Baqarah to Fatihah
+                            cumulativePool.sort((a, b) => b - a);
                         } else {
-                            cumulativePool.sort((a, b) => a - b); // Keep sorted (Fatihah -> Baqarah -> Nas)
-                        }
-                        // If we inserted before the reviewPointer, we should adjust it so it doesn't skip
-                        // However, we are adding lower pages (backward direction), so we insert at the beginning
-                        // which means we shift everything right. The reviewPointer should technically increment.
-                        if (isBackward) {
-                            reviewPointer = (reviewPointer + 1) % cumulativePool.length;
+                            cumulativePool.sort((a, b) => a - b);
                         }
                     }
                     dayIdx++;
+                    daysGeneratedCount++;
                 } else if (numDailyPages === 0.5) {
                     const group = groupedDays[dayIdx];
 
@@ -689,6 +698,7 @@ export async function POST(request) {
                     if (rEntry1) {
                         entriesToCreate.push(rEntry1);
                     }
+                    let addedNewPages1 = false;
                     group.portions.forEach(portion => {
                         const mid = Math.round((portion.start + portion.end) / 2);
                         entriesToCreate.push({
@@ -700,15 +710,42 @@ export async function POST(request) {
                             toAyah: mid,
                             isCompleted: false
                         });
+                        
+                        if (portion.surahId !== currentHifzSurahForReviewTracking) {
+                            const oldSurah = currentHifzSurahForReviewTracking;
+                            currentHifzSurahForReviewTracking = portion.surahId;
+                            const finishedSurah = quranData.find(s => s.id === oldSurah);
+                            if (finishedSurah && oldSurah !== startSId) {
+                                const startP = finishedSurah.startPage;
+                                const endP = getSurahEndPage(oldSurah);
+                                for (let p = startP; p <= endP; p++) {
+                                    if (!cumulativePool.includes(p)) {
+                                        cumulativePool.push(p);
+                                        addedNewPages1 = true;
+                                    }
+                                }
+                            }
+                        }
                     });
+                    
+                    if (addedNewPages1) {
+                        if (isBackward && cumulativePool.includes(2) && !cumulativePool.includes(1)) {
+                            cumulativePool.push(1);
+                        }
+                        if (isBackward) {
+                            cumulativePool.sort((a, b) => b - a);
+                        } else {
+                            cumulativePool.sort((a, b) => a - b);
+                        }
+                    }
 
                     currentDate.setDate(currentDate.getDate() + 1);
                     currentDate = getNextActiveDate(currentDate);
                     const scheduledDate2 = new Date(currentDate);
-                    const rEntry2 = getReviewEntryForDate(scheduledDate2);
-                    if (rEntry2) {
-                        entriesToCreate.push(rEntry2);
-                    }
+                    const rEntry2 = getReviewEntriesForDate(scheduledDate2);
+                    rEntry2.forEach(r => entriesToCreate.push(r));
+                    
+                    let addedNewPages = false;
                     group.portions.forEach(portion => {
                         const mid = Math.round((portion.start + portion.end) / 2);
                         entriesToCreate.push({
@@ -720,31 +757,36 @@ export async function POST(request) {
                             toAyah: portion.end,
                             isCompleted: false
                         });
+                        
+                        if (portion.surahId !== currentHifzSurahForReviewTracking) {
+                            const oldSurah = currentHifzSurahForReviewTracking;
+                            currentHifzSurahForReviewTracking = portion.surahId;
+                            const finishedSurah = quranData.find(s => s.id === oldSurah);
+                            if (finishedSurah && oldSurah !== startSId) {
+                                const startP = finishedSurah.startPage;
+                                const endP = getSurahEndPage(oldSurah);
+                                for (let p = startP; p <= endP; p++) {
+                                    if (!cumulativePool.includes(p)) {
+                                        cumulativePool.push(p);
+                                        addedNewPages = true;
+                                    }
+                                }
+                            }
+                        }
                     });
 
-                    if (!cumulativePool.includes(group.page)) {
-                        let addedNew = false;
-                        if (isBackward && group.page === 1) {
-                            // Hide Fatihah from review until Baqarah is reached
-                        } else {
-                            cumulativePool.push(group.page);
-                            addedNew = true;
-                        }
-
+                    if (addedNewPages) {
                         if (isBackward && cumulativePool.includes(2) && !cumulativePool.includes(1)) {
                             cumulativePool.push(1);
                         }
-
                         if (isBackward) {
-                            cumulativePool.sort((a, b) => b - a); // Nas to Baqarah to Fatihah
+                            cumulativePool.sort((a, b) => b - a);
                         } else {
-                            cumulativePool.sort((a, b) => a - b); // Keep sorted (Fatihah -> Baqarah -> Nas)
-                        }
-                        if (isBackward && addedNew && cumulativePool.length > 0) {
-                            reviewPointer = (reviewPointer + 1) % cumulativePool.length;
+                            cumulativePool.sort((a, b) => a - b);
                         }
                     }
                     dayIdx++;
+                    daysGeneratedCount += 2; // Each 0.5 page group takes 2 days
                 }
 
                 currentDate.setDate(currentDate.getDate() + 1);
