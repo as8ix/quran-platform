@@ -24,6 +24,8 @@ export default function AutoPointsPage() {
     const [leaderboard, setLeaderboard] = useState([]);
     const [history, setHistory] = useState([]);
     const [isSaving, setIsSaving] = useState(false);
+    const [isResetting, setIsResetting] = useState(false);
+    const [showResetConfirm, setShowResetConfirm] = useState(false);
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
@@ -112,6 +114,27 @@ export default function AutoPointsPage() {
             toast.error('حدث خطأ في الاتصال');
         }
         setIsSaving(false);
+    };
+
+    const handleReset = async () => {
+        setIsResetting(true);
+        try {
+            const res = await fetch(`/api/auto-points?halaqaId=${selectedHalaqa}`, {
+                method: 'DELETE'
+            });
+            if (res.ok) {
+                const data = await res.json();
+                toast.success(`تم تصفير ${data.deleted} نقطة بنجاح!`);
+                setLeaderboard([]);
+                setHistory([]);
+            } else {
+                toast.error('حدث خطأ أثناء التصفير');
+            }
+        } catch (e) {
+            toast.error('حدث خطأ في الاتصال');
+        }
+        setIsResetting(false);
+        setShowResetConfirm(false);
     };
 
     if (!mounted || loading) return <LoadingScreen />;
@@ -257,6 +280,19 @@ export default function AutoPointsPage() {
 
                     {activeTab === 'leaderboard' && (
                         <div className="animate-fade-in">
+                            <div className="flex items-center justify-between mb-4">
+                                <p className="text-sm text-slate-500 dark:text-slate-400">
+                                    {leaderboard.length > 0 ? `${leaderboard.length} طالب في الترتيب` : 'لا يوجد نقاط بعد'}
+                                </p>
+                                {leaderboard.length > 0 && (
+                                    <button
+                                        onClick={() => setShowResetConfirm(true)}
+                                        className="flex items-center gap-2 bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/40 text-red-600 dark:text-red-400 font-bold text-sm py-2 px-4 rounded-xl border border-red-200 dark:border-red-800 transition-all"
+                                    >
+                                        🗑️ تصفير النقاط
+                                    </button>
+                                )}
+                            </div>
                             {leaderboard.length === 0 ? (
                                 <div className="text-center py-12 text-slate-500 dark:text-slate-400">
                                     <div className="text-4xl mb-3">👻</div>
@@ -282,6 +318,7 @@ export default function AutoPointsPage() {
                             )}
                         </div>
                     )}
+
 
                     {activeTab === 'history' && (
                         <div className="animate-fade-in">
@@ -318,6 +355,35 @@ export default function AutoPointsPage() {
 
                 </div>
             </main>
+
+            {/* Reset Confirmation Modal */}
+            {showResetConfirm && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 shadow-2xl max-w-sm w-full mx-4 text-center">
+                        <div className="text-5xl mb-4">⚠️</div>
+                        <h2 className="text-xl font-black text-slate-800 dark:text-white mb-2">تأكيد تصفير النقاط</h2>
+                        <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
+                            سيتم حذف جميع النقاط التلقائية المسجلة لطلاب هذه الحلقة. هذا الإجراء لا يمكن التراجع عنه!
+                        </p>
+                        <div className="flex gap-3">
+                            <button
+                                onClick={() => setShowResetConfirm(false)}
+                                disabled={isResetting}
+                                className="flex-1 py-3 rounded-xl font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all disabled:opacity-50"
+                            >
+                                إلغاء
+                            </button>
+                            <button
+                                onClick={handleReset}
+                                disabled={isResetting}
+                                className="flex-1 py-3 rounded-xl font-bold bg-red-600 hover:bg-red-700 text-white transition-all shadow-lg shadow-red-500/20 disabled:opacity-50 flex items-center justify-center gap-2"
+                            >
+                                {isResetting ? '⏳ جاري التصفير...' : '🗑️ تصفير'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

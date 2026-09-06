@@ -279,19 +279,19 @@ export default function PlansPrintPage() {
                 return;
             }
 
-            const halaqaName = halaqas[0]?.name || 'الحلقة القرآنية';
-            const halaqaLogo = halaqas[0]?.logo || '';
             const today = new Date().toLocaleDateString('ar-SA');
 
             const printDataObjects = withPlans.map(({ student, plan }) => {
                 const groups = buildGroups(plan, daysLimit);
                 const backward = (student.currentHifzSurahId || 114) > 1;
-                return { student, groups, backward };
+                const studentHalaqa = halaqas.find(h => h.id === student.halaqaId) || halaqas[0] || {};
+                const halaqaName = studentHalaqa.name || student.halaqa?.name || 'الحلقة القرآنية';
+                const halaqaLogo = studentHalaqa.logo || '';
+
+                return { student, groups, backward, halaqaName, halaqaLogo };
             });
 
             setBulkPrintData({
-                halaqaName,
-                halaqaLogo,
                 today,
                 studentsData: printDataObjects
             });
@@ -412,8 +412,8 @@ export default function PlansPrintPage() {
             {/* Print Container with exact JSX from single print view */}
             {bulkPrintData && bulkPrintData.studentsData && (
                 <div className="hidden print:block w-full bg-white text-black rtl relative z-0 print:m-0 print:p-0" dir="rtl">
-                    {bulkPrintData.studentsData.map(({ student, groups, backward }, index) => {
-                        const { halaqaName, halaqaLogo, today } = bulkPrintData;
+                    {bulkPrintData.studentsData.map(({ student, groups, backward, halaqaName, halaqaLogo }, index) => {
+                        const { today } = bulkPrintData;
                         
                         return (
                             <div key={student.id} className="w-full relative z-0" style={{ pageBreakAfter: 'always', minHeight: '100vh' }}>

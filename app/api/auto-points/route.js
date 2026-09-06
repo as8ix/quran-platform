@@ -99,3 +99,30 @@ export async function POST(request) {
         return NextResponse.json({ error: 'Failed to create auto points' }, { status: 500 });
     }
 }
+
+export async function DELETE(request) {
+    try {
+        const { searchParams } = new URL(request.url);
+        const halaqaId = searchParams.get('halaqaId');
+        const studentId = searchParams.get('studentId');
+
+        if (!halaqaId && !studentId) {
+            return NextResponse.json({ error: 'halaqaId or studentId is required' }, { status: 400 });
+        }
+
+        let where = {};
+        if (halaqaId) {
+            where.student = { halaqaId: parseInt(halaqaId) };
+        }
+        if (studentId) {
+            where.studentId = parseInt(studentId);
+        }
+
+        const { count } = await prisma.autoPoint.deleteMany({ where });
+
+        return NextResponse.json({ success: true, deleted: count });
+    } catch (error) {
+        console.error('Error resetting auto points:', error);
+        return NextResponse.json({ error: 'Failed to reset auto points' }, { status: 500 });
+    }
+}
