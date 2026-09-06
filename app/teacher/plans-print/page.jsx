@@ -68,42 +68,99 @@ const getHifzText = (entries, backward) => {
     }).join(' و ');
 };
 
+const getCombinedReviewText = (entries) => {
+    if (!entries || entries.length === 0) return null;
+    if (entries.length === 1) return getReviewRangeText(entries[0]);
+
+    const firstE = entries[0];
+    const lastE = entries[entries.length - 1];
+
+    const formatPoint = (page, surahId, isEnd) => {
+        const mapping = pageAyahMap[page.toString()];
+        if (!mapping) return `صفحة ${page}`;
+        
+        let sId = surahId;
+        if (!sId || !mapping[sId.toString()]) {
+            const sIds = Object.keys(mapping).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k))).map(Number).sort((a,b)=>a-b);
+            if (sIds.length === 0) return `صفحة ${page}`;
+            sId = sIds[sIds.length - 1];
+        }
+
+        const surah = quranData.find(s => s.id === sId);
+        const ayah = isEnd ? mapping[sId.toString()].end : mapping[sId.toString()].start;
+        
+        if (!surah) return `صفحة ${page}`;
+        if (isEnd && ayah === surah.ayahs) return `سورة ${surah.name}`;
+        if (!isEnd && ayah === 1) return `سورة ${surah.name}`;
+        
+        return `سورة ${surah.name} (آية ${ayah})`;
+    };
+
+    const startText = formatPoint(firstE.fromAyah, firstE.surahId, false);
+    const endText = formatPoint(lastE.toAyah, lastE.surahId, true);
+
+    return `من ${startText} إلى ${endText}`;
+};
+
 const getReviewRangeText = (r) => {
     const fromPage = r.fromAyah;
     const toPage = r.toAyah;
     if (!fromPage || !toPage || fromPage <= 0 || toPage <= 0) {
         return `مراجعة عامة (${r.toAyah}) صفحات`;
     }
-    const surahIds = new Set();
-    for (let p = fromPage; p <= toPage; p++) {
-        const mapping = pageAyahMap[p.toString()];
-        if (mapping) {
-            Object.keys(mapping).forEach(id => {
-                if (id !== 'totalWeight' && !isNaN(parseInt(id))) {
-                    surahIds.add(parseInt(id));
+    
+    const minP = Math.min(fromPage, toPage);
+    const maxP = Math.max(fromPage, toPage);
+
+    const minMapping = pageAyahMap[minP.toString()];
+    const maxMapping = pageAyahMap[maxP.toString()];
+    
+    if (!minMapping || !maxMapping) return `مراجعة صفحات (${minP} - ${maxP})`;
+
+    if (r.surahId) {
+        if (minMapping[r.surahId.toString()] && maxMapping[r.surahId.toString()]) {
+            const surah = quranData.find(s => s.id === r.surahId);
+            if (surah) {
+                const startAyah = minMapping[r.surahId.toString()].start;
+                const endAyah = maxMapping[r.surahId.toString()].end;
+                if (startAyah === 1 && endAyah === surah.ayahs) {
+                    return `سورة ${surah.name}`;
                 }
-            });
+                return `سورة ${surah.name} (الآيات: ${startAyah} - ${endAyah})`;
+            }
         }
     }
 
-    const maxP = Math.max(fromPage, toPage);
-    const minP = Math.min(fromPage, toPage);
+    const sIdsMin = Object.keys(minMapping).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k))).map(Number).sort((a, b) => a - b);
+    if(sIdsMin.length === 0) return `مراجعة صفحات (${minP} - ${maxP})`;
+    const firstSId = sIdsMin[sIdsMin.length - 1];
+    const firstAyah = minMapping[firstSId.toString()].start;
+    const firstSurah = quranData.find(s => s.id === firstSId);
 
-    if (surahIds.size === 0) {
-        return maxP === minP ? `مراجعة (صفحة\u00A0${maxP})` : `مراجعة صفحات (${maxP}\u00A0\u2011\u00A0${minP})`;
+    const sIdsMax = Object.keys(maxMapping).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k))).map(Number).sort((a, b) => a - b);
+    if(sIdsMax.length === 0) return `مراجعة صفحات (${minP} - ${maxP})`;
+    const lastSId = sIdsMax[sIdsMax.length - 1];
+    const lastAyah = maxMapping[lastSId.toString()].end;
+    const lastSurah = quranData.find(s => s.id === lastSId);
+
+    let startText = firstSurah ? firstSurah.name : firstSId;
+    if (firstAyah !== 1) {
+        startText += ` (آية ${firstAyah})`;
     }
 
-    // Always sort descending to read from highest Surah ID (An-Nas) towards Al-Fatihah
-    const sortedIds = Array.from(surahIds).sort((a, b) => b - a);
-    const firstSurah = quranData.find(s => s.id === sortedIds[0]);
-    const lastSurah = quranData.find(s => s.id === sortedIds[sortedIds.length - 1]);
-
-    if (sortedIds.length === 1 || firstSurah?.id === lastSurah?.id) {
-        if (maxP === minP) return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة\u00A0${maxP})`;
-        return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة\u00A0${maxP}\u00A0\u2011\u00A0${minP})`;
-    } else {
-        return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة\u00A0${maxP}\u00A0\u2011\u00A0${minP})`;
+    let endText = lastSurah ? lastSurah.name : lastSId;
+    if (lastSurah && lastAyah !== lastSurah.ayahs) {
+        endText += ` (آية ${lastAyah})`;
     }
+
+    if (firstSId === lastSId) {
+        if (firstAyah === 1 && lastSurah && lastAyah === lastSurah.ayahs) {
+            return `سورة ${firstSurah.name}`;
+        }
+        return `سورة ${firstSurah.name} (آية ${firstAyah} - آية ${lastAyah})`;
+    }
+
+    return `من سورة ${startText} إلى ${endText}`;
 };
 
 export default function PlansPrintPage() {
@@ -167,50 +224,54 @@ export default function PlansPrintPage() {
         try {
             const withPlans = [];
             
-            // Generate and fetch plans concurrently
-            const planPromises = students.map(async (s) => {
-                const isKhatimPlan = s.hifzProgress === 'خاتم';
-                const reqBody = {
-                    action: isKhatimPlan ? 'generate_review_only' : 'generate',
-                    studentId: s.id,
-                    startDate: new Date().toISOString(),
-                    direction: 'backward'
-                };
-
-                if (isKhatimPlan) {
-                    reqBody.days = daysLimit;
-                } else {
-                    reqBody.startSurahId = s.currentHifzSurahId || 114;
-                    reqBody.planDays = daysLimit;
-                }
-
+            toast.loading(`بدأ التحديث والطباعة الشاملة...`, { id: 'print-progress' });
+            
+            // Sequentially generate to prevent SQLite lock, while showing progress
+            for (let i = 0; i < students.length; i++) {
+                const s = students[i];
+                toast.loading(`جاري تحديث وتجهيز خطة الطالب (${i + 1}/${students.length})`, { id: 'print-progress' });
                 try {
-                    const generateRes = await fetch('/api/students/plan', {
+                    const reviewPlanText = s.reviewPlan || '';
+                    const isKhatimPlan = s.juzCount === 30 || s.dailyTargetPages === 0 || reviewPlanText.includes('خاتم') || reviewPlanText.includes('مراجعة فقط');
+                    
+                    const reqBody = {
+                        action: isKhatimPlan ? 'generate_review_only' : 'generate',
+                        studentId: s.id,
+                        startDate: new Date(),
+                    };
+
+                    if (isKhatimPlan) {
+                        reqBody.days = 30;
+                        reqBody.direction = 'forward'; // البقرة → الناس
+                    } else {
+                        reqBody.startSurahId = s.currentHifzSurahId || 114;
+                        reqBody.planDays = 30;
+                        reqBody.resetReviewToNas = false;
+                    }
+
+                    // Generate new plan (this automatically deletes the old one in route.js)
+                    const genRes = await fetch('/api/students/plan', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(reqBody)
                     });
 
-                    if (generateRes.ok) {
+                    if (genRes.ok) {
+                        // Fetch the newly generated plan
                         const res = await fetch(`/api/students/plan?studentId=${s.id}`);
                         if (res.ok) {
                             const entries = await res.json();
-                            return { student: s, plan: entries };
+                            if (entries && entries.length > 0) {
+                                withPlans.push({ student: s, plan: entries });
+                            }
                         }
                     }
                 } catch (e) {
-                    console.error("Error generating for student", s.id, e);
-                }
-                return { student: s, plan: [] };
-            });
-
-            const results = await Promise.all(planPromises);
-            
-            for (const item of results) {
-                if (item.plan && item.plan.length > 0) {
-                    withPlans.push(item);
+                    console.error("Error generating/fetching for student", s.id, e);
                 }
             }
+
+            toast.dismiss('print-progress');
 
             if (withPlans.length === 0) {
                 toast.error('لم يتم العثور على أي خطط مسجلة للطلاب.');
@@ -416,9 +477,11 @@ export default function PlansPrintPage() {
                                                                 <td className="px-3 py-2 border-l border-teal-100">
                                                                     {group.reviewEntries.length > 0 ? (
                                                                         <div className="space-y-1">
-                                                                            {group.reviewEntries.map((entry, i) => (
-                                                                                <div key={i} className="font-bold text-xs leading-relaxed">{getReviewRangeText(entry)}</div>
-                                                                            ))}
+                                                                            {group.reviewEntries.length > 0 && (
+                                                                                <div className="font-bold text-xs leading-relaxed">
+                                                                                    {getCombinedReviewText(group.reviewEntries)}
+                                                                                </div>
+                                                                            )}
                                                                         </div>
                                                                     ) : (
                                                                         <span className="text-[10px] text-slate-400 font-bold italic">-</span>

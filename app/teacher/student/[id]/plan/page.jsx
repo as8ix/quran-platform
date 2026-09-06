@@ -44,6 +44,8 @@ export default function StudentQuranPlanPage() {
         return tomorrow.toISOString().split('T')[0];
     });
 
+    const [resetReviewToNas, setResetReviewToNas] = useState(false);
+
     // Custom searchable dropdown states for Surah Selectors
     const [isStartSurahOpen, setIsStartSurahOpen] = useState(false);
     const [startSurahSearch, setStartSurahSearch] = useState('');
@@ -52,6 +54,10 @@ export default function StudentQuranPlanPage() {
 
     // Khatim Plan states
     const [isKhatimPlan, setIsKhatimPlan] = useState(false);
+    
+    // Direction states
+    const [hifzDirection, setHifzDirection] = useState('backward');
+    const [reviewDirection, setReviewDirection] = useState('forward');
 
     // Operations states
     const [generating, setGenerating] = useState(false);
@@ -162,7 +168,8 @@ export default function StudentQuranPlanPage() {
                 action: isKhatimPlan ? 'generate_review_only' : 'generate',
                 studentId: id,
                 startDate: startDate,
-                direction: 'backward'
+                direction: hifzDirection, // 'forward' or 'backward'
+                reviewDirection: reviewDirection // 'forward' or 'backward'
             };
 
             if (isKhatimPlan) {
@@ -170,6 +177,7 @@ export default function StudentQuranPlanPage() {
             } else {
                 reqBody.startSurahId = startSurahId;
                 reqBody.planDays = planDays;
+                reqBody.resetReviewToNas = resetReviewToNas;
             }
 
             const res = await fetch('/api/students/plan', {
@@ -510,6 +518,21 @@ export default function StudentQuranPlanPage() {
                                             className="text-xs p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                         />
                                     </div>
+                                    
+                                    {!isKhatimPlan && (
+                                        <div className="flex items-center gap-2 mt-2">
+                                            <input
+                                                type="checkbox"
+                                                id="resetReview"
+                                                checked={resetReviewToNas}
+                                                onChange={(e) => setResetReviewToNas(e.target.checked)}
+                                                className="w-4 h-4 text-indigo-600 bg-slate-100 border-slate-300 rounded focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:ring-offset-slate-800 focus:ring-2 dark:bg-slate-700 dark:border-slate-600 cursor-pointer"
+                                            />
+                                            <label htmlFor="resetReview" className="text-[10px] font-bold text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+                                                إعادة تعيين مسار المراجعة للبدء من سورة الناس (تجاهل الإنجاز السابق)
+                                            </label>
+                                        </div>
+                                    )}
 
                                     <button 
                                         onClick={handleGeneratePlan}
@@ -647,36 +670,93 @@ export default function StudentQuranPlanPage() {
                                             if (!fromPage || !toPage || fromPage <= 0 || toPage <= 0) {
                                                 return `مراجعة عامة (${r.toAyah}) صفحات`;
                                             }
-                                            const surahIds = new Set();
-                                            for (let p = fromPage; p <= toPage; p++) {
-                                                const mapping = pageAyahMap[p.toString()];
-                                                if (mapping) {
-                                                    Object.keys(mapping).forEach(id => {
-                                                        if (id !== 'totalWeight' && !isNaN(parseInt(id))) {
-                                                            surahIds.add(parseInt(id));
+                                            
+                                            const minP = Math.min(fromPage, toPage);
+                                            const maxP = Math.max(fromPage, toPage);
+
+                                            const minMapping = pageAyahMap[minP.toString()];
+                                            const maxMapping = pageAyahMap[maxP.toString()];
+                                            
+                                            if (!minMapping || !maxMapping) return `مراجعة صفحات (${minP} - ${maxP})`;
+
+                                            if (r.surahId) {
+                                                if (minMapping[r.surahId.toString()] && maxMapping[r.surahId.toString()]) {
+                                                    const surah = quranData.find(s => s.id === r.surahId);
+                                                    if (surah) {
+                                                        const startAyah = minMapping[r.surahId.toString()].start;
+                                                        const endAyah = maxMapping[r.surahId.toString()].end;
+                                                        if (startAyah === 1 && endAyah === surah.ayahs) {
+                                                            return `سورة ${surah.name}`;
                                                         }
-                                                    });
+                                                        return `سورة ${surah.name} (الآيات: ${startAyah} - ${endAyah})`;
+                                                    }
                                                 }
                                             }
-                                            
-                                            const maxP = Math.max(fromPage, toPage);
-                                            const minP = Math.min(fromPage, toPage);
-                                            
-                                            if (surahIds.size === 0) {
-                                                return maxP === minP ? `مراجعة (صفحة\u00A0${maxP})` : `مراجعة صفحات (${maxP}\u00A0\u2011\u00A0${minP})`;
+
+                                            const sIdsMin = Object.keys(minMapping).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k))).map(Number).sort((a, b) => a - b);
+                                            if(sIdsMin.length === 0) return `مراجعة صفحات (${minP} - ${maxP})`;
+                                            const firstSId = sIdsMin[sIdsMin.length - 1];
+                                            const firstAyah = minMapping[firstSId.toString()].start;
+                                            const firstSurah = quranData.find(s => s.id === firstSId);
+
+                                            const sIdsMax = Object.keys(maxMapping).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k))).map(Number).sort((a, b) => a - b);
+                                            if(sIdsMax.length === 0) return `مراجعة صفحات (${minP} - ${maxP})`;
+                                            const lastSId = sIdsMax[sIdsMax.length - 1];
+                                            const lastAyah = maxMapping[lastSId.toString()].end;
+                                            const lastSurah = quranData.find(s => s.id === lastSId);
+
+                                            let startText = firstSurah ? firstSurah.name : firstSId;
+                                            if (firstAyah !== 1) {
+                                                startText += ` (آية ${firstAyah})`;
                                             }
-                                            
-                                            // Always sort descending to read from highest Surah ID (An-Nas) towards Al-Fatihah
-                                            const sortedIds = Array.from(surahIds).sort((a, b) => b - a);
-                                            const firstSurah = quranData.find(s => s.id === sortedIds[0]);
-                                            const lastSurah = quranData.find(s => s.id === sortedIds[sortedIds.length - 1]);
-                                            
-                                            if (sortedIds.length === 1 || firstSurah?.id === lastSurah?.id) {
-                                                if (maxP === minP) return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة\u00A0${maxP})`;
-                                                return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة\u00A0${maxP}\u00A0\u2011\u00A0${minP})`;
-                                            } else {
-                                                return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة\u00A0${maxP}\u00A0\u2011\u00A0${minP})`;
+
+                                            let endText = lastSurah ? lastSurah.name : lastSId;
+                                            if (lastSurah && lastAyah !== lastSurah.ayahs) {
+                                                endText += ` (آية ${lastAyah})`;
                                             }
+
+                                            if (firstSId === lastSId) {
+                                                if (firstAyah === 1 && lastSurah && lastAyah === lastSurah.ayahs) {
+                                                    return `سورة ${firstSurah.name}`;
+                                                }
+                                                return `سورة ${firstSurah.name} (آية ${firstAyah} - آية ${lastAyah})`;
+                                            }
+
+                                            return `من سورة ${startText} إلى ${endText}`;
+                                        };
+
+                                        const getCombinedReviewText = (entries) => {
+                                            if (!entries || entries.length === 0) return null;
+                                            if (entries.length === 1) return getReviewRangeText(entries[0]);
+
+                                            const firstE = entries[0];
+                                            const lastE = entries[entries.length - 1];
+
+                                            const formatPoint = (page, surahId, isEnd) => {
+                                                const mapping = pageAyahMap[page.toString()];
+                                                if (!mapping) return `صفحة ${page}`;
+                                                
+                                                let sId = surahId;
+                                                if (!sId || !mapping[sId.toString()]) {
+                                                    const sIds = Object.keys(mapping).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k))).map(Number).sort((a,b)=>a-b);
+                                                    if (sIds.length === 0) return `صفحة ${page}`;
+                                                    sId = sIds[sIds.length - 1];
+                                                }
+
+                                                const surah = quranData.find(s => s.id === sId);
+                                                const ayah = isEnd ? mapping[sId.toString()].end : mapping[sId.toString()].start;
+                                                
+                                                if (!surah) return `صفحة ${page}`;
+                                                if (isEnd && ayah === surah.ayahs) return `سورة ${surah.name}`;
+                                                if (!isEnd && ayah === 1) return `سورة ${surah.name}`;
+                                                
+                                                return `سورة ${surah.name} (آية ${ayah})`;
+                                            };
+
+                                            const startText = formatPoint(firstE.fromAyah, firstE.surahId, false);
+                                            const endText = formatPoint(lastE.toAyah, lastE.surahId, true);
+
+                                            return `من ${startText} إلى ${endText}`;
                                         };
 
                                         return (
@@ -861,36 +941,59 @@ export default function StudentQuranPlanPage() {
                                         if (!fromPage || !toPage || fromPage <= 0 || toPage <= 0) {
                                             return `مراجعة عامة (${r.toAyah}) صفحات`;
                                         }
-                                        const surahIds = new Set();
-                                        for (let p = fromPage; p <= toPage; p++) {
-                                            const mapping = pageAyahMap[p.toString()];
-                                            if (mapping) {
-                                                Object.keys(mapping).forEach(id => {
-                                                    if (id !== 'totalWeight' && !isNaN(parseInt(id))) {
-                                                        surahIds.add(parseInt(id));
+                                        
+                                        const minP = Math.min(fromPage, toPage);
+                                        const maxP = Math.max(fromPage, toPage);
+
+                                        const minMapping = pageAyahMap[minP.toString()];
+                                        const maxMapping = pageAyahMap[maxP.toString()];
+                                        
+                                        if (!minMapping || !maxMapping) return `مراجعة صفحات (${minP} - ${maxP})`;
+
+                                        if (r.surahId) {
+                                            if (minMapping[r.surahId.toString()] && maxMapping[r.surahId.toString()]) {
+                                                const surah = quranData.find(s => s.id === r.surahId);
+                                                if (surah) {
+                                                    const startAyah = minMapping[r.surahId.toString()].start;
+                                                    const endAyah = maxMapping[r.surahId.toString()].end;
+                                                    if (startAyah === 1 && endAyah === surah.ayahs) {
+                                                        return `سورة ${surah.name}`;
                                                     }
-                                                });
+                                                    return `سورة ${surah.name} (الآيات: ${startAyah} - ${endAyah})`;
+                                                }
                                             }
                                         }
 
-                                        const maxP = Math.max(fromPage, toPage);
-                                        const minP = Math.min(fromPage, toPage);
+                                        const sIdsMin = Object.keys(minMapping).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k))).map(Number).sort((a, b) => a - b);
+                                        if(sIdsMin.length === 0) return `مراجعة صفحات (${minP} - ${maxP})`;
+                                        const firstSId = sIdsMin[sIdsMin.length - 1];
+                                        const firstAyah = minMapping[firstSId.toString()].start;
+                                        const firstSurah = quranData.find(s => s.id === firstSId);
 
-                                        if (surahIds.size === 0) {
-                                            return maxP === minP ? `مراجعة (صفحة\u00A0${maxP})` : `مراجعة صفحات (${maxP}\u00A0\u2011\u00A0${minP})`;
+                                        const sIdsMax = Object.keys(maxMapping).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k))).map(Number).sort((a, b) => a - b);
+                                        if(sIdsMax.length === 0) return `مراجعة صفحات (${minP} - ${maxP})`;
+                                        const lastSId = sIdsMax[sIdsMax.length - 1];
+                                        const lastAyah = maxMapping[lastSId.toString()].end;
+                                        const lastSurah = quranData.find(s => s.id === lastSId);
+
+                                        let startText = firstSurah ? firstSurah.name : firstSId;
+                                        if (firstAyah !== 1) {
+                                            startText += ` (آية ${firstAyah})`;
                                         }
 
-                                        // Always sort descending to read from highest Surah ID (An-Nas) towards Al-Fatihah
-                                        const sortedIds = Array.from(surahIds).sort((a, b) => b - a);
-                                        const firstSurah = quranData.find(s => s.id === sortedIds[0]);
-                                        const lastSurah = quranData.find(s => s.id === sortedIds[sortedIds.length - 1]);
-
-                                        if (sortedIds.length === 1 || firstSurah?.id === lastSurah?.id) {
-                                            if (maxP === minP) return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة\u00A0${maxP})`;
-                                            return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة\u00A0${maxP}\u00A0\u2011\u00A0${minP})`;
-                                        } else {
-                                            return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة\u00A0${maxP}\u00A0\u2011\u00A0${minP})`;
+                                        let endText = lastSurah ? lastSurah.name : lastSId;
+                                        if (lastSurah && lastAyah !== lastSurah.ayahs) {
+                                            endText += ` (آية ${lastAyah})`;
                                         }
+
+                                        if (firstSId === lastSId) {
+                                            if (firstAyah === 1 && lastSurah && lastAyah === lastSurah.ayahs) {
+                                                return `سورة ${firstSurah.name}`;
+                                            }
+                                            return `سورة ${firstSurah.name} (آية ${firstAyah} - آية ${lastAyah})`;
+                                        }
+
+                                        return `من سورة ${startText} إلى ${endText}`;
                                     };
 
                                     return (
