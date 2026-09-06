@@ -340,6 +340,42 @@ export async function POST(request) {
             const uniqueOrderedPages = [...new Set(orderedPages)];
 
             let reviewPointer = 0;
+            const lastSession = await prisma.session.findFirst({
+                where: { studentId: targetStudentId },
+                orderBy: { date: 'desc' }
+            });
+
+            if (lastSession) {
+                let lastSurahName = lastSession.murajaahToSurah || lastSession.hifzSurah;
+                let lastAyah = lastSession.murajaahToAyah || lastSession.hifzToAyah;
+                
+                if (lastSurahName && lastAyah) {
+                    const lastSurahObj = quranData.find(s => s.name === lastSurahName);
+                    if (lastSurahObj) {
+                        const surahId = lastSurahObj.id;
+                        let lastPage = null;
+                        for (let p = 1; p <= 604; p++) {
+                            const pData = pageAyahMap[p.toString()]?.[surahId.toString()];
+                            if (pData) {
+                                const start = (typeof pData === 'object') ? pData.start : pData;
+                                const end = (typeof pData === 'object') ? pData.end : pData;
+                                if (lastAyah >= start && lastAyah <= end) {
+                                    lastPage = p;
+                                    break;
+                                }
+                            }
+                        }
+                        
+                        if (lastPage) {
+                            const idx = uniqueOrderedPages.findIndex(p => p > lastPage);
+                            if (idx !== -1) {
+                                reviewPointer = idx;
+                            }
+                        }
+                    }
+                }
+            }
+
             const entriesToCreate = [];
 
             for (let i = 0; i < targetDays; i++) {
