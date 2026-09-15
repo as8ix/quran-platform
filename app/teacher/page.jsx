@@ -724,7 +724,9 @@ export default function TeacherDashboard() {
             const data = await response.json();
             if (response.ok && Array.isArray(data)) {
                 setStudents(data);
-                cSaveStudents(user.id, data); // memory + localStorage
+                if (juzFilter === 'all') {
+                    cSaveStudents(user.id, data); // memory + localStorage
+                }
             } else {
                 if (students.length === 0) setStudents([]);
                 toast.error(data?.error || 'حدث خطأ أثناء تحميل الطلاب');
@@ -741,7 +743,13 @@ export default function TeacherDashboard() {
     useEffect(() => {
         if (!user) return;
         // Skip refetch on default filter if we already have cache (handled by init revalidation)
-        if (juzFilter === 'all' && cHasStudents(user.id)) return;
+        if (juzFilter === 'all' && cHasStudents(user.id)) {
+            const cached = cReadStudents(user.id);
+            if (cached) {
+                setStudents(cached);
+                return;
+            }
+        }
         fetchStudents();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [juzFilter]);

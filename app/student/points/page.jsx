@@ -283,8 +283,6 @@ export default function StudentPointsPage() {
 
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 rtl font-noto pb-20" dir="rtl">
-            <Navbar userType="student" userName={user?.name} />
-            
             <main className="max-w-6xl mx-auto px-4 pt-28 pb-12">
                 <BackButton href="/student" text="العودة لملفي الشخصي" className="mb-8" />
 
