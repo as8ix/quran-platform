@@ -170,6 +170,8 @@ export async function DELETE(request) {
         const { searchParams } = new URL(request.url);
         const halaqaId = searchParams.get('halaqaId');
         const studentId = searchParams.get('studentId');
+        const fromDate = searchParams.get('fromDate');
+        const toDate = searchParams.get('toDate');
 
         if (!halaqaId && !studentId) {
             return NextResponse.json({ error: 'halaqaId or studentId is required' }, { status: 400 });
@@ -181,6 +183,22 @@ export async function DELETE(request) {
         }
         if (studentId) {
             where.studentId = parseInt(studentId);
+        }
+
+        if (fromDate || toDate) {
+            where.createdAt = {};
+            if (fromDate) {
+                const parsedFrom = new Date(fromDate);
+                if (!isNaN(parsedFrom.getTime())) {
+                    where.createdAt.gte = parsedFrom;
+                }
+            }
+            if (toDate) {
+                const parsedTo = new Date(toDate);
+                if (!isNaN(parsedTo.getTime())) {
+                    where.createdAt.lte = parsedTo;
+                }
+            }
         }
 
         const { count } = await prisma.autoPoint.deleteMany({ where });

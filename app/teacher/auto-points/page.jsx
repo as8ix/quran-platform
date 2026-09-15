@@ -26,6 +26,12 @@ export default function AutoPointsPage() {
     const [isSaving, setIsSaving] = useState(false);
     const [isResetting, setIsResetting] = useState(false);
     const [showResetConfirm, setShowResetConfirm] = useState(false);
+    const [resetMode, setResetMode] = useState('all'); // 'all' | 'from_date' | 'before_date'
+    const [resetDateTime, setResetDateTime] = useState(() => {
+        const now = new Date();
+        const offset = now.getTimezoneOffset() * 60000;
+        return new Date(now.getTime() - offset).toISOString().slice(0, 16);
+    });
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
@@ -119,14 +125,21 @@ export default function AutoPointsPage() {
     const handleReset = async () => {
         setIsResetting(true);
         try {
-            const res = await fetch(`/api/auto-points?halaqaId=${selectedHalaqa}`, {
+            let url = `/api/auto-points?halaqaId=${selectedHalaqa}`;
+            if (resetMode === 'from_date' && resetDateTime) {
+                url += `&fromDate=${new Date(resetDateTime).toISOString()}`;
+            } else if (resetMode === 'before_date' && resetDateTime) {
+                url += `&toDate=${new Date(resetDateTime).toISOString()}`;
+            }
+
+            const res = await fetch(url, {
                 method: 'DELETE'
             });
             if (res.ok) {
                 const data = await res.json();
                 toast.success(`تم تصفير ${data.deleted} نقطة بنجاح!`);
-                setLeaderboard([]);
-                setHistory([]);
+                if (activeTab === 'leaderboard') fetchLeaderboard();
+                if (activeTab === 'history') fetchHistory();
             } else {
                 toast.error('حدث خطأ أثناء التصفير');
             }
@@ -356,29 +369,210 @@ export default function AutoPointsPage() {
                 </div>
             </main>
 
-            {/* Reset Confirmation Modal */}
+            {/* Reset Options & Confirmation Modal */}
             {showResetConfirm && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-                    <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 shadow-2xl max-w-sm w-full mx-4 text-center">
-                        <div className="text-5xl mb-4">⚠️</div>
-                        <h2 className="text-xl font-black text-slate-800 dark:text-white mb-2">تأكيد تصفير النقاط</h2>
-                        <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
-                            سيتم حذف جميع النقاط التلقائية المسجلة لطلاب هذه الحلقة. هذا الإجراء لا يمكن التراجع عنه!
-                        </p>
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in" dir="rtl">
+                    <div className="bg-white dark:bg-slate-900 rounded-[2rem] p-6 sm:p-8 shadow-2xl max-w-lg w-full border border-slate-200 dark:border-slate-800 text-right overflow-y-auto max-h-[90vh]">
+                        {/* Modal Header */}
+                        <div className="flex items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+                            <div className="flex items-center gap-3">
+                                <div className="w-12 h-12 rounded-2xl bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 flex items-center justify-center text-2xl shrink-0">
+                                    🗑️
+                                </div>
+                                <div>
+                                    <h2 className="text-xl font-black text-slate-800 dark:text-white">
+                                        تصفير النقاط التلقائية
+                                    </h2>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                        {halaqas.find(h => h.id.toString() === selectedHalaqa)?.name ? `الحلقة: ${halaqas.find(h => h.id.toString() === selectedHalaqa).name}` : 'حدد نطاق التصفير'}
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={() => setShowResetConfirm(false)}
+                                disabled={isResetting}
+                                className="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        {/* Reset Options Selector */}
+                        <div className="space-y-3 mb-6">
+                            <label className="block text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+                                نوع التصفير المطلوب:
+                            </label>
+
+                            {/* Option 1: Delete All */}
+                            <label
+                                onClick={() => setResetMode('all')}
+                                className={`flex items-start gap-3.5 p-4 rounded-2xl border-2 transition-all cursor-pointer ${
+                                    resetMode === 'all'
+                                        ? 'border-red-500 bg-red-50/50 dark:bg-red-950/20 shadow-sm'
+                                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                                }`}
+                            >
+                                <input
+                                    type="radio"
+                                    name="resetMode"
+                                    checked={resetMode === 'all'}
+                                    onChange={() => setResetMode('all')}
+                                    className="mt-1 text-red-600 focus:ring-red-500 h-4 w-4"
+                                />
+                                <div className="flex-1">
+                                    <div className="font-black text-slate-800 dark:text-white text-sm">
+                                        🗑️ حذف الكل
+                                    </div>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                                        حذف جميع النقاط التلقائية لطلاب هذه الحلقة.
+                                    </p>
+                                </div>
+                            </label>
+
+                            {/* Option 2: From Date Onwards */}
+                            <label
+                                onClick={() => setResetMode('from_date')}
+                                className={`flex items-start gap-3.5 p-4 rounded-2xl border-2 transition-all cursor-pointer ${
+                                    resetMode === 'from_date'
+                                        ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/20 shadow-sm'
+                                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                                }`}
+                            >
+                                <input
+                                    type="radio"
+                                    name="resetMode"
+                                    checked={resetMode === 'from_date'}
+                                    onChange={() => setResetMode('from_date')}
+                                    className="mt-1 text-indigo-600 focus:ring-indigo-500 h-4 w-4"
+                                />
+                                <div className="flex-1">
+                                    <div className="font-black text-slate-800 dark:text-white text-sm">
+                                        📅 من تاريخ فصاعداً
+                                    </div>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                                        حذف النقاط المسجلة من هذا التاريخ وحتى الآن.
+                                    </p>
+                                </div>
+                            </label>
+
+                            {/* Option 3: Before Date */}
+                            <label
+                                onClick={() => setResetMode('before_date')}
+                                className={`flex items-start gap-3.5 p-4 rounded-2xl border-2 transition-all cursor-pointer ${
+                                    resetMode === 'before_date'
+                                        ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/20 shadow-sm'
+                                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                                }`}
+                            >
+                                <input
+                                    type="radio"
+                                    name="resetMode"
+                                    checked={resetMode === 'before_date'}
+                                    onChange={() => setResetMode('before_date')}
+                                    className="mt-1 text-amber-600 focus:ring-amber-500 h-4 w-4"
+                                />
+                                <div className="flex-1">
+                                    <div className="font-black text-slate-800 dark:text-white text-sm">
+                                        ⏳ قبل تاريخ
+                                    </div>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                                        حذف النقاط القديمة المسجلة قبل هذا التاريخ.
+                                    </p>
+                                </div>
+                            </label>
+                        </div>
+
+                        {/* Date Picker (When not deleting all) */}
+                        {resetMode !== 'all' && (
+                            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 mb-6 space-y-3 animate-fade-in">
+                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                                    {resetMode === 'from_date' ? 'حذف النقاط المسجلة ابتداءً من:' : 'حذف النقاط المسجلة قبل:'}
+                                </label>
+                                
+                                <input
+                                    type="datetime-local"
+                                    value={resetDateTime}
+                                    onChange={(e) => setResetDateTime(e.target.value)}
+                                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-xl px-4 py-2.5 font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                                    dir="ltr"
+                                />
+
+                                {/* Quick Presets */}
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const d = new Date();
+                                            d.setHours(0, 0, 0, 0);
+                                            const offset = d.getTimezoneOffset() * 60000;
+                                            setResetDateTime(new Date(d.getTime() - offset).toISOString().slice(0, 16));
+                                        }}
+                                        className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-colors"
+                                    >
+                                        🌅 بداية اليوم
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const d = new Date();
+                                            d.setDate(1);
+                                            d.setHours(0, 0, 0, 0);
+                                            const offset = d.getTimezoneOffset() * 60000;
+                                            setResetDateTime(new Date(d.getTime() - offset).toISOString().slice(0, 16));
+                                        }}
+                                        className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-colors"
+                                    >
+                                        📅 أول الشهر
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const now = new Date();
+                                            const offset = now.getTimezoneOffset() * 60000;
+                                            setResetDateTime(new Date(now.getTime() - offset).toISOString().slice(0, 16));
+                                        }}
+                                        className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-colors"
+                                    >
+                                        ⏱️ الوقت الحالي
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Confirmation Warning Notice */}
+                        <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-300 text-xs font-bold flex items-center gap-2 mb-6">
+                            <span className="text-base shrink-0">⚠️</span>
+                            <span>تنبيه: سيتم حذف السجلات نهائياً ولا يمكن التراجع عن هذه العملية بعد التأكيد.</span>
+                        </div>
+
+                        {/* Action Buttons */}
                         <div className="flex gap-3">
                             <button
                                 onClick={() => setShowResetConfirm(false)}
                                 disabled={isResetting}
-                                className="flex-1 py-3 rounded-xl font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all disabled:opacity-50"
+                                className="flex-1 py-3 px-4 rounded-xl font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all disabled:opacity-50 text-sm"
                             >
                                 إلغاء
                             </button>
                             <button
                                 onClick={handleReset}
                                 disabled={isResetting}
-                                className="flex-1 py-3 rounded-xl font-bold bg-red-600 hover:bg-red-700 text-white transition-all shadow-lg shadow-red-500/20 disabled:opacity-50 flex items-center justify-center gap-2"
+                                className={`flex-1 py-3 px-4 rounded-xl font-bold text-white transition-all shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 text-sm ${
+                                    resetMode === 'all'
+                                        ? 'bg-red-600 hover:bg-red-700 shadow-red-500/20'
+                                        : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-500/20'
+                                }`}
                             >
-                                {isResetting ? '⏳ جاري التصفير...' : '🗑️ تصفير'}
+                                {isResetting ? (
+                                    <>
+                                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                        <span>جاري التصفير...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <span>🗑️ تأكيد التصفير</span>
+                                    </>
+                                )}
                             </button>
                         </div>
                     </div>
