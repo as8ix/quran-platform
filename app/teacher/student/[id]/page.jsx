@@ -2827,6 +2827,8 @@ export default function StudentDetailsPage() {
                         ? (Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1)
                         : (parseInt(hifzFromPage) || student?.currentHifzPage || 1)
                 }
+                studentId={studentId}
+                teacherId={user?.id}
                 assignedRange={
                     mushafMode === 'MURAJAAH' ? {
                         fromSurah: parseInt(mFromSurah) || 1,

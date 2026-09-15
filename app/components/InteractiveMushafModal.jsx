@@ -94,7 +94,7 @@ function getRangeLabel(normRange) {
 }
 
 // Standalone Subcomponent for Single 15-Line Mushaf Page View
-function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, handleEndSymbolClick, dynamicRange, hifzLimitRange = null, mode = 'HIFZ', isDarkMode = false }) {
+function SinglePageView({ pageData, pageNum, wordMarks, savedMistakes = [], handleWordClick, handleEndSymbolClick, dynamicRange, hifzLimitRange = null, mode = 'HIFZ', isDarkMode = false }) {
     if (!pageData) return <div className="flex-1" />;
     const fontName = `QPC-V2-P${pageNum}`;
     const normRange = dynamicRange;
@@ -217,14 +217,45 @@ function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, handleE
                                 const inactiveClass = wordActive ? '' : 'opacity-40';
 
                                 const markObj = wordMarks[word.id];
-                                const mark = markObj ? markObj.status : null;
+                                let mark = null;
+                                let isOldMistake = false;
+                                let oldMistakeId = null;
+
+                                if (markObj) {
+                                    mark = markObj.status;
+                                } else if (savedMistakes && savedMistakes.length > 0) {
+                                    const saved = savedMistakes.find(m => 
+                                        m.pageNumber === pageNum &&
+                                        m.surahNumber === Number(word.surah) && 
+                                        m.ayahNumber === Number(word.ayah) && 
+                                        m.wordIndex === Number(word.word)
+                                    );
+                                    if (saved) {
+                                        mark = saved.type === 'MISTAKE' ? 'ERROR' : saved.type;
+                                        isOldMistake = true;
+                                        oldMistakeId = saved.id;
+                                    }
+                                }
+
                                 let bgClass = isDarkMode ? 'hover:bg-[#2A2A2A]/80 rounded transition-all cursor-pointer' : 'hover:bg-amber-100/60 rounded transition-all cursor-pointer';
                                 if (isEndSymbol) {
                                     bgClass = 'cursor-pointer select-none ' + (isDarkMode ? 'text-[#a38d68] hover:text-[#d4af37]' : 'text-[#8c7853] hover:text-indigo-600') + ' transition-colors';
-                                } else if (mark === 'ALERT') {
+                                } else if (mark === 'ALERT' && !isOldMistake) {
+                                    // تنبيه جديد (جلسة حالية)
                                     bgClass = 'bg-amber-300 text-amber-950 font-bold rounded ring-1 ring-amber-400 px-0.5 shadow-sm animate-pulse';
-                                } else if (mark === 'ERROR') {
+                                } else if (mark === 'ALERT' && isOldMistake) {
+                                    // تنبيه قديم (من قاعدة البيانات)
+                                    bgClass = isDarkMode 
+                                        ? 'bg-amber-600/20 text-amber-200 rounded ring-1 ring-amber-700/30 px-0.5 border-b-2 border-dotted border-amber-600' 
+                                        : 'bg-amber-200/30 text-amber-900 rounded ring-1 ring-amber-300/30 px-0.5 border-b-2 border-dotted border-amber-400';
+                                } else if (mark === 'ERROR' && !isOldMistake) {
+                                    // خطأ جديد (جلسة حالية)
                                     bgClass = 'bg-rose-500 text-white font-bold rounded ring-1 ring-rose-600 px-0.5 shadow-sm';
+                                } else if (mark === 'ERROR' && isOldMistake) {
+                                    // خطأ قديم (من قاعدة البيانات)
+                                    bgClass = isDarkMode 
+                                        ? 'bg-rose-800/20 text-rose-300 rounded ring-1 ring-rose-700/30 px-0.5 border-b-2 border-dotted border-rose-600' 
+                                        : 'bg-rose-200/30 text-rose-900 rounded ring-1 ring-rose-300/30 px-0.5 border-b-2 border-dotted border-rose-400';
                                 }
 
                                 return (
@@ -235,7 +266,7 @@ function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, handleE
                                                 if (handleEndSymbolClick) handleEndSymbolClick(word, e, pageNum);
                                                 return;
                                             }
-                                            handleWordClick(word, e, pageNum, wordActive);
+                                            handleWordClick(word, e, pageNum, wordActive, isOldMistake ? mark : null);
                                         }}
                                         className={`inline-block px-[0.5px] py-0.5 select-none ${bgClass} ${inactiveClass} ${isEndSymbol ? 'hover:scale-110 active:scale-95 transition-transform' : ''}`}
                                         title={isEndSymbol ? `نهاية آية ${word.ayah}` : `سورة ${word.surah} - آية ${word.ayah}`}
@@ -266,6 +297,8 @@ export default function InteractiveMushafModal({
     assignedRange = null,
     hifzLimitRange = null,
     studentName = '',
+    studentId = null, // For mistake tracking
+    teacherId = null, // For mistake tracking
     onConfirmSession, // Callback returning session evaluation data
     onModeToggle, // Optional callback to switch mode in parent
     assignedStartPage // The exact start page for the current assigned mode
@@ -273,6 +306,7 @@ export default function InteractiveMushafModal({
     const [currentPage, setCurrentPage] = useState(initialPage);
     const [pageData, setPageData] = useState(null);
     const [wordMarks, setWordMarks] = useState({});
+    const [savedMistakes, setSavedMistakes] = useState([]); // Mistakes from DB
     const [loading, setLoading] = useState(false);
     const [isDarkMode, setIsDarkMode] = useState(false);
     const [showChrome, setShowChrome] = useState(true);
@@ -389,12 +423,25 @@ export default function InteractiveMushafModal({
         if (isOpen) {
             setCurrentPage(initialPage);
             setWordMarks({});
+            setSavedMistakes([]);
             setPagesVisited(new Set([initialPage]));
             setIsNavLocked(true);
             setDynamicRange(getNormalizedRange(assignedRange));
             setUnlockedPages(new Set());
+
+            // Fetch saved mistakes from DB for this student
+            if (studentId) {
+                fetch(`/api/mistakes?studentId=${studentId}`)
+                    .then(res => res.ok ? res.json() : [])
+                    .then(data => {
+                        if (Array.isArray(data)) {
+                            setSavedMistakes(data);
+                        }
+                    })
+                    .catch(err => console.error('Failed to fetch saved mistakes:', err));
+            }
         }
-    }, [isOpen, initialPage, assignedRange]);
+    }, [isOpen, initialPage, assignedRange, studentId]);
 
     // Inject dynamic font-face for QPC V2 font per page & Nastaleeq for Basmallah
     useEffect(() => {
@@ -565,21 +612,31 @@ export default function InteractiveMushafModal({
         });
     };
 
-    const handleWordClick = (word, e, pageNum, wordActive) => {
+    const handleWordClick = (word, e, pageNum, wordActive, oldMark = null) => {
         if (e) e.stopPropagation();
 
         const wordId = word.id;
         setWordMarks(prev => {
             const currentObj = prev[wordId];
             const currentStatus = currentObj ? currentObj.status : null;
+            
             const updated = { ...prev };
-            if (!currentStatus) {
-                updated[wordId] = { status: 'ALERT', pageNum };
+            
+            let nextStatus;
+            if (!currentStatus || currentStatus === 'CLEARED') {
+                nextStatus = 'ALERT';
             } else if (currentStatus === 'ALERT') {
-                updated[wordId] = { status: 'ERROR', pageNum };
+                nextStatus = 'ERROR';
+            } else if (currentStatus === 'ERROR') {
+                nextStatus = oldMark ? 'CLEARED' : null;
+            }
+            
+            if (nextStatus) {
+                updated[wordId] = { status: nextStatus, pageNum, word };
             } else {
                 delete updated[wordId];
             }
+            
             return updated;
         });
     };
@@ -662,10 +719,70 @@ export default function InteractiveMushafModal({
     // 3. Calculate cleanPagesCount intelligently
     const cleanPagesCount = Math.max(0, totalAssignedPages - uncleanPagesSet.size);
 
-    const handleSaveSession = (perfectMatch = false) => {
+    const handleSaveSession = async (perfectMatch = false) => {
         const finalErrors = perfectMatch ? 0 : errorsCount;
         const finalAlerts = perfectMatch ? 0 : alertsCount;
         const finalCleanPages = perfectMatch ? totalAssignedPages : cleanPagesCount;
+
+        // Process mistakes
+        if (studentId && teacherId && dynamicRange?.fromPage && dynamicRange?.toPage) {
+            try {
+                // 1. Increment passes for all active mistakes in this page range
+                await fetch('/api/mistakes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'INCREMENT_PASSES',
+                        studentId,
+                        fromPage: dynamicRange.fromPage,
+                        toPage: dynamicRange.toPage
+                    })
+                });
+
+                // 2. Handle updated / new mistakes
+                const promises = [];
+                Object.values(wordMarks).forEach(mark => {
+                    if (mark.status === 'CLEARED') {
+                        promises.push(
+                            fetch('/api/mistakes', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    action: 'DELETE',
+                                    studentId,
+                                    teacherId,
+                                    pageNumber: mark.pageNum,
+                                    surahNumber: mark.word.surah,
+                                    ayahNumber: mark.word.ayah,
+                                    wordIndex: mark.word.word
+                                })
+                            })
+                        );
+                    } else if (mark.status === 'ERROR' || mark.status === 'ALERT') {
+                        promises.push(
+                            fetch('/api/mistakes', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    action: 'UPSERT',
+                                    studentId,
+                                    teacherId,
+                                    pageNumber: mark.pageNum,
+                                    surahNumber: mark.word.surah,
+                                    ayahNumber: mark.word.ayah,
+                                    wordIndex: mark.word.word,
+                                    type: mark.status === 'ERROR' ? 'MISTAKE' : 'ALERT'
+                                })
+                            })
+                        );
+                    }
+                });
+                
+                await Promise.all(promises);
+            } catch (err) {
+                console.error("Failed to save mistakes:", err);
+            }
+        }
 
         onConfirmSession({
             mode,
@@ -806,6 +923,7 @@ export default function InteractiveMushafModal({
                                         pageData={nextPageData} 
                                         pageNum={currentPage + 1}
                                         wordMarks={wordMarks}
+                                        savedMistakes={savedMistakes}
                                         handleWordClick={handleWordClick}
                                         handleEndSymbolClick={handleEndSymbolClick}
                                         dynamicRange={dynamicRange}
@@ -829,6 +947,7 @@ export default function InteractiveMushafModal({
                                     pageData={pageData} 
                                     pageNum={currentPage} 
                                     wordMarks={wordMarks} 
+                                    savedMistakes={savedMistakes}
                                     handleWordClick={handleWordClick}
                                     handleEndSymbolClick={handleEndSymbolClick}
                                     dynamicRange={dynamicRange}
@@ -853,6 +972,7 @@ export default function InteractiveMushafModal({
                                         pageData={prevPageData} 
                                         pageNum={currentPage - 1}
                                         wordMarks={wordMarks}
+                                        savedMistakes={savedMistakes}
                                         handleWordClick={handleWordClick}
                                         handleEndSymbolClick={handleEndSymbolClick}
                                         dynamicRange={dynamicRange}
