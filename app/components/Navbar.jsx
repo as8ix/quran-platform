@@ -200,8 +200,8 @@ export default function Navbar({ userType, userName, onLogout, displayId }) {
 
 
     return (
-        <nav className="fixed top-2 sm:top-4 left-2 sm:left-4 right-2 sm:right-4 z-50 transition-all duration-500">
-            <div className="max-w-7xl mx-auto premium-glass !overflow-visible rounded-[1.5rem] sm:rounded-[2.5rem] px-2 sm:px-6 py-2.5 sm:py-4 border-white/30 dark:border-slate-800/50 shadow-2xl shadow-slate-200/50 dark:shadow-none">
+        <nav className="fixed top-1 sm:top-2 left-2 sm:left-4 right-2 sm:right-4 z-50 transition-all duration-500">
+            <div className="max-w-7xl mx-auto premium-glass !overflow-visible rounded-2xl sm:rounded-3xl px-2.5 sm:px-6 py-2 sm:py-2.5 border-white/30 dark:border-slate-800/50 shadow-2xl shadow-slate-200/50 dark:shadow-none">
                 <div className="flex justify-between items-center gap-1 sm:gap-2">
                     <div
                         className="flex items-center gap-1.5 sm:gap-3 shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
