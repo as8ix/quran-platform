@@ -120,7 +120,7 @@ function SinglePageView({ pageData, pageNum, wordMarks, handleWordClick, handleE
         : '';
 
     return (
-        <div className={`flex-1 flex flex-col justify-between py-0.5 my-auto h-full max-w-3xl mx-auto w-full px-2 py-1 sm:px-4 md:px-8 select-none ${pageBgColor}`}>
+        <div className={`flex-1 flex flex-col justify-between py-0.5 my-auto max-h-full max-w-3xl mx-auto w-full px-2 py-1 sm:px-4 md:px-8 select-none lg:[zoom:0.65] xl:[zoom:0.65] ${pageBgColor}`}>
             {/* Page Top Header (Ayah App Style: Surah Name & Juz Number) */}
             <div className={`flex justify-between items-center text-[11px] sm:text-xs font-bold pb-1 mb-0.5 shrink-0 border-b ${isDarkMode ? 'text-[#a38d68] border-[#2A2A2A]' : 'text-[#8c7853] border-[#f4efe4]'}`}>
                 <div>سورة {pageData.surahNames?.join(' - ') || ''}</div>

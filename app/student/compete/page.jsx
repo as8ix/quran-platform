@@ -28,7 +28,7 @@ export default function StudentCompetePage() {
         try {
             const [studentRes, pointsRes, attendanceRes, sessionsRes, quranicRes] = await Promise.all([
                 fetch(`/api/students?id=${id}&full=true`),
-                fetch(`/api/points?studentId=${id}&aggregate=true`),
+                fetch(`/api/auto-points?studentId=${id}&aggregate=true`),
                 fetch(`/api/attendance?studentId=${id}`),
                 fetch(`/api/sessions?studentId=${id}`),
                 fetch(`/api/quranic-days/stats`).catch(() => null)
@@ -42,7 +42,7 @@ export default function StudentCompetePage() {
                     // Fetch leaderboard for the student's halaqa
                     if (myData.halaqaId) {
                         try {
-                            const lbRes = await fetch(`/api/points?aggregate=true&halaqaId=${myData.halaqaId}`);
+                            const lbRes = await fetch(`/api/auto-points?aggregate=true&halaqaId=${myData.halaqaId}`);
                             if (lbRes.ok) {
                                 const lbData = await lbRes.json();
                                 setLeaderboard(lbData.sort((a, b) => b.totalPoints - a.totalPoints));
@@ -54,8 +54,11 @@ export default function StudentCompetePage() {
 
             if (pointsRes.ok) {
                 const pointsData = await pointsRes.json();
-                const myPoints = pointsData.find(p => p.id === id || p.id === parseInt(id));
-                setPoints(myPoints ? myPoints.totalPoints : 0);
+                // auto-points aggregate returns { id, totalPoints, ... }
+                const myEntry = Array.isArray(pointsData)
+                    ? pointsData.find(p => p.id === id || p.id === parseInt(id) || p.studentId === id || p.studentId === parseInt(id))
+                    : null;
+                setPoints(myEntry ? myEntry.totalPoints : 0);
             }
 
             if (attendanceRes && attendanceRes.ok) {

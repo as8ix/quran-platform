@@ -33,14 +33,17 @@ export async function GET(request) {
             const studentIds = grouped.map(g => g.studentId);
             const students = await prisma.student.findMany({
                 where: { id: { in: studentIds } },
-                select: { id: true, name: true, halaqaId: true, familyId: true, family: { select: { name: true } } }
+                select: { id: true, name: true, avatar: true, halaqaId: true, familyId: true, family: { select: { name: true } } }
             });
 
             const result = grouped.map(g => {
                 const student = students.find(s => s.id === g.studentId);
                 return {
+                    id: g.studentId, // Ensure we return id for compatibility
+                    name: student?.name || 'طالب غير معروف',
                     studentId: g.studentId,
                     studentName: student?.name || 'طالب غير معروف',
+                    avatar: student?.avatar || null,
                     family: student?.family,
                     totalPoints: g._sum.amount || 0
                 };
