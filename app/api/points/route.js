@@ -250,7 +250,7 @@ export async function GET(request) {
 
             const students = await prisma.student.findMany({
                 where: studentWhere,
-                select: { id: true, name: true }
+                select: { id: true, name: true, avatar: true }
             });
 
             const studentMap = {};
@@ -258,6 +258,7 @@ export async function GET(request) {
                 studentMap[s.id] = { 
                     id: s.id, 
                     name: s.name, 
+                    avatar: s.avatar || null,
                     totalPoints: 0, 
                     scansCount: 0, 
                     categories: {} 

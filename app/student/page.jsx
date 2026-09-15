@@ -40,6 +40,7 @@ export default function StudentDashboard() {
     const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
     const [isCropping, setIsCropping] = useState(false);
     const [showStreakInfoModal, setShowStreakInfoModal] = useState(false);
+    const [isAchievementLogOpen, setIsAchievementLogOpen] = useState(false);
 
     const handleAvatarSelection = async (e) => {
         const file = e.target.files?.[0];
@@ -770,20 +771,115 @@ export default function StudentDashboard() {
 
     const isKhatim = student.juzCount === 30;
 
+    // Process plan entries for the unified assignment card
+    const todayStr = new Date().toISOString().split('T')[0];
+    let activePlanEntry = null;
+    let planHifzSummary = null;
+    let planReviewSummary = null;
+    let planDateLabel = null;
+    let planStatusType = 'auto'; // 'today' | 'overdue' | 'future' | 'auto'
+
+    if (planEntries && planEntries.length > 0) {
+        const dateGroups = {};
+        const groupedEntries = [];
+
+        planEntries.forEach(entry => {
+            try {
+                const dateKey = new Date(entry.date).toISOString().split('T')[0];
+                if (!dateGroups[dateKey]) {
+                    dateGroups[dateKey] = {
+                        date: entry.date,
+                        hifzEntries: [],
+                        reviewEntries: [],
+                        isCompleted: true
+                    };
+                    groupedEntries.push(dateGroups[dateKey]);
+                }
+                if (entry.isCompleted === false) {
+                    dateGroups[dateKey].isCompleted = false;
+                }
+                if (entry.type === 'HIFZ') {
+                    dateGroups[dateKey].hifzEntries.push(entry);
+                } else if (entry.type === 'MURAJAAH') {
+                    dateGroups[dateKey].reviewEntries.push(entry);
+                }
+            } catch (e) {
+                console.error("Error grouping entry:", e);
+            }
+        });
+
+        const todaysEntry = groupedEntries.find(g => new Date(g.date).toISOString().split('T')[0] === todayStr && !g.isCompleted);
+        const nextPendingEntry = !todaysEntry ? groupedEntries.find(g => !g.isCompleted) : null;
+        activePlanEntry = todaysEntry || nextPendingEntry;
+
+        if (activePlanEntry) {
+            const entryDateStr = new Date(activePlanEntry.date).toISOString().split('T')[0];
+            const isToday = entryDateStr === todayStr;
+            const isPast = entryDateStr < todayStr;
+            const isFuture = entryDateStr > todayStr;
+
+            if (isToday) {
+                planStatusType = 'today';
+                planDateLabel = `مطلوب اليوم • ${formatHijri(new Date(activePlanEntry.date), 'long')}`;
+            } else if (isPast) {
+                planStatusType = 'overdue';
+                planDateLabel = `واجب متأخر • ${formatHijri(new Date(activePlanEntry.date), 'long')}`;
+            } else if (isFuture) {
+                planStatusType = 'future';
+                planDateLabel = `الواجب القادم • ${formatHijri(new Date(activePlanEntry.date), 'long')}`;
+            }
+
+            if (activePlanEntry.hifzEntries.length > 0) {
+                const sortedH = [...activePlanEntry.hifzEntries].sort((a, b) => b.surahId - a.surahId);
+                const firstH = sortedH[0];
+                const surahObj = quranData.find(s => s.id === firstH.surahId);
+                planHifzSummary = {
+                    surah: surahObj ? surahObj.name : `سورة ${firstH.surahId}`,
+                    fromAyah: firstH.fromAyah,
+                    toAyah: firstH.toAyah,
+                    count: activePlanEntry.hifzEntries.length
+                };
+            }
+
+            if (activePlanEntry.reviewEntries.length > 0) {
+                let reviewText = activePlanEntry.reviewEntries.map(r => {
+                    const fromPage = r.fromAyah;
+                    const toPage = r.toAyah;
+                    if (!fromPage || !toPage || fromPage <= 0 || toPage <= 0) return `مراجعة (${r.toAyah}) صفحات`;
+                    const surahIds = new Set();
+                    for (let p = fromPage; p <= toPage; p++) {
+                        const mapping = pageAyahMap[p.toString()];
+                        if (mapping) {
+                            Object.keys(mapping).forEach(id => { if (id !== 'totalWeight' && !isNaN(parseInt(id))) { surahIds.add(parseInt(id)); } });
+                        }
+                    }
+                    if (surahIds.size === 0) return `صفحات (${fromPage}\u00A0\u2011\u00A0${toPage})`;
+                    const sortedIds = Array.from(surahIds).sort((a, b) => b - a);
+                    const firstSurah = quranData.find(s => s.id === sortedIds[0]);
+                    const lastSurah = quranData.find(s => s.id === sortedIds[sortedIds.length - 1]);
+                    if (sortedIds.length === 1 || firstSurah?.id === lastSurah?.id) {
+                        return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة\u00A0${fromPage}\u00A0\u2011\u00A0${toPage})`;
+                    } else {
+                        return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة\u00A0${fromPage}\u00A0\u2011\u00A0${toPage})`;
+                    }
+                }).join(' و ');
+
+                planReviewSummary = {
+                    text: reviewText,
+                    pagesCount: activePlanEntry.reviewEntries.reduce((acc, r) => acc + (r.toAyah - r.fromAyah + 1), 0),
+                    fromPage: activePlanEntry.reviewEntries[0]?.fromAyah,
+                    toPage: activePlanEntry.reviewEntries[activePlanEntry.reviewEntries.length - 1]?.toAyah
+                };
+            }
+        }
+    }
+
     const pendingBranches = getPendingEligibleBranches(student.juzCount, student.currentHifzSurahId, certificates);
     const highestPendingBranch = pendingBranches.length > 0 ? pendingBranches[0] : null;
 
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white font-noto rtl transition-colors duration-300" dir="rtl">
-            <Navbar userType="student" userName={`أهلًا ${student.name} 👋`} onLogout={() => router.push('/login')} displayId={student.displayId} />
 
-            {showProfileModal && (
-                <ProfileModal
-                    student={student}
-                    onClose={() => setShowProfileModal(false)}
-                    onUpdate={(updated) => setStudent(updated)}
-                />
-            )}
 
             {showAvatarModal && student?.avatar && (
                 <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm">
@@ -879,24 +975,7 @@ export default function StudentDashboard() {
                     <span>ملاحظة: حساب الطالب لا يزال قيد التطوير والعمل. قد تواجه بعض النواقص في الميزات الحالية.</span>
                 </div>
 
-                {false && highestPendingBranch && (
-                    <div className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white p-4 sm:p-5 rounded-2xl md:rounded-3xl shadow-xl shadow-emerald-500/20 flex flex-col sm:flex-row items-center justify-between gap-4 mb-8  border border-emerald-400/50">
-                        <div className="flex items-center gap-4 text-center sm:text-right flex-col sm:flex-row">
-                            <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center text-3xl shrink-0 animate-bounce-subtle shadow-inner">
-                                🌟
-                            </div>
-                            <div>
-                                <h3 className="font-black text-lg md:text-xl">مبارك! أنت مؤهل لاختبار {highestPendingBranch.label}</h3>
-                                <p className="text-emerald-50 text-sm md:text-base font-medium mt-1">
-                                    لقد أتممت حفظ {highestPendingBranch.parts}، تواصل مع معلمك لترتيب دخولك لاختبار جمعية خيركم!
-                                </p>
-                            </div>
-                        </div>
-                        <div className="bg-white/20 px-4 py-2 rounded-xl font-bold text-sm shrink-0 backdrop-blur-sm">
-                            إنجاز رائع 👏
-                        </div>
-                    </div>
-                )}
+
 
                 {/* Award Points Banner for Authorized Students */}
                 {student.canAwardPoints && (
@@ -919,156 +998,48 @@ export default function StudentDashboard() {
                 )}
 
                 {/* Hero Header */}
-                <div className={`relative bg-gradient-to-br ${isKhatim ? 'from-amber-500 to-yellow-700' : 'from-emerald-600 to-teal-700'} rounded-[2.5rem] p-8 md:p-12 pb-6 md:pb-8 text-white mb-8 shadow-2xl ${isKhatim ? 'shadow-amber-100' : 'shadow-emerald-100'}  group`}>
-                    {/* Background Layer with overflow-hidden */}
-                    <div className="absolute inset-0 overflow-hidden rounded-[2.5rem] pointer-events-none z-0">
-                        <div className="absolute top-0 right-0 p-12 opacity-10">
-                            <span className="text-9xl">{isKhatim ? '🏆' : '📖'}</span>
-                        </div>
-                    </div>
+                <div className={`relative bg-gradient-to-r ${isKhatim ? 'from-amber-600 via-amber-500 to-yellow-600' : 'from-emerald-700 via-emerald-600 to-teal-700'} rounded-[2.5rem] p-6 sm:p-8 text-white mb-8 shadow-xl ${isKhatim ? 'shadow-amber-500/20' : 'shadow-emerald-600/20'} overflow-hidden`} dir="rtl">
+                    {/* Subtle Background Glow */}
+                    <div className="absolute -top-12 -left-12 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+                    <div className="absolute -bottom-12 -right-12 w-48 h-48 bg-black/10 rounded-full blur-2xl pointer-events-none"></div>
 
-                    {/* Profile Settings Button */}
-                    <button
-                        onClick={() => setShowProfileModal(true)}
-                        className="absolute top-6 left-6 z-20 p-3 bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 text-white hover:bg-white/20 transition-all hover:scale-110 active:scale-95 group/btn overflow-hidden"
-                        title="إعدادات الحساب"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 group-hover/btn:rotate-45 transition-transform">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0m-9.75 0h9.75" />
-                        </svg>
-                    </button>
-                    <div className="relative z-10 text-center md:text-right">
-                        <div className="flex flex-col md:flex-row items-center gap-6 mb-2">
-                            <input
-                                type="file"
-                                ref={fileInputRef}
-                                onChange={handleAvatarSelection}
-                                accept="image/*"
-                                className="hidden"
-                            />
-                            <div className="relative">
-                                <div
-                                    onClick={() => {
-                                        if (student.avatar) {
-                                            setShowAvatarModal(true);
-                                        } else {
-                                            fileInputRef.current?.click();
-                                        }
-                                    }}
-                                    className="w-24 h-24 bg-white/20 backdrop-blur-md rounded-[2rem] flex items-center justify-center text-4xl shadow-inner border-2 border-white/40 cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105 hover:bg-white/30 relative group"
-                                    title="تغيير الصورة الشخصية"
-                                >
-                                    {isUploadingAvatar ? (
-                                        <div className="w-8 h-8 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
-                                    ) : student.avatar ? (
-                                        <>
-                                            <img loading="lazy" decoding="async" src={student.avatar} alt={student.name} className="w-full h-full object-cover relative z-10" />
-                                            <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <span className="text-white text-xs font-bold">تغيير</span>
-                                            </div>
-                                        </>
-                                    ) : (
-                                        <>
-                                            {isKhatim ? '👑' : '👤'}
-                                            <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <span className="text-white text-xs font-bold">إضافة صورة</span>
-                                            </div>
-                                        </>
-                                    )}
-                                </div>
-                                {!student.avatar && (
-                                    <div className="absolute -top-14 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-400 to-orange-500 text-white text-xs font-black px-5 py-2.5 rounded-2xl shadow-2xl shadow-orange-500/30 whitespace-nowrap z-20 animate-bounce border border-white/20 flex items-center gap-2">
-                                        <span>أضف صورتك الشخصية هنا</span>
-                                        <span className="text-lg animate-pulse">📸</span>
-                                        {/* Speech bubble arrow */}
-                                        <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-orange-500 rotate-45 border-r border-b border-white/20"></div>
-                                    </div>
+                    <div className="relative z-10 flex flex-row items-center gap-4 sm:gap-6 text-right">
+                        {/* Avatar */}
+                        <div className="relative shrink-0">
+                            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-white/15 backdrop-blur-md rounded-2xl sm:rounded-[1.5rem] flex items-center justify-center text-3xl sm:text-4xl shadow-inner border-2 border-white/30 overflow-hidden">
+                                {student.avatar ? (
+                                    <img loading="lazy" decoding="async" src={student.avatar} alt={student.name} className="w-full h-full object-cover" />
+                                ) : (
+                                    <span>{isKhatim ? '👑' : '👤'}</span>
                                 )}
                             </div>
-                            <div>
-                                <h1 className="text-4xl md:text-5xl font-black tracking-tight">
-                                    {isKhatim ? 'مبارك الختم يا بطل!' : 'مرحباً يا بطل!'}
-                                </h1>
-                                <p className="text-lg text-white/80 mt-2 font-medium">
-                                    {isKhatim ? 'هنيئاً لك هذا الإنجاز العظيم في حفظ كتاب الله' : '✨واصل تقدمك  في حفظ كتاب الله '}
-                                </p>
-                            </div>
-                        </div>
-                        <div className="flex flex-col items-center md:items-start mt-10 gap-3">
-                            <div className="flex flex-col sm:flex-row items-center gap-3">
-                                <h2 className="text-xl md:text-2xl font-bold bg-white/10 px-5 py-2.5 rounded-2xl border border-white/20 shadow-sm backdrop-blur-md">{student.name}</h2>
-                                {(() => {
-                                const streak = calculateStreak();
-
-                                const formatDays = (count) => {
-                                    if (count === 0) return "0 يوم";
-                                    if (count === 1) return "يوم واحد";
-                                    if (count === 2) return "يومان";
-                                    if (count >= 3 && count <= 10) return `${count} أيام`;
-                                    if (count >= 11 && count <= 99) return `${count} يومًا`;
-                                    return `${count} يوم`;
-                                };
-
-                                let textColor, textSecondary, borderColor, filterStyle, label, sizeClass;
-
-                                if (streak >= 12) {
-                                    // 3 Weeks (12 days) - Large Blue Fire
-                                    textColor = "text-sky-600"; textSecondary = "text-sky-500/80"; borderColor = "border-sky-100";
-                                    filterStyle = { filter: 'hue-rotate(210deg) saturate(1.5)' };
-                                    label = "مواظبة 3 أسابيع";
-                                    sizeClass = "w-14 h-14";
-                                } else if (streak >= 8) {
-                                    // 2 Weeks (8 days) - Medium Red Fire
-                                    textColor = "text-red-600"; textSecondary = "text-red-500/80"; borderColor = "border-red-100";
-                                    filterStyle = { filter: 'hue-rotate(330deg) saturate(1.5)' };
-                                    label = "مواظبة أسبوعين";
-                                    sizeClass = "w-12 h-12";
-                                } else if (streak >= 4) {
-                                    // 1 Week (4 days) - Small Yellow Fire
-                                    textColor = "text-amber-500"; textSecondary = "text-amber-500/80"; borderColor = "border-amber-100";
-                                    filterStyle = { filter: 'hue-rotate(30deg) brightness(1.1)' };
-                                    label = "مواظبة أسبوع";
-                                    sizeClass = "w-10 h-10";
-                                } else if (streak > 0) {
-                                    // Less than a week
-                                    textColor = "text-amber-500"; textSecondary = "text-amber-500/80"; borderColor = "border-amber-100";
-                                    filterStyle = { filter: 'hue-rotate(30deg) brightness(1.1)' };
-                                    label = "بداية الأسبوع";
-                                    sizeClass = "w-8 h-8";
-                                } else {
-                                    // Streak Broken / 0 Days
-                                    textColor = "text-slate-400"; textSecondary = "text-slate-400/80"; borderColor = "border-slate-200/50";
-                                    filterStyle = { filter: 'grayscale(1) opacity(0.6)' };
-                                    label = "انطفأت الشعلة";
-                                    sizeClass = "w-8 h-8";
-                                }
-
-                                return (
-                                    <div className={`flex items-center gap-3 bg-white px-4 py-2 rounded-2xl shadow-xl shadow-black/5 border ${borderColor} animate-in fade-in zoom-in duration-500 relative cursor-pointer`} onClick={() => setShowStreakInfoModal(true)}>
-                                        <div className={`${sizeClass} -ml-2 -my-1 transition-all duration-500`}>
-                                            <img src="/fire-animated.webp" alt="نار" className="w-full h-full object-contain drop-shadow-sm" style={filterStyle} />
-                                        </div>
-                                        <div className="text-right pl-6">
-                                            <span className={`block text-lg font-black ${textColor} leading-none`}>{formatDays(streak)}</span>
-                                            <span className={`block text-[11px] font-bold ${textSecondary} leading-none mt-1`}>{label}</span>
-                                        </div>
-                                        <button className="absolute top-2 left-2 w-5 h-5 bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 rounded-full flex items-center justify-center text-[10px] font-black transition-colors">
-                                            i
-                                        </button>
-                                    </div>
-                                );
-                            })()}
-                            </div>
-                            
-                            {student.studentStamps && student.studentStamps.length > 0 && (
-                                <div className="flex gap-2 items-center px-2">
-                                    {student.studentStamps.map((stamp, idx) => stamp.halaqa?.logo && (
-                                        <div key={idx} className="w-10 h-10 rounded-full bg-white/20 p-1 backdrop-blur-md shadow-sm border border-white/30 hover:scale-110 transition-transform cursor-pointer" title={stamp.halaqa.name}>
-                                            <img src={stamp.halaqa.logo} alt={stamp.halaqa.name} className="w-full h-full object-cover rounded-full drop-shadow-md" />
-                                        </div>
-                                    ))}
+                            {student.studentStamps && student.studentStamps.length > 0 && student.studentStamps[0]?.halaqa?.logo && (
+                                <div className="absolute -bottom-1 -left-1 w-7 h-7 rounded-full bg-white p-0.5 shadow-md border border-slate-200" title={student.studentStamps[0].halaqa.name}>
+                                    <img src={student.studentStamps[0].halaqa.logo} alt="شعار الحلقة" className="w-full h-full object-cover rounded-full" />
                                 </div>
                             )}
+                        </div>
+
+                        {/* Text Details */}
+                        <div className="flex-1 min-w-0">
+                            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-bold text-emerald-50 mb-1.5 border border-white/20">
+                                <span>{isKhatim ? '🎓 حافظ لكتاب الله' : '📖 طالب مسجل'}</span>
+                                {student.halaqa?.name && <span>• {student.halaqa.name}</span>}
+                            </div>
+                            <h1 className="text-xl sm:text-2xl md:text-3xl tracking-tight leading-snug break-words">
+                                {isKhatim ? (
+                                    <span className="font-black text-white">مبارك الختم يا بطل! 🎓</span>
+                                ) : (
+                                    <>
+                                        <span className="font-bold text-white/80">مرحباً بك، </span>
+                                        <span className="font-black text-amber-300 drop-shadow-sm">{student.name}</span>
+                                        <span className="font-bold text-amber-200"> 👋</span>
+                                    </>
+                                )}
+                            </h1>
+                            <p className="text-xs sm:text-sm text-emerald-100 font-medium mt-1">
+                                {isKhatim ? 'هنيئاً لك هذا الإنجاز العظيم في حفظ كتاب الله' : '✨ واصل تقدمك في حفظ كتاب الله وإتقانه'}
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -1095,90 +1066,166 @@ export default function StudentDashboard() {
                     </div>
                 )}
 
-                {/* Next Assignment Card (الورد القادم) - Improved Design */}
-                <div className="mb-10  ">
-                    <div className="bg-[#0f172a] rounded-[3rem] p-1 shadow-2xl shadow-red-500/10 border border-red-500/20 relative group overflow-hidden">
-                        <div className="absolute top-0 right-0 w-64 h-64 bg-red-500/5 blur-[100px] pointer-events-none rounded-full"></div>
+                {/* Unified Quran Assignment & Plan Card - Light & Dark Mode */}
+                <div className="mb-10">
+                    <div className="bg-white dark:bg-[#0f172a] rounded-[2.5rem] md:rounded-[3rem] p-1 shadow-xl dark:shadow-2xl dark:shadow-emerald-500/10 border border-slate-200 dark:border-emerald-500/20 relative group overflow-hidden">
+                        <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/5 blur-[100px] pointer-events-none rounded-full"></div>
 
-                        <div className="p-8 md:p-10">
-                            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">
-                                <h3 className="text-3xl font-black text-white flex items-center gap-4">
-                                    <span className="w-12 h-12 rounded-2xl bg-red-500 flex items-center justify-center text-xl shadow-[0_0_20px_rgba(239,68,68,0.4)] animate-pulse-slow">
-                                        📌
-                                    </span>
-                                    الورد القادم (للتحضير)
-                                </h3>
-                                <div className={`px-6 py-2 rounded-2xl text-sm font-black border backdrop-blur-md transition-all ${intel.status === 'green' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' :
-                                    intel.status === 'orange' ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' :
-                                        'bg-red-500/10 border-red-500/30 text-red-400 animate-pulse'
-                                    }`}>
-                                    {intel.label}
+                        <div className="p-6 sm:p-8 md:p-10">
+                            {/* Card Header */}
+                            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8 sm:mb-10">
+                                <div>
+                                    <h3 className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-white flex items-center gap-3">
+                                        <span className="w-12 h-12 rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center text-xl shadow-[0_0_20px_rgba(16,185,129,0.3)]">
+                                            🎯
+                                        </span>
+                                        الخطة القرآنية
+                                    </h3>
+                                    {planDateLabel && (
+                                        <p className="text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400 mt-1 mr-1">
+                                            {planDateLabel}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                    {planStatusType === 'today' && (
+                                        <div className="px-5 py-2 rounded-2xl text-xs sm:text-sm font-black border backdrop-blur-md bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:border-emerald-500/30 dark:text-emerald-400">
+                                            📅 مطلوب اليوم
+                                        </div>
+                                    )}
+                                    {planStatusType === 'overdue' && (
+                                        <div className="px-5 py-2 rounded-2xl text-xs sm:text-sm font-black border backdrop-blur-md bg-red-50 text-red-700 border-red-200 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-400 animate-pulse">
+                                            ⚠️ واجب متأخر
+                                        </div>
+                                    )}
+                                    {planStatusType === 'future' && (
+                                        <div className="px-5 py-2 rounded-2xl text-xs sm:text-sm font-black border backdrop-blur-md bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/10 dark:border-indigo-500/30 dark:text-indigo-400">
+                                            ⏳ الواجب القادم
+                                        </div>
+                                    )}
+                                    {planStatusType === 'auto' && (
+                                        <div className={`px-5 py-2 rounded-2xl text-xs sm:text-sm font-black border backdrop-blur-md transition-all ${
+                                            intel.status === 'green' ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:border-emerald-500/30 dark:text-emerald-400' :
+                                            intel.status === 'orange' ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:border-amber-500/30 dark:text-amber-400' :
+                                                'bg-red-50 text-red-700 border-red-200 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-400 animate-pulse'
+                                        }`}>
+                                            {intel.label}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                {/* Next Hifz - Form Style */}
-                                <div className="p-8 bg-slate-900/50 rounded-[2.5rem] border border-emerald-500/20 shadow-inner group/card hover:bg-slate-900 transition-all text-right" dir="rtl">
-                                    <div className="flex justify-between items-center mb-6">
-                                        <div className="text-sm font-black text-emerald-400 flex items-center gap-3">
-                                            <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>
-                                            الحفظ القادم (سورة {intel.hifz.surah})
+                            {/* No Plan Notice */}
+                            {planStatusType === 'auto' && (
+                                <div className="flex items-center gap-3 mb-6 px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60">
+                                    <span className="text-xl shrink-0">ℹ️</span>
+                                    <p className="text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400">
+                                        لم يُعيَّن لك خطة من المعلم بعد — البيانات الظاهرة محسوبة تلقائياً بناءً على مستواك الحالي
+                                    </p>
+                                </div>
+                            )}
+
+                            {/* Main Assignment Grid */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+                                {/* Hifz Section */}
+                                <div className="p-6 sm:p-8 bg-emerald-50/50 dark:bg-slate-900/50 rounded-[2rem] sm:rounded-[2.5rem] border border-emerald-500/20 shadow-inner group/card hover:bg-emerald-50 dark:hover:bg-slate-900 transition-all text-right flex flex-col justify-between" dir="rtl">
+                                    <div>
+                                        <div className="flex justify-between items-center mb-6">
+                                            <div className="text-sm font-black text-emerald-700 dark:text-emerald-400 flex items-center gap-3">
+                                                <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>
+                                                الحفظ المقرر {planHifzSummary ? `(سورة ${planHifzSummary.surah})` : `(سورة ${intel.hifz.surah})`}
+                                            </div>
+                                            <span className="text-[10px] font-bold text-emerald-700/80 dark:text-emerald-500/60 bg-emerald-100/70 dark:bg-emerald-500/5 px-3 py-1 rounded-full border border-emerald-200 dark:border-emerald-500/10">
+                                                {planHifzSummary ? `${planHifzSummary.count} مقطع بالخطة` : `صفحات السورة: ${intel.hifz.surahPages}`}
+                                            </span>
                                         </div>
-                                        <span className="text-[10px] font-bold text-emerald-500/60 bg-emerald-500/5 px-3 py-1 rounded-full border border-emerald-500/10">
-                                            صفحات السورة: {intel.hifz.surahPages}
-                                        </span>
+
+                                        {planHifzSummary ? (
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="space-y-2">
+                                                    <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">من الآية</span>
+                                                    <div className="bg-white dark:bg-slate-950 p-4 rounded-2xl border border-emerald-100 dark:border-slate-800 text-center font-black text-xl text-slate-800 dark:text-white shadow-sm">
+                                                        {planHifzSummary.fromAyah}
+                                                        <span className="block text-[9px] text-slate-400 dark:text-slate-500 mt-1 uppercase">سورة {planHifzSummary.surah}</span>
+                                                    </div>
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">إلى الآية</span>
+                                                    <div className="bg-white dark:bg-slate-950 p-4 rounded-2xl border border-emerald-100 dark:border-slate-800 text-center font-black text-xl text-slate-800 dark:text-white shadow-sm">
+                                                        {planHifzSummary.toAyah}
+                                                        <span className="block text-[9px] text-slate-400 dark:text-slate-500 mt-1 uppercase">سورة {planHifzSummary.surah}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="space-y-2">
+                                                    <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">من الصفحة</span>
+                                                    <div className="bg-white dark:bg-slate-950 p-4 rounded-2xl border border-emerald-100 dark:border-slate-800 text-center font-black text-xl text-slate-800 dark:text-white shadow-sm">
+                                                        {intel.hifz.fromPage}
+                                                        <span className="block text-[9px] text-slate-400 dark:text-slate-500 mt-1 uppercase">آية {intel.hifz.fromAyah}</span>
+                                                    </div>
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">إلى الصفحة</span>
+                                                    <div className="bg-white dark:bg-slate-950 p-4 rounded-2xl border border-emerald-100 dark:border-slate-800 text-center font-black text-xl text-slate-800 dark:text-white shadow-sm">
+                                                        {intel.hifz.toPage}
+                                                        <span className="block text-[9px] text-slate-400 dark:text-slate-500 mt-1 uppercase">آية {intel.hifz.toAyah}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
 
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-2">
-                                            <span className="block text-[10px] font-black text-emerald-400/60 mr-2 uppercase tracking-wide text-right">من الصفحة</span>
-                                            <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-center font-black text-xl text-white">
-                                                {intel.hifz.fromPage}
-                                                <span className="block text-[8px] text-slate-500 mt-1 uppercase">آية {intel.hifz.fromAyah}</span>
-                                            </div>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <span className="block text-[10px] font-black text-emerald-400/60 mr-2 uppercase tracking-wide text-right">إلى الصفحة</span>
-                                            <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-center font-black text-xl text-white">
-                                                {intel.hifz.toPage}
-                                                <span className="block text-[8px] text-slate-500 mt-1 uppercase">آية {intel.hifz.toAyah}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <p className="mt-6 text-xs text-slate-400 font-bold italic opacity-60 text-center">
+                                    <p className="mt-6 text-xs text-slate-500 dark:text-slate-400 font-bold italic opacity-70 text-center">
                                         "إِنَّ هَذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ"
                                     </p>
                                 </div>
 
-                                {/* Next Review - Form Style */}
-                                <div className="p-8 bg-slate-900/50 rounded-[2.5rem] border border-amber-500/20 shadow-inner group/card hover:bg-slate-900 transition-all text-right" dir="rtl">
-                                    <div className="flex justify-between items-center mb-6">
-                                        <div className="text-sm font-black text-amber-500 flex items-center gap-3">
-                                            <span className="w-2.5 h-2.5 bg-amber-500 rounded-full shadow-[0_0_8px_rgba(245,158,11,0.5)]"></span>
-                                            المراجعة القادمة ({intel.review.surah})
+                                {/* Review Section */}
+                                <div className="p-6 sm:p-8 bg-amber-50/50 dark:bg-slate-900/50 rounded-[2rem] sm:rounded-[2.5rem] border border-amber-500/20 shadow-inner group/card hover:bg-amber-50 dark:hover:bg-slate-900 transition-all text-right flex flex-col justify-between" dir="rtl">
+                                    <div>
+                                        <div className="flex justify-between items-center mb-6">
+                                            <div className="text-sm font-black text-amber-700 dark:text-amber-500 flex items-center gap-3">
+                                                <span className="w-2.5 h-2.5 bg-amber-500 rounded-full shadow-[0_0_8px_rgba(245,158,11,0.5)]"></span>
+                                                المراجعة المقررة {planReviewSummary ? '' : `(${intel.review.surah})`}
+                                            </div>
+                                            <span className="text-[10px] font-bold text-amber-700/80 dark:text-amber-500/60 bg-amber-100/70 dark:bg-amber-500/5 px-3 py-1 rounded-full border border-amber-200 dark:border-amber-500/10">
+                                                {planReviewSummary ? `مقدار: ${planReviewSummary.pagesCount} صفحة` : `مقدار: ${intel.review.surahPages} صفحة`}
+                                            </span>
                                         </div>
-                                        <span className="text-[10px] font-bold text-amber-500/60 bg-amber-500/5 px-3 py-1 rounded-full border border-amber-500/10">
-                                            مقدار المراجعة: {intel.review.surahPages} صفحة
-                                        </span>
+
+                                        {planReviewSummary ? (
+                                            <div className="bg-white dark:bg-slate-950 p-4 rounded-2xl border border-amber-100 dark:border-slate-800 text-center shadow-sm">
+                                                <div className="font-black text-base sm:text-lg text-slate-800 dark:text-white leading-relaxed">
+                                                    {planReviewSummary.text}
+                                                </div>
+                                                <span className="block text-[10px] text-amber-600 dark:text-amber-400 font-bold mt-2">
+                                                    إجمالي {planReviewSummary.pagesCount} صفحة مراجعة
+                                                </span>
+                                            </div>
+                                        ) : (
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="space-y-2">
+                                                    <span className="block text-[10px] font-black text-amber-700/70 dark:text-amber-500/60 mr-2 uppercase tracking-wide text-right">من الصفحة</span>
+                                                    <div className="bg-white dark:bg-slate-950 p-4 rounded-2xl border border-amber-100 dark:border-slate-800 text-center font-black text-xl text-slate-800 dark:text-white shadow-sm">
+                                                        {intel.review.fromPage}
+                                                        <span className="block text-[9px] text-slate-400 dark:text-slate-500 mt-1 uppercase">آية {intel.review.fromAyah}</span>
+                                                    </div>
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <span className="block text-[10px] font-black text-amber-700/70 dark:text-amber-500/60 mr-2 uppercase tracking-wide text-right">إلى الصفحة</span>
+                                                    <div className="bg-white dark:bg-slate-950 p-4 rounded-2xl border border-amber-100 dark:border-slate-800 text-center font-black text-xl text-slate-800 dark:text-white shadow-sm">
+                                                        {intel.review.toPage}
+                                                        <span className="block text-[9px] text-slate-400 dark:text-slate-500 mt-1 uppercase">آية {intel.review.toAyah}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
 
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-2">
-                                            <span className="block text-[10px] font-black text-amber-500/60 mr-2 uppercase tracking-wide text-right">من الصفحة</span>
-                                            <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-center font-black text-xl text-white">
-                                                {intel.review.fromPage}
-                                                <span className="block text-[8px] text-slate-500 mt-1 uppercase">آية {intel.review.fromAyah}</span>
-                                            </div>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <span className="block text-[10px] font-black text-amber-500/60 mr-2 uppercase tracking-wide text-right">إلى الصفحة</span>
-                                            <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-center font-black text-xl text-white">
-                                                {intel.review.toPage}
-                                                <span className="block text-[8px] text-slate-500 mt-1 uppercase">آية {intel.review.toAyah}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <p className="mt-6 text-xs text-slate-400 font-bold italic opacity-60 text-center">
+                                    <p className="mt-6 text-xs text-slate-500 dark:text-slate-400 font-bold italic opacity-70 text-center">
                                         "تثبيت اليوم .. طمأنينة الغد"
                                     </p>
                                 </div>
@@ -1203,502 +1250,51 @@ export default function StudentDashboard() {
                     </div>
                 )}
 
-                {/* Khayrukum Branches Progress */}
-                <div className="mb-10  ">
-                    <div className="bg-white dark:bg-slate-900 rounded-[3rem] p-6 sm:p-8 shadow-xl border border-slate-200 dark:border-slate-800 relative overflow-hidden">
-                        <div className="absolute top-0 left-0 w-64 h-64 bg-emerald-500/5 blur-[100px] pointer-events-none rounded-full"></div>
 
-                        <div className="flex justify-between items-center mb-8 relative z-10">
-                            <div className="flex items-center gap-3">
-                                <span className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xl shadow-inner border border-slate-200 dark:border-slate-700">📜</span>
-                                <div>
-                                    <h3 className="text-xl font-black text-slate-800 dark:text-white">مسار فروع خيركم</h3>
-                                    <p className="text-xs text-slate-500 font-bold mt-1">تتبع تقدمك للوصول إلى ختم القرآن الكريم</p>
-                                </div>
-                            </div>
-                        </div>
 
-                        <div className="relative pt-4 pb-6 overflow-x-auto pb-scrollbar" dir="ltr">
-                            <div className="min-w-[1000px] flex justify-between relative px-6 mx-auto">
-                                {/* Track Line */}
-                                <div className="absolute top-6 left-6 right-6 h-3 bg-slate-100 dark:bg-slate-800 -translate-y-1/2 rounded-full z-0 shadow-inner"></div>
+                {/* Achievement Log - Collapsible Section (Light & Dark Mode) */}
+                <div className={`bg-white dark:bg-[#0f172a] rounded-[2.5rem] md:rounded-[3rem] shadow-xl dark:shadow-2xl border border-slate-200 dark:border-slate-800/60 mb-20 max-w-2xl mx-auto relative overflow-hidden text-right transition-all duration-300 ${isAchievementLogOpen ? 'p-6 md:p-10' : 'p-5 sm:p-6 hover:border-slate-300 dark:hover:border-slate-700'}`} dir="rtl">
+                    <div className="absolute top-0 left-0 w-32 h-32 bg-indigo-500/5 blur-[80px] rounded-full pointer-events-none"></div>
 
-                                {/* Active Track Line */}
-                                <div
-                                    className="absolute top-6 right-6 h-3 bg-gradient-to-l from-emerald-400 to-emerald-600 -translate-y-1/2 rounded-full z-0 transition-all duration-1000 shadow-[0_0_10px_rgba(16,185,129,0.3)]"
-                                    style={{ width: `calc(${(Math.min(student.juzCount, 30) / 30) * 100}% - 48px)` }}
-                                ></div>
-
-                                {[...KHAYRUKUM_BRANCHES].reverse().map((branch, index) => {
-                                    const isEarned = certificates.some(c => parseInt(c.branchNumber) === branch.number);
-                                    const isEligible = student.juzCount >= branch.juzRequired && !isEarned;
-                                    const isLocked = student.juzCount < branch.juzRequired;
-
-                                    return (
-                                        <div key={branch.number} className="relative z-10 flex flex-col items-center group w-14 cursor-help" title={`نهاية الفرع: سورة ${branch.endSurah}`}>
-                                            <div className={`w-12 h-12 rounded-full flex items-center justify-center font-black text-lg mb-3 transition-all duration-300 ${isEarned ? 'bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-500/40 border-2 border-emerald-200 dark:border-emerald-800' :
-                                                isEligible ? 'bg-gradient-to-br from-amber-300 to-amber-500 text-amber-900 shadow-lg shadow-amber-500/40 animate-bounce-subtle border-2 border-white dark:border-slate-900' :
-                                                    'bg-white dark:bg-slate-900 text-slate-400 border-4 border-slate-100 dark:border-slate-800 group-hover:border-slate-200 dark:group-hover:border-slate-700'
-                                                }`}>
-                                                {isEarned ? '✓' : branch.number}
-                                            </div>
-
-                                            {/* Tooltip on hover */}
-                                            <div className="absolute -top-12 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-800 text-white text-[10px] py-1 px-3 rounded-lg whitespace-nowrap pointer-events-none z-20">
-                                                سورة {branch.endSurah}
-                                                <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-800"></div>
-                                            </div>
-
-                                            <div className="text-[11px] font-black text-center text-slate-700 dark:text-slate-300 mt-1 w-20 leading-tight">
-                                                {branch.label}
-                                            </div>
-                                            <div className="text-[9px] font-bold text-center text-slate-400 mt-1 w-20 leading-tight">
-                                                {branch.parts}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Student Card & Points Section */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10  ">
-                    {/* Digital ID Card */}
-                    <div className="premium-glass p-6 rounded-[2.5rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-white dark:border-slate-700 flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900 overflow-hidden relative group">
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl transition-all duration-500 group-hover:bg-emerald-500/20"></div>
-                        <div className="absolute bottom-0 left-0 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl transition-all duration-500 group-hover:bg-blue-500/20"></div>
-
-                        <div className="relative z-10 w-full max-w-[280px] bg-white dark:bg-slate-950 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden transform transition-transform duration-500 hover:scale-105 hover:-rotate-1">
-                            {/* Card Header */}
-                            <div className="bg-slate-900 p-3 flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                    <div className="w-8 h-8 flex items-center justify-center flex-shrink-0 bg-white/10 rounded-lg p-1">
-                                        <img src="/logo.svg" className="max-w-full max-h-full object-contain" alt="logo" />
-                                    </div>
-                                    <div className="h-5 flex items-center">
-                                        <img src="/logo-text-dark.png" className="h-full object-contain" alt="logo-text" />
-                                    </div>
-                                </div>
-                                <div className="text-emerald-400 font-black text-[10px] uppercase tracking-tighter">
-                                    بطاقة الطالب
-                                </div>
-                            </div>
-
-                            {/* Card Body */}
-                            <div className="p-5 flex-1 flex flex-col items-center justify-center text-center relative">
-                                {student.halaqa?.logo ? (
-                                    <div className="w-16 h-16 flex items-center justify-center mb-2">
-                                        <img
-                                            src={student.halaqa.logo}
-                                            decoding="async"
-                                            className="max-w-full max-h-full object-contain rounded-xl"
-                                            alt="halaqa-logo"
-                                        />
-                                    </div>
-                                ) : (
-                                    <div className="w-16 h-16 mb-2 flex items-center justify-center bg-slate-100 dark:bg-slate-800 rounded-xl">
-                                        <span className="text-2xl">👤</span>
-                                    </div>
-                                )}
-                                <h3 className="text-lg font-black text-slate-800 dark:text-white mb-0.5">{student.name}</h3>
-                                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-4">الحلقة: {student.halaqa?.name || 'غير محدد'}</p>
-
-                                <div className="p-3 bg-white rounded-2xl shadow-inner border border-slate-100 mb-3 group-hover:shadow-emerald-500/20 transition-shadow">
-                                    <QRCodeSVG value={student.id.toString()} size={110} level="H" includeMargin={true} />
-                                </div>
-
-                                <div className="flex items-center justify-between w-full mt-2 px-2">
-                                    <div className="text-[10px] font-black text-slate-400">#STU-{student.id}</div>
-                                    <div className="text-[10px] font-black text-emerald-500">
-                                        {student.family?.name ? `مجموعة: ${student.family.name}` : ''}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Points Card */}
-                    <div className="premium-glass p-8 rounded-[2.5rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-white dark:border-slate-700 flex flex-col justify-center items-center text-center bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 group hover:border-indigo-500 transition-colors">
-                        <div className="w-24 h-24 bg-white dark:bg-indigo-900/50 rounded-full flex items-center justify-center text-5xl mb-6 shadow-xl shadow-indigo-200/50 dark:shadow-none border border-indigo-100 dark:border-indigo-800 transform group-hover:scale-110 transition-transform duration-500">
-                            🌟
-                        </div>
-                        <h3 className="text-slate-500 dark:text-slate-400 font-bold mb-2 uppercase tracking-widest text-sm">مجموع النقاط</h3>
-                        <div className="text-6xl font-black text-indigo-600 dark:text-indigo-400 drop-shadow-sm mb-2">
-                            {points}
-                        </div>
-                        <p className="text-indigo-600/60 dark:text-indigo-400/60 text-sm font-bold bg-indigo-100 dark:bg-indigo-900/40 px-4 py-1.5 rounded-full">نقطة في رصيدك</p>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
-                    {/* Hifz Progress Card */}
-                    <div className="premium-glass p-8 rounded-[2.5rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-white dark:border-slate-700 relative overflow-hidden   flex items-center gap-6 group hover:border-emerald-500 transition-colors">
-                        {/* Circular Progress SVG */}
-                        <div className="relative w-32 h-32 flex-shrink-0">
-                            <svg className="w-full h-full transform -rotate-90">
-                                {/* Background Circle */}
-                                <circle
-                                    cx="64"
-                                    cy="64"
-                                    r="52"
-                                    fill="transparent"
-                                    stroke="currentColor"
-                                    strokeWidth="10"
-                                    className="text-slate-100 dark:text-slate-700"
-                                />
-                                {/* Progress Circle */}
-                                <circle
-                                    cx="64"
-                                    cy="64"
-                                    r="52"
-                                    fill="transparent"
-                                    stroke="currentColor"
-                                    strokeWidth="10"
-                                    strokeDasharray={2 * Math.PI * 52}
-                                    strokeDashoffset={2 * Math.PI * 52 - ((student.juzCount / 30) * 2 * Math.PI * 52)}
-                                    strokeLinecap="round"
-                                    className={`${isKhatim ? 'text-amber-500' : 'text-emerald-500'} transition-all duration-1000 ease-out`}
-                                />
-                            </svg>
-                            <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                <span className={`text-2xl font-black ${isKhatim ? 'text-amber-600' : 'text-emerald-600'}`}>
-                                    {Math.round((student.juzCount / 30) * 100)}%
-                                </span>
-                                <span className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest">إلى الختم</span>
-                            </div>
-                        </div>
-
-                        <div className="flex-1">
-                            <div className="flex justify-between items-start mb-2">
-                                <div>
-                                    <h3 className="text-slate-400 dark:text-slate-500 font-bold text-[10px] uppercase tracking-wider mb-1">الحفظ الحالي</h3>
-                                    <div className="text-2xl font-black text-slate-800 dark:text-white leading-tight">
-                                        {isKhatim ? (
-                                            <span className="text-amber-600">كامل القرآن</span>
-                                        ) : (
-                                            <>سورة <span className="text-emerald-600 dark:text-emerald-500">{student.hifzProgress || 'الفاتحة'}</span></>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2 mt-2">
-                                <span className={`px-3 py-1 rounded-full text-xs font-black ${isKhatim ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400' : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400'} border border-emerald-200/50 dark:border-emerald-800`}>
-                                    {student.juzCount} / 30 جزء
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Review Plan Card */}
-                    <div className="premium-glass p-8 rounded-[2.5rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-white dark:border-slate-700 border-b-8 border-b-amber-500 dark:border-b-amber-600   flex flex-col justify-center group hover:border-r-8 hover:border-r-amber-500 transition-all">
-                        <div className="flex justify-between items-center">
+                    {/* Collapsible Header */}
+                    <div
+                        onClick={() => setIsAchievementLogOpen(!isAchievementLogOpen)}
+                        className={`flex items-center justify-between gap-4 relative z-10 cursor-pointer select-none group/hdr ${isAchievementLogOpen ? 'mb-8 pb-6 border-b border-slate-100 dark:border-slate-800/80' : ''}`}
+                    >
+                        <div className="flex items-center gap-3 sm:gap-4">
+                            <span className="p-3 bg-slate-100 dark:bg-slate-800 group-hover/hdr:bg-slate-200 dark:group-hover/hdr:bg-slate-700/80 rounded-2xl text-xl shadow-sm border border-slate-200 dark:border-slate-700 transition-colors">📜</span>
                             <div>
-                                <h3 className="text-slate-400 dark:text-slate-500 font-bold text-[10px] uppercase tracking-wider mb-1">خطة المراجعة الكلية</h3>
-                                <div className="text-3xl font-black text-amber-600 dark:text-amber-500">
-                                    {student.reviewPlan || 'لم تحدد'}
-                                </div>
-                            </div>
-                            <div className="w-16 h-16 bg-amber-50 dark:bg-amber-900/30 text-amber-500 dark:text-amber-400 rounded-3xl flex items-center justify-center text-3xl shadow-inner border border-amber-100 dark:border-amber-800 transform group-hover:rotate-12 transition-transform">
-                                🔄
-                            </div>
-                        </div>
-                        <p className="text-slate-400 dark:text-slate-500 text-xs font-bold mt-4 italic">المراجعة حياة الحفظ 🤍</p>
-                    </div>
-                </div>
-
-                {/* Study Plan / Today's Assignment */}
-                <div className="mb-10 max-w-2xl mx-auto">
-                    <div className="flex items-center gap-4 mb-6">
-                        <h3 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-3">
-                            <span className="text-3xl">🎯</span>
-                            خطتي القرآنية
-                        </h3>
-                        <div className="flex-1 h-0.5 bg-gradient-to-r from-slate-200 to-transparent dark:from-slate-800"></div>
-                    </div>
-
-                    {planEntries.length === 0 ? (
-                        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/50 p-6 rounded-3xl text-center shadow-sm relative overflow-hidden">
-                            <div className="absolute top-0 right-0 p-4 opacity-10 text-6xl">⚠️</div>
-                            <div className="relative z-10">
-                                <h4 className="text-xl font-black text-red-700 dark:text-red-400 mb-2">لا توجد خطة محفوظة!</h4>
-                                <p className="text-red-600 dark:text-red-300 font-bold text-sm mb-4">
-                                    يبدو أن المعلم لم يقم بتوليد خطة الحفظ والمراجعة الخاصة بك بعد.
-                                    يرجى التواصل مع معلمك لضبط خطتك القرآنية لضمان سيرك بانتظام.
-                                </p>
-                            </div>
-                        </div>
-                    ) : (() => {
-                        const dateGroups = {};
-                        const groupedEntries = [];
-                        
-                        planEntries.forEach(entry => {
-                            try {
-                                const dateKey = new Date(entry.date).toISOString().split('T')[0];
-                                if (!dateGroups[dateKey]) {
-                                    dateGroups[dateKey] = {
-                                        date: entry.date,
-                                        hifzEntries: [],
-                                        reviewEntries: [],
-                                        isCompleted: true
-                                    };
-                                    groupedEntries.push(dateGroups[dateKey]);
-                                }
-                                
-                                if (entry.isCompleted === false) {
-                                    dateGroups[dateKey].isCompleted = false;
-                                }
-
-                                if (entry.type === 'HIFZ') {
-                                    dateGroups[dateKey].hifzEntries.push(entry);
-                                } else if (entry.type === 'MURAJAAH') {
-                                    dateGroups[dateKey].reviewEntries.push(entry);
-                                }
-                            } catch (e) {
-                                console.error("Error grouping entry:", e);
-                            }
-                        });
-
-                        const todayStr = new Date().toISOString().split('T')[0];
-                        const todaysEntry = groupedEntries.find(g => new Date(g.date).toISOString().split('T')[0] === todayStr && !g.isCompleted);
-                        const nextPendingEntry = !todaysEntry ? groupedEntries.find(g => !g.isCompleted) : null;
-                        
-                        const entryToShow = todaysEntry || nextPendingEntry;
-
-                        if (!entryToShow) {
-                            return (
-                                <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/50 p-6 rounded-3xl text-center shadow-sm">
-                                    <span className="text-4xl mb-3 block">🎉</span>
-                                    <h4 className="text-xl font-black text-emerald-700 dark:text-emerald-400 mb-1">أتممت خطتك بالكامل!</h4>
-                                    <p className="text-emerald-600 dark:text-emerald-300 font-bold text-sm">
-                                        ما شاء الله، لقد أنجزت جميع واجبات الخطة المحددة. تواصل مع معلمك لتجديد الخطة.
+                                <h3 className="text-lg sm:text-2xl font-black text-slate-800 dark:text-white group-hover/hdr:text-emerald-600 dark:group-hover/hdr:text-emerald-400 transition-colors">
+                                    سجل الإنجاز
+                                </h3>
+                                {!isAchievementLogOpen && (
+                                    <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">
+                                        انقر لعرض تفاصيل الجلسات والتسميع السابقة
                                     </p>
-                                </div>
-                            );
-                        }
-
-                        const isFuture = new Date(entryToShow.date).toISOString().split('T')[0] > todayStr;
-                        const isPast = new Date(entryToShow.date).toISOString().split('T')[0] < todayStr;
-
-                        let hifzText = '';
-                        if (entryToShow.hifzEntries.length > 0) {
-                            const sortedH = [...entryToShow.hifzEntries].sort((a, b) => b.surahId - a.surahId); // Assuming descending like in generation
-                            hifzText = sortedH.map(h => {
-                                const surah = quranData.find(s => s.id === h.surahId);
-                                return `سورة ${surah ? surah.name : h.surahId} (الآيات:\u00A0${h.fromAyah}\u00A0\u2011\u00A0${h.toAyah})`;
-                            }).join(' و ');
-                        }
-
-                        let reviewText = '';
-                        if (entryToShow.reviewEntries.length > 0) {
-                            reviewText = entryToShow.reviewEntries.map(r => {
-                                const fromPage = r.fromAyah;
-                                const toPage = r.toAyah;
-                                if (!fromPage || !toPage || fromPage <= 0 || toPage <= 0) return `مراجعة (${r.toAyah}) صفحات`;
-                                
-                                const surahIds = new Set();
-                                for (let p = fromPage; p <= toPage; p++) {
-                                    const mapping = pageAyahMap[p.toString()];
-                                    if (mapping) {
-                                        Object.keys(mapping).forEach(id => { if (id !== 'totalWeight' && !isNaN(parseInt(id))) { surahIds.add(parseInt(id)); } });
-                                    }
-                                }
-                                if (surahIds.size === 0) return `صفحات (${fromPage}\u00A0\u2011\u00A0${toPage})`;
-                                
-                                const sortedIds = Array.from(surahIds).sort((a, b) => b - a);
-                                const firstSurah = quranData.find(s => s.id === sortedIds[0]);
-                                const lastSurah = quranData.find(s => s.id === sortedIds[sortedIds.length - 1]);
-                                
-                                if (sortedIds.length === 1 || firstSurah?.id === lastSurah?.id) {
-                                    return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة\u00A0${fromPage}\u00A0\u2011\u00A0${toPage})`;
-                                } else {
-                                    return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة\u00A0${fromPage}\u00A0\u2011\u00A0${toPage})`;
-                                }
-                            }).join(' و ');
-                        }
-
-                        return (
-                            <div className="bg-white dark:bg-slate-900 p-6 rounded-[2.5rem] shadow-lg border border-slate-100 dark:border-slate-800 relative overflow-hidden group">
-                                <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 blur-[50px] rounded-full pointer-events-none"></div>
-                                <div className="flex justify-between items-center mb-6 relative z-10 border-b border-slate-100 dark:border-slate-800 pb-4">
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center text-xl shadow-inner border border-indigo-100 dark:border-indigo-800">
-                                            {isPast ? '⚠️' : isFuture ? '⏳' : '📅'}
-                                        </div>
-                                        <div>
-                                            <h4 className="font-black text-lg text-slate-800 dark:text-white">
-                                                {isPast ? 'واجب متأخر' : isFuture ? 'الواجب القادم' : 'واجب اليوم'}
-                                            </h4>
-                                            <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                                                {formatHijri(new Date(entryToShow.date), 'long')}
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <div className="text-left">
-                                        {isPast && <span className="bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400 px-3 py-1 rounded-full text-xs font-black">متأخر</span>}
-                                        {!isPast && !isFuture && <span className="bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400 px-3 py-1 rounded-full text-xs font-black">مطلوب اليوم</span>}
-                                    </div>
-                                </div>
-
-                                <div className="space-y-4 relative z-10">
-                                    {entryToShow.hifzEntries.length > 0 && (
-                                        <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-700/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-10 h-10 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center text-lg">📖</div>
-                                                <div>
-                                                    <h5 className="font-black text-slate-800 dark:text-white">حفظ جديد</h5>
-                                                    <p className="text-xs font-bold text-slate-500">{entryToShow.hifzEntries.length} مقطع</p>
-                                                </div>
-                                            </div>
-                                            <div className="text-sm font-bold text-slate-600 dark:text-slate-300 text-right sm:text-left bg-white dark:bg-slate-900 px-4 py-2 rounded-xl shadow-sm border border-slate-100 dark:border-slate-800 w-full sm:w-auto">
-                                                {hifzText}
-                                            </div>
-                                        </div>
-                                    )}
-                                    {entryToShow.reviewEntries.length > 0 && (
-                                        <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-700/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-10 h-10 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center text-lg">🔄</div>
-                                                <div>
-                                                    <h5 className="font-black text-slate-800 dark:text-white">مراجعة كبرى</h5>
-                                                    <p className="text-xs font-bold text-slate-500">{entryToShow.reviewEntries.reduce((acc, r) => acc + (r.toAyah - r.fromAyah + 1), 0)} صفحة</p>
-                                                </div>
-                                            </div>
-                                            <div className="text-sm font-bold text-slate-600 dark:text-slate-300 text-right sm:text-left bg-white dark:bg-slate-900 px-4 py-2 rounded-xl shadow-sm border border-slate-100 dark:border-slate-800 w-full sm:w-auto">
-                                                {reviewText}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
+                                )}
                             </div>
-                        );
-                    })()}
-                </div>
-
-                {/* Khayrukum Certificates Section */}
-                {certificates && certificates.length > 0 && (
-                    <div className="mb-10   max-w-2xl mx-auto">
-                        <div className="flex items-center gap-4 mb-6">
-                            <h3 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-3">
-                                <span className="text-3xl">📜</span>
-                                شهادات خيركم
-                            </h3>
-                            <div className="flex-1 h-0.5 bg-gradient-to-r from-slate-200 to-transparent dark:from-slate-800"></div>
                         </div>
 
-                        <div className="relative">
-                            {/* Navigation Buttons */}
-                            {certificates.length > 1 && (
-                                <>
-                                    <button
-                                        onClick={() => setCurrentCertIndex(prev => prev === 0 ? certificates.length - 1 : prev - 1)}
-                                        className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 md:translate-x-6 z-10 w-10 h-10 md:w-12 md:h-12 bg-white dark:bg-slate-800 rounded-full flex items-center justify-center shadow-lg border border-slate-100 dark:border-slate-700 text-sky-600 hover:scale-110 transition-transform focus:outline-none"
-                                    >
-                                        <svg className="w-5 h-5 md:w-6 md:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7"></path></svg>
-                                    </button>
-                                    <button
-                                        onClick={() => setCurrentCertIndex(prev => prev === certificates.length - 1 ? 0 : prev + 1)}
-                                        className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 md:-translate-x-6 z-10 w-10 h-10 md:w-12 md:h-12 bg-white dark:bg-slate-800 rounded-full flex items-center justify-center shadow-lg border border-slate-100 dark:border-slate-700 text-sky-600 hover:scale-110 transition-transform focus:outline-none"
-                                    >
-                                        <svg className="w-5 h-5 md:w-6 md:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7"></path></svg>
-                                    </button>
-                                </>
-                            )}
-
-                            {/* Certificate Content */}
-                            <div className="overflow-hidden rounded-[2.5rem] px-2 py-2">
-                                <div className="transition-all duration-300 transform">
-                                    {(() => {
-                                        const cert = certificates[currentCertIndex];
-                                        const isPdf = cert.fileUrl.endsWith('.pdf');
-                                        return (
-                                            <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] border border-sky-100 dark:border-slate-800 shadow-xl overflow-hidden flex flex-col max-h-[85vh]">
-                                                {/* Header */}
-                                                <div className="p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center shrink-0 text-right" dir="rtl">
-                                                    <div>
-                                                        <h4 className="text-xl md:text-2xl font-black text-slate-800 dark:text-white flex items-center gap-3">
-                                                            <span className="text-3xl">📜</span>
-                                                            {cert.title ? cert.title : `شهادة اجتياز الفرع ${cert.branchNumber}`}
-                                                        </h4>
-                                                        <p className="text-slate-500 dark:text-slate-400 mt-1 font-bold text-sm">
-                                                            بتقدير {cert.grade}% - بتاريخ {new Date(cert.examDate).toLocaleDateString('ar-SA')}
-                                                        </p>
-                                                    </div>
-                                                    <button
-                                                        onClick={() => window.open(cert.fileUrl, '_blank')}
-                                                        className="hidden md:flex py-3 px-5 bg-sky-600 text-white rounded-2xl font-black text-sm hover:bg-sky-700 shadow-xl shadow-sky-200/50 dark:shadow-none hover:-translate-y-1 transition-all active:scale-95 items-center justify-center gap-2"
-                                                    >
-                                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
-                                                        طباعة / حفظ
-                                                    </button>
-                                                </div>
-
-                                                {/* Body (File Viewer) */}
-                                                <div className="p-4 md:p-6 overflow-y-auto bg-slate-50/50 dark:bg-slate-950 flex-1 flex items-center justify-center min-h-[500px]">
-                                                    {isPdf ? (
-                                                        <iframe
-                                                            src={`${cert.fileUrl}#view=FitH`}
-                                                            className="w-full h-[500px] md:h-[600px] rounded-2xl border border-slate-200 dark:border-slate-700 shadow-inner"
-                                                            title={`شهادة ${cert.branchNumber}`}
-                                                        />
-                                                    ) : (
-                                                        <img
-                                                            src={cert.fileUrl}
-                                                            alt={`شهادة الفرع ${cert.branchNumber}`}
-                                                            className="max-w-full max-h-[600px] rounded-2xl shadow-lg border-4 border-white dark:border-slate-800 object-contain"
-                                                        />
-                                                    )}
-                                                </div>
-
-                                                {/* Mobile Print Button */}
-                                                <div className="md:hidden p-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
-                                                    <button
-                                                        onClick={() => window.open(cert.fileUrl, '_blank')}
-                                                        className="w-full py-3 bg-sky-600 text-white rounded-xl font-black text-sm hover:bg-sky-700 shadow-lg active:scale-95 flex items-center justify-center gap-2"
-                                                    >
-                                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
-                                                        طباعة / حفظ الشهادة
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        );
-                                    })()}
-                                </div>
+                        <div className="flex items-center gap-2 sm:gap-3">
+                            <span className="text-xs font-bold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-3 sm:px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700/60">
+                                {displaySessions.length} جلسة
+                            </span>
+                            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 flex items-center justify-center text-slate-600 dark:text-slate-300 group-hover/hdr:bg-emerald-600 group-hover/hdr:text-white transition-all shadow-sm">
+                                <svg
+                                    className={`w-5 h-5 transform transition-transform duration-300 ${isAchievementLogOpen ? 'rotate-180' : 'rotate-0'}`}
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                >
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
+                                </svg>
                             </div>
-
-                            {/* Indicators */}
-                            {certificates.length > 1 && (
-                                <div className="flex justify-center gap-2 mt-4">
-                                    {certificates.map((_, idx) => (
-                                        <button
-                                            key={idx}
-                                            onClick={() => setCurrentCertIndex(idx)}
-                                            className={`w-2.5 h-2.5 rounded-full transition-all ${idx === currentCertIndex ? 'bg-sky-500 w-6' : 'bg-slate-300 dark:bg-slate-700'}`}
-                                        />
-                                    ))}
-                                </div>
-                            )}
                         </div>
                     </div>
-                )}
 
-
-                {/* Achievement Log - Detailed View like Teacher's Recording Form */}
-                <div className="bg-[#0f172a] rounded-[3rem] p-6 md:p-10 shadow-2xl border border-slate-800/60 mb-20 max-w-2xl mx-auto   relative overflow-hidden text-right" dir="rtl">
-                    <div className="absolute top-0 left-0 w-32 h-32 bg-indigo-500/5 blur-[80px] rounded-full"></div>
-
-                    <h3 className="text-xl sm:text-2xl font-black text-white mb-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative z-10 text-right">
-                        <span className="flex items-center gap-4">
-                            <span className="p-3 bg-slate-800 rounded-2xl text-xl shadow-lg border border-slate-700">📜</span>
-                            سجل الإنجاز
-                        </span>
-                        <span className="text-xs font-bold text-slate-500 bg-slate-800/50 px-4 py-2 rounded-xl border border-slate-700/50">
-                            {displaySessions.length} جلسة مؤخراً
-                        </span>
-                    </h3>
-
-                    <div className="space-y-12 max-h-[1000px] overflow-y-auto pl-2 custom-scrollbar rtl-scroll relative z-10">
+                    {/* Collapsible Body */}
+                    {isAchievementLogOpen && (
+                        <div className="space-y-12 max-h-[1000px] overflow-y-auto pl-2 custom-scrollbar rtl-scroll relative z-10 animate-in fade-in slide-in-from-top-4 duration-300">
                         {displaySessions.length > 0 ? displaySessions.map((session, idx) => {
                             const currentDateFormatted = formatHijri(new Date(session.date), 'long');
                             const prevDateFormatted = idx > 0 ? formatHijri(new Date(displaySessions[idx - 1].date), 'long') : null;
@@ -1733,58 +1329,58 @@ export default function StudentDashboard() {
                                 <div key={session.id || idx} className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500" style={{ animationDelay: `${idx * 100}ms` }}>
                                     {showDateSeparator && (
                                         <div className="flex items-center gap-4 py-4 mt-8 first:mt-0 relative">
-                                            <div className="h-px bg-slate-800 flex-1"></div>
+                                            <div className="h-px bg-slate-200 dark:bg-slate-800 flex-1"></div>
                                             <div className="flex flex-col items-center gap-2">
-                                                <div className="text-[10px] sm:text-xs font-black text-slate-400 bg-slate-900 px-4 sm:px-6 py-2 rounded-2xl border border-slate-800 shadow-[0_0_15px_rgba(0,0,0,0.5)]">
+                                                <div className="text-[10px] sm:text-xs font-black text-slate-700 dark:text-slate-400 bg-slate-100 dark:bg-slate-900 px-4 sm:px-6 py-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
                                                     📅 {currentDateFormatted}
                                                 </div>
                                                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                                                     {sessionsOnThisDay.some(s => s.isGoalAchieved) && (
-                                                        <div className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 text-green-400 text-[10px] font-black rounded-lg border border-green-500/20 shadow-sm z-10">
+                                                        <div className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-green-400 text-[10px] font-black rounded-lg border border-emerald-200 dark:border-green-500/20 shadow-sm z-10">
                                                             <span>🎯</span> حقق هدف اليوم
                                                         </div>
                                                     )}
                                                     {hasExtraHifz && (
-                                                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 text-emerald-400 text-[10px] font-black rounded-lg border border-emerald-500/20 shadow-sm z-10">
+                                                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 text-[10px] font-black rounded-lg border border-emerald-200 dark:border-emerald-500/20 shadow-sm z-10">
                                                             <span>🚀 زيادة حفظ:</span>
                                                             <span>+{extraHifzAmount.toFixed(1)} ص</span>
                                                         </span>
                                                     )}
                                                     {hasExtraReview && (
-                                                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-500/10 text-indigo-400 text-[10px] font-black rounded-lg border border-indigo-500/20 shadow-sm z-10">
+                                                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-400 text-[10px] font-black rounded-lg border border-indigo-200 dark:border-indigo-500/20 shadow-sm z-10">
                                                             <span>🚀 زيادة مراجعة:</span>
                                                             <span>+{extraReviewAmount.toFixed(1)} ص</span>
                                                         </span>
                                                     )}
                                                 </div>
                                             </div>
-                                            <div className="h-px bg-slate-800 flex-1"></div>
+                                            <div className="h-px bg-slate-200 dark:bg-slate-800 flex-1"></div>
                                         </div>
                                     )}
 
-                                    <div className="bg-slate-900/40 rounded-[2rem] sm:rounded-[3rem] p-5 sm:p-8 border border-white/5 backdrop-blur-sm relative group hover:border-indigo-500/30 transition-all duration-500 shadow-xl overflow-hidden text-right">
+                                    <div className="bg-slate-50/80 dark:bg-slate-900/40 rounded-[2rem] sm:rounded-[3rem] p-5 sm:p-8 border border-slate-200/80 dark:border-white/5 backdrop-blur-sm relative group hover:border-indigo-500/30 transition-all duration-500 shadow-sm dark:shadow-xl overflow-hidden text-right">
                                         {/* Header Section */}
-                                        <div className="flex flex-col sm:flex-row justify-between items-center sm:items-center gap-4 mb-8 pb-6 border-b border-white/5 text-center sm:text-right">
+                                        <div className="flex flex-col sm:flex-row justify-between items-center sm:items-center gap-4 mb-8 pb-6 border-b border-slate-200/60 dark:border-white/5 text-center sm:text-right">
                                             <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-right w-full sm:w-auto">
-                                                <div className="w-14 h-14 bg-indigo-500/10 text-indigo-400 rounded-2xl flex flex-col items-center justify-center border border-indigo-500/20 shadow-inner">
+                                                <div className="w-14 h-14 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-2xl flex flex-col items-center justify-center border border-indigo-100 dark:border-indigo-500/20 shadow-inner">
                                                     <span className="text-xl font-black">{session.pagesCount || 0}</span>
                                                     <span className="text-[8px] font-bold uppercase tracking-widest">صفحة</span>
                                                 </div>
                                                 <div className="text-center sm:text-right">
-                                                    <div className="text-[9px] sm:text-xs font-black text-slate-500 uppercase tracking-widest">توقيت الجلسة</div>
-                                                    <div className="text-white font-black text-sm">
+                                                    <div className="text-[9px] sm:text-xs font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">توقيت الجلسة</div>
+                                                    <div className="text-slate-800 dark:text-white font-black text-sm">
                                                         {new Date(session.date).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' })}
                                                     </div>
                                                 </div>
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 {session.isGoalAchieved && (
-                                                    <div className="bg-emerald-500/10 text-emerald-400 px-4 py-2 rounded-2xl text-[10px] font-black border border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.1)] flex items-center gap-2">
+                                                    <div className="bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 px-4 py-2 rounded-2xl text-[10px] font-black border border-emerald-200 dark:border-emerald-500/20 shadow-sm flex items-center gap-2">
                                                         <span>🎯</span> حقق الهدف
                                                     </div>
                                                 )}
                                                 {session.isExtraToday && (
-                                                    <div className="bg-green-500/10 text-green-400 px-4 py-2 rounded-2xl text-[10px] font-black border border-green-500/20 shadow-[0_0_15px_rgba(16,185,129,0.1)] flex items-center gap-2">
+                                                    <div className="bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400 px-4 py-2 rounded-2xl text-[10px] font-black border border-green-200 dark:border-green-500/20 shadow-sm flex items-center gap-2">
                                                         <span>🚀</span> زيادة
                                                     </div>
                                                 )}
@@ -1795,7 +1391,7 @@ export default function StudentDashboard() {
                                         {session.hifzSurah && (
                                             <div className="mb-10 animate-in fade-in slide-in-from-right-2 duration-700 text-right">
                                                 <div className="flex justify-between items-center mb-6">
-                                                    <h4 className="text-lg font-black text-emerald-400 flex items-center gap-3 text-right">
+                                                    <h4 className="text-lg font-black text-emerald-700 dark:text-emerald-400 flex items-center gap-3 text-right">
                                                         <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>
                                                         الحفظ الجديد (سورة {session.hifzSurah})
                                                     </h4>
@@ -1804,33 +1400,33 @@ export default function StudentDashboard() {
                                                 <div className="grid grid-cols-2 gap-4 mb-6">
                                                     <div className="space-y-2 text-right">
                                                         <span className="block text-[10px] font-black text-slate-500 mr-2 uppercase tracking-wide text-right">من الصفحة</span>
-                                                        <div className="bg-slate-950/80 p-5 rounded-3xl border border-slate-800 text-center relative">
-                                                            <div className="text-2xl font-black text-white">{session.hifzFromPage}</div>
-                                                            <div className="text-[10px] font-bold text-emerald-500 uppercase mt-1">آية {session.hifzFromAyah || 1}</div>
+                                                        <div className="bg-white dark:bg-slate-950/80 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 text-center relative shadow-sm">
+                                                            <div className="text-2xl font-black text-slate-800 dark:text-white">{session.hifzFromPage}</div>
+                                                            <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-500 uppercase mt-1">آية {session.hifzFromAyah || 1}</div>
                                                         </div>
                                                     </div>
                                                     <div className="space-y-2 text-right">
                                                         <span className="block text-[10px] font-black text-slate-500 mr-2 uppercase tracking-wide text-right">إلى الصفحة</span>
-                                                        <div className="bg-slate-950/80 p-5 rounded-3xl border border-slate-800 text-center relative">
-                                                            <div className="text-2xl font-black text-white">{session.hifzToPage}</div>
-                                                            <div className="text-[10px] font-bold text-emerald-500 uppercase mt-1">آية {session.hifzToAyah || '؟'}</div>
+                                                        <div className="bg-white dark:bg-slate-950/80 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 text-center relative shadow-sm">
+                                                            <div className="text-2xl font-black text-slate-800 dark:text-white">{session.hifzToPage}</div>
+                                                            <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-500 uppercase mt-1">آية {session.hifzToAyah || '؟'}</div>
                                                         </div>
                                                     </div>
                                                 </div>
 
                                                 {/* Quality Stats Grid for Hifz */}
                                                 <div className="grid grid-cols-3 gap-3">
-                                                    <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
-                                                        <div className="text-[9px] font-black text-red-500 mb-2 uppercase">أخطاء</div>
-                                                        <div className="text-xl font-black text-white">{session.hifzErrors || 0}</div>
+                                                    <div className="bg-white dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-sm">
+                                                        <div className="text-[9px] font-black text-red-600 dark:text-red-500 mb-2 uppercase">أخطاء</div>
+                                                        <div className="text-xl font-black text-slate-800 dark:text-white">{session.hifzErrors || 0}</div>
                                                     </div>
-                                                    <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
-                                                        <div className="text-[9px] font-black text-amber-500 mb-2 uppercase">تنبيهات</div>
-                                                        <div className="text-xl font-black text-white">{session.hifzAlerts || 0}</div>
+                                                    <div className="bg-white dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-sm">
+                                                        <div className="text-[9px] font-black text-amber-600 dark:text-amber-500 mb-2 uppercase">تنبيهات</div>
+                                                        <div className="text-xl font-black text-slate-800 dark:text-white">{session.hifzAlerts || 0}</div>
                                                     </div>
-                                                    <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
-                                                        <div className="text-[9px] font-black text-emerald-500 mb-2 uppercase">نقية</div>
-                                                        <div className="text-xl font-black text-white">{session.hifzCleanPages || 0}</div>
+                                                    <div className="bg-white dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-sm">
+                                                        <div className="text-[9px] font-black text-emerald-600 dark:text-emerald-500 mb-2 uppercase">نقية</div>
+                                                        <div className="text-xl font-black text-slate-800 dark:text-white">{session.hifzCleanPages || 0}</div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1838,47 +1434,47 @@ export default function StudentDashboard() {
 
                                         {/* Murajaah Details */}
                                         {session.murajaahToSurah && (
-                                            <div className="mb-8 pt-8 border-t border-white/5 animate-in fade-in slide-in-from-right-2 duration-700 text-right">
-                                                <h4 className="text-lg font-black text-indigo-400 flex items-center gap-3 mb-6 text-right">
+                                            <div className="mb-8 pt-8 border-t border-slate-200/60 dark:border-white/5 animate-in fade-in slide-in-from-right-2 duration-700 text-right">
+                                                <h4 className="text-lg font-black text-indigo-700 dark:text-indigo-400 flex items-center gap-3 mb-6 text-right">
                                                     <span className="w-2.5 h-2.5 bg-indigo-500 rounded-full shadow-[0_0_8px_rgba(99,102,241,0.5)]"></span>
                                                     المراجعة الكبرى
                                                 </h4>
-                                                <div className="bg-slate-950/80 p-4 sm:p-6 rounded-3xl border border-slate-800 mb-4">
+                                                <div className="bg-white dark:bg-slate-950/80 p-4 sm:p-6 rounded-3xl border border-slate-200 dark:border-slate-800 mb-4 shadow-sm">
                                                     <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
                                                         <div className="text-center flex-1 w-full">
-                                                            <div className="text-[10px] text-slate-500 font-bold mb-1">من سورة</div>
-                                                            <div className="text-base sm:text-lg font-black text-white">{session.murajaahFromSurah}</div>
-                                                            <div className="text-[9px] text-indigo-400 font-bold uppercase mt-1">آية {session.murajaahFromAyah || 1}</div>
+                                                            <div className="text-[10px] text-slate-400 dark:text-slate-500 font-bold mb-1">من سورة</div>
+                                                            <div className="text-base sm:text-lg font-black text-slate-800 dark:text-white">{session.murajaahFromSurah}</div>
+                                                            <div className="text-[9px] text-indigo-600 dark:text-indigo-400 font-bold uppercase mt-1">آية {session.murajaahFromAyah || 1}</div>
                                                         </div>
-                                                        <div className="px-4 text-slate-700 rotate-90 sm:rotate-0">←</div>
+                                                        <div className="px-4 text-slate-400 dark:text-slate-700 rotate-90 sm:rotate-0">←</div>
                                                         <div className="text-center flex-1 w-full">
-                                                            <div className="text-[10px] text-slate-500 font-bold mb-1">إلى سورة</div>
-                                                            <div className="text-base sm:text-lg font-black text-white">{session.murajaahToSurah}</div>
-                                                            <div className="text-[9px] text-indigo-400 font-bold uppercase mt-1">آية {session.murajaahToAyah || '؟'}</div>
+                                                            <div className="text-[10px] text-slate-400 dark:text-slate-500 font-bold mb-1">إلى سورة</div>
+                                                            <div className="text-base sm:text-lg font-black text-slate-800 dark:text-white">{session.murajaahToSurah}</div>
+                                                            <div className="text-[9px] text-indigo-600 dark:text-indigo-400 font-bold uppercase mt-1">آية {session.murajaahToAyah || '؟'}</div>
                                                         </div>
                                                     </div>
                                                 </div>
                                                 {/* Quality Stats Grid for Murajaah */}
                                                 <div className="grid grid-cols-3 gap-3">
-                                                    <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
-                                                        <div className="text-[9px] font-black text-red-500 mb-2 uppercase">أخطاء</div>
-                                                        <div className="text-xl font-black text-white">{session.errorsCount || 0}</div>
+                                                    <div className="bg-white dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-sm">
+                                                        <div className="text-[9px] font-black text-red-600 dark:text-red-500 mb-2 uppercase">أخطاء</div>
+                                                        <div className="text-xl font-black text-slate-800 dark:text-white">{session.errorsCount || 0}</div>
                                                     </div>
-                                                    <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
-                                                        <div className="text-[9px] font-black text-amber-500 mb-2 uppercase">تنبيهات</div>
-                                                        <div className="text-xl font-black text-white">{session.alertsCount || 0}</div>
+                                                    <div className="bg-white dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-sm">
+                                                        <div className="text-[9px] font-black text-amber-600 dark:text-amber-500 mb-2 uppercase">تنبيهات</div>
+                                                        <div className="text-xl font-black text-slate-800 dark:text-white">{session.alertsCount || 0}</div>
                                                     </div>
-                                                    <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 text-center">
-                                                        <div className="text-[9px] font-black text-indigo-500 mb-2 uppercase">نقية</div>
-                                                        <div className="text-xl font-black text-white">{session.cleanPagesCount || 0}</div>
+                                                    <div className="bg-white dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-sm">
+                                                        <div className="text-[9px] font-black text-indigo-600 dark:text-indigo-500 mb-2 uppercase">نقية</div>
+                                                        <div className="text-xl font-black text-slate-800 dark:text-white">{session.cleanPagesCount || 0}</div>
                                                     </div>
                                                 </div>
                                             </div>
                                         )}
 
                                         {session.notes && (
-                                            <div className="mt-8 pt-6 border-t border-white/5 text-xs text-slate-400 italic font-medium text-right">
-                                                <div className="text-[10px] font-black text-slate-600 mb-2 tracking-widest uppercase text-right">ملاحظات المعلم:</div>
+                                            <div className="mt-8 pt-6 border-t border-slate-200/60 dark:border-white/5 text-xs text-slate-600 dark:text-slate-400 italic font-medium text-right">
+                                                <div className="text-[10px] font-black text-slate-400 dark:text-slate-600 mb-2 tracking-widest uppercase text-right">ملاحظات المعلم:</div>
                                                 " {session.notes} "
                                             </div>
                                         )}
@@ -1886,13 +1482,14 @@ export default function StudentDashboard() {
                                 </div>
                             );
                         }) : (
-                            <div className="text-center py-32 bg-slate-900/40 rounded-[3rem] border border-dashed border-slate-800">
+                            <div className="text-center py-32 bg-slate-50 dark:bg-slate-900/40 rounded-[3rem] border border-dashed border-slate-200 dark:border-slate-800">
                                 <div className="text-6xl mb-6 opacity-20">📅</div>
-                                <h4 className="text-xl font-black text-slate-700">لا يوجد سجلات حالياً</h4>
+                                <h4 className="text-xl font-black text-slate-400 dark:text-slate-700">لا يوجد سجلات حالياً</h4>
                                 <p className="text-slate-500 mt-2 font-medium">ستظهر تقارير يوميتك هنا بمجرد تسجيلها</p>
                             </div>
                         )}
-                    </div>
+                        </div>
+                    )}
                 </div>
             </main>
 
