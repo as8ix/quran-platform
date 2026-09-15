@@ -262,19 +262,38 @@ export default function StudentCompetePage() {
                                             )}
                                         </div>
                                         <div className="flex-1 min-w-0">
-                                            <p className={`font-black text-sm truncate flex items-center gap-1.5 ${isMe ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-white'}`}>
-                                                {isMe ? `${s.name} (أنت)` : s.name}
-                                                {s.streak > 0 && (
-                                                    <span className="inline-block w-4 h-4 shrink-0" title={`الشعلة: ${s.streak} يوم`}>
-                                                        <img 
-                                                            src="/fire-animated.webp" 
-                                                            alt="شعلة" 
-                                                            className="w-full h-full object-contain" 
-                                                            style={{ filter: s.streak >= 12 ? 'hue-rotate(210deg) saturate(1.5)' : s.streak >= 8 ? 'hue-rotate(330deg) saturate(1.5)' : 'hue-rotate(30deg) brightness(1.1)' }} 
-                                                        />
-                                                    </span>
-                                                )}
-                                            </p>
+                                            {(() => {
+                                                const sStreak = isMe ? (streak || 0) : (s.streak || 0);
+                                                let sFilter = 'grayscale(1) opacity(0.35)';
+                                                let sTitle = 'الشعلة منطفئة (0 يوم)';
+                                                if (sStreak >= 12) {
+                                                    sFilter = 'hue-rotate(210deg) saturate(1.5)';
+                                                    sTitle = `شعلة أسطورية (${sStreak} يوم)`;
+                                                } else if (sStreak >= 8) {
+                                                    sFilter = 'hue-rotate(330deg) saturate(1.5)';
+                                                    sTitle = `شعلة مميزة (${sStreak} يوم)`;
+                                                } else if (sStreak >= 4) {
+                                                    sFilter = 'hue-rotate(30deg) brightness(1.1)';
+                                                    sTitle = `شعلة مواظبة (${sStreak} يوم)`;
+                                                } else if (sStreak > 0) {
+                                                    sFilter = 'hue-rotate(30deg) brightness(1.1)';
+                                                    sTitle = `شعلة نشطة (${sStreak} يوم)`;
+                                                }
+
+                                                return (
+                                                    <p className={`font-black text-sm truncate flex items-center gap-1.5 ${isMe ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-white'}`}>
+                                                        <span>{isMe ? `${s.name} (أنت)` : s.name}</span>
+                                                        <span className="inline-flex items-center justify-center w-4 h-4 shrink-0" title={sTitle}>
+                                                            <img 
+                                                                src="/fire-animated.webp" 
+                                                                alt="شعلة" 
+                                                                className={`w-full h-full object-contain ${sStreak === 0 ? 'grayscale opacity-40' : 'drop-shadow-sm'}`} 
+                                                                style={{ filter: sFilter }} 
+                                                            />
+                                                        </span>
+                                                    </p>
+                                                );
+                                            })()}
                                         </div>
                                         <div className={`font-black text-sm ${isMe ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}`}>
                                             {s.totalPoints} نقطة

@@ -29,15 +29,76 @@ export async function GET(request) {
                 orderBy: { _sum: { amount: 'desc' } }
             });
 
-            // Fetch student details for the leaderboard
+            // Fetch student details and streak history for the leaderboard
             const studentIds = grouped.map(g => g.studentId);
+            const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+            
             const students = await prisma.student.findMany({
                 where: { id: { in: studentIds } },
-                select: { id: true, name: true, avatar: true, halaqaId: true, familyId: true, family: { select: { name: true } } }
+                select: { 
+                    id: true, 
+                    name: true, 
+                    avatar: true, 
+                    halaqaId: true, 
+                    familyId: true, 
+                    family: { select: { name: true } },
+                    halaqa: { select: { streakCriteria: true } },
+                    attendance: {
+                        where: {
+                            date: { gte: ninetyDaysAgo },
+                            status: { in: ['PRESENT', 'حاضر'] }
+                        },
+                        select: { date: true, status: true }
+                    },
+                    sessions: {
+                        where: {
+                            date: { gte: ninetyDaysAgo }
+                        },
+                        select: { date: true, isGoalAchieved: true }
+                    }
+                }
             });
 
             const result = grouped.map(g => {
                 const student = students.find(s => s.id === g.studentId);
+                
+                // Calculate streak for student
+                let streak = 0;
+                if (student) {
+                    const criteria = student.halaqa?.streakCriteria || 'ATTENDANCE_AND_DAILY_TARGET';
+                    const attendedDates = (student.attendance || []).map(a => new Date(a.date).toDateString());
+                    const fullSessionDates = (student.sessions || []).filter(s => s.isGoalAchieved === true).map(s => new Date(s.date).toDateString());
+                    const anySessionDates = (student.sessions || []).map(s => new Date(s.date).toDateString());
+
+                    let rawValidDates = [];
+                    if (criteria === 'ATTENDANCE_ONLY') {
+                        rawValidDates = attendedDates;
+                    } else if (criteria === 'DAILY_TARGET_ONLY') {
+                        rawValidDates = fullSessionDates;
+                    } else if (criteria === 'ATTENDANCE_AND_ANY_RECITATION') {
+                        rawValidDates = attendedDates.filter(d => anySessionDates.includes(d));
+                    } else {
+                        rawValidDates = attendedDates.filter(d => fullSessionDates.includes(d));
+                    }
+
+                    const validDates = [...new Set(rawValidDates)].sort((a, b) => new Date(b) - new Date(a));
+                    if (validDates.length > 0) {
+                        let currentDate = new Date();
+                        currentDate.setHours(0, 0, 0, 0);
+                        for (let i = 0; i < 90; i++) {
+                            let dateStr = currentDate.toDateString();
+                            let dayOfWeek = currentDate.getDay();
+                            let isWeekend = dayOfWeek === 4 || dayOfWeek === 5 || dayOfWeek === 6;
+                            if (validDates.includes(dateStr)) {
+                                streak++;
+                            } else if (!isWeekend && i !== 0) {
+                                break;
+                            }
+                            currentDate.setDate(currentDate.getDate() - 1);
+                        }
+                    }
+                }
+
                 return {
                     id: g.studentId, // Ensure we return id for compatibility
                     name: student?.name || 'طالب غير معروف',
@@ -45,7 +106,8 @@ export async function GET(request) {
                     studentName: student?.name || 'طالب غير معروف',
                     avatar: student?.avatar || null,
                     family: student?.family,
-                    totalPoints: g._sum.amount || 0
+                    totalPoints: g._sum.amount || 0,
+                    streak: streak
                 };
             }).filter(item => item.totalPoints !== 0).sort((a, b) => b.totalPoints - a.totalPoints);
 
