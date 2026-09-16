@@ -22,12 +22,32 @@ export async function GET(request) {
             where.studentId = parseInt(studentId);
         }
 
+        const typesStr = searchParams.get('types');
+
         if (startDateStr && endDateStr) {
             const startDate = new Date(startDateStr);
             startDate.setHours(0, 0, 0, 0);
             const endDate = new Date(endDateStr);
             endDate.setHours(23, 59, 59, 999);
             where.createdAt = { gte: startDate, lte: endDate };
+        }
+
+        if (typesStr) {
+            const typesArr = typesStr.split(',');
+            const typeConditions = [];
+            
+            // Check for exact keywords or amount criteria based on what front-end sends
+            if (typesArr.includes('positive')) typeConditions.push({ amount: { gt: 0 } });
+            if (typesArr.includes('negative')) typeConditions.push({ amount: { lt: 0 } });
+            if (typesArr.includes('attendance')) typeConditions.push({ reason: { contains: 'حضور' } });
+            if (typesArr.includes('late')) typeConditions.push({ reason: { contains: 'تأخر' } });
+            if (typesArr.includes('absent')) typeConditions.push({ reason: { contains: 'غياب' } });
+            if (typesArr.includes('hifz')) typeConditions.push({ reason: { contains: 'حفظ' } });
+            if (typesArr.includes('murajaah')) typeConditions.push({ reason: { contains: 'مراجعة' } });
+            
+            if (typeConditions.length > 0) {
+                where.OR = typeConditions;
+            }
         }
 
         // If aggregate is true, we want a leaderboard sum per student
