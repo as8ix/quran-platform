@@ -23,6 +23,14 @@ export default function AutoPointsPage() {
     });
     const [leaderboard, setLeaderboard] = useState([]);
     const [history, setHistory] = useState([]);
+    const [historySearch, setHistorySearch] = useState('');
+    const [historyTypeFilter, setHistoryTypeFilter] = useState('all');
+    // Date filter for history log
+    const [historyStartDate, setHistoryStartDate] = useState('');
+    const [historyEndDate, setHistoryEndDate] = useState('');
+    const [showHistoryCalendar, setShowHistoryCalendar] = useState(false);
+    const [histCalYear, setHistCalYear] = useState(() => new Date().getFullYear());
+    const [histCalMonth, setHistCalMonth] = useState(() => new Date().getMonth());
     const [isSaving, setIsSaving] = useState(false);
     const [isResetting, setIsResetting] = useState(false);
     const [showResetConfirm, setShowResetConfirm] = useState(false);
@@ -101,6 +109,7 @@ export default function AutoPointsPage() {
     useEffect(() => {
         const handleOutsideClick = (e) => {
             if (!e.target.closest('.lb-calendar-dropdown')) setShowLbCalendar(false);
+            if (!e.target.closest('.hist-calendar-dropdown')) setShowHistoryCalendar(false);
         };
         document.addEventListener('click', handleOutsideClick);
         return () => document.removeEventListener('click', handleOutsideClick);
@@ -109,9 +118,15 @@ export default function AutoPointsPage() {
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
         if (storedUser) {
-            const parsedUser = JSON.parse(storedUser);
-            setUser(parsedUser);
-            fetchTeacherHalaqas(parsedUser.id);
+            try {
+                const parsedUser = JSON.parse(storedUser);
+                setUser(parsedUser);
+                fetchTeacherHalaqas(parsedUser.id);
+            } catch (e) {
+                console.error("Failed to parse user from local storage", e);
+                localStorage.removeItem('user');
+                router.push('/login');
+            }
         } else {
             router.push('/login');
         }
@@ -504,35 +519,178 @@ export default function AutoPointsPage() {
 
 
                     {activeTab === 'history' && (
-                        <div className="animate-fade-in">
-                            {history.length === 0 ? (
-                                <div className="text-center py-12 text-slate-500 dark:text-slate-400">
-                                    <div className="text-4xl mb-3">📭</div>
-                                    سجل العمليات فارغ.
-                                </div>
-                            ) : (
-                                <div className="space-y-3">
-                                    {history.map((item) => (
-                                        <div key={item.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-                                            <div className="flex items-center gap-3 mb-2 sm:mb-0">
-                                                <div className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center font-bold text-lg ${item.amount > 0 ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400'}`}>
-                                                    {item.amount > 0 ? '+' : ''}{item.amount}
-                                                </div>
-                                                <div>
-                                                    <div className="font-bold text-slate-800 dark:text-white text-sm">{item.student.name}</div>
-                                                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                                                        {item.reason}
-                                                        {item.teacher && <span className="mr-1 inline-block opacity-75">({item.teacher.name})</span>}
-                                                    </div>
-                                                </div>
+                        <div className="animate-fade-in space-y-4">
+
+                            {/* Custom Calendar Date Picker (Matching Leaderboard UI) */}
+                            <div className="mb-2 hist-calendar-dropdown relative inline-block">
+                                <label className="block text-xs font-black text-slate-500 dark:text-slate-400 mb-2 mr-1">الفترة الزمنية للتقرير</label>
+                                <button
+                                    onClick={(e) => { e.stopPropagation(); setShowHistoryCalendar(!showHistoryCalendar); }}
+                                    className="flex items-center gap-3 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-800 dark:text-white hover:border-emerald-500 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all shadow-sm outline-none cursor-pointer min-w-[260px]"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-slate-400">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                                    </svg>
+                                    <span className="flex-1 text-right text-xs font-bold">
+                                        {historyStartDate ? formatDateCompact(historyStartDate) : 'البداية'} - {historyEndDate ? formatDateCompact(historyEndDate) : (historyStartDate ? 'اختر النهاية' : 'كل الوقت')}
+                                    </span>
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className={`w-4 h-4 text-slate-400 transition-transform ${showHistoryCalendar ? 'rotate-180' : ''}`}>
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                                    </svg>
+                                </button>
+
+                                {/* Clear button */}
+                                {(historyStartDate || historyEndDate) && (
+                                    <button
+                                        onClick={(e) => { e.stopPropagation(); setHistoryStartDate(''); setHistoryEndDate(''); }}
+                                        className="mr-2 text-xs font-bold text-slate-400 hover:text-rose-500 transition-colors px-2 py-1 rounded-lg hover:bg-rose-50"
+                                    >
+                                        ✕ مسح
+                                    </button>
+                                )}
+
+                                {showHistoryCalendar && (
+                                    <div className="absolute right-0 mt-2 w-[320px] bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-3xl shadow-2xl p-4 z-50 select-none">
+                                        <div className="flex flex-col gap-3">
+                                            {/* Calendar Header */}
+                                            <div className="flex justify-between items-center px-1">
+                                                <button type="button" onClick={() => { if (histCalMonth === 0) { setHistCalMonth(11); setHistCalYear(histCalYear - 1); } else setHistCalMonth(histCalMonth - 1); }} className="w-8 h-8 rounded-xl bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 flex items-center justify-center text-slate-600 dark:text-white transition-all cursor-pointer font-bold">→</button>
+                                                <span className="font-black text-slate-800 dark:text-white text-sm">{G_MONTHS_AR[histCalMonth]} {histCalYear}</span>
+                                                <button type="button" onClick={() => { if (histCalMonth === 11) { setHistCalMonth(0); setHistCalYear(histCalYear + 1); } else setHistCalMonth(histCalMonth + 1); }} className="w-8 h-8 rounded-xl bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 flex items-center justify-center text-slate-600 dark:text-white transition-all cursor-pointer font-bold">←</button>
                                             </div>
-                                            <div className="text-xs text-slate-400 dark:text-slate-500 text-left sm:text-right" dir="ltr">
-                                                {new Date(item.createdAt).toLocaleString('ar-EG')}
+                                            {/* Week Days Header */}
+                                            <div className="grid grid-cols-7 gap-1 text-center">
+                                                {['ح','ن','ث','ر','خ','ج','س'].map((wd, i) => <span key={i} className="text-[10px] font-black text-slate-400 py-1">{wd}</span>)}
+                                            </div>
+                                            {/* Days Grid */}
+                                            <div className="grid grid-cols-7 gap-1">
+                                                {generateCalendarDays(histCalYear, histCalMonth).map((d, idx) => {
+                                                    const cellStr = `${d.year}-${String(d.month+1).padStart(2,'0')}-${String(d.day).padStart(2,'0')}`;
+                                                    const isStart = historyStartDate === cellStr;
+                                                    const isEnd = historyEndDate === cellStr;
+                                                    const isBetween = historyStartDate && historyEndDate && new Date(cellStr) > new Date(historyStartDate) && new Date(cellStr) < new Date(historyEndDate);
+                                                    return (
+                                                        <button key={idx} type="button"
+                                                            onClick={() => {
+                                                                if (!historyStartDate || (historyStartDate && historyEndDate)) {
+                                                                    setHistoryStartDate(cellStr); setHistoryEndDate('');
+                                                                } else {
+                                                                    if (new Date(cellStr) < new Date(historyStartDate)) { setHistoryStartDate(cellStr); setHistoryEndDate(''); }
+                                                                    else { setHistoryEndDate(cellStr); setShowHistoryCalendar(false); }
+                                                                }
+                                                            }}
+                                                            className={`h-9 w-9 rounded-xl flex items-center justify-center text-xs font-bold transition-all cursor-pointer ${
+                                                                !d.isCurrentMonth ? 'text-slate-300 hover:bg-slate-50' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                                            } ${isBetween ? 'bg-emerald-50 text-emerald-700 rounded-none' : ''} ${isStart ? 'bg-emerald-600 text-white shadow-md shadow-emerald-100' : ''} ${isEnd ? 'bg-emerald-600 text-white shadow-md shadow-emerald-100' : ''}`}
+                                                        >{d.day}</button>
+                                                    );
+                                                })}
+                                            </div>
+                                            {/* Current Selection Indicators */}
+                                            <div className="flex justify-between items-center text-[10px] text-slate-400 font-bold px-1 border-t border-slate-100 dark:border-slate-700 pt-2">
+                                                <span>من: {historyStartDate ? formatDateCompact(historyStartDate) : '—'}</span>
+                                                <span>إلى: {historyEndDate ? formatDateCompact(historyEndDate) : '—'}</span>
                                             </div>
                                         </div>
-                                    ))}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Filters Bar */}
+                            <div className="flex flex-col sm:flex-row gap-3">
+                                {/* Student search */}
+                                <div className="relative flex-1">
+                                    <svg xmlns="http://www.w3.org/2000/svg" className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                    <input
+                                        type="text"
+                                        placeholder="ابحث عن طالب..."
+                                        value={historySearch}
+                                        onChange={(e) => setHistorySearch(e.target.value)}
+                                        className="w-full pr-9 pl-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-800 dark:text-white outline-none focus:border-indigo-400 dark:focus:border-indigo-500 transition-colors"
+                                    />
                                 </div>
-                            )}
+                                {/* Type filter */}
+                                <div className="relative">
+                                    <select
+                                        value={historyTypeFilter}
+                                        onChange={(e) => setHistoryTypeFilter(e.target.value)}
+                                        className="w-full sm:w-auto pr-4 pl-8 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-800 dark:text-white outline-none focus:border-indigo-400 appearance-none cursor-pointer transition-colors"
+                                    >
+                                        <option value="all">كل الأنواع</option>
+                                        <option value="positive">➕ نقاط موجبة</option>
+                                        <option value="negative">➖ نقاط سالبة</option>
+                                        <option value="حضور">✅ حضور</option>
+                                        <option value="تأخر">⏰ تأخر</option>
+                                        <option value="غياب">❌ غياب</option>
+                                        <option value="حفظ">📖 حفظ</option>
+                                        <option value="مراجعة">🔄 مراجعة</option>
+                                    </select>
+                                    <div className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Results */}
+                            {(() => {
+                                const filtered = history.filter(item => {
+                                    const nameMatch = !historySearch || item.student?.name?.includes(historySearch);
+                                    let typeMatch = true;
+                                    if (historyTypeFilter === 'positive') typeMatch = item.amount > 0;
+                                    else if (historyTypeFilter === 'negative') typeMatch = item.amount < 0;
+                                    else if (historyTypeFilter !== 'all') typeMatch = item.reason?.includes(historyTypeFilter);
+                                    let dateMatch = true;
+                                    if (historyStartDate) {
+                                        const itemDate = new Date(item.createdAt);
+                                        const start = new Date(historyStartDate);
+                                        start.setHours(0, 0, 0, 0);
+                                        dateMatch = itemDate >= start;
+                                    }
+                                    if (historyEndDate && dateMatch) {
+                                        const itemDate = new Date(item.createdAt);
+                                        const end = new Date(historyEndDate);
+                                        end.setHours(23, 59, 59, 999);
+                                        dateMatch = itemDate <= end;
+                                    }
+                                    return nameMatch && typeMatch && dateMatch;
+                                });
+                                if (history.length === 0) return (
+                                    <div className="text-center py-12 text-slate-500 dark:text-slate-400">
+                                        <div className="text-4xl mb-3">📭</div>
+                                        سجل العمليات فارغ.
+                                    </div>
+                                );
+                                if (filtered.length === 0) return (
+                                    <div className="text-center py-10 text-slate-400 dark:text-slate-500">
+                                        <div className="text-3xl mb-2">🔍</div>
+                                        <p className="font-bold text-sm">لا توجد نتائج مطابقة</p>
+                                    </div>
+                                );
+                                return (
+                                    <div className="space-y-3">
+                                        <p className="text-xs text-slate-400 font-bold">{filtered.length} نتيجة</p>
+                                        {filtered.map((item) => (
+                                            <div key={item.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+                                                <div className="flex items-center gap-3 mb-2 sm:mb-0">
+                                                    <div className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center font-bold text-lg ${item.amount > 0 ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400'}`}>
+                                                        {item.amount > 0 ? '+' : ''}{item.amount}
+                                                    </div>
+                                                    <div>
+                                                        <div className="font-bold text-slate-800 dark:text-white text-sm">{item.student.name}</div>
+                                                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                                            {item.reason}
+                                                            {item.teacher && <span className="mr-1 inline-block opacity-75">({item.teacher.name})</span>}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div className="text-xs text-slate-400 dark:text-slate-500 text-left sm:text-right" dir="ltr">
+                                                    {new Date(item.createdAt).toLocaleString('ar-EG')}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                );
+                            })()}
                         </div>
                     )}
 
