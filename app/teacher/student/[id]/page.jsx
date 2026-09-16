@@ -1465,7 +1465,7 @@ export default function StudentDetailsPage() {
                                     <div className="flex flex-col gap-4">
                                         <button
                                             onClick={() => {
-                                                if (isKhatim || isQuranicDaySession) {
+                                                if (isKhatim || isQuranicDaySession || student?.isHifzLocked) {
                                                     setSessionType('MURAJAAH');
                                                     setIsSessionActive(true);
                                                 } else {
@@ -1565,30 +1565,33 @@ export default function StudentDetailsPage() {
 
                                 <div className="space-y-10">
                                     {/* Premium Quality Warning Banner (Glassmorphism) */}
-                                    <div className="mb-8 p-5 rounded-[2rem] bg-white/40 dark:bg-slate-950/40 backdrop-blur-2xl border border-white/20 dark:border-slate-800/50 shadow-2xl shadow-slate-200/50 dark:shadow-none overflow-hidden relative group transition-all duration-500 hover:scale-[1.01]">
-                                        {/* Decorative Glows */}
-                                        <div className="absolute -top-12 -right-12 w-32 h-32 bg-red-500/10 dark:bg-red-500/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
-                                        <div className="absolute -bottom-12 -left-12 w-24 h-24 bg-amber-500/10 dark:bg-amber-500/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-1000"></div>
+                                    {(student?.halaqa?.maxErrors != null || student?.halaqa?.maxAlerts != null) && (
+                                        <div className="mb-8 p-5 rounded-[2rem] bg-white/40 dark:bg-slate-950/40 backdrop-blur-2xl border border-white/20 dark:border-slate-800/50 shadow-2xl shadow-slate-200/50 dark:shadow-none overflow-hidden relative group transition-all duration-500 hover:scale-[1.01]">
+                                            {/* Decorative Glows */}
+                                            <div className="absolute -top-12 -right-12 w-32 h-32 bg-red-500/10 dark:bg-red-500/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
+                                            <div className="absolute -bottom-12 -left-12 w-24 h-24 bg-amber-500/10 dark:bg-amber-500/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-1000"></div>
 
-                                        <div className="flex items-center gap-5 relative z-10">
-                                            <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-amber-500 text-white rounded-2xl flex items-center justify-center text-xl shadow-lg shadow-red-500/20 animate-pulse-slow">
-                                                ⚠️
-                                            </div>
-                                            <div className="flex-1 text-right">
-                                                <div className="text-sm sm:text-base font-black text-slate-800 dark:text-white leading-tight mb-1">
-                                                    معيار جودة الجلسة والتقييم
+                                            <div className="flex items-center gap-5 relative z-10">
+                                                <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-amber-500 text-white rounded-2xl flex items-center justify-center text-xl shadow-lg shadow-red-500/20 animate-pulse-slow">
+                                                    ⚠️
                                                 </div>
-                                                <div className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 leading-relaxed uppercase tracking-wide">
-                                                    "الصفحة الواحدة مسموح فيها خطأ واحد وتنبيهان" <span className="text-red-500 dark:text-red-400 font-black">- غير ذلك يرجع الطالب -</span>
+                                                <div className="flex-1 text-right">
+                                                    <div className="text-sm sm:text-base font-black text-slate-800 dark:text-white leading-tight mb-1">
+                                                        معيار جودة الجلسة والتقييم
+                                                    </div>
+                                                    <div className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 leading-relaxed uppercase tracking-wide">
+                                                        "الصفحة الواحدة مسموح فيها 
+                                                        {student.halaqa.maxErrors != null ? ` ${student.halaqa.maxErrors} أخطاء ` : ''} 
+                                                        {(student.halaqa.maxErrors != null && student.halaqa.maxAlerts != null) ? ' و ' : ''}
+                                                        {student.halaqa.maxAlerts != null ? ` ${student.halaqa.maxAlerts} تنبيهات ` : ''}"
+                                                        <span className="text-red-500 dark:text-red-400 font-black mr-1">- غير ذلك يرجع الطالب -</span>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
-                                    </div>
+                                    )}
                                     {/* Hifz Section - Logic Refined */}
                                     {(() => {
-                                        // If Session is Review Only, and not specialized mode, don't show Hifz block at all
-                                        if (sessionType === 'MURAJAAH' && !isKhatim && !isQuranicDaySession) return null;
-
                                         // If student is Khatim, show congrats
                                         if (isKhatim) return (
                                             <div className="p-8 bg-gradient-to-br from-amber-50 to-yellow-50 dark:from-amber-900/20 dark:to-yellow-900/20 rounded-[2.5rem] border-2 border-amber-200 dark:border-amber-800 shadow-inner animate-in zoom-in duration-500">
@@ -1596,6 +1599,17 @@ export default function StudentDetailsPage() {
                                                     <div className="text-6xl mb-4">🎉</div>
                                                     <h3 className="text-2xl font-black text-amber-800 dark:text-amber-200 mb-2">مبارك! الطالب خاتم للقرآن الكريم</h3>
                                                     <p className="text-amber-600 dark:text-amber-400 font-bold">اتم الطالب حفظ كتاب الله كاملاً - ينتقل الآن لمرحلة التثبيت والمراجعة المكثفة</p>
+                                                </div>
+                                            </div>
+                                        );
+
+                                        // If student Hifz is manually locked
+                                        if (student?.isHifzLocked) return (
+                                            <div className="p-5 mb-6 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-2xl border border-blue-200 dark:border-blue-800 shadow-sm flex items-center gap-4">
+                                                <div className="text-3xl bg-white/50 dark:bg-black/20 p-3 rounded-xl">⏸️</div>
+                                                <div>
+                                                    <h3 className="text-lg font-black text-blue-800 dark:text-blue-200">الحفظ الجديد متوقف مؤقتاً</h3>
+                                                    <p className="text-sm text-blue-600 dark:text-blue-400 font-bold mt-1">يتم التركيز حالياً على المراجعة وتثبيت المحفوظ السابق للطالب.</p>
                                                 </div>
                                             </div>
                                         );
@@ -1610,6 +1624,9 @@ export default function StudentDetailsPage() {
                                                 </div>
                                             </div>
                                         );
+
+                                        // If Session is Review Only, and not specialized mode, don't show Hifz block at all
+                                        if (sessionType === 'MURAJAAH' && !isKhatim && !isQuranicDaySession && !student?.isHifzLocked) return null;
 
                                         // If we are in Hifz or Both mode, show the form
                                         if (sessionType === 'HIFZ' || sessionType === 'BOTH') {

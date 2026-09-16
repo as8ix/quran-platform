@@ -99,6 +99,46 @@ export default function HalaqaModal({
                                     </div>
                                 </div>
                             </div>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                {/* Max Errors */}
+                                <div className="space-y-2">
+                                    <label className="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-[0.2em] mr-1">الحد الأقصى للأخطاء (اختياري)</label>
+                                    <div className="relative group">
+                                        <div className="absolute inset-y-0 right-0 pr-5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-indigo-500 transition-colors">
+                                            <span className="text-xl">❌</span>
+                                        </div>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            placeholder="مثال: 3"
+                                            className="w-full pr-12 pl-6 py-4 bg-slate-50/50 dark:bg-slate-800/30 border-2 border-transparent focus:border-indigo-500/30 focus:bg-white dark:focus:bg-slate-900 rounded-[1.5rem] outline-none transition-all font-bold dark:text-white"
+                                            value={halaqa.maxErrors || ''}
+                                            onChange={(e) => setHalaqa({ ...halaqa, maxErrors: e.target.value ? parseInt(e.target.value) : null })}
+                                        />
+                                    </div>
+                                    <p className="text-[10px] font-bold text-slate-400">اتركه فارغاً إذا لم ترغب بتحديد معيار</p>
+                                </div>
+
+                                {/* Max Alerts */}
+                                <div className="space-y-2">
+                                    <label className="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-[0.2em] mr-1">الحد الأقصى للتنبيهات (اختياري)</label>
+                                    <div className="relative group">
+                                        <div className="absolute inset-y-0 right-0 pr-5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-indigo-500 transition-colors">
+                                            <span className="text-xl">⚠️</span>
+                                        </div>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            placeholder="مثال: 2"
+                                            className="w-full pr-12 pl-6 py-4 bg-slate-50/50 dark:bg-slate-800/30 border-2 border-transparent focus:border-indigo-500/30 focus:bg-white dark:focus:bg-slate-900 rounded-[1.5rem] outline-none transition-all font-bold dark:text-white"
+                                            value={halaqa.maxAlerts || ''}
+                                            onChange={(e) => setHalaqa({ ...halaqa, maxAlerts: e.target.value ? parseInt(e.target.value) : null })}
+                                        />
+                                    </div>
+                                    <p className="text-[10px] font-bold text-slate-400">اتركه فارغاً إذا لم ترغب بتحديد معيار</p>
+                                </div>
+                            </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                 {/* Main Teacher */}

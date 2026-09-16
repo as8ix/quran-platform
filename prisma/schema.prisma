@@ -58,6 +58,8 @@ model Halaqa {
   assistants                User[]    @relation("AssistantTeachers")
   studentStamps             StudentStamp[]
   autoPointSetting          AutoPointSetting?
+  maxErrors                 Int?
+  maxAlerts                 Int?
 
   @@index([mosqueId])
   @@index([teacherId])
@@ -93,6 +95,7 @@ model Student {
   canAwardPoints        Boolean                @default(false)
   avatar                String?
   nfcUid                String?                @unique
+  isHifzLocked          Boolean                @default(false)
   mosqueId              Int?                   @default(1)
   attendance            Attendance[]
   eventAssignments      EventAssignment[]

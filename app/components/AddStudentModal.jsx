@@ -12,6 +12,7 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
     const [hifzProgress, setHifzProgress] = useState('');
     const [currentHifzPage, setCurrentHifzPage] = useState('');
     const [currentHifzAyah, setCurrentHifzAyah] = useState('');
+    const [isHifzLocked, setIsHifzLocked] = useState(false);
     const [juzCount, setJuzCount] = useState(0);
     const [reviewPlan, setReviewPlan] = useState('');
     const [dailyTargetPages, setDailyTargetPages] = useState('1');
@@ -64,6 +65,7 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
             setUsername(student.username || '');
             setPassword(student.password || '');
             setHifzProgress(student.hifzProgress || '');
+            setIsHifzLocked(student.isHifzLocked || false);
             setCurrentHifzPage(student.currentHifzPage || '');
             setCurrentHifzAyah(student.currentHifzAyah || '');
             setJuzCount(student.juzCount || 0);
@@ -95,6 +97,7 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
             setUsername('');
             setPassword('');
             setHifzProgress('');
+            setIsHifzLocked(false);
             setCurrentHifzPage('');
             setCurrentHifzAyah('');
             setJuzCount(0);
@@ -157,6 +160,7 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
             password,
             hifzProgress: hifzProgress || 'الفاتحة',
             currentHifzSurahId: selectedSurah ? selectedSurah.id : 1,
+            isHifzLocked: isHifzLocked,
             currentHifzPage: currentHifzPage ? parseInt(currentHifzPage) : null,
             currentHifzAyah: currentHifzAyah ? parseInt(currentHifzAyah) : null,
             juzCount: parseInt(juzCount) || 0,
@@ -338,6 +342,28 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
                             {/* Toggle Switch */}
                             <div className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${hifzProgress === 'خاتم' ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`}>
                                 <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${hifzProgress === 'خاتم' ? '-translate-x-1' : '-translate-x-6'}`} />
+                            </div>
+                        </div>
+
+                        {/* Lock Hifz Toggle */}
+                        <div 
+                            className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between ${isHifzLocked ? 'bg-amber-50 dark:bg-amber-900/30 border-amber-500 shadow-sm' : 'bg-slate-50 dark:bg-slate-900 border-transparent hover:border-slate-200 dark:hover:border-slate-700'}`}
+                            onClick={() => setIsHifzLocked(!isHifzLocked)}
+                        >
+                            <div className="flex items-center gap-3">
+                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl transition-all ${isHifzLocked ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/30' : 'bg-slate-200 dark:bg-slate-800 text-slate-500'}`}>
+                                    🔒
+                                </div>
+                                <div>
+                                    <h4 className={`font-black ${isHifzLocked ? 'text-amber-700 dark:text-amber-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                                        إيقاف تحديث الحفظ
+                                    </h4>
+                                    <p className="text-[10px] text-slate-500 font-bold mt-1">تفعيل هذا الخيار سيمنع تعديل حفظ الطالب تلقائياً من التسميع</p>
+                                </div>
+                            </div>
+                            
+                            <div className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${isHifzLocked ? 'bg-amber-500' : 'bg-slate-300 dark:bg-slate-700'}`}>
+                                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${isHifzLocked ? '-translate-x-1' : '-translate-x-6'}`} />
                             </div>
                         </div>
 

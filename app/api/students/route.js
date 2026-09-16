@@ -400,7 +400,7 @@ export async function POST(request) {
         }
 
         const body = await request.json();
-        const { name, username, password, hifzProgress, currentHifzSurahId, juzCount, reviewPlan, feeStatusTerm1, feeStatusTerm2, feeStatusSummer, canAwardPoints, currentHifzPage, currentHifzAyah } = body;
+        const { name, username, password, hifzProgress, currentHifzSurahId, juzCount, reviewPlan, feeStatusTerm1, feeStatusTerm2, feeStatusSummer, canAwardPoints, currentHifzPage, currentHifzAyah, isHifzLocked } = body;
 
         // Get next displayId
         const lastStudent = await prisma.student.findFirst({
@@ -439,7 +439,8 @@ export async function POST(request) {
                 feeStatusTerm2: feeStatusTerm2 || 'PENDING',
                 feeStatusSummer: feeStatusSummer || 'PENDING',
                 joinDate: body.joinDate ? new Date(body.joinDate) : undefined,
-                canAwardPoints: canAwardPoints || false
+                canAwardPoints: canAwardPoints || false,
+                isHifzLocked: isHifzLocked || false
             }
         });
         const { password: _pw, ...studentWithoutPassword } = newStudent;
@@ -505,7 +506,7 @@ export async function PUT(request) {
             }
         }
 
-        const { id, name, username, password, hifzProgress, currentHifzSurahId, juzCount, reviewPlan, halaqaId, feeStatusTerm1, feeStatusTerm2, feeStatusSummer, canAwardPoints, avatar, currentHifzPage, currentHifzAyah } = body;
+        const { id, name, username, password, hifzProgress, currentHifzSurahId, juzCount, reviewPlan, halaqaId, feeStatusTerm1, feeStatusTerm2, feeStatusSummer, canAwardPoints, avatar, currentHifzPage, currentHifzAyah, isHifzLocked } = body;
 
         if (!id) return NextResponse.json({ error: 'Student ID required' }, { status: 400 });
 
@@ -543,7 +544,8 @@ export async function PUT(request) {
                 feeStatusTerm2: feeStatusTerm2,
                 feeStatusSummer: feeStatusSummer,
                 joinDate: body.joinDate ? new Date(body.joinDate) : undefined,
-                canAwardPoints: canAwardPoints !== undefined ? canAwardPoints : undefined
+                canAwardPoints: canAwardPoints !== undefined ? canAwardPoints : undefined,
+                isHifzLocked: isHifzLocked !== undefined ? isHifzLocked : undefined
             }
         });
 

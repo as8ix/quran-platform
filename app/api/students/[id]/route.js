@@ -21,7 +21,7 @@ export async function GET(request, { params }) {
                 halaqaId: true,
                 familyId: true,
                 mosqueId: true,
-                halaqa: { select: { id: true, name: true } },
+                halaqa: { select: { id: true, name: true, maxErrors: true, maxAlerts: true } },
                 family: { select: { id: true, name: true } }
             }
         });

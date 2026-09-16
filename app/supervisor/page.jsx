@@ -267,7 +267,7 @@ export default function SupervisorDashboard() {
             if (res.ok) {
                 toast.success(isEditingHalaqa ? 'تم تعديل الحلقة بنجاح' : 'تم إنشاء الحلقة بنجاح');
                 setShowHalaqaModal(false);
-                setNewHalaqa({ name: 'حلقة: ', teacherId: '', assistantTeacherIds: [], logo: null });
+                setNewHalaqa({ name: 'حلقة: ', teacherId: '', assistantTeacherIds: [], logo: null, maxErrors: null, maxAlerts: null });
                 setIsEditingHalaqa(false); setEditHalaqaId(null);
                 fetchAllData();
             } else {
@@ -282,7 +282,9 @@ export default function SupervisorDashboard() {
             name: halaqa.name,
             teacherId: halaqa.teacherId ? halaqa.teacherId.toString() : '',
             assistantTeacherIds: halaqa.assistants ? halaqa.assistants.map(a => a.id.toString()) : [],
-            logo: halaqa.logo || null
+            logo: halaqa.logo || null,
+            maxErrors: halaqa.maxErrors || null,
+            maxAlerts: halaqa.maxAlerts || null
         });
         setIsEditingHalaqa(true);
         setEditHalaqaId(halaqa.id);
@@ -716,7 +718,7 @@ export default function SupervisorDashboard() {
 
             <HalaqaModal
                 show={showHalaqaModal}
-                onClose={() => { setShowHalaqaModal(false); setIsEditingHalaqa(false); setEditHalaqaId(null); setNewHalaqa({ name: 'حلقة: ', teacherId: '', assistantTeacherIds: [], logo: null }); }}
+                onClose={() => { setShowHalaqaModal(false); setIsEditingHalaqa(false); setEditHalaqaId(null); setNewHalaqa({ name: 'حلقة: ', teacherId: '', assistantTeacherIds: [], logo: null, maxErrors: null, maxAlerts: null }); }}
                 onSubmit={handleCreateHalaqa}
                 submitting={submitting}
                 isEditing={isEditingHalaqa}

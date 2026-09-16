@@ -15,6 +15,8 @@ export default function TeacherSettingsPage() {
     const [name, setName] = useState('');
     const [logo, setLogo] = useState('');
     const [streakCriteria, setStreakCriteria] = useState('ATTENDANCE_AND_DAILY_TARGET');
+    const [maxErrors, setMaxErrors] = useState('');
+    const [maxAlerts, setMaxAlerts] = useState('');
     const [saving, setSaving] = useState(false);
     const [uploadingLogo, setUploadingLogo] = useState(false);
 
@@ -44,6 +46,8 @@ export default function TeacherSettingsPage() {
                     setName(h.name || '');
                     setLogo(h.logo || '');
                     setStreakCriteria(h.streakCriteria || 'ATTENDANCE_AND_DAILY_TARGET');
+                    setMaxErrors(h.maxErrors != null ? h.maxErrors.toString() : '');
+                    setMaxAlerts(h.maxAlerts != null ? h.maxAlerts.toString() : '');
                 }
             }
         } catch (error) {
@@ -103,7 +107,13 @@ export default function TeacherSettingsPage() {
             const res = await fetch(`/api/halaqas/${halaqa.id}/settings`, {
                 method: 'PUT',
                 headers,
-                body: JSON.stringify({ name, logo, streakCriteria })
+                body: JSON.stringify({ 
+                    name, 
+                    logo, 
+                    streakCriteria,
+                    maxErrors: maxErrors ? parseInt(maxErrors) : null,
+                    maxAlerts: maxAlerts ? parseInt(maxAlerts) : null
+                })
             });
 
             if (res.ok) {
@@ -224,6 +234,47 @@ export default function TeacherSettingsPage() {
                                         هذا الخيار يحدد متى يحصل الطالب على الشعلة اليومية وتستمر معه.
                                         تغيير هذا الخيار سيؤثر على جميع الحلقات المدمجة تلقائياً.
                                     </p>
+                                </div>
+                            </div>
+                            
+                            {/* Session Quality Section */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-slate-100 dark:border-slate-800">
+                                {/* Max Errors */}
+                                <div className="space-y-2">
+                                    <label className="block text-[11px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-[0.1em] mr-1">الحد الأقصى للأخطاء في الصفحة (اختياري)</label>
+                                    <div className="relative group">
+                                        <div className="absolute inset-y-0 right-0 pr-5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-emerald-500 transition-colors">
+                                            <span className="text-xl">❌</span>
+                                        </div>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            placeholder="مثال: 3"
+                                            className="w-full pr-12 pl-6 py-4 bg-white/50 dark:bg-slate-900/50 border-2 border-slate-200 dark:border-slate-700 focus:border-emerald-500/50 focus:bg-white dark:focus:bg-slate-900 rounded-[1.5rem] outline-none transition-all font-bold dark:text-white"
+                                            value={maxErrors}
+                                            onChange={(e) => setMaxErrors(e.target.value)}
+                                        />
+                                    </div>
+                                    <p className="text-[10px] font-bold text-slate-400">اتركه فارغاً إذا لم ترغب بتحديد معيار</p>
+                                </div>
+
+                                {/* Max Alerts */}
+                                <div className="space-y-2">
+                                    <label className="block text-[11px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-[0.1em] mr-1">الحد الأقصى للتنبيهات في الصفحة (اختياري)</label>
+                                    <div className="relative group">
+                                        <div className="absolute inset-y-0 right-0 pr-5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-emerald-500 transition-colors">
+                                            <span className="text-xl">⚠️</span>
+                                        </div>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            placeholder="مثال: 2"
+                                            className="w-full pr-12 pl-6 py-4 bg-white/50 dark:bg-slate-900/50 border-2 border-slate-200 dark:border-slate-700 focus:border-emerald-500/50 focus:bg-white dark:focus:bg-slate-900 rounded-[1.5rem] outline-none transition-all font-bold dark:text-white"
+                                            value={maxAlerts}
+                                            onChange={(e) => setMaxAlerts(e.target.value)}
+                                        />
+                                    </div>
+                                    <p className="text-[10px] font-bold text-slate-400">اتركه فارغاً إذا لم ترغب بتحديد معيار</p>
                                 </div>
                             </div>
                             

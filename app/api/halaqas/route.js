@@ -42,6 +42,8 @@ export async function GET(request) {
                 meetingIsActive: true,
                 mergedWithId: true,
                 streakCriteria: true,
+                maxErrors: true,
+                maxAlerts: true,
                 teacher: {
                     select: { id: true, name: true }
                 },
@@ -80,13 +82,15 @@ export async function POST(request) {
         }
 
         const body = await request.json();
-        const { name, teacherId, assistantTeacherIds, logo, allowPeerPointsDelegation } = body;
+        const { name, teacherId, assistantTeacherIds, logo, allowPeerPointsDelegation, maxErrors, maxAlerts } = body;
 
         const data = {
             name,
             teacherId: teacherId ? parseInt(teacherId) : null,
             logo: logo || null,
-            allowPeerPointsDelegation: allowPeerPointsDelegation !== undefined ? allowPeerPointsDelegation : false
+            allowPeerPointsDelegation: allowPeerPointsDelegation !== undefined ? allowPeerPointsDelegation : false,
+            maxErrors: maxErrors ? parseInt(maxErrors) : null,
+            maxAlerts: maxAlerts ? parseInt(maxAlerts) : null
         };
 
         if (assistantTeacherIds && assistantTeacherIds.length > 0) {
@@ -115,7 +119,7 @@ export async function PUT(request) {
         const role = request.headers.get('x-user-role');
         const userId = parseInt(request.headers.get('x-user-id'));
         const body = await request.json();
-        const { id, name, teacherId, assistantTeacherIds, pointsEnabled, logo, allowPeerPointsDelegation, wheelEnabled } = body;
+        const { id, name, teacherId, assistantTeacherIds, pointsEnabled, logo, allowPeerPointsDelegation, wheelEnabled, maxErrors, maxAlerts } = body;
 
         if (role !== 'SUPERVISOR') {
             const existing = await prisma.halaqa.findUnique({
@@ -140,6 +144,8 @@ export async function PUT(request) {
         if (logo !== undefined) data.logo = logo;
         if (allowPeerPointsDelegation !== undefined) data.allowPeerPointsDelegation = allowPeerPointsDelegation;
         if (wheelEnabled !== undefined) data.wheelEnabled = wheelEnabled;
+        if (maxErrors !== undefined) data.maxErrors = maxErrors ? parseInt(maxErrors) : null;
+        if (maxAlerts !== undefined) data.maxAlerts = maxAlerts ? parseInt(maxAlerts) : null;
 
         // Handle halaqa merging
         if ('mergedWithId' in body) {

@@ -390,9 +390,10 @@ export async function POST(request) {
 
         // Console log removed for performance
 
-        if (isFinishedSurah) {
-            const student = await prisma.student.findUnique({ where: { id: targetStudentId } });
-            if (student) {
+        const student = await prisma.student.findUnique({ where: { id: targetStudentId } });
+
+        if (student && !student.isHifzLocked) {
+            if (isFinishedSurah) {
                 // Determine Next Surah
                 let currentSurahId = student.currentHifzSurahId;
                 let nextSurahId = null;
@@ -425,31 +426,31 @@ export async function POST(request) {
                         });
                     }
                 }
-            }
-        } else if (hifzSurah) {
-            let nextHifzPage = safeParseInt(hifzToPage);
-            let nextHifzAyah = safeParseInt(hifzToAyah) + 1;
-            
-            if (nextHifzPage && nextHifzAyah) {
-                let surahId = quranData.find(s => s.name === hifzSurah)?.id || 114;
-                let pageData = pageAyahMap[nextHifzPage]?.[surahId];
-                let endAyahOfPage = (typeof pageData === 'object') ? pageData.end : pageData;
+            } else if (hifzSurah) {
+                let nextHifzPage = safeParseInt(hifzToPage);
+                let nextHifzAyah = safeParseInt(hifzToAyah) + 1;
+                
+                if (nextHifzPage && nextHifzAyah) {
+                    let surahId = quranData.find(s => s.name === hifzSurah)?.id || 114;
+                    let pageData = pageAyahMap[nextHifzPage]?.[surahId];
+                    let endAyahOfPage = (typeof pageData === 'object') ? pageData.end : pageData;
 
-                if (endAyahOfPage && nextHifzAyah > endAyahOfPage) {
-                    nextHifzPage += 1;
-                    let nextPData = pageAyahMap[nextHifzPage]?.[surahId];
-                    nextHifzAyah = (typeof nextPData === 'object') ? nextPData.start : 1;
-                }
-
-                await prisma.student.update({
-                    where: { id: targetStudentId },
-                    data: {
-                        currentHifzSurahId: surahId,
-                        hifzProgress: hifzSurah,
-                        currentHifzPage: nextHifzPage,
-                        currentHifzAyah: nextHifzAyah
+                    if (endAyahOfPage && nextHifzAyah > endAyahOfPage) {
+                        nextHifzPage += 1;
+                        let nextPData = pageAyahMap[nextHifzPage]?.[surahId];
+                        nextHifzAyah = (typeof nextPData === 'object') ? nextPData.start : 1;
                     }
-                });
+
+                    await prisma.student.update({
+                        where: { id: targetStudentId },
+                        data: {
+                            currentHifzSurahId: surahId,
+                            hifzProgress: hifzSurah,
+                            currentHifzPage: nextHifzPage,
+                            currentHifzAyah: nextHifzAyah
+                        }
+                    });
+                }
             }
         }
 
