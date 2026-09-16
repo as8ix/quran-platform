@@ -9,6 +9,8 @@ export async function GET(request) {
         const halaqaId = searchParams.get('halaqaId');
         const studentId = searchParams.get('studentId');
         const aggregate = searchParams.get('aggregate');
+        const startDateStr = searchParams.get('startDate');
+        const endDateStr = searchParams.get('endDate');
         
         let where = {};
         
@@ -18,6 +20,14 @@ export async function GET(request) {
         
         if (studentId) {
             where.studentId = parseInt(studentId);
+        }
+
+        if (startDateStr && endDateStr) {
+            const startDate = new Date(startDateStr);
+            startDate.setHours(0, 0, 0, 0);
+            const endDate = new Date(endDateStr);
+            endDate.setHours(23, 59, 59, 999);
+            where.createdAt = { gte: startDate, lte: endDate };
         }
 
         // If aggregate is true, we want a leaderboard sum per student

@@ -16,7 +16,7 @@ export default function LeaderboardPage() {
             try {
                 const storedUser = localStorage.getItem('user');
                 if (storedUser) return JSON.parse(storedUser);
-            } catch (e) {}
+            } catch (e) { }
         }
         return null;
     });
@@ -30,7 +30,7 @@ export default function LeaderboardPage() {
                     const cached = localStorage.getItem(`teacher_leaderboard_student_${u.id}`);
                     if (cached) return JSON.parse(cached);
                 }
-            } catch (e) {}
+            } catch (e) { }
         }
         return [];
     });
@@ -42,7 +42,7 @@ export default function LeaderboardPage() {
                     const u = JSON.parse(storedUser);
                     if (localStorage.getItem(`teacher_leaderboard_student_${u.id}`)) return false;
                 }
-            } catch (e) {}
+            } catch (e) { }
         }
         return true;
     });
@@ -60,11 +60,11 @@ export default function LeaderboardPage() {
 
         const params = new URLSearchParams(window.location.search);
         const hId = params.get('halaqaId');
-        
+
         const uid = storedUser ? JSON.parse(storedUser).id : null;
         const hasCache = uid && localStorage.getItem(`teacher_leaderboard_student_${uid}`);
         fetchLeaderboard(!hasCache, hId, 'student');
-        
+
         if (hId) {
             fetchHalaqaName(hId);
         }
@@ -87,14 +87,14 @@ export default function LeaderboardPage() {
             if (hId) params.append('halaqaId', hId);
             params.append('aggregate', 'true');
             if (type === 'family') params.append('groupBy', 'family');
-            
+
             const res = await fetch(`/api/points?${params.toString()}`);
             if (res.ok) {
                 const data = await res.json();
                 setLeaderboard(data);
                 const uid = user?.id || (typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user') || '{}').id : null);
                 if (uid) {
-                    try { localStorage.setItem(`teacher_leaderboard_${type}_${uid}`, JSON.stringify(data)); } catch(e) {}
+                    try { localStorage.setItem(`teacher_leaderboard_${type}_${uid}`, JSON.stringify(data)); } catch (e) { }
                 }
             }
         } catch (error) {
@@ -108,7 +108,7 @@ export default function LeaderboardPage() {
         setLeaderboardType(type);
         const params = new URLSearchParams(window.location.search);
         const hId = params.get('halaqaId');
-        
+
         const uid = user?.id;
         const hasCache = uid && localStorage.getItem(`teacher_leaderboard_${type}_${uid}`);
         fetchLeaderboard(!hasCache, hId, type);
@@ -117,7 +117,7 @@ export default function LeaderboardPage() {
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         const hId = params.get('halaqaId');
-        
+
         // Refresh every 30 seconds instead of 5
         const interval = setInterval(() => fetchLeaderboard(false, hId, leaderboardType), 30000);
         return () => clearInterval(interval);
@@ -125,10 +125,10 @@ export default function LeaderboardPage() {
 
     const handleShare = async () => {
         if (!topThreeRef.current) return;
-        
+
         setIsSharing(true);
         toast.loading('جاري تجهيز بطاقة التميز...', { id: 'share' });
-        
+
         try {
             await new Promise(resolve => setTimeout(resolve, 1000));
             const { toPng } = await import('html-to-image');
@@ -163,12 +163,12 @@ export default function LeaderboardPage() {
                 <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-emerald-500 rounded-full blur-[150px] animate-pulse-slow"></div>
                 <div className="absolute top-[30%] right-[10%] w-[30%] h-[30%] bg-purple-500 rounded-full blur-[120px] animate-pulse-slow" style={{ animationDelay: '-2s' }}></div>
             </div>
-            
+
             <main className="max-w-6xl mx-auto px-4 pt-32 pb-12 relative z-10">
-                <BackButton 
-                    href="/teacher/points" 
-                    text="العودة لنظام النقاط" 
-                    className="mb-8" 
+                <BackButton
+                    href="/teacher/points"
+                    text="العودة لنظام النقاط"
+                    className="mb-8"
                 />
                 <div className="text-center mb-10 relative">
                     <div className="inline-block animate-tada mb-6">
@@ -186,13 +186,13 @@ export default function LeaderboardPage() {
                 {/* Leaderboard Type Toggle */}
                 <div className="flex justify-center mb-12 max-w-xs mx-auto relative z-20">
                     <div className="flex bg-slate-200/50 dark:bg-slate-900/60 p-1 rounded-2xl border border-slate-300/30 dark:border-slate-800/80 text-sm w-full">
-                        <button 
+                        <button
                             onClick={() => handleToggleType('student')}
                             className={`flex-1 py-2.5 rounded-xl font-black transition-all ${leaderboardType === 'student' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700'}`}
                         >
                             🏆 الطلاب
                         </button>
-                        <button 
+                        <button
                             onClick={() => handleToggleType('family')}
                             className={`flex-1 py-2.5 rounded-xl font-black transition-all ${leaderboardType === 'family' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700'}`}
                         >
@@ -206,7 +206,7 @@ export default function LeaderboardPage() {
                         <div className="flex justify-between items-center mb-8 px-4">
                             <h2 className="text-2xl font-black text-slate-800 dark:text-white">أبطال الصدارة ✨</h2>
                             {!isSharing && (
-                                <button 
+                                <button
                                     onClick={handleShare}
                                     className="flex items-center gap-2 px-6 py-3 bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 rounded-2xl font-black text-sm shadow-xl hover:scale-105 active:scale-95 transition-all border border-emerald-100 dark:border-emerald-900/50"
                                 >
@@ -318,7 +318,7 @@ export default function LeaderboardPage() {
                             </div>
                         </div>
                     ))}
-                    
+
                     {leaderboard.length === 0 && (
                         <div className="text-center py-20 premium-glass rounded-3xl border border-dashed border-slate-300">
                             <p className="text-slate-400 font-bold text-lg">بانتظار رصد أول النقاط لبدء المنافسة! 🏁</p>

@@ -33,6 +33,79 @@ export default function AutoPointsPage() {
         return new Date(now.getTime() - offset).toISOString().slice(0, 16);
     });
 
+    // Date filter for leaderboard - custom calendar picker
+    const [lbStartDate, setLbStartDate] = useState('');
+    const [lbEndDate, setLbEndDate] = useState('');
+    const [showLbCalendar, setShowLbCalendar] = useState(false);
+    const [lbCalYear, setLbCalYear] = useState(() => new Date().getFullYear());
+    const [lbCalMonth, setLbCalMonth] = useState(() => new Date().getMonth());
+
+    const G_MONTHS_AR = [
+        'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+        'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+    ];
+
+    const generateCalendarDays = (year, month) => {
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const startDayOfWeek = new Date(year, month, 1).getDay();
+        const daysInPrevMonth = new Date(year, month, 0).getDate();
+        const grid = [];
+        for (let i = startDayOfWeek - 1; i >= 0; i--) {
+            grid.push({ day: daysInPrevMonth - i, month: month === 0 ? 11 : month - 1, year: month === 0 ? year - 1 : year, isCurrentMonth: false });
+        }
+        for (let i = 1; i <= daysInMonth; i++) {
+            grid.push({ day: i, month, year, isCurrentMonth: true });
+        }
+        const remainingSlots = 42 - grid.length;
+        for (let i = 1; i <= remainingSlots; i++) {
+            grid.push({ day: i, month: month === 11 ? 0 : month + 1, year: month === 11 ? year + 1 : year, isCurrentMonth: false });
+        }
+        return grid;
+    };
+
+    const handleLbDayClick = (dayObj) => {
+        const dateStr = `${dayObj.year}-${String(dayObj.month + 1).padStart(2, '0')}-${String(dayObj.day).padStart(2, '0')}`;
+        if (!lbStartDate || (lbStartDate && lbEndDate)) {
+            setLbStartDate(dateStr);
+            setLbEndDate('');
+        } else {
+            const start = new Date(lbStartDate);
+            const clicked = new Date(dateStr);
+            if (clicked < start) {
+                setLbStartDate(dateStr);
+                setLbEndDate('');
+            } else {
+                setLbEndDate(dateStr);
+                setShowLbCalendar(false);
+                // auto-fetch when range is complete
+                fetchLeaderboard(lbStartDate, dateStr);
+            }
+        }
+    };
+
+    const lbPrevMonth = () => {
+        if (lbCalMonth === 0) { setLbCalMonth(11); setLbCalYear(lbCalYear - 1); }
+        else setLbCalMonth(lbCalMonth - 1);
+    };
+    const lbNextMonth = () => {
+        if (lbCalMonth === 11) { setLbCalMonth(0); setLbCalYear(lbCalYear + 1); }
+        else setLbCalMonth(lbCalMonth + 1);
+    };
+
+    const formatDateCompact = (dateStr) => {
+        if (!dateStr) return '';
+        const [y, m, d] = dateStr.split('-');
+        return `${d}/${m}/${y}`;
+    };
+
+    useEffect(() => {
+        const handleOutsideClick = (e) => {
+            if (!e.target.closest('.lb-calendar-dropdown')) setShowLbCalendar(false);
+        };
+        document.addEventListener('click', handleOutsideClick);
+        return () => document.removeEventListener('click', handleOutsideClick);
+    }, []);
+
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
         if (storedUser) {
@@ -83,14 +156,28 @@ export default function AutoPointsPage() {
         } catch (e) {}
     };
 
-    const fetchLeaderboard = async () => {
+    const fetchLeaderboard = async (sDate = lbStartDate, eDate = lbEndDate) => {
         try {
-            const res = await fetch(`/api/auto-points?halaqaId=${selectedHalaqa}&aggregate=true`);
+            let url = `/api/auto-points?halaqaId=${selectedHalaqa}&aggregate=true`;
+            if (sDate && eDate) {
+                url += `&startDate=${sDate}&endDate=${eDate}`;
+            }
+            const res = await fetch(url);
             if (res.ok) {
                 const data = await res.json();
                 setLeaderboard(data);
             }
         } catch (e) {}
+    };
+
+    const handleApplyLbFilter = () => {
+        fetchLeaderboard(lbStartDate, lbEndDate);
+    };
+
+    const handleClearLbFilter = () => {
+        setLbStartDate('');
+        setLbEndDate('');
+        fetchLeaderboard('', '');
     };
 
     const fetchHistory = async () => {
@@ -293,6 +380,89 @@ export default function AutoPointsPage() {
 
                     {activeTab === 'leaderboard' && (
                         <div className="animate-fade-in">
+                            {/* Custom Calendar Date Picker */}
+                            <div className="mb-5 lb-calendar-dropdown relative inline-block">
+                                <label className="block text-xs font-black text-slate-500 dark:text-slate-400 mb-2 mr-1">الفترة الزمنية للتقرير</label>
+                                <button
+                                    onClick={(e) => { e.stopPropagation(); setShowLbCalendar(!showLbCalendar); }}
+                                    className="flex items-center gap-3 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-800 dark:text-white hover:border-emerald-500 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all shadow-sm outline-none cursor-pointer min-w-[260px]"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-slate-400">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                                    </svg>
+                                    <span className="flex-1 text-right text-xs font-bold">
+                                        {lbStartDate ? formatDateCompact(lbStartDate) : 'البداية'} - {lbEndDate ? formatDateCompact(lbEndDate) : (lbStartDate ? 'اختر النهاية' : 'كل الوقت')}
+                                    </span>
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className={`w-4 h-4 text-slate-400 transition-transform ${showLbCalendar ? 'rotate-180' : ''}`}>
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                                    </svg>
+                                </button>
+
+                                {/* Clear button */}
+                                {(lbStartDate || lbEndDate) && (
+                                    <button
+                                        onClick={(e) => { e.stopPropagation(); handleClearLbFilter(); }}
+                                        className="mr-2 text-xs font-bold text-slate-400 hover:text-rose-500 transition-colors px-2 py-1 rounded-lg hover:bg-rose-50"
+                                    >
+                                        ✕ مسح
+                                    </button>
+                                )}
+
+                                {showLbCalendar && (
+                                    <div className="absolute right-0 mt-2 w-[320px] bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-3xl shadow-2xl p-4 z-50 select-none">
+                                        <div className="flex flex-col gap-3">
+                                            {/* Calendar Header */}
+                                            <div className="flex justify-between items-center px-1">
+                                                <button type="button" onClick={lbPrevMonth} className="w-8 h-8 rounded-xl bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 flex items-center justify-center text-slate-600 dark:text-white transition-all cursor-pointer font-bold">
+                                                    →
+                                                </button>
+                                                <span className="font-black text-slate-800 dark:text-white text-sm">
+                                                    {G_MONTHS_AR[lbCalMonth]} {lbCalYear}
+                                                </span>
+                                                <button type="button" onClick={lbNextMonth} className="w-8 h-8 rounded-xl bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 flex items-center justify-center text-slate-600 dark:text-white transition-all cursor-pointer font-bold">
+                                                    ←
+                                                </button>
+                                            </div>
+
+                                            {/* Week Days Header */}
+                                            <div className="grid grid-cols-7 gap-1 text-center">
+                                                {['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'].map((wd, i) => (
+                                                    <span key={i} className="text-[10px] font-black text-slate-400 py-1">{wd}</span>
+                                                ))}
+                                            </div>
+
+                                            {/* Days Grid */}
+                                            <div className="grid grid-cols-7 gap-1">
+                                                {generateCalendarDays(lbCalYear, lbCalMonth).map((d, idx) => {
+                                                    const cellDateStr = `${d.year}-${String(d.month + 1).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+                                                    const isStart = lbStartDate === cellDateStr;
+                                                    const isEnd = lbEndDate === cellDateStr;
+                                                    const isBetween = lbStartDate && lbEndDate && new Date(cellDateStr) > new Date(lbStartDate) && new Date(cellDateStr) < new Date(lbEndDate);
+                                                    return (
+                                                        <button
+                                                            key={idx}
+                                                            type="button"
+                                                            onClick={() => handleLbDayClick(d)}
+                                                            className={`h-9 w-9 rounded-xl flex items-center justify-center text-xs font-bold transition-all cursor-pointer ${
+                                                                !d.isCurrentMonth ? 'text-slate-300 hover:bg-slate-50' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                                            } ${isBetween ? 'bg-emerald-50 text-emerald-700 rounded-none' : ''} ${isStart ? 'bg-emerald-600 text-white shadow-md shadow-emerald-100' : ''} ${isEnd ? 'bg-emerald-600 text-white shadow-md shadow-emerald-100' : ''}`}
+                                                        >
+                                                            {d.day}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+
+                                            {/* Current Selection Indicators */}
+                                            <div className="flex justify-between items-center text-[10px] text-slate-400 font-bold px-1 border-t border-slate-100 dark:border-slate-700 pt-2">
+                                                <span>من: {lbStartDate ? formatDateCompact(lbStartDate) : '—'}</span>
+                                                <span>إلى: {lbEndDate ? formatDateCompact(lbEndDate) : '—'}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
                             <div className="flex items-center justify-between mb-4">
                                 <p className="text-sm text-slate-500 dark:text-slate-400">
                                     {leaderboard.length > 0 ? `${leaderboard.length} طالب في الترتيب` : 'لا يوجد نقاط بعد'}
