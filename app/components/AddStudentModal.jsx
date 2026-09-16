@@ -299,6 +299,14 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
                                 />
                             </div>
                         </div>
+                        {!student && (
+                            <p className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500 mt-1 mr-1">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-slate-400 shrink-0">
+                                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clipRule="evenodd" />
+                                </svg>
+                                اتركهما فارغَين وسيتم إنشاؤهما تلقائياً من اسم الطالب
+                            </p>
+                        )}
 
                         {/* Khatim Toggle */}
                         <div 
@@ -373,7 +381,22 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
                                     <select
                                         className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-900 border-2 border-transparent focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-800 rounded-xl transition-all outline-none appearance-none dark:text-white font-bold cursor-pointer text-center"
                                         value={currentHifzPage}
-                                        onChange={(e) => setCurrentHifzPage(e.target.value)}
+                                        onChange={(e) => {
+                                            const selectedPage = e.target.value;
+                                            setCurrentHifzPage(selectedPage);
+                                            // Auto-set ayah to the first ayah of this surah on this page
+                                            if (selectedPage && selectedSurah) {
+                                                const pageData = pageAyahMap[selectedPage]?.[String(selectedSurah.id)];
+                                                if (pageData) {
+                                                    const firstAyah = typeof pageData === 'object' ? pageData.start : pageData;
+                                                    setCurrentHifzAyah(firstAyah);
+                                                } else {
+                                                    setCurrentHifzAyah('');
+                                                }
+                                            } else {
+                                                setCurrentHifzAyah('');
+                                            }
+                                        }}
                                     >
                                         <option value="" className="dark:bg-slate-800">اختر الصفحة...</option>
                                         {allowedPages.map(p => (

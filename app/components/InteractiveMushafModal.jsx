@@ -321,11 +321,20 @@ export default function InteractiveMushafModal({
     const [dragOffset, setDragOffset] = useState(0);
     const [isSwiping, setIsSwiping] = useState(false);
 
+    // Quick Slider: separate visual position from actual page (avoids re-render on every px)
+    const [sliderPage, setSliderPage] = useState(currentPage);
+    const sliderPageRef = useRef(currentPage); // always holds latest value for touch/mouse up handlers
+
     useEffect(() => {
         if (isNavLocked && assignedStartPage) {
             setCurrentPage(assignedStartPage);
         }
     }, [isNavLocked, assignedStartPage]);
+
+    // Keep sliderPage in sync when currentPage changes from other controls (prev/next buttons, swipe)
+    useEffect(() => {
+        setSliderPage(currentPage);
+    }, [currentPage]);
 
     const containerRef = useRef(null);
 
@@ -1005,6 +1014,44 @@ export default function InteractiveMushafModal({
                                     )}
                                 </div>
                             )}
+
+                            {/* Quick Page Slider — spans only the navigable range when locked */}
+                            {(() => {
+                                const locked = isNavLocked && dynamicRange?.fromPage && dynamicRange?.toPage;
+                                const sliderMin = locked ? dynamicRange.fromPage : 1;
+                                const sliderMax = locked ? dynamicRange.toPage : 604;
+                                const activeColor = isDarkMode ? '#34d399' : '#10b981';
+                                const inactiveColor = isDarkMode ? '#3A3A3A' : '#cbd5e1';
+                                const fillPct = sliderMax === sliderMin ? 100 : ((sliderMax - sliderPage) / (sliderMax - sliderMin)) * 100;
+                                return (
+                                    <div className="shrink-0 flex items-center gap-2 px-5 sm:px-8 pt-1 pb-0 w-full max-w-xl mx-auto" onClick={(e) => e.stopPropagation()}>
+                                        <span className={`text-[10px] font-black shrink-0 ${isDarkMode ? 'text-slate-500' : 'text-slate-400'}`}>{sliderMax}</span>
+                                        <input
+                                            type="range"
+                                            dir="rtl"
+                                            min={sliderMin}
+                                            max={sliderMax}
+                                            value={Math.max(sliderMin, Math.min(sliderMax, sliderPage))}
+                                            onChange={(e) => {
+                                                const val = Number(e.target.value);
+                                                setSliderPage(val);
+                                                sliderPageRef.current = val;
+                                            }}
+                                            onMouseUp={(e) => { e.stopPropagation(); setCurrentPage(sliderPageRef.current); }}
+                                            onClick={(e) => { e.stopPropagation(); setCurrentPage(sliderPageRef.current); }}
+                                            onTouchEnd={() => setCurrentPage(sliderPageRef.current)}
+                                            className="flex-1 h-1.5 rounded-full appearance-none cursor-pointer"
+                                            style={{
+                                                accentColor: activeColor,
+                                                background: `linear-gradient(to right, ${inactiveColor} ${fillPct}%, ${activeColor} ${fillPct}%)`
+                                            }}
+                                            title={`صفحة ${sliderPage}`}
+                                        />
+                                        <span className={`text-[10px] font-black shrink-0 ${isDarkMode ? 'text-slate-500' : 'text-slate-400'}`}>{sliderMin}</span>
+                                    </div>
+                                );
+                            })()}
+
 
                             {/* Navigation Pill & Mode Switchers */}
                             <div className="shrink-0 flex justify-between items-center px-4 sm:px-8 pb-3 pt-2 z-30 w-full max-w-xl mx-auto">
