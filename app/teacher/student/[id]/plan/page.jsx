@@ -1399,11 +1399,43 @@ export default function StudentQuranPlanPage() {
                         <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
                             {editingEntries.map((entry, idx) => (
                                 <div key={idx} className="p-4 border rounded-2xl bg-slate-50 dark:bg-slate-800/50 dark:border-slate-700/50">
-                                    <div className="font-bold mb-3 text-sm flex items-center gap-2">
-                                        <span className={`px-2 py-1 rounded-md text-xs ${entry.type === 'HIFZ' ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                                            {entry.type === 'HIFZ' ? 'حفظ' : 'مراجعة'}
-                                        </span>
-                                    </div>
+                                        <div className="font-bold mb-3 text-sm flex items-center justify-between gap-2">
+                                            <span className={`px-2 py-1 rounded-md text-xs ${entry.type === 'HIFZ' ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                                                {entry.type === 'HIFZ' ? 'حفظ' : 'مراجعة'}
+                                            </span>
+                                            <button 
+                                                onClick={async () => {
+                                                    if (confirm('هل أنت متأكد من حذف هذا الواجب؟')) {
+                                                        try {
+                                                            const res = await fetch(`/api/students/plan?id=${entry.id}&studentId=${id}`, {
+                                                                method: 'DELETE',
+                                                                headers: {
+                                                                    'x-user-id': user.id,
+                                                                    'x-user-role': user.role
+                                                                }
+                                                            });
+                                                            if (res.ok) {
+                                                                const newEntries = [...editingEntries];
+                                                                newEntries.splice(idx, 1);
+                                                                setEditingEntries(newEntries);
+                                                                toast.success('تم حذف الواجب بنجاح');
+                                                                fetchData();
+                                                            } else {
+                                                                toast.error('فشل حذف الواجب');
+                                                            }
+                                                        } catch (error) {
+                                                            toast.error('حدث خطأ أثناء الحذف');
+                                                        }
+                                                    }
+                                                }}
+                                                className="text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 p-1.5 rounded-lg transition-colors"
+                                                title="حذف الواجب"
+                                            >
+                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                                    <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" />
+                                                </svg>
+                                            </button>
+                                        </div>
                                     <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                                         <div>
                                             <label className="block text-xs font-bold text-slate-500 mb-1">من سورة</label>
