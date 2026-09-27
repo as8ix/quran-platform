@@ -256,7 +256,7 @@ function TeacherStudentCertificatesModal({ isOpen, onClose, student, certificate
                                 </h4>
                                 <div className="space-y-1 mb-4">
                                     <p className="text-xs font-bold text-slate-500">الدرجة: {cert.grade}%</p>
-                                    <p className="text-xs font-bold text-slate-500">التاريخ: {new Date(cert.examDate).toLocaleDateString('ar-SA')}</p>
+                                    <p className="text-xs font-bold text-slate-500">التاريخ: {String(cert.examDate).split('T')[0]}</p>
                                 </div>
                                 <div className="flex gap-2">
                                     <button 

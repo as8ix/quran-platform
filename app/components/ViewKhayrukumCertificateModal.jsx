@@ -20,7 +20,7 @@ export default function ViewKhayrukumCertificateModal({ isOpen, onClose, certifi
                             {certificate.title ? certificate.title : `شهادة اجتياز الفرع ${certificate.branchNumber}`}
                         </h2>
                         <p className="text-slate-500 dark:text-slate-400 mt-1 font-bold text-sm">
-                            بتقدير {certificate.grade}% - بتاريخ {new Date(certificate.examDate).toLocaleDateString('ar-SA')}
+                            بتقدير {certificate.grade}% - بتاريخ {String(certificate.examDate).split('T')[0]}
                         </p>
                     </div>
                     <button onClick={onClose} className="p-3 bg-white dark:bg-slate-800 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 rounded-2xl hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-all shadow-sm">

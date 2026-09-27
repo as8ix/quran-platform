@@ -315,7 +315,7 @@ export default function StudentProgressPage() {
                                                         <h4 className="text-xl font-black text-slate-800 dark:text-white mb-2 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">{cert.branchName}</h4>
                                                         <div className="inline-flex flex-wrap justify-center sm:justify-start gap-2 mb-3">
                                                             <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">التقدير: {cert.grade} ({cert.percentage}%)</span>
-                                                            <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">التاريخ: {new Date(cert.date).toLocaleDateString('ar-SA')}</span>
+                                                            <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">التاريخ: {String(cert.date).split('T')[0]}</span>
                                                         </div>
                                                         <p className="text-sm font-medium text-slate-500 dark:text-slate-400">اضغط لعرض الشهادة وتفاصيل الاختبار</p>
                                                     </div>

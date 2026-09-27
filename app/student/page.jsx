@@ -855,34 +855,32 @@ export default function StudentDashboard() {
             if (activePlanEntry.reviewEntries.length > 0) {
                 let firstSurahName = '';
                 let lastSurahName = '';
-                let reviewText = activePlanEntry.reviewEntries.map(r => {
-                    const fromPage = r.fromAyah;
-                    const toPage = r.toAyah;
-                    if (!fromPage || !toPage || fromPage <= 0 || toPage <= 0) return `مراجعة (${r.toAyah}) صفحات`;
-                    const surahIds = new Set();
-                    for (let p = fromPage; p <= toPage; p++) {
-                        const mapping = pageAyahMap[p.toString()];
-                        if (mapping) {
-                            Object.keys(mapping).forEach(id => { if (id !== 'totalWeight' && !isNaN(parseInt(id))) { surahIds.add(parseInt(id)); } });
-                        }
-                    }
-                    if (surahIds.size === 0) return `صفحات (${fromPage}\u00A0\u2011\u00A0${toPage})`;
-                    const sortedIds = Array.from(surahIds).sort((a, b) => b - a);
-                    const firstSurah = quranData.find(s => s.id === sortedIds[0]);
-                    const lastSurah = quranData.find(s => s.id === sortedIds[sortedIds.length - 1]);
-                    if (!firstSurahName && firstSurah) firstSurahName = firstSurah.name;
-                    if (lastSurah) lastSurahName = lastSurah.name;
-                    if (sortedIds.length === 1 || firstSurah?.id === lastSurah?.id) {
-                        return `سورة ${firstSurah ? firstSurah.name : sortedIds[0]} (صفحة\u00A0${fromPage}\u00A0\u2011\u00A0${toPage})`;
-                    } else {
-                        return `من ${firstSurah ? firstSurah.name : sortedIds[0]} إلى ${lastSurah ? lastSurah.name : sortedIds[sortedIds.length - 1]} (صفحة\u00A0${fromPage}\u00A0\u2011\u00A0${toPage})`;
-                    }
-                }).join(' و ');
+                const sortedEntries = [...activePlanEntry.reviewEntries].sort((a, b) => {
+                    const fromA = a.fromAyah || 0;
+                    const fromB = b.fromAyah || 0;
+                    return fromA - fromB;
+                });
 
-                const allFromPages = activePlanEntry.reviewEntries.map(r => r.fromAyah).filter(p => p && p > 0);
-                const allToPages = activePlanEntry.reviewEntries.map(r => r.toAyah).filter(p => p && p > 0);
-                const minPage = allFromPages.length > 0 ? Math.min(...allFromPages) : activePlanEntry.reviewEntries[0]?.fromAyah;
-                const maxPage = allToPages.length > 0 ? Math.max(...allToPages) : activePlanEntry.reviewEntries[activePlanEntry.reviewEntries.length - 1]?.toAyah;
+                const firstEntry = sortedEntries[0];
+                const lastEntry = sortedEntries[sortedEntries.length - 1];
+
+                if (firstEntry && firstEntry.surahId) {
+                    const sObj = quranData.find(s => s.id === firstEntry.surahId);
+                    if (sObj) firstSurahName = sObj.name;
+                }
+                
+                if (lastEntry) {
+                    const targetId = lastEntry.toSurahId || lastEntry.surahId;
+                    if (targetId) {
+                        const sObj = quranData.find(s => s.id === targetId);
+                        if (sObj) lastSurahName = sObj.name;
+                    }
+                }
+
+                const allFromPages = sortedEntries.map(r => r.fromAyah).filter(p => p && p > 0);
+                const allToPages = sortedEntries.map(r => r.toAyah).filter(p => p && p > 0);
+                const minPage = allFromPages.length > 0 ? Math.min(...allFromPages) : firstEntry?.fromAyah;
+                const maxPage = allToPages.length > 0 ? Math.max(...allToPages) : lastEntry?.toAyah;
 
                 if (!firstSurahName && minPage && pageAyahMap[minPage.toString()]) {
                     const keys = Object.keys(pageAyahMap[minPage.toString()]).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k)));
@@ -899,9 +897,13 @@ export default function StudentDashboard() {
                     }
                 }
 
+                let reviewText = firstSurahName === lastSurahName 
+                    ? `سورة ${firstSurahName} (صفحة ${minPage} - ${maxPage})`
+                    : `من ${firstSurahName} إلى ${lastSurahName} (صفحة ${minPage} - ${maxPage})`;
+
                 planReviewSummary = {
                     text: reviewText,
-                    pagesCount: activePlanEntry.reviewEntries.reduce((acc, r) => acc + (r.toAyah - r.fromAyah + 1), 0),
+                    pagesCount: sortedEntries.reduce((acc, r) => acc + ((r.toAyah || 0) - (r.fromAyah || 0) + 1), 0),
                     fromPage: minPage,
                     toPage: maxPage,
                     fromSurah: firstSurahName,
@@ -1166,7 +1168,7 @@ export default function StudentDashboard() {
                             {/* Main Assignment Grid */}
                             <div className={`grid grid-cols-1 ${(isKhatim || student?.currentHifzSurahId === 1) ? 'max-w-md mx-auto w-full' : 'md:grid-cols-2'} gap-6 sm:gap-8`}>
                                 {/* Hifz Section */}
-                                {!(isKhatim || student?.currentHifzSurahId === 1) && (
+                                {!(isKhatim || student?.currentHifzSurahId === 1 || (student?.isHifzLocked && !planHifzSummary)) && (
                                     <div className="p-6 sm:p-8 bg-emerald-50/50 dark:bg-slate-900/50 rounded-[2rem] sm:rounded-[2.5rem] border border-emerald-500/20 shadow-inner group/card hover:bg-emerald-50 dark:hover:bg-slate-900 transition-all text-right flex flex-col justify-between" dir="rtl">
                                         <div>
                                             <div className="mb-6 space-y-1.5 min-h-[58px] flex flex-col justify-start">

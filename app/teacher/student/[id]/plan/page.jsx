@@ -450,7 +450,7 @@ export default function StudentQuranPlanPage() {
     return (
         <>
         <style dangerouslySetInnerHTML={{__html: `
-            @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Arabic:wght@400;500;600;700&display=swap');
+            @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
             @media print {
                 @page {
                     margin-top: 10mm !important;
