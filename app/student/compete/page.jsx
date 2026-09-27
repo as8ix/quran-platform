@@ -151,7 +151,7 @@ export default function StudentCompetePage() {
 
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white font-noto rtl transition-colors duration-300" dir="rtl">
-            <main className="max-w-2xl mx-auto px-4 pt-32 pb-24">
+            <main className="max-w-2xl mx-auto px-4 pt-8 pb-24">
 
                 {/* Page Title */}
                 <div className="flex items-center gap-4 mb-8">

@@ -16,50 +16,52 @@ model User {
   role                  String
   createdAt             DateTime               @default(now())
   displayId             Int?
-  avatar                String?
   mosqueId              Int?                   @default(1)
+  avatar                String?
+  autoPointsGiven       AutoPoint[]            @relation("AutoPointTeacher")
   eventAssignments      EventAssignment[]
   teacherHalaqas        Halaqa[]               @relation("TeacherHalaqas")
   khayrukumCertificates KhayrukumCertificate[] @relation("TeacherCertificates")
+  mistakes              Mistake[]
   notifications         Notification[]
+  pointsGiven           Point[]                @relation("TeacherPoints")
   sessionsRecorded      Session[]
+  createdSurveys        Survey[]               @relation("SurveyCreator")
+  surveyResponses       SurveyResponse[]
   mosque                Mosque?                @relation(fields: [mosqueId], references: [id])
   assistantHalaqas      Halaqa[]               @relation("AssistantTeachers")
   participatingEvents   QuranicEvent[]         @relation("EventTeachers")
-  pointsGiven           Point[]                @relation("TeacherPoints")
-  autoPointsGiven       AutoPoint[]            @relation("AutoPointTeacher")
-  mistakes              Mistake[]
 
   @@index([mosqueId])
   @@index([role])
 }
 
 model Halaqa {
-  id                        Int       @id @default(autoincrement())
+  id                        Int               @id @default(autoincrement())
   name                      String
   teacherId                 Int?
-  createdAt                 DateTime  @default(now())
-  pointsEnabled             Boolean   @default(true)
+  createdAt                 DateTime          @default(now())
+  pointsEnabled             Boolean           @default(true)
   logo                      String?
   meetingLink               String?
-  meetingIsActive           Boolean   @default(false)
+  meetingIsActive           Boolean           @default(false)
   mergedWithId              Int?
-  allowPeerPointsDelegation Boolean   @default(false)
-  wheelEnabled              Boolean   @default(true)
-  streakCriteria            String    @default("ATTENDANCE_AND_DAILY_TARGET")
-  mosqueId                  Int?      @default(1)
+  allowPeerPointsDelegation Boolean           @default(false)
+  mosqueId                  Int?              @default(1)
+  wheelEnabled              Boolean           @default(true)
+  streakCriteria            String            @default("ATTENDANCE_AND_DAILY_TARGET")
+  maxAlerts                 Int?
+  maxErrors                 Int?
+  autoPointSetting          AutoPointSetting?
   families                  Family[]
-  mergedWith                Halaqa?   @relation("HalaqaMerge", fields: [mergedWithId], references: [id])
-  mergedPartners            Halaqa[]  @relation("HalaqaMerge")
-  mosque                    Mosque?   @relation(fields: [mosqueId], references: [id])
-  teacher                   User?     @relation("TeacherHalaqas", fields: [teacherId], references: [id])
+  mergedWith                Halaqa?           @relation("HalaqaMerge", fields: [mergedWithId], references: [id])
+  mergedPartners            Halaqa[]          @relation("HalaqaMerge")
+  mosque                    Mosque?           @relation(fields: [mosqueId], references: [id])
+  teacher                   User?             @relation("TeacherHalaqas", fields: [teacherId], references: [id])
   holidays                  Holiday[]
   students                  Student[]
-  assistants                User[]    @relation("AssistantTeachers")
   studentStamps             StudentStamp[]
-  autoPointSetting          AutoPointSetting?
-  maxErrors                 Int?
-  maxAlerts                 Int?
+  assistants                User[]            @relation("AssistantTeachers")
 
   @@index([mosqueId])
   @@index([teacherId])
@@ -90,29 +92,30 @@ model Student {
   feeStatusTerm1        String?                @default("PENDING")
   feeStatusTerm2        String?                @default("PENDING")
   currentHifzAyah       Int?                   @default(1)
-  currentHifzPage       Int?
   familyId              Int?
   canAwardPoints        Boolean                @default(false)
+  mosqueId              Int?                   @default(1)
   avatar                String?
   nfcUid                String?                @unique
+  currentHifzPage       Int?
+  delayedDaysCount      Int                    @default(0)
   isHifzLocked          Boolean                @default(false)
-  mosqueId              Int?                   @default(1)
   attendance            Attendance[]
+  autoPoints            AutoPoint[]
   eventAssignments      EventAssignment[]
   exams                 Exam[]
   khayrukumCertificates KhayrukumCertificate[]
+  mistakes              Mistake[]
   notifications         Notification[]
-  points                Point[]
   pointsGiven           Point[]                @relation("StudentPointsGiven")
+  points                Point[]
   sessions              Session[]
   family                Family?                @relation(fields: [familyId], references: [id])
   halaqa                Halaqa?                @relation(fields: [halaqaId], references: [id])
   mosque                Mosque?                @relation(fields: [mosqueId], references: [id])
+  studentStamps         StudentStamp[]
   StudyPlanEntry        StudyPlanEntry[]
-  studentStamps       StudentStamp[]
-  autoPoints          AutoPoint[]
-  delayedDaysCount    Int                    @default(0)
-  mistakes            Mistake[]
+  surveyResponses       SurveyResponse[]
 
   @@index([mosqueId])
   @@index([halaqaId])
@@ -120,21 +123,21 @@ model Student {
 }
 
 model Point {
-  id        Int      @id @default(autoincrement())
-  studentId Int?
-  familyId  Int?
-  amount    Int
-  reason    String
-  category  String
-  createdAt DateTime @default(now())
-  mosqueId  Int?     @default(1)
-  teacherId Int?
+  id                Int      @id @default(autoincrement())
+  studentId         Int?
+  amount            Int
+  reason            String
+  category          String
+  createdAt         DateTime @default(now())
+  mosqueId          Int?     @default(1)
+  familyId          Int?
   observerStudentId Int?
-  mosque    Mosque?  @relation(fields: [mosqueId], references: [id])
-  student   Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  family    Family?  @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  teacher   User?    @relation("TeacherPoints", fields: [teacherId], references: [id])
-  observerStudent Student? @relation("StudentPointsGiven", fields: [observerStudentId], references: [id])
+  teacherId         Int?
+  family            Family?  @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  mosque            Mosque?  @relation(fields: [mosqueId], references: [id])
+  observerStudent   Student? @relation("StudentPointsGiven", fields: [observerStudentId], references: [id])
+  student           Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  teacher           User?    @relation("TeacherPoints", fields: [teacherId], references: [id])
 
   @@index([mosqueId])
   @@index([studentId])
@@ -347,8 +350,8 @@ model Family {
   mosqueId  Int?      @default(1)
   halaqa    Halaqa?   @relation(fields: [halaqaId], references: [id])
   mosque    Mosque?   @relation(fields: [mosqueId], references: [id])
-  students  Student[]
   points    Point[]
+  students  Student[]
 
   @@index([mosqueId])
   @@index([halaqaId])
@@ -359,6 +362,7 @@ model Mosque {
   name                  String
   createdAt             DateTime               @default(now())
   attendances           Attendance[]
+  autoPoints            AutoPoint[]
   eventAssignments      EventAssignment[]
   exams                 Exam[]
   families              Family[]
@@ -371,8 +375,8 @@ model Mosque {
   sessions              Session[]
   students              Student[]
   studyPlanEntries      StudyPlanEntry[]
+  surveys               Survey[]
   users                 User[]
-  autoPoints            AutoPoint[]
 }
 
 model StudentStamp {
@@ -380,9 +384,8 @@ model StudentStamp {
   studentId Int
   halaqaId  Int
   createdAt DateTime @default(now())
-
-  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   halaqa    Halaqa   @relation(fields: [halaqaId], references: [id], onDelete: Cascade)
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([studentId, halaqaId])
   @@index([studentId])
@@ -390,20 +393,17 @@ model StudentStamp {
 }
 
 model AutoPointSetting {
-  id        Int      @id @default(autoincrement())
-  halaqaId  Int      @unique
-  halaqa    Halaqa   @relation(fields: [halaqaId], references: [id], onDelete: Cascade)
-  
-  presentPoints  Int @default(1)
-  latePoints     Int @default(0)
-  absentPoints   Int @default(-1)
-  hifzPoints     Int @default(2)
-  murajaahPoints Int @default(1)
-  
-  isActive       Boolean @default(false)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             Int      @id @default(autoincrement())
+  halaqaId       Int      @unique
+  presentPoints  Int      @default(1)
+  latePoints     Int      @default(0)
+  absentPoints   Int      @default(-1)
+  hifzPoints     Int      @default(2)
+  murajaahPoints Int      @default(1)
+  isActive       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  halaqa         Halaqa   @relation(fields: [halaqaId], references: [id], onDelete: Cascade)
 }
 
 model AutoPoint {
@@ -414,7 +414,6 @@ model AutoPoint {
   createdAt DateTime @default(now())
   mosqueId  Int?     @default(1)
   teacherId Int?
-  
   mosque    Mosque?  @relation(fields: [mosqueId], references: [id])
   student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   teacher   User?    @relation("AutoPointTeacher", fields: [teacherId], references: [id])
@@ -425,24 +424,85 @@ model AutoPoint {
 }
 
 model Mistake {
-  id              String   @id @default(cuid())
-  studentId       Int
-  student         Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  teacherId       Int
-  teacher         User     @relation(fields: [teacherId], references: [id], onDelete: Cascade)
-  
-  pageNumber      Int
-  surahNumber     Int
-  ayahNumber      Int
-  wordIndex       Int      
-  
-  type            String   @default("MISTAKE") 
-  status          String   @default("ACTIVE")  
-  correctPasses   Int      @default(0)         
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  
-  @@index([studentId, pageNumber]) 
+  id            String   @id @default(cuid())
+  studentId     Int
+  teacherId     Int
+  pageNumber    Int
+  surahNumber   Int
+  ayahNumber    Int
+  wordIndex     Int
+  type          String   @default("MISTAKE")
+  status        String   @default("ACTIVE")
+  correctPasses Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  student       Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  teacher       User     @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, pageNumber])
   @@index([teacherId])
+}
+
+model Survey {
+  id          Int              @id @default(autoincrement())
+  title       String
+  description String?
+  isActive    Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  createdById Int?
+  mosqueId    Int?             @default(1)
+  headerImage String?
+  isScored    Boolean          @default(false)
+  createdBy   User?            @relation("SurveyCreator", fields: [createdById], references: [id])
+  mosque      Mosque?          @relation(fields: [mosqueId], references: [id])
+  questions   SurveyQuestion[]
+  responses   SurveyResponse[]
+
+  @@index([mosqueId])
+  @@index([createdById])
+}
+
+model SurveyQuestion {
+  id         Int            @id @default(autoincrement())
+  surveyId   Int
+  text       String
+  type       String         @default("TEXT")
+  options    Json?
+  isRequired Boolean        @default(false)
+  order      Int            @default(0)
+  answers    SurveyAnswer[]
+  survey     Survey         @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+
+  @@index([surveyId])
+}
+
+model SurveyResponse {
+  id              Int            @id @default(autoincrement())
+  surveyId        Int
+  respondentName  String?
+  respondentEmail String?
+  userId          Int?
+  studentId       Int?
+  createdAt       DateTime       @default(now())
+  answers         SurveyAnswer[]
+  student         Student?       @relation(fields: [studentId], references: [id])
+  survey          Survey         @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  user            User?          @relation(fields: [userId], references: [id])
+
+  @@index([surveyId])
+  @@index([userId])
+  @@index([studentId])
+}
+
+model SurveyAnswer {
+  id         Int            @id @default(autoincrement())
+  responseId Int
+  questionId Int
+  value      String
+  question   SurveyQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  response   SurveyResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+
+  @@index([responseId])
+  @@index([questionId])
 }

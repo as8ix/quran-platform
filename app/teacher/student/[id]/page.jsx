@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter, useParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import Navbar from '../../../components/Navbar';
@@ -24,6 +25,8 @@ export default function StudentDetailsPage() {
     const [loading, setLoading] = useState(true);
     const [history, setHistory] = useState([]);
     const [todayPlan, setTodayPlan] = useState(null);
+    const [missedPlans, setMissedPlans] = useState([]);
+    const [showMissedModal, setShowMissedModal] = useState(false);
     const [manualHifzSurahId, setManualHifzSurahId] = useState(null);
     const [isSurahDropdownOpen, setIsSurahDropdownOpen] = useState(false);
     const [surahSearchQuery, setSurahSearchQuery] = useState('');
@@ -66,7 +69,7 @@ export default function StudentDetailsPage() {
     const [showMushafModal, setShowMushafModal] = useState(false);
     const [mushafMode, setMushafMode] = useState('HIFZ');
     const skipAutoCalcRef = useRef({ HIFZ: false, MAJOR: false, MINOR: false });
-    
+
     const handleMushafConfirm = (data) => {
         if (data.mode === 'HIFZ') {
             skipAutoCalcRef.current.HIFZ = true;
@@ -105,6 +108,7 @@ export default function StudentDetailsPage() {
     const [sessionType, setSessionType] = useState(null); // 'HIFZ', 'MURAJAAH', 'BOTH'
     const [showTypeModal, setShowTypeModal] = useState(false);
     const [isSessionActive, setIsSessionActive] = useState(false);
+    const isLoadedFromPlanRef = useRef(false);
     const [showCancelModal, setShowCancelModal] = useState(false);
     const getLocalDatetime = (dateStr = null) => {
         const now = dateStr ? new Date(dateStr) : new Date();
@@ -118,8 +122,54 @@ export default function StudentDetailsPage() {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [sessionToDelete, setSessionToDelete] = useState(null);
     const [showAllHistory, setShowAllHistory] = useState(false);
+    const [selectedDay, setSelectedDay] = useState(null); // null = show all days
+    const [showDayCalendar, setShowDayCalendar] = useState(false);
+    const [calendarPos, setCalendarPos] = useState({ top: 0, left: 0 });
+    const calendarBtnRef = useRef(null);
+    const historyPanelRef = useRef(null);
+    const [calYear, setCalYear] = useState(() => new Date().getFullYear());
+    const [calMonth, setCalMonth] = useState(() => new Date().getMonth());
+    const G_MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    const generateCalendarDays = (year, month) => {
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const startDayOfWeek = new Date(year, month, 1).getDay();
+        const daysInPrevMonth = new Date(year, month, 0).getDate();
+        const grid = [];
+        for (let i = startDayOfWeek - 1; i >= 0; i--) grid.push({ day: daysInPrevMonth - i, month: month === 0 ? 11 : month - 1, year: month === 0 ? year - 1 : year, isCurrentMonth: false });
+        for (let i = 1; i <= daysInMonth; i++) grid.push({ day: i, month, year, isCurrentMonth: true });
+        const remaining = 42 - grid.length;
+        for (let i = 1; i <= remaining; i++) grid.push({ day: i, month: month === 11 ? 0 : month + 1, year: month === 11 ? year + 1 : year, isCurrentMonth: false });
+        return grid;
+    };
+    const calPrevMonth = () => { if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); } else setCalMonth(m => m - 1); };
+    const calNextMonth = () => { if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); } else setCalMonth(m => m + 1); };
     const lastSmartUpdateRef = useRef(null);
     const prevSurahIdRef = useRef(null);
+
+    // Close day calendar on outside click or scroll
+    useEffect(() => {
+        if (!showDayCalendar) return;
+
+        const clickHandler = (e) => {
+            if (!e.target.closest('.custom-calendar-dropdown')) setShowDayCalendar(false);
+        };
+
+        const scrollHandler = (e) => {
+            // Don't close if they are scrolling inside the calendar popup itself
+            if (!e.target.closest('.custom-calendar-dropdown')) {
+                setShowDayCalendar(false);
+            }
+        };
+
+        document.addEventListener('click', clickHandler);
+        // Capture phase to catch scroll events from any scrollable child container
+        window.addEventListener('scroll', scrollHandler, true);
+
+        return () => {
+            document.removeEventListener('click', clickHandler);
+            window.removeEventListener('scroll', scrollHandler, true);
+        };
+    }, [showDayCalendar]);
 
     const latestHifzSurah = useMemo(() => {
         return student?.hifzProgress || 'الفاتحة';
@@ -133,7 +183,7 @@ export default function StudentDetailsPage() {
             return quranData.find(s => s.id === manualHifzSurahId);
         }
         return quranData.find(s => s.id === (student?.currentHifzSurahId || 114));
-    }, [student?.currentHifzSurahId, editingSessionId, editingSessionData, manualHifzSurahId]);
+    }, [student?.currentHifzSurahId, editingSessionData, manualHifzSurahId]);
 
     const allowedPages = getSurahPages(currentHifzSurah?.id || 114);
     const latestHifzSurahId = useMemo(() => {
@@ -217,26 +267,54 @@ export default function StudentDetailsPage() {
         fetchHistory();
         fetchActiveEvent();
         fetchTodayPlan();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [studentId]);
 
     const fetchTodayPlan = async () => {
         try {
             const planEntries = await ApiClient.getStudentPlans(studentId);
             if (planEntries) {
-                const today = new Date().toISOString().split('T')[0];
-                const todaysEntries = planEntries.filter(entry => {
-                    if (!entry.date) return false;
-                    const entryDate = new Date(entry.date).toISOString().split('T')[0];
-                    return entryDate === today && !entry.isCompleted;
+                const getLocalYYYYMMDD = (d) => {
+                    const y = d.getFullYear();
+                    const m = String(d.getMonth() + 1).padStart(2, '0');
+                    const day = String(d.getDate()).padStart(2, '0');
+                    return `${y}-${m}-${day}`;
+                };
+                const today = getLocalYYYYMMDD(new Date());
+                const todaysEntries = [];
+                const missedEntries = [];
+                planEntries.forEach(entry => {
+                    if (!entry.date || entry.isCompleted) return;
+                    const entryDate = getLocalYYYYMMDD(new Date(entry.date));
+                    if (entryDate === today) {
+                        todaysEntries.push(entry);
+                    } else if (entryDate < today) {
+                        missedEntries.push(entry);
+                    }
                 });
+
+                // Group missed entries by date
+                const groupedMissed = missedEntries.reduce((acc, curr) => {
+                    const dateStr = getLocalYYYYMMDD(new Date(curr.date));
+                    if (!acc[dateStr]) acc[dateStr] = [];
+                    acc[dateStr].push(curr);
+                    return acc;
+                }, {});
+
+                const missedArray = Object.keys(groupedMissed).map(date => ({
+                    date,
+                    entries: groupedMissed[date]
+                })).sort((a, b) => new Date(a.date) - new Date(b.date));
+
                 setTodayPlan(todaysEntries.length > 0 ? todaysEntries : null);
+                setMissedPlans(missedArray);
             }
         } catch (e) { console.error("Error fetching today's plan:", e); }
     };
 
     const handleLoadTodayPlan = () => {
         if (!todayPlan || todayPlan.length === 0) return;
-        
+
         let hasHifz = false;
         let hasReview = false;
 
@@ -246,7 +324,7 @@ export default function StudentDetailsPage() {
                 setManualHifzSurahId(entry.surahId);
                 setHifzFromAyah(entry.fromAyah);
                 setHifzToAyah(entry.toAyah);
-                
+
                 // Try to find the page for fromAyah to set hifzFromPage
                 let foundPage = 1;
                 for (const [pageStr, surahsMap] of Object.entries(pageAyahMap)) {
@@ -259,7 +337,7 @@ export default function StudentDetailsPage() {
                     }
                 }
                 setHifzFromPage(foundPage);
-                
+
                 // Similar for toAyah
                 let foundToPage = foundPage;
                 for (const [pageStr, surahsMap] of Object.entries(pageAyahMap)) {
@@ -275,27 +353,55 @@ export default function StudentDetailsPage() {
 
             } else if (entry.type === 'MURAJAAH') {
                 hasReview = true;
-                
-                // In StudyPlanEntry, MURAJAAH fromAyah/toAyah store page numbers
-                const startPos = getAyahAtPosition(entry.fromAyah + 0.001);
-                const endPos = getAyahAtPosition(entry.toAyah + 0.999);
-                
-                if (startPos) {
-                    setMFromSurah(startPos.surahId);
-                    setMFromAyah(startPos.ayah);
-                } else {
+
+                if (entry.surahId) {
                     setMFromSurah(entry.surahId);
-                    setMFromAyah(1);
-                }
-                
-                if (endPos) {
-                    setMToSurah(endPos.surahId);
-                    setMToAyah(endPos.ayah);
+                    if (entry.fromAyah > 300) {
+                        const pm = pageAyahMap[entry.fromAyah.toString()];
+                        if (pm && pm[entry.surahId]) {
+                            setMFromAyah(typeof pm[entry.surahId] === 'object' ? pm[entry.surahId].start : 1);
+                        } else {
+                            setMFromAyah(1);
+                        }
+                    } else {
+                        setMFromAyah(entry.fromAyah || 1);
+                    }
                 } else {
-                    setMToSurah(entry.toSurahId || entry.surahId);
-                    setMToAyah(10); // fallback
+                    const startPos = getAyahAtPosition(entry.fromAyah + 0.001);
+                    if (startPos) {
+                        setMFromSurah(startPos.surahId);
+                        setMFromAyah(startPos.ayah);
+                    } else {
+                        setMFromSurah(entry.surahId);
+                        setMFromAyah(1);
+                    }
                 }
-                
+
+                const tId = entry.toSurahId || entry.surahId;
+                if (tId) {
+                    setMToSurah(tId);
+                    if (entry.toAyah > 300) {
+                        const pm = pageAyahMap[entry.toAyah.toString()];
+                        if (pm && pm[tId]) {
+                            setMToAyah(typeof pm[tId] === 'object' ? pm[tId].end : pm[tId]);
+                        } else {
+                            const ts = quranData.find(s => s.id === tId);
+                            setMToAyah(ts ? ts.ayahs : 1);
+                        }
+                    } else {
+                        setMToAyah(entry.toAyah || 1);
+                    }
+                } else {
+                    const endPos = getAyahAtPosition(entry.toAyah + 0.999);
+                    if (endPos) {
+                        setMToSurah(endPos.surahId);
+                        setMToAyah(endPos.ayah);
+                    } else {
+                        setMToSurah(entry.toSurahId || entry.surahId);
+                        setMToAyah(10); // fallback
+                    }
+                }
+
                 setMurajaahType('MAJOR');
             }
         });
@@ -304,7 +410,109 @@ export default function StudentDetailsPage() {
         else if (hasHifz) setSessionType('HIFZ');
         else if (hasReview) setSessionType('MURAJAAH');
 
+        isLoadedFromPlanRef.current = true;
         setIsSessionActive(true);
+    };
+
+    const handleLoadMissedPlan = (entries) => {
+        if (!entries || entries.length === 0) return;
+
+        let hasHifz = false;
+        let hasReview = false;
+
+        entries.forEach(entry => {
+            if (entry.type === 'HIFZ') {
+                hasHifz = true;
+                setManualHifzSurahId(entry.surahId);
+                setHifzFromAyah(entry.fromAyah);
+                setHifzToAyah(entry.toAyah);
+
+                let foundPage = 1;
+                for (const [pageStr, surahsMap] of Object.entries(pageAyahMap)) {
+                    const pageData = surahsMap[entry.surahId];
+                    if (!pageData) continue;
+                    if (typeof pageData === 'number') {
+                        if (entry.fromAyah <= pageData) { foundPage = parseInt(pageStr); break; }
+                    } else if (typeof pageData === 'object') {
+                        if (entry.fromAyah >= pageData.start && entry.fromAyah <= pageData.end) { foundPage = parseInt(pageStr); break; }
+                    }
+                }
+                setHifzFromPage(foundPage);
+
+                let foundToPage = foundPage;
+                for (const [pageStr, surahsMap] of Object.entries(pageAyahMap)) {
+                    const pageData = surahsMap[entry.surahId];
+                    if (!pageData) continue;
+                    if (typeof pageData === 'number') {
+                        if (entry.toAyah <= pageData) { foundToPage = parseInt(pageStr); break; }
+                    } else if (typeof pageData === 'object') {
+                        if (entry.toAyah >= pageData.start && entry.toAyah <= pageData.end) { foundToPage = parseInt(pageStr); break; }
+                    }
+                }
+                setHifzToPage(foundToPage);
+
+            } else if (entry.type === 'MURAJAAH') {
+                hasReview = true;
+
+                if (entry.surahId) {
+                    setMFromSurah(entry.surahId);
+                    if (entry.fromAyah > 300) {
+                        const pm = pageAyahMap[entry.fromAyah.toString()];
+                        if (pm && pm[entry.surahId]) {
+                            setMFromAyah(typeof pm[entry.surahId] === 'object' ? pm[entry.surahId].start : 1);
+                        } else {
+                            setMFromAyah(1);
+                        }
+                    } else {
+                        setMFromAyah(entry.fromAyah || 1);
+                    }
+                } else {
+                    const startPos = getAyahAtPosition(entry.fromAyah + 0.001);
+                    if (startPos) {
+                        setMFromSurah(startPos.surahId);
+                        setMFromAyah(startPos.ayah);
+                    } else {
+                        setMFromSurah(entry.surahId);
+                        setMFromAyah(1);
+                    }
+                }
+
+                const tId = entry.toSurahId || entry.surahId;
+                if (tId) {
+                    setMToSurah(tId);
+                    if (entry.toAyah > 300) {
+                        const pm = pageAyahMap[entry.toAyah.toString()];
+                        if (pm && pm[tId]) {
+                            setMToAyah(typeof pm[tId] === 'object' ? pm[tId].end : pm[tId]);
+                        } else {
+                            const ts = quranData.find(s => s.id === tId);
+                            setMToAyah(ts ? ts.ayahs : 1);
+                        }
+                    } else {
+                        setMToAyah(entry.toAyah || 1);
+                    }
+                } else {
+                    const endPos = getAyahAtPosition(entry.toAyah + 0.999);
+                    if (endPos) {
+                        setMToSurah(endPos.surahId);
+                        setMToAyah(endPos.ayah);
+                    } else {
+                        setMToSurah(entry.toSurahId || entry.surahId);
+                        setMToAyah(10); // fallback
+                    }
+                }
+
+                setMurajaahType('MAJOR');
+            }
+        });
+
+        if (hasHifz && hasReview) setSessionType('BOTH');
+        else if (hasHifz) setSessionType('HIFZ');
+        else if (hasReview) setSessionType('MURAJAAH');
+
+        isLoadedFromPlanRef.current = true;
+        setIsSessionActive(true);
+        setShowMissedModal(false);
     };
 
     // Exam State
@@ -402,6 +610,7 @@ export default function StudentDetailsPage() {
             calculateTotalProgress();
             applySmartDefaults();
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [student, history, loading]);
 
     const applySmartDefaults = () => {
@@ -432,7 +641,7 @@ export default function StudentDetailsPage() {
             if (lastSurah) {
                 const isFinished = latestH.isFinishedSurah || (Number(latestH.hifzToAyah) >= Number(lastSurah.ayahs));
                 let historyNextSurahId = isFinished ? Math.max(1, lastSurah.id - 1) : lastSurah.id;
-                
+
                 if (hStartSId === historyNextSurahId) {
                     foundHistory = true;
                     if (isFinished) {
@@ -672,7 +881,7 @@ export default function StudentDetailsPage() {
 
         if (currentSurahObj) {
             currentPage = currentSurahObj.startPage;
-            
+
             // Prioritize student's exact page if it matches the current surah
             if (student?.currentHifzPage && student?.currentHifzSurahId === currentId) {
                 currentPage = student.currentHifzPage;
@@ -717,7 +926,7 @@ export default function StudentDetailsPage() {
 
     // Live Smart Calculation for Murajaah
     useEffect(() => {
-        if (!student || !isSessionActive || editingSessionId) return;
+        if (!student || !isSessionActive || editingSessionId || isLoadedFromPlanRef.current) return;
 
         const sId = Number(mFromSurah);
         const aNum = Number(mFromAyah) || 1;
@@ -766,7 +975,7 @@ export default function StudentDetailsPage() {
             prevSurahIdRef.current = null;
             return;
         }
-        if (!student || editingSessionId || (sessionType !== 'HIFZ' && sessionType !== 'BOTH')) return;
+        if (!student || editingSessionId || isLoadedFromPlanRef.current || (sessionType !== 'HIFZ' && sessionType !== 'BOTH')) return;
 
         let fPage = parseInt(hifzFromPage);
         let fAyah = parseInt(hifzFromAyah) || 1;
@@ -847,43 +1056,43 @@ export default function StudentDetailsPage() {
             skipAutoCalcRef.current.HIFZ = false;
         } else {
             let hifzDoneVal = 0;
-        if (hifzToPage && hifzFromPage && currentHifzSurah) {
-            const startSId = currentHifzSurah.id;
-            const startA = parseInt(hifzFromAyah);
-            const endA = parseInt(hifzToAyah);
-            const startP = parseInt(hifzFromPage);
-            const endP = parseInt(hifzToPage);
+            if (hifzToPage && hifzFromPage && currentHifzSurah) {
+                const startSId = currentHifzSurah.id;
+                const startA = parseInt(hifzFromAyah);
+                const endA = parseInt(hifzToAyah);
+                const startP = parseInt(hifzFromPage);
+                const endP = parseInt(hifzToPage);
 
-            for (let p = startP; p <= endP; p++) {
-                const pageDataObj = pageAyahMap[p];
-                if (!pageDataObj || !pageDataObj[String(startSId)]) continue;
+                for (let p = startP; p <= endP; p++) {
+                    const pageDataObj = pageAyahMap[p];
+                    if (!pageDataObj || !pageDataObj[String(startSId)]) continue;
 
-                const sData = pageDataObj[String(startSId)];
-                const sStart = Number((typeof sData === 'object') ? sData.start : sData);
-                const sEnd = Number((typeof sData === 'object') ? sData.end : sData);
-                const sWeight = (typeof sData === 'object' && sData.weight) ? sData.weight : (sEnd - sStart + 1);
+                    const sData = pageDataObj[String(startSId)];
+                    const sStart = Number((typeof sData === 'object') ? sData.start : sData);
+                    const sEnd = Number((typeof sData === 'object') ? sData.end : sData);
+                    const sWeight = (typeof sData === 'object' && sData.weight) ? sData.weight : (sEnd - sStart + 1);
 
-                const totalWeightOnPage = pageDataObj.totalWeight || Object.values(pageDataObj).reduce((sum, d) => {
-                    if (typeof d === 'object' && d !== null && 'start' in d && 'end' in d) {
-                        return sum + (Number(d.end) - Number(d.start) + 1);
+                    const totalWeightOnPage = pageDataObj.totalWeight || Object.values(pageDataObj).reduce((sum, d) => {
+                        if (typeof d === 'object' && d !== null && 'start' in d && 'end' in d) {
+                            return sum + (Number(d.end) - Number(d.start) + 1);
+                        }
+                        return sum;
+                    }, 0) || (sEnd - sStart + 1);
+
+                    const actualFrom = Math.max(startA, sStart);
+                    const actualTo = Math.min(endA, sEnd);
+
+                    if (actualFrom <= actualTo) {
+                        const recitedCount = (actualTo - actualFrom + 1);
+                        const totalInS = (sEnd - sStart + 1);
+                        const surahShareOfPage = (sWeight / totalWeightOnPage);
+                        hifzDoneVal += (recitedCount / totalInS) * surahShareOfPage;
                     }
-                    return sum;
-                }, 0) || (sEnd - sStart + 1);
-
-                const actualFrom = Math.max(startA, sStart);
-                const actualTo = Math.min(endA, sEnd);
-
-                if (actualFrom <= actualTo) {
-                    const recitedCount = (actualTo - actualFrom + 1);
-                    const totalInS = (sEnd - sStart + 1);
-                    const surahShareOfPage = (sWeight / totalWeightOnPage);
-                    hifzDoneVal += (recitedCount / totalInS) * surahShareOfPage;
                 }
+                hifzDoneVal = Number(hifzDoneVal.toFixed(1));
+                const hifzClean = Math.max(0, hifzDoneVal - (parseInt(hifzErrors) || 0) - (parseInt(hifzAlerts) || 0));
+                setHifzCleanPages(hifzClean);
             }
-            hifzDoneVal = Number(hifzDoneVal.toFixed(1));
-            const hifzClean = Math.max(0, hifzDoneVal - (parseInt(hifzErrors) || 0) - (parseInt(hifzAlerts) || 0));
-            setHifzCleanPages(hifzClean);
-        }
         }
 
     }, [pagesCount, errorsCount, alertsCount, minorPagesCount, minorErrors, minorAlerts, hifzToPage, hifzFromPage, hifzFromAyah, hifzToAyah, hifzErrors, hifzAlerts, isSessionActive, editingSessionId, currentHifzSurah]);
@@ -1056,7 +1265,7 @@ export default function StudentDetailsPage() {
             // 4. Compare Daily Goal
             // Evaluate against the student's daily target across all sessions done today.
 
-            const hifzMet = (isKhatim || isQuranicDay || hifzTarget <= 0) ? true : (totalHifzToday >= hifzTarget);
+            const hifzMet = (isKhatim || isQuranicDay || hifzTarget <= 0 || student?.isHifzLocked) ? true : (totalHifzToday >= hifzTarget);
             const reviewMet = (reviewTarget <= 0) ? true : (totalReviewToday >= reviewTarget);
 
             const isGoalAchieved = hifzMet && reviewMet;
@@ -1117,10 +1326,10 @@ export default function StudentDetailsPage() {
                         const settingsRes = await fetch(`/api/auto-points/settings?halaqaId=${student.halaqaId}`);
                         if (settingsRes.ok) {
                             const settings = await settingsRes.json();
-                            
+
                             if (settings.isActive) {
                                 const autoPointsToCreate = [];
-                                
+
                                 if (includesHifz && settings.hifzPoints !== 0 && hifzDone > 0) {
                                     autoPointsToCreate.push({
                                         studentId: parseInt(studentId),
@@ -1137,7 +1346,7 @@ export default function StudentDetailsPage() {
                                         teacherId: user.id
                                     });
                                 }
-                                
+
                                 if (autoPointsToCreate.length > 0) {
                                     await fetch('/api/auto-points', {
                                         method: 'POST',
@@ -1162,6 +1371,7 @@ export default function StudentDetailsPage() {
                 setMinorAlerts(0);
                 setMinorCleanPages(0);
                 setIsSessionActive(false);
+                isLoadedFromPlanRef.current = false;
                 setSessionType(null);
                 setEditingSessionId(null);
                 setManualHifzSurahId(null);
@@ -1458,7 +1668,7 @@ export default function StudentDetailsPage() {
                                     <div className="text-6xl mb-6 transform group-hover:scale-110 transition-transform duration-500">📖</div>
                                     <h2 className="text-3xl font-black text-slate-800 dark:text-white mb-4">بدء جلسة جديدة</h2>
                                     <p className="text-slate-500 dark:text-slate-400 mb-8 max-w-md mx-auto leading-relaxed font-medium">
-                                        "خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ"
+                                        &quot;خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ&quot;
                                         <br />
                                         <span className="text-xs text-slate-400">جاهز لتسجيل إنجاز الطالب لليوم؟</span>
                                     </p>
@@ -1478,9 +1688,15 @@ export default function StudentDetailsPage() {
                                             <span className="text-2xl">✨</span>
                                         </button>
 
-                                        {todayPlan && todayPlan.length > 0 && (
+                                        {((todayPlan && todayPlan.length > 0) || (missedPlans && missedPlans.length > 0)) && (
                                             <button
-                                                onClick={handleLoadTodayPlan}
+                                                onClick={() => {
+                                                    if (missedPlans && missedPlans.length > 0) {
+                                                        setShowMissedModal(true);
+                                                    } else {
+                                                        handleLoadTodayPlan();
+                                                    }
+                                                }}
                                                 className="px-10 py-4 bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400 border-2 border-teal-500 rounded-2xl font-black text-lg shadow-lg hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-3 mx-auto w-full max-w-sm"
                                             >
                                                 <span>تسميع الخطة المقررة لليوم</span>
@@ -1580,10 +1796,10 @@ export default function StudentDetailsPage() {
                                                         معيار جودة الجلسة والتقييم
                                                     </div>
                                                     <div className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 leading-relaxed uppercase tracking-wide">
-                                                        "الصفحة الواحدة مسموح فيها 
-                                                        {student.halaqa.maxErrors != null ? ` ${student.halaqa.maxErrors} أخطاء ` : ''} 
+                                                        &quot;الصفحة الواحدة مسموح فيها
+                                                        {student.halaqa.maxErrors != null ? ` ${student.halaqa.maxErrors} أخطاء ` : ''}
                                                         {(student.halaqa.maxErrors != null && student.halaqa.maxAlerts != null) ? ' و ' : ''}
-                                                        {student.halaqa.maxAlerts != null ? ` ${student.halaqa.maxAlerts} تنبيهات ` : ''}"
+                                                        {student.halaqa.maxAlerts != null ? ` ${student.halaqa.maxAlerts} تنبيهات ` : ''}&quot;
                                                         <span className="text-red-500 dark:text-red-400 font-black mr-1">- غير ذلك يرجع الطالب -</span>
                                                     </div>
                                                 </div>
@@ -1707,8 +1923,8 @@ export default function StudentDetailsPage() {
                                                                                                     setSurahSearchQuery('');
                                                                                                 }}
                                                                                                 className={`w-full text-right px-4 py-2 text-sm font-bold transition-all flex justify-between items-center ${currentHifzSurah?.id === s.id
-                                                                                                        ? 'bg-emerald-500 text-white'
-                                                                                                        : 'text-slate-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/30'
+                                                                                                    ? 'bg-emerald-500 text-white'
+                                                                                                    : 'text-slate-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/30'
                                                                                                     }`}
                                                                                             >
                                                                                                 <span>سورة {s.name}</span>
@@ -1773,8 +1989,8 @@ export default function StudentDetailsPage() {
                                                                                             }
                                                                                         }}
                                                                                         className={`w-full text-right px-4 py-3 text-sm font-bold transition-all ${hifzFromPage === p
-                                                                                                ? 'bg-emerald-500 text-white'
-                                                                                                : 'text-slate-700 dark:text-slate-300 hover:bg-emerald-50/50 dark:hover:bg-emerald-900/20'
+                                                                                            ? 'bg-emerald-500 text-white'
+                                                                                            : 'text-slate-700 dark:text-slate-300 hover:bg-emerald-50/50 dark:hover:bg-emerald-900/20'
                                                                                             }`}
                                                                                     >
                                                                                         صفحة {p}
@@ -1820,8 +2036,8 @@ export default function StudentDetailsPage() {
                                                                                             }
                                                                                         }}
                                                                                         className={`w-full text-right px-4 py-3 text-sm font-bold transition-all ${hifzToPage === p
-                                                                                                ? 'bg-emerald-500 text-white'
-                                                                                                : 'text-slate-700 dark:text-slate-300 hover:bg-emerald-50/50 dark:hover:bg-emerald-900/20'
+                                                                                            ? 'bg-emerald-500 text-white'
+                                                                                            : 'text-slate-700 dark:text-slate-300 hover:bg-emerald-50/50 dark:hover:bg-emerald-900/20'
                                                                                             }`}
                                                                                     >
                                                                                         صفحة {p}
@@ -2250,7 +2466,7 @@ export default function StudentDetailsPage() {
                                                 ) : (
                                                     <div className="text-center py-10 bg-white/50 dark:bg-slate-800/50 rounded-3xl border-2 border-dashed border-indigo-200 dark:border-indigo-800">
                                                         <span className="text-indigo-400 font-bold italic">
-                                                            لا توجد سور في المراجعة حتى الآن. سيتم إضافة السور تلقائياً بعد ختمها في "الحفظ الجديد".
+                                                            لا توجد سور في المراجعة حتى الآن. سيتم إضافة السور تلقائياً بعد ختمها في &quot;الحفظ الجديد&quot;.
                                                         </span>
                                                     </div>
                                                 )}
@@ -2294,7 +2510,7 @@ export default function StudentDetailsPage() {
                     </div>
                     {/* Side History */}
                     <div className="space-y-8">
-                        <div className="premium-glass rounded-[3rem] p-8 sticky top-24">
+                        <div className="premium-glass rounded-[3rem] p-8 sticky top-24" ref={historyPanelRef}>
                             <h3 className="text-2xl font-black text-slate-800 dark:text-white mb-8 flex items-center gap-4">
                                 <span className="p-2 bg-slate-100 dark:bg-slate-800 rounded-xl text-lg">📜</span>
                                 سجل الإنجاز
@@ -2306,7 +2522,70 @@ export default function StudentDetailsPage() {
                                     {showAllHistory ? 'عرض الأسبوع فقط' : 'إظهار السجل الكامل'}
                                 </button>
                             </h3>
+                            {/* Calendar portal — rendered into document.body to escape all stacking contexts */}
+                            {showDayCalendar && typeof document !== 'undefined' && createPortal(
+                                <>
+                                    {/* Backdrop for mobile */}
+                                    {calendarPos.mobile && (
+                                        <div className="fixed inset-0 z-[9998] bg-black/30 backdrop-blur-sm" onClick={() => setShowDayCalendar(false)} />
+                                    )}
+                                    <div
+                                        className={calendarPos.mobile
+                                            ? "fixed z-[9999] bottom-0 left-0 right-0 w-full bg-white dark:bg-slate-900 rounded-t-[2rem] shadow-[0_-20px_60px_rgba(0,0,0,0.2)] p-6 pb-8 select-none custom-calendar-dropdown"
+                                            : "fixed z-[9999] w-[300px] bg-white/85 dark:bg-slate-900/85 backdrop-blur-2xl border border-white/60 dark:border-slate-700/60 rounded-3xl shadow-[0_24px_64px_-8px_rgba(0,0,0,0.3)] dark:shadow-[0_24px_64px_-8px_rgba(0,0,0,0.7)] p-4 select-none custom-calendar-dropdown"
+                                        }
+                                        style={calendarPos.mobile ? {} : { top: calendarPos.top, left: calendarPos.left }}
+                                        onClick={e => e.stopPropagation()}
+                                    >
+                                        <div className="flex justify-between items-center px-1 mb-3">
+                                            <button type="button" onClick={calNextMonth} className="w-8 h-8 rounded-xl bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-all font-bold outline-none focus:outline-none">{'→'}</button>
+                                            <span className="font-black text-slate-800 dark:text-slate-200 text-sm">{G_MONTHS_AR[calMonth]} {calYear}</span>
+                                            <button type="button" onClick={calPrevMonth} className="w-8 h-8 rounded-xl bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-all font-bold outline-none focus:outline-none">{'←'}</button>
+                                        </div>
+                                        <div className="grid grid-cols-7 gap-1 text-center mb-1">
+                                            {["ح", "ن", "ث", "ر", "خ", "ج", "س"].map((wd, i) => (
+                                                <span key={i} className="text-[10px] font-black text-slate-400 py-1">{wd}</span>
+                                            ))}
+                                        </div>
+                                        <div className="grid grid-cols-7 gap-1">
+                                            {generateCalendarDays(calYear, calMonth).map((d, i) => {
+                                                const cellStr = `${d.year}-${String(d.month + 1).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+                                                const matchedDay = history.reduce((found, s) => {
+                                                    if (found) return found;
+                                                    const dk = formatHijri(s.date, 'long');
+                                                    return new Date(s.date).toISOString().split('T')[0] === cellStr ? dk : null;
+                                                }, null);
+                                                const hasSession = !!matchedDay;
+                                                const isSelected = matchedDay && matchedDay === selectedDay;
+                                                return (
+                                                    <button
+                                                        key={i}
+                                                        type="button"
+                                                        onClick={() => { if (matchedDay) { setSelectedDay(matchedDay); setShowDayCalendar(false); } }}
+                                                        className={`h-9 w-9 rounded-xl flex items-center justify-center text-xs font-bold transition-all
+                                                        ${!d.isCurrentMonth ? 'text-slate-300 dark:text-slate-700' : 'text-slate-700 dark:text-slate-300'}
+                                                        ${hasSession && !isSelected ? 'hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer ring-1 ring-inset ring-slate-200 dark:ring-slate-700' : ''}
+                                                        ${!hasSession ? 'opacity-25 cursor-default' : ''}
+                                                        ${isSelected ? 'bg-emerald-600 text-white shadow-md shadow-emerald-100' : ''}
+                                                    `}
+                                                    >
+                                                        {d.day}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                        {selectedDay && (
+                                            <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-center">
+                                                <button type="button" onClick={() => { setSelectedDay(null); setShowDayCalendar(false); }} className="text-[11px] text-slate-400 hover:text-red-500 transition-colors">✕ مسح التصفية</button>
+                                            </div>
+                                        )}
+                                    </div>
+                                </>,
+                                document.body
+                            )}
+
                             <div className="space-y-6 max-h-[calc(100vh-350px)] overflow-y-auto pl-2 custom-scrollbar rtl-scroll">
+
                                 {(() => {
                                     let displayedHistory = [...history];
                                     if (!showAllHistory) {
@@ -2319,120 +2598,215 @@ export default function StudentDetailsPage() {
                                     displayedHistory.sort((a, b) => {
                                         const dateDiff = new Date(b.date) - new Date(a.date);
                                         if (dateDiff !== 0) return dateDiff;
-
-                                        // Tie-breaker: Higher Surah ID first (assuming 1->114 progression)
                                         const sA = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(a.murajaahFromSurah))?.id || 0;
                                         const sB = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(b.murajaahFromSurah))?.id || 0;
                                         if (sA !== sB) return sB - sA;
-
                                         return (b.id || 0) - (a.id || 0);
                                     });
 
-                                    return displayedHistory.length > 0 ? displayedHistory.map((session, idx) => {
-                                        const historyArray = displayedHistory;
-                                        const currentDateFormatted = formatHijri(session.date, 'long');
-                                        const prevDateFormatted = idx > 0 ? formatHijri(historyArray[idx - 1].date, 'long') : null;
-                                        const showDateSeparator = currentDateFormatted !== prevDateFormatted;
+                                    // Build ordered unique days list (desc = newest first)
+                                    const uniqueDays = [];
+                                    const seenDays = new Set();
+                                    displayedHistory.forEach(s => {
+                                        const key = formatHijri(s.date, 'long');
+                                        if (!seenDays.has(key)) { seenDays.add(key); uniqueDays.push(key); }
+                                    });
 
-                                        const sessionsOnThisDay = historyArray.filter(s => formatHijri(s.date, 'long') === currentDateFormatted);
+                                    // If selectedDay not in uniqueDays, reset to null (show all)
+                                    const activeDay = selectedDay && uniqueDays.includes(selectedDay) ? selectedDay : null;
 
-                                        // Check if ANY session on this day achieved the goal
-                                        let dayAchieved = false;
-                                        if (showDateSeparator) {
-                                            dayAchieved = sessionsOnThisDay.some(s => s.isGoalAchieved);
-                                        }
+                                    const filteredHistory = activeDay
+                                        ? displayedHistory.filter(s => formatHijri(s.date, 'long') === activeDay)
+                                        : displayedHistory;
 
-                                        // Calculate target vs actual to find extra (زيادة)
+                                    // Day navigator helpers
+                                    const activeDayIdx = activeDay ? uniqueDays.indexOf(activeDay) : -1;
+                                    const canGoPrev = activeDayIdx < uniqueDays.length - 1; // older
+                                    const canGoNext = activeDayIdx > 0;                      // newer
+                                    const goPrev = () => setSelectedDay(uniqueDays[activeDayIdx + 1]);
+                                    const goNext = () => setSelectedDay(uniqueDays[activeDayIdx - 1]);
+                                    const goToDay = (dayKey) => setSelectedDay(dayKey === activeDay ? null : dayKey);
+
+                                    // Day navigator header (always visible)
+                                    const DayNavigator = ({ dayKey, sessionsOnDay }) => {
+                                        const isActive = dayKey === activeDay;
+                                        const dayIdx = uniqueDays.indexOf(dayKey);
+                                        const hasPrev = dayIdx < uniqueDays.length - 1;
+                                        const hasNext = dayIdx > 0;
+                                        // Gregorian date from first session of that day
+                                        const firstSession = sessionsOnDay[0];
+                                        const gregorianDate = firstSession ? new Date(firstSession.date).toLocaleDateString('ar-SA-u-ca-gregory', {
+                                            day: 'numeric', month: 'long', year: 'numeric'
+                                        }) : '';
                                         const hifzTarget = parseTarget(student?.dailyTargetPages || 0);
                                         const reviewTarget = getMurajaahTargetPages(student?.reviewPlan || '');
-
-                                        let dayHifzPages = 0;
-                                        let dayReviewPages = 0;
-
-                                        sessionsOnThisDay.forEach(s => {
+                                        let dayHifzPages = 0, dayReviewPages = 0;
+                                        sessionsOnDay.forEach(s => {
                                             const sHifz = (s.hifzFromPage && s.hifzToPage) ? (s.hifzToPage - s.hifzFromPage + 1) : 0;
-                                            const sReview = (s.pagesCount || 0) - sHifz;
                                             dayHifzPages += sHifz;
-                                            dayReviewPages += Math.max(0, sReview);
+                                            dayReviewPages += Math.max(0, (s.pagesCount || 0) - sHifz);
                                         });
-
                                         dayHifzPages = Number(dayHifzPages.toFixed(1));
                                         dayReviewPages = Number(dayReviewPages.toFixed(1));
-
+                                        const dayAchieved = sessionsOnDay.some(s => s.isGoalAchieved);
                                         const hasExtraHifz = hifzTarget > 0 && dayHifzPages > hifzTarget;
                                         const hasExtraReview = reviewTarget > 0 && dayReviewPages > reviewTarget;
-
                                         const extraHifzAmount = dayHifzPages - hifzTarget;
                                         const extraReviewAmount = dayReviewPages - reviewTarget;
 
                                         return (
-                                            <div key={idx} className="space-y-6">
-                                                {showDateSeparator && (
-                                                    <div className="flex items-center gap-4 py-2 mt-4 first:mt-0 relative">
-                                                        <div className="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
-                                                        <div className="flex flex-col items-center gap-2">
-                                                            <div className="text-xs font-black text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 shadow-sm">
-                                                                📅 {currentDateFormatted}
-                                                            </div>
-                                                            <div className="flex flex-wrap items-center justify-center gap-1.5">
-                                                                {dayAchieved && (
-                                                                    <div className="inline-flex items-center gap-1 px-3 py-1 bg-green-50 dark:bg-emerald-500/10 text-green-700 dark:text-emerald-400 text-[10px] font-black rounded-lg border border-green-200 dark:border-emerald-500/20 shadow-sm z-10">
-                                                                        <span>🎯</span> حقق هدف اليوم
-                                                                    </div>
-                                                                )}
-                                                                {hasExtraHifz && (
-                                                                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black rounded-lg border border-emerald-500/20 shadow-sm z-10">
-                                                                        <span>🚀 زيادة حفظ:</span>
-                                                                        <span>+{extraHifzAmount.toFixed(1)} ص</span>
-                                                                    </span>
-                                                                )}
-                                                                {hasExtraReview && (
-                                                                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-black rounded-lg border border-indigo-500/20 shadow-sm z-10">
-                                                                        <span>🚀 زيادة مراجعة:</span>
-                                                                        <span>+{extraReviewAmount.toFixed(1)} ص</span>
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                        <div className="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
-                                                    </div>
-                                                )}
-                                                <div className="p-6 bg-slate-50 dark:bg-slate-900/30 rounded-3xl border border-slate-100 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-800 hover:bg-white dark:hover:bg-slate-800 hover:shadow-lg hover:shadow-emerald-50 dark:hover:shadow-none transition-all cursor-default group relative overflow-hidden">
-                                                    {session.hifzSurah && (
-                                                        <div className="absolute top-0 right-0 w-1 h-full bg-emerald-500"></div>
+                                            <div className="mt-6 first:mt-0">
+                                                {/* Date navigator row */}
+                                                <div className="flex items-center gap-2 mb-3">
+                                                    {/* Prev (older) */}
+                                                    {isActive && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => goToDay(uniqueDays[dayIdx + 1])}
+                                                            disabled={!hasPrev}
+                                                            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-400 dark:hover:bg-slate-500 disabled:opacity-20 disabled:cursor-not-allowed transition-colors border border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500"
+                                                        >
+                                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+                                                        </button>
                                                     )}
 
-                                                    <div className="flex justify-between items-start mb-4">
-                                                        <div className="flex items-center gap-2">
-                                                            <span className="text-[10px] font-black text-slate-400 bg-slate-200 dark:bg-slate-800 px-2 py-1 rounded-lg">
+                                                    {/* Date block — opens fixed calendar popup */}
+                                                    <div className="custom-calendar-dropdown flex-1 text-center">
+                                                        <button
+                                                            type="button"
+                                                            ref={calendarBtnRef}
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                const rect = e.currentTarget.getBoundingClientRect();
+                                                                const panel = historyPanelRef.current?.getBoundingClientRect();
+                                                                const vw = window.innerWidth;
+                                                                const isMobile = vw < 640;
+                                                                if (isMobile) {
+                                                                    setCalendarPos({ mobile: true, top: 0, left: 0 });
+                                                                } else {
+                                                                    const popupH = 420;
+                                                                    const popupW = 300;
+                                                                    const idealTop = rect.bottom + 8;
+                                                                    const minTop = panel ? panel.top + 8 : 8;
+                                                                    const maxTop = panel ? panel.bottom - popupH - 8 : window.innerHeight - popupH - 8;
+                                                                    const idealLeft = rect.left + rect.width / 2 - popupW / 2;
+                                                                    setCalendarPos({
+                                                                        mobile: false,
+                                                                        top: Math.min(Math.max(minTop, idealTop), maxTop),
+                                                                        left: Math.min(Math.max(8, idealLeft), vw - popupW - 8)
+                                                                    });
+                                                                }
+                                                                setShowDayCalendar(v => !v);
+                                                            }}
+                                                            className="w-full group/date"
+                                                        >
+                                                            <div className={`text-sm font-bold transition-colors ${isActive
+                                                                ? 'text-indigo-600 dark:text-indigo-400'
+                                                                : 'text-slate-700 dark:text-slate-300 group-hover/date:text-indigo-600'
+                                                                }`}>
+                                                                {dayKey}
+                                                            </div>
+                                                            <div className="text-[10px] text-slate-400 mt-0.5">{gregorianDate}</div>
+                                                        </button>
+                                                    </div>
+
+                                                    {/* Next (newer) */}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => goToDay(uniqueDays[dayIdx - 1])}
+                                                        disabled={!hasNext}
+                                                        className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-400 dark:hover:bg-slate-500 disabled:opacity-20 disabled:cursor-not-allowed transition-colors border border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500"
+                                                    >
+                                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+                                                    </button>
+                                                </div>
+
+                                                {/* Badges row */}
+                                                {(dayAchieved || hasExtraHifz || hasExtraReview) && (
+                                                    <div className="flex flex-wrap items-center justify-center gap-1.5 mb-3">
+                                                        {dayAchieved && (
+                                                            <div className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-green-50 dark:bg-emerald-500/10 text-green-700 dark:text-emerald-400 text-[10px] font-bold rounded-full border border-green-200 dark:border-emerald-500/20">
+                                                                🎯 حقق هدف اليوم
+                                                            </div>
+                                                        )}
+                                                        {hasExtraHifz && (
+                                                            <div className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold rounded-full border border-emerald-500/20">
+                                                                🚀 +{extraHifzAmount.toFixed(1)} ص حفظ
+                                                            </div>
+                                                        )}
+                                                        {hasExtraReview && (
+                                                            <div className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold rounded-full border border-indigo-500/20">
+                                                                🚀 +{extraReviewAmount.toFixed(1)} ص مراجعة
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
+                                                <div className="h-px bg-slate-100 dark:bg-slate-800 mb-3"></div>
+                                            </div>
+                                        );
+                                    };
+
+                                    return filteredHistory.length > 0 ? filteredHistory.map((session, idx) => {
+                                        const historyArray = filteredHistory;
+                                        const currentDateFormatted = formatHijri(session.date, 'long');
+                                        const prevDateFormatted = idx > 0 ? formatHijri(historyArray[idx - 1].date, 'long') : null;
+                                        const showDateSeparator = currentDateFormatted !== prevDateFormatted;
+                                        const sessionsOnThisDay = displayedHistory.filter(s => formatHijri(s.date, 'long') === currentDateFormatted);
+
+                                        return (
+                                            <div key={idx} className="space-y-3">
+                                                {showDateSeparator && (
+                                                    <DayNavigator dayKey={currentDateFormatted} sessionsOnDay={sessionsOnThisDay} />
+                                                )}
+                                                <div className="p-5 bg-white dark:bg-slate-900/40 rounded-2xl border border-slate-100 dark:border-slate-800 hover:shadow-md transition-all cursor-default group relative">
+
+                                                    {/* Header: time + actions + pages */}
+                                                    <div className="flex justify-between items-center mb-4">
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="text-[11px] text-slate-400 tabular-nums">
                                                                 {new Date(session.date).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' })}
                                                             </span>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleEditSession(session)}
-                                                                className="text-slate-300 hover:text-blue-500 hover:bg-blue-50 p-1.5 rounded-lg transition-colors"
+                                                                className="text-slate-300 hover:text-blue-500 hover:bg-blue-50 p-1.5 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
                                                                 title="تعديل الجلسة"
                                                             >
-                                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
                                                             </button>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => promptDeleteSession(session.id)}
-                                                                className="text-slate-300 hover:text-red-500 hover:bg-red-50 p-1.5 rounded-lg transition-colors"
+                                                                className="text-slate-300 hover:text-red-500 hover:bg-red-50 p-1.5 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
                                                                 title="حذف الجلسة"
                                                             >
-                                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                                                             </button>
                                                         </div>
-                                                        <span className="text-xs bg-emerald-100 text-emerald-700 font-black px-3 py-1 rounded-full shadow-sm">
+                                                        {/* Pages badge — tertiary info */}
+                                                        <span className="text-xs font-bold text-slate-400 tabular-nums">
                                                             {(session.pagesCount || 0).toFixed(1)} ص
                                                         </span>
                                                     </div>
 
-                                                    {session.hifzSurah ? (
-                                                        <div className="mb-4">
-                                                            <div className="text-xs font-black text-emerald-600 dark:text-emerald-500 mb-1 uppercase tracking-tighter">الحفظ الجديد</div>
-                                                            <div className="text-md font-bold text-slate-800 dark:text-slate-200">
+                                                    {/* === LEVEL 1: Session type label === */}
+                                                    {/* === LEVEL 2: Surah range (the main content) === */}
+
+                                                    {/* Khatim */}
+                                                    {(session.hifzToPage === 604 || isKhatim) && (
+                                                        <div className="flex items-center gap-2 mb-3">
+                                                            <span className="text-xl">🏆</span>
+                                                            <span className="text-base font-bold text-amber-700 dark:text-amber-400">خاتم للقرآن الكريم</span>
+                                                        </div>
+                                                    )}
+
+                                                    {/* Hifz block */}
+                                                    {session.hifzSurah && !(session.hifzToPage === 604 || isKhatim) && (
+                                                        <div className="mb-3">
+                                                            {/* L1 */}
+                                                            <div className="text-[10px] font-bold text-emerald-500 uppercase tracking-wider mb-1">الحفظ الجديد</div>
+                                                            {/* L2 */}
+                                                            <div className="text-[15px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
                                                                 سورة {session.hifzSurah} {(() => {
                                                                     const surahObj = quranData.find(s => s.name === session.hifzSurah);
                                                                     const isFullyDone = session.isFinishedSurah || (session.hifzFromAyah === 1 && surahObj && session.hifzToAyah === surahObj.ayahs);
@@ -2440,129 +2814,74 @@ export default function StudentDetailsPage() {
                                                                 })()}
                                                             </div>
                                                             {(session.hifzFromAyah || session.hifzToAyah) && (
-                                                                <div className="text-xs text-emerald-600 mt-1 font-medium">
-                                                                    الآيات: {session.hifzFromAyah || '?'} - {session.hifzToAyah || '?'}
-                                                                </div>
+                                                                <div className="text-xs text-slate-400 mt-0.5">آية {session.hifzFromAyah} — {session.hifzToAyah}</div>
                                                             )}
                                                         </div>
-                                                    ) : (session.hifzToPage === 604 || isKhatim) ? (
-                                                        <div className="mb-4">
-                                                            <div className="px-3 py-2 bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-100 rounded-xl flex items-center gap-2">
-                                                                <span className="text-lg">🏆</span>
-                                                                <span className="text-xs font-bold text-amber-800">خاتم للقرآن الكريم</span>
-                                                            </div>
-                                                        </div>
-                                                    ) : null}
+                                                    )}
 
+                                                    {/* Major Murajaah */}
                                                     {session.murajaahFromSurah && (
-                                                        <div className="mb-4">
-                                                            <div className="text-xs font-black text-indigo-500 dark:text-indigo-400 mb-1 uppercase tracking-tighter">المراجعة الكبرى</div>
-                                                            <div className="text-sm font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
-                                                                <div className="mb-1 text-slate-800 dark:text-slate-200 font-bold">
-                                                                    من سورة {session.murajaahFromSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.murajaahFromAyah})</span> إلى سورة {session.murajaahToSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.murajaahToAyah})</span>
-                                                                </div>
+                                                        <div className={session.hifzSurah ? "mt-3 pt-3 border-t border-slate-100 dark:border-slate-800" : "mb-0"}>
+                                                            {/* L1 */}
+                                                            <div className="text-[10px] font-bold text-indigo-500 uppercase tracking-wider mb-1">المراجعة الكبرى</div>
+                                                            {/* L2 */}
+                                                            <div className="text-[15px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
+                                                                {session.murajaahFromSurah}
+                                                                {session.murajaahFromAyah && <span className="text-xs font-normal text-slate-400 mx-1">(آية {session.murajaahFromAyah})</span>}
+                                                                <span className="text-slate-300 dark:text-slate-600 mx-2 font-light">←</span>
+                                                                {session.murajaahToSurah}
+                                                                {session.murajaahToAyah && <span className="text-xs font-normal text-slate-400 mx-1">(آية {session.murajaahToAyah})</span>}
                                                             </div>
                                                         </div>
                                                     )}
 
+                                                    {/* Minor Murajaah */}
                                                     {session.minorMurajaahFromSurah && (
-                                                        <div className="mb-4">
-                                                            <div className="text-xs font-black text-indigo-500 dark:text-indigo-400 mb-1 uppercase tracking-tighter">المراجعة الصغرى</div>
-                                                            <div className="text-sm font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
-                                                                <div className="mb-1 text-slate-800 dark:text-slate-200 font-bold">
-                                                                    من سورة {session.minorMurajaahFromSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.minorMurajaahFromAyah})</span> إلى سورة {session.minorMurajaahToSurah} <span className="text-xs text-slate-500 font-normal">(آية {session.minorMurajaahToAyah})</span>
-                                                                </div>
+                                                        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                                                            {/* L1 */}
+                                                            <div className="text-[10px] font-bold text-blue-400 uppercase tracking-wider mb-1">المراجعة الصغرى</div>
+                                                            {/* L2 */}
+                                                            <div className="text-[15px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
+                                                                {session.minorMurajaahFromSurah}
+                                                                {session.minorMurajaahFromAyah && <span className="text-xs font-normal text-slate-400 mx-1">(آية {session.minorMurajaahFromAyah})</span>}
+                                                                <span className="text-slate-300 dark:text-slate-600 mx-2 font-light">←</span>
+                                                                {session.minorMurajaahToSurah}
+                                                                {session.minorMurajaahToAyah && <span className="text-xs font-normal text-slate-400 mx-1">(آية {session.minorMurajaahToAyah})</span>}
                                                             </div>
                                                         </div>
                                                     )}
 
-                                                    {(session.murajaahFromSurah || session.minorMurajaahFromSurah || session.hifzSurah) && (
-                                                        <div className="mb-4 flex items-center justify-between">
-                                                            <div></div>
-                                                            {((session.cleanPagesCount || 0) + (session.hifzCleanPages || 0) + (session.minorCleanPagesCount || 0)) > 0 && (
-                                                                <div className="bg-emerald-500/10 text-emerald-600 px-2 py-1 rounded-lg text-[10px] font-black flex items-center gap-1">
-                                                                    <span>✨</span>
-                                                                    <span>{((session.cleanPagesCount || 0) + (session.hifzCleanPages || 0) + (session.minorCleanPagesCount || 0))} نقية</span>
-                                                                </div>
+                                                    {/* === LEVEL 4: Quality metrics — only show non-zero values === */}
+                                                    {(() => {
+                                                        const totalErrors = (session.errorsCount || 0) + (session.hifzErrors || 0) + (session.minorErrorsCount || 0);
+                                                        const totalAlerts = (session.alertsCount || 0) + (session.hifzAlerts || 0) + (session.minorAlertsCount || 0);
+                                                        const totalClean = (session.cleanPagesCount || 0) + (session.hifzCleanPages || 0) + (session.minorCleanPagesCount || 0);
+                                                        const hasAny = totalErrors > 0 || totalAlerts > 0 || totalClean > 0;
+                                                        if (!hasAny) return null;
+                                                        return (
+                                                            <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 flex-wrap">
+                                                                {totalErrors > 0 && (
+                                                                    <span className="text-[11px] font-bold text-red-500">{totalErrors} ✗</span>
+                                                                )}
+                                                                {totalAlerts > 0 && (
+                                                                    <span className="text-[11px] font-bold text-amber-500">{totalAlerts} ⚠</span>
+                                                                )}
+                                                                {totalClean > 0 && (
+                                                                    <span className="text-[11px] font-bold text-emerald-500">{totalClean} ✓ نقية</span>
+                                                                )}
+                                                            </div>
+                                                        );
+                                                    })()}
+
+                                                    {/* Teacher + Notes */}
+                                                    {(session.teacher?.name || session.notes) && (
+                                                        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1">
+                                                            {session.teacher?.name && (
+                                                                <div className="text-[11px] text-slate-400">✍️ {session.teacher.name}</div>
                                                             )}
-                                                        </div>
-                                                    )}
-
-                                                    {/* Quality Metrics Breakdown */}
-                                                    <div className="mb-4 p-4 bg-slate-100/50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-700">
-                                                        <div className="text-[10px] font-black text-slate-400 mb-3 uppercase tracking-wider">مقاييس الجودة</div>
-
-                                                        <div className="space-y-4">
-                                                            {/* Hifz Metrics */}
-                                                            {session.hifzSurah && (
-                                                                <div>
-                                                                    <div className="text-[9px] font-bold text-emerald-600 dark:text-emerald-500 mb-2">إنجاز الحفظ:</div>
-                                                                    <div className="flex gap-2 text-[11px] flex-wrap">
-                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${session.hifzErrors > 0 ? 'bg-red-50 text-red-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                            ❌ {session.hifzErrors || 0} خطأ
-                                                                        </span>
-                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${session.hifzAlerts > 0 ? 'bg-orange-50 text-orange-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                            ⚠️ {session.hifzAlerts || 0} تنبيه
-                                                                        </span>
-                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${session.hifzCleanPages > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                            ✨ {session.hifzCleanPages || 0} نقية
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
+                                                            {session.notes && (
+                                                                <div className="text-xs text-slate-400 italic">&quot;{session.notes}&quot;</div>
                                                             )}
-
-                                                            {/* Divider if both exist */}
-                                                            {session.hifzSurah && session.murajaahFromSurah && (
-                                                                <div className="h-px bg-slate-200 dark:bg-slate-700 mx-2"></div>
-                                                            )}
-
-                                                            {/* Murajaah Metrics (Major) */}
-                                                            {session.murajaahFromSurah && (
-                                                                <div>
-                                                                    <div className="text-[9px] font-bold text-indigo-500 dark:text-indigo-400 mb-2">إنجاز المراجعة الكبرى:</div>
-                                                                    <div className="flex gap-2 text-[11px] flex-wrap">
-                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${session.errorsCount > 0 ? 'bg-red-50 text-red-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                            ❌ {session.errorsCount || 0} خطأ
-                                                                        </span>
-                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${session.alertsCount > 0 ? 'bg-orange-50 text-orange-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                            ⚠️ {session.alertsCount || 0} تنبيه
-                                                                        </span>
-                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${session.cleanPagesCount > 0 ? 'bg-indigo-50 text-indigo-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                            ✨ {session.cleanPagesCount || 0} نقية
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
-                                                            )}
-
-                                                            {session.minorMurajaahFromSurah && (
-                                                                <div>
-                                                                    <div className="text-[9px] font-bold text-blue-500 dark:text-blue-400 mb-2">إنجاز المراجعة الصغرى:</div>
-                                                                    <div className="flex gap-2 text-[11px] flex-wrap">
-                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${(session.minorErrorsCount || 0) > 0 ? 'bg-red-50 text-red-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                            ❌ {session.minorErrorsCount || 0} خطأ
-                                                                        </span>
-                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${(session.minorAlertsCount || 0) > 0 ? 'bg-orange-50 text-orange-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                            ⚠️ {session.minorAlertsCount || 0} تنبيه
-                                                                        </span>
-                                                                        <span className={`px-2 py-0.5 rounded-lg font-bold ${(session.minorCleanPagesCount || 0) > 0 ? 'bg-blue-50 text-blue-600' : 'bg-white/50 dark:bg-slate-900/50 text-slate-300'}`}>
-                                                                            ✨ {session.minorCleanPagesCount || 0} نقية
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    </div>
-
-                                                    {session.teacher?.name && (
-                                                        <div className="text-[11px] text-slate-400 dark:text-slate-500 font-normal mt-3 mb-1 mr-1 flex items-center gap-1">
-                                                            <span>✍️</span>
-                                                            <span>المعلم الراصد: {session.teacher.name}</span>
-                                                        </div>
-                                                    )}
-
-                                                    {session.notes && (
-                                                        <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-400 italic">
-                                                            " {session.notes} "
                                                         </div>
                                                     )}
                                                 </div>
@@ -2652,6 +2971,7 @@ export default function StudentDetailsPage() {
                             <button
                                 onClick={() => {
                                     setIsSessionActive(false);
+                                    isLoadedFromPlanRef.current = false;
                                     setSessionType(null);
                                     setEditingSessionId(null);
                                     setEditingSessionData(null);
@@ -2721,6 +3041,51 @@ export default function StudentDetailsPage() {
                 </div>
             )}
             {/* Session Type Selection Modal */}
+            {showMissedModal && (
+                <div className="modal-overlay animate-fadeIn z-[100]" onClick={() => setShowMissedModal(false)}>
+                    <div className="modal-content animate-slideUp max-w-2xl" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header flex flex-col items-center text-center py-6">
+                            <div className="w-16 h-16 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center text-3xl mb-4 dark:bg-rose-900/30 dark:text-rose-400">⚠️</div>
+                            <h3 className="text-2xl font-black text-slate-800 dark:text-white mb-2">تنبيه: لديك أيام متأخرة</h3>
+                            <p className="text-slate-500 font-bold text-sm">اختر اليوم الذي ترغب في تسميعه الآن، أو تجاوز ذلك لتسميع خطة اليوم</p>
+                        </div>
+                        <div className="modal-body max-h-[60vh] overflow-y-auto space-y-3">
+                            {missedPlans.map((group, idx) => (
+                                <button
+                                    key={idx}
+                                    onClick={() => handleLoadMissedPlan(group.entries)}
+                                    className="w-full text-right p-4 rounded-xl border-2 border-slate-100 dark:border-slate-800 hover:border-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-all flex justify-between items-center group"
+                                >
+                                    <div>
+                                        <div className="font-bold text-slate-800 dark:text-white text-lg">
+                                            {new Date(group.date).toLocaleDateString('ar-SA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                                        </div>
+                                        <div className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                                            {group.entries.map((e, i) => {
+                                                const sName = quranData.find(s => s.id === (e.surahId || 1))?.name || '';
+                                                const typeLabel = e.type === 'HIFZ' ? 'حفظ' : 'مراجعة';
+                                                return <span key={i} className="inline-block bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded mx-1">{`${typeLabel}: ${sName} (${e.fromAyah}-${e.toAyah})`}</span>;
+                                            })}
+                                        </div>
+                                    </div>
+                                    <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center group-hover:bg-rose-600 group-hover:text-white transition-colors text-slate-400 shrink-0">
+                                        ▶
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                        <div className="modal-footer flex flex-col sm:flex-row gap-3 mt-4">
+                            <button onClick={() => { setShowMissedModal(false); handleLoadTodayPlan(); }} className="w-full sm:w-1/2 py-4 bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400 font-bold rounded-xl hover:bg-teal-100 dark:hover:bg-teal-900/50 transition-colors border-2 border-teal-500">
+                                تجاوز وتسميع خطة اليوم
+                            </button>
+                            <button onClick={() => setShowMissedModal(false)} className="w-full sm:w-1/2 py-4 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+                                إغلاق
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {showTypeModal && (
                 <div className="modal-overlay animate-fadeIn z-[100]" onClick={() => setShowTypeModal(false)}>
                     <div className="modal-content animate-slideUp max-w-2xl" onClick={(e) => e.stopPropagation()}>
@@ -2834,15 +3199,15 @@ export default function StudentDetailsPage() {
                     mushafMode === 'MURAJAAH'
                         ? (Math.floor(getExactPosition(Number(mFromSurah) || 1, Number(mFromAyah) || 1, false)) || 1)
                         : mushafMode === 'MINOR_MURAJAAH'
-                        ? (Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1)
-                        : (parseInt(hifzFromPage) || student?.currentHifzPage || 1)
+                            ? (Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1)
+                            : (parseInt(hifzFromPage) || student?.currentHifzPage || 1)
                 }
                 assignedStartPage={
                     mushafMode === 'MURAJAAH'
                         ? (Math.floor(getExactPosition(Number(mFromSurah) || 1, Number(mFromAyah) || 1, false)) || 1)
                         : mushafMode === 'MINOR_MURAJAAH'
-                        ? (Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1)
-                        : (parseInt(hifzFromPage) || student?.currentHifzPage || 1)
+                            ? (Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1)
+                            : (parseInt(hifzFromPage) || student?.currentHifzPage || 1)
                 }
                 studentId={studentId}
                 teacherId={user?.id}

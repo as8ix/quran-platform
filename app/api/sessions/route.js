@@ -340,48 +340,78 @@ export async function POST(request) {
             }
         });
 
-        // Auto-match Session with StudyPlanEntries for this date
+        // Auto-match Session with StudyPlanEntries
         try {
-            const sessionDateObj = body.sessionDate ? new Date(body.sessionDate) : new Date();
-            const startOfDay = new Date(sessionDateObj);
-            startOfDay.setHours(0, 0, 0, 0);
-            const endOfDay = new Date(sessionDateObj);
-            endOfDay.setHours(23, 59, 59, 999);
+            const missedPlanEntryIds = body.missedPlanEntryIds;
 
-            const todayPlanEntries = await prisma.studyPlanEntry.findMany({
-                where: {
-                    studentId: targetStudentId,
-                    date: {
-                        gte: startOfDay,
-                        lte: endOfDay
-                    }
-                }
-            });
+            if (missedPlanEntryIds && missedPlanEntryIds.length > 0) {
+                // MISSED PLAN: Directly mark the specified entries as completed
+                const missedEntries = await prisma.studyPlanEntry.findMany({
+                    where: { id: { in: missedPlanEntryIds }, studentId: targetStudentId }
+                });
 
-            for (const entry of todayPlanEntries) {
-                let isMatch = false;
-
-                if (entry.type === 'HIFZ' && hifzSurah) {
-                    const planSurah = quranData.find(s => s.id === entry.surahId);
-                    if (planSurah && (
-                        hifzSurah.trim() === planSurah.name.trim() ||
-                        hifzSurah.replace('سورة ', '').trim() === planSurah.name.trim()
-                    )) {
-                        isMatch = true;
-                    }
-                } else if (entry.type === 'MURAJAAH' && (murajaahFromSurah || minorMurajaahFromSurah)) {
-                    isMatch = true;
-                }
-
-                if (isMatch) {
-                    await prisma.studyPlanEntry.update({
-                        where: { id: entry.id },
+                if (missedEntries.length > 0) {
+                    await prisma.studyPlanEntry.updateMany({
+                        where: { id: { in: missedEntries.map(e => e.id) } },
                         data: {
                             isCompleted: true,
                             actualDate: new Date(),
                             sessionId: session.id
                         }
                     });
+
+                    // Decrement delayedDaysCount — count distinct dates that were missed
+                    const distinctMissedDates = new Set(missedEntries.map(e => new Date(e.date).toISOString().split('T')[0]));
+                    const daysToDecrement = distinctMissedDates.size;
+                    if (daysToDecrement > 0) {
+                        await prisma.student.update({
+                            where: { id: targetStudentId },
+                            data: {
+                                delayedDaysCount: { decrement: daysToDecrement }
+                            }
+                        });
+                    }
+                }
+            } else {
+                // TODAY'S PLAN: Match by session date as usual
+                const sessionDateObj = body.sessionDate ? new Date(body.sessionDate) : new Date();
+                const startOfDay = new Date(sessionDateObj);
+                startOfDay.setHours(0, 0, 0, 0);
+                const endOfDay = new Date(sessionDateObj);
+                endOfDay.setHours(23, 59, 59, 999);
+
+                const todayPlanEntries = await prisma.studyPlanEntry.findMany({
+                    where: {
+                        studentId: targetStudentId,
+                        date: { gte: startOfDay, lte: endOfDay }
+                    }
+                });
+
+                for (const entry of todayPlanEntries) {
+                    let isMatch = false;
+
+                    if (entry.type === 'HIFZ' && hifzSurah) {
+                        const planSurah = quranData.find(s => s.id === entry.surahId);
+                        if (planSurah && (
+                            hifzSurah.trim() === planSurah.name.trim() ||
+                            hifzSurah.replace('سورة ', '').trim() === planSurah.name.trim()
+                        )) {
+                            isMatch = true;
+                        }
+                    } else if (entry.type === 'MURAJAAH' && (murajaahFromSurah || minorMurajaahFromSurah)) {
+                        isMatch = true;
+                    }
+
+                    if (isMatch) {
+                        await prisma.studyPlanEntry.update({
+                            where: { id: entry.id },
+                            data: {
+                                isCompleted: true,
+                                actualDate: new Date(),
+                                sessionId: session.id
+                            }
+                        });
+                    }
                 }
             }
         } catch (planError) {

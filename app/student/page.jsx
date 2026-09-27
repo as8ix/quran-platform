@@ -660,7 +660,7 @@ export default function StudentDashboard() {
                     </div>
                 </div>
 
-                <main className="max-w-2xl mx-auto px-4 pt-32 pb-12 space-y-8 animate-pulse">
+                <main className="max-w-2xl mx-auto px-4 pt-8 pb-12 space-y-8 animate-pulse">
                     {/* Hero Header Skeleton */}
                     <div className="h-48 bg-slate-200 dark:bg-slate-900 rounded-[2.5rem] p-8 flex items-center gap-6 border border-slate-100 dark:border-slate-850">
                         <div className="w-20 h-20 bg-slate-350 dark:bg-slate-800 rounded-3xl"></div>
@@ -1005,7 +1005,7 @@ export default function StudentDashboard() {
                 </div>
             )}
 
-            <main className="max-w-2xl mx-auto px-4 pt-32 pb-12">
+            <main className="max-w-2xl mx-auto px-4 pt-8 pb-12">
                 {/* Under Construction Banner */}
                 <div className="bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 p-4 rounded-2xl text-center font-bold text-sm border border-amber-200 dark:border-amber-800/50 shadow-sm flex flex-col sm:flex-row items-center justify-center gap-3 mb-8 ">
                     <span className="text-2xl">🚧</span>
@@ -1119,7 +1119,7 @@ export default function StudentDashboard() {
                                         الخطة القرآنية
                                     </h3>
                                     {planDateLabel && (
-                                        <p className="text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400 mt-1 mr-1">
+                                        <p className="text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400 mt-2 mr-1">
                                             {planDateLabel}
                                         </p>
                                     )}
@@ -1164,66 +1164,68 @@ export default function StudentDashboard() {
                             )}
 
                             {/* Main Assignment Grid */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+                            <div className={`grid grid-cols-1 ${(isKhatim || student?.currentHifzSurahId === 1) ? 'max-w-md mx-auto w-full' : 'md:grid-cols-2'} gap-6 sm:gap-8`}>
                                 {/* Hifz Section */}
-                                <div className="p-6 sm:p-8 bg-emerald-50/50 dark:bg-slate-900/50 rounded-[2rem] sm:rounded-[2.5rem] border border-emerald-500/20 shadow-inner group/card hover:bg-emerald-50 dark:hover:bg-slate-900 transition-all text-right flex flex-col justify-between" dir="rtl">
-                                    <div>
-                                        <div className="mb-6 space-y-1.5 min-h-[58px] flex flex-col justify-start">
-                                            <div className="flex justify-between items-center gap-2">
-                                                <div className="text-base font-black text-emerald-700 dark:text-emerald-400 flex items-center gap-2.5">
-                                                    <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.5)] shrink-0"></span>
-                                                    <span>الحفظ المقرر</span>
+                                {!(isKhatim || student?.currentHifzSurahId === 1) && (
+                                    <div className="p-6 sm:p-8 bg-emerald-50/50 dark:bg-slate-900/50 rounded-[2rem] sm:rounded-[2.5rem] border border-emerald-500/20 shadow-inner group/card hover:bg-emerald-50 dark:hover:bg-slate-900 transition-all text-right flex flex-col justify-between" dir="rtl">
+                                        <div>
+                                            <div className="mb-6 space-y-1.5 min-h-[58px] flex flex-col justify-start">
+                                                <div className="flex justify-between items-center gap-2">
+                                                    <div className="text-base font-black text-emerald-700 dark:text-emerald-400 flex items-center gap-2.5">
+                                                        <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.5)] shrink-0"></span>
+                                                        <span>الحفظ المقرر</span>
+                                                    </div>
+                                                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100/80 dark:bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-200 dark:border-emerald-500/20 whitespace-nowrap shrink-0">
+                                                        {planHifzSummary ? formatArabicPagesCount(planHifzSummary.count, 'بالخطة') : formatArabicPagesCount(intel.hifz.surahPages, 'بالسورة')}
+                                                    </span>
                                                 </div>
-                                                <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100/80 dark:bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-200 dark:border-emerald-500/20 whitespace-nowrap shrink-0">
-                                                    {planHifzSummary ? formatArabicPagesCount(planHifzSummary.count, 'بالخطة') : formatArabicPagesCount(intel.hifz.surahPages, 'بالسورة')}
-                                                </span>
+                                                <div className="pr-5 text-xs sm:text-sm font-bold text-emerald-800/90 dark:text-emerald-300/90 leading-snug">
+                                                    {planHifzSummary ? `سورة ${planHifzSummary.surah}` : `سورة ${intel.hifz.surah}`}
+                                                </div>
                                             </div>
-                                            <div className="pr-5 text-xs sm:text-sm font-bold text-emerald-800/90 dark:text-emerald-300/90 leading-snug">
-                                                {planHifzSummary ? `سورة ${planHifzSummary.surah}` : `سورة ${intel.hifz.surah}`}
-                                            </div>
+
+                                            {planHifzSummary ? (
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div className="space-y-2">
+                                                        <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">من الآية</span>
+                                                        <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-emerald-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
+                                                            <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{planHifzSummary.fromAyah}</span>
+                                                            <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">سورة {planHifzSummary.surah}</span>
+                                                        </div>
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">إلى الآية</span>
+                                                        <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-emerald-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
+                                                            <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{planHifzSummary.toAyah}</span>
+                                                            <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">سورة {planHifzSummary.surah}</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div className="space-y-2">
+                                                        <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">من الصفحة</span>
+                                                        <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-emerald-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
+                                                            <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{intel.hifz.fromPage}</span>
+                                                            <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">آية {intel.hifz.fromAyah}</span>
+                                                        </div>
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">إلى الصفحة</span>
+                                                        <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-emerald-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
+                                                            <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{intel.hifz.toPage}</span>
+                                                            <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">آية {intel.hifz.toAyah}</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            )}
                                         </div>
 
-                                        {planHifzSummary ? (
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div className="space-y-2">
-                                                    <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">من الآية</span>
-                                                    <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-emerald-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
-                                                        <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{planHifzSummary.fromAyah}</span>
-                                                        <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">سورة {planHifzSummary.surah}</span>
-                                                    </div>
-                                                </div>
-                                                <div className="space-y-2">
-                                                    <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">إلى الآية</span>
-                                                    <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-emerald-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
-                                                        <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{planHifzSummary.toAyah}</span>
-                                                        <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">سورة {planHifzSummary.surah}</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        ) : (
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div className="space-y-2">
-                                                    <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">من الصفحة</span>
-                                                    <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-emerald-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
-                                                        <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{intel.hifz.fromPage}</span>
-                                                        <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">آية {intel.hifz.fromAyah}</span>
-                                                    </div>
-                                                </div>
-                                                <div className="space-y-2">
-                                                    <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">إلى الصفحة</span>
-                                                    <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-emerald-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
-                                                        <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{intel.hifz.toPage}</span>
-                                                        <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">آية {intel.hifz.toAyah}</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        )}
+                                        <p className="mt-6 text-xs text-slate-500 dark:text-slate-400 font-bold italic opacity-70 text-center">
+                                            "إِنَّ هَذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ"
+                                        </p>
                                     </div>
-
-                                    <p className="mt-6 text-xs text-slate-500 dark:text-slate-400 font-bold italic opacity-70 text-center">
-                                        "إِنَّ هَذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ"
-                                    </p>
-                                </div>
+                                )}
 
                                 {/* Review Section */}
                                 <div className="p-6 sm:p-8 bg-amber-50/50 dark:bg-slate-900/50 rounded-[2rem] sm:rounded-[2.5rem] border border-amber-500/20 shadow-inner group/card hover:bg-amber-50 dark:hover:bg-slate-900 transition-all text-right flex flex-col justify-between" dir="rtl">

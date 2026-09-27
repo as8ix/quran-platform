@@ -283,7 +283,7 @@ export default function StudentPointsPage() {
 
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 rtl font-noto pb-20" dir="rtl">
-            <main className="max-w-6xl mx-auto px-4 pt-28 pb-12">
+            <main className="max-w-6xl mx-auto px-4 pt-8 pb-12">
                 <BackButton href="/student" text="العودة لملفي الشخصي" className="mb-8" />
 
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">

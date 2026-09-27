@@ -192,7 +192,7 @@ export default function StudentProfilePage() {
                 </div>
             )}
 
-            <main className="max-w-2xl mx-auto px-4 pt-32 pb-24">
+            <main className="max-w-2xl mx-auto px-4 pt-8 pb-24">
                 {/* Page Title */}
                 <div className="flex items-center gap-4 mb-6">
                     <h1 className="text-2xl md:text-3xl font-black text-slate-800 dark:text-white flex items-center gap-3">

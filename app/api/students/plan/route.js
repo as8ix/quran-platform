@@ -225,7 +225,7 @@ export async function POST(request) {
         }
 
         if (action === 'create') {
-            const { date, type, surahId, fromAyah, toAyah } = body;
+            const { date, type, surahId, toSurahId, fromAyah, toAyah } = body;
             const newEntry = await prisma.studyPlanEntry.create({
                 data: {
                     Student: {
@@ -233,13 +233,36 @@ export async function POST(request) {
                     },
                     date: new Date(date),
                     type,
-                    surahId: parseInt(surahId),
-                    fromAyah: parseInt(fromAyah),
-                    toAyah: parseInt(toAyah),
+                    surahId: parseInt(surahId) || null,
+                    toSurahId: toSurahId ? parseInt(toSurahId) : null,
+                    fromAyah: parseInt(fromAyah) || null,
+                    toAyah: parseInt(toAyah) || null,
                     isCompleted: false
                 }
             });
             return NextResponse.json(newEntry);
+        }
+
+        if (action === 'update') {
+            const { entries } = body;
+            if (!entries || !Array.isArray(entries)) {
+                return NextResponse.json({ error: 'invalid entries array' }, { status: 400 });
+            }
+            const results = await Promise.all(entries.map(async (entry) => {
+                if (entry.id) {
+                    return await prisma.studyPlanEntry.update({
+                        where: { id: parseInt(entry.id) },
+                        data: {
+                            date: entry.date ? new Date(entry.date) : undefined,
+                            surahId: entry.surahId ? parseInt(entry.surahId) : undefined,
+                            toSurahId: entry.toSurahId ? parseInt(entry.toSurahId) : undefined,
+                            fromAyah: entry.fromAyah ? parseInt(entry.fromAyah) : undefined,
+                            toAyah: entry.toAyah ? parseInt(entry.toAyah) : undefined
+                        }
+                    });
+                }
+            }));
+            return NextResponse.json(results);
         }
 
         if (action === 'generate_review_only') {
@@ -273,10 +296,10 @@ export async function POST(request) {
                 return NextResponse.json({ error: 'عذراً، يجب تحديد مقدار المراجعة اليومية للطالب في ملفه أولاً لتوليد الخطة.' }, { status: 400 });
             }
 
-            // Clear old plan
-            await prisma.studyPlanEntry.deleteMany({
-                where: { studentId: targetStudentId }
-            });
+            // Clear old plan (Disabled to allow appending)
+            // await prisma.studyPlanEntry.deleteMany({
+            //     where: { studentId: targetStudentId }
+            // });
 
             const allowedPlanDays = [0, 1, 2, 3]; // Sun, Mon, Tue, Wed
             let currentDate = new Date(startDate || new Date());
@@ -454,22 +477,30 @@ export async function POST(request) {
         }
 
         if (action === 'generate') {
-            let { startSurahId, planDays, startDate, direction, resetReviewToNas } = body;
+            let { startSurahId, startAyah, endSurahId, endAyah, planDays, startDate, direction, resetReviewToNas, presetDailyPages, customDates, hifzOnly } = body;
             direction = 'backward'; // FORCE BACKWARD HIFZ for this system logic!
             
             // Get student data
             const student = await prisma.student.findUnique({
                 where: { id: targetStudentId },
-                select: { currentHifzSurahId: true, currentHifzPage: true, dailyTargetPages: true, reviewPlan: true }
+                select: { currentHifzSurahId: true, currentHifzAyah: true, currentHifzPage: true, dailyTargetPages: true, reviewPlan: true }
             });
 
             if (!student) {
                 return NextResponse.json({ error: 'الطالب غير موجود' }, { status: 404 });
             }
 
-            const startSId = parseInt(startSurahId);
-            const targetDays = parseInt(planDays) || 30;
-            const numDailyPages = student.dailyTargetPages || 1.0;
+            const startSId = parseInt(startSurahId) || student.currentHifzSurahId || 114;
+            // Use the student's exact last memorized ayah if starting dynamically
+            const startA = parseInt(startAyah) || student.currentHifzAyah || 1;
+            const endSId = parseInt(endSurahId) || 1;
+            const endA = parseInt(endAyah) || 1;
+            
+            const targetDays = (customDates && Array.isArray(customDates)) ? customDates.length : (parseInt(planDays) || 30);
+            // presetDailyPages overrides the student's stored dailyTargetPages (used by ready-made plans)
+            const numDailyPages = (presetDailyPages && parseFloat(presetDailyPages) > 0)
+                ? parseFloat(presetDailyPages)
+                : (student.dailyTargetPages || 1.0);
             
             // Helper to parse review plan string to number of pages
             const parseReviewPlan = (str) => {
@@ -486,68 +517,61 @@ export async function POST(request) {
 
             const numDailyReview = parseReviewPlan(student.reviewPlan);
 
-            const startSurah = quranData.find(s => s.id === startSId);
-
-            if (!startSurah) {
-                return NextResponse.json({ error: 'السورة المحددة غير صالحة' }, { status: 400 });
-            }
-
-            const getSurahEndPage = (sId) => {
-                const nextS = quranData.find(s => s.id === sId + 1);
-                return nextS ? nextS.startPage - 1 : 604;
-            };
-
-            const startPage = startSurah.startPage;
+            let allQuranPortions = [];
             
-            const surahIds = [];
+            // Build in proper sequence based on direction
             if (direction === 'backward') {
-                let current = startSId;
-                while (surahIds.length < 114) {
-                    surahIds.push(current);
-                    if (current === 1) current = 114;
-                    else current = current - 1;
-                }
-            } else {
-                let current = startSId;
-                while (surahIds.length < 114) {
-                    surahIds.push(current);
-                    if (current === 114) current = 1;
-                    else current = current + 1;
-                }
-            }
-
-            let portionsToSchedule = [];
-            
-            surahIds.forEach(sId => {
-                let pages = [];
-                Object.keys(pageAyahMap).forEach(pageStr => {
-                    const pageMapping = pageAyahMap[pageStr];
-                    if (pageMapping && pageMapping[sId.toString()]) {
-                        pages.push(parseInt(pageStr));
-                    }
-                });
-                pages.sort((a, b) => a - b);
-                
-                // If this is the starting Surah, and the teacher left it as the student's current Surah, start from their exact page
-                if (sId === startSId && sId === student.currentHifzSurahId && student.currentHifzPage) {
-                    if (pages.includes(student.currentHifzPage)) {
-                        pages = pages.filter(p => p >= student.currentHifzPage);
-                    }
-                }
-
-                pages.forEach(p => {
-                    const pageMapping = pageAyahMap[p.toString()];
-                    if (pageMapping && pageMapping[sId.toString()]) {
-                        const port = pageMapping[sId.toString()];
-                        portionsToSchedule.push({
+                for (let sId = 114; sId >= 1; sId--) {
+                    let pages = [];
+                    Object.keys(pageAyahMap).forEach(pageStr => {
+                        const pageMapping = pageAyahMap[pageStr];
+                        if (pageMapping && pageMapping[sId.toString()]) {
+                            pages.push(parseInt(pageStr));
+                        }
+                    });
+                    pages.sort((a, b) => a - b); // ALWAYS forward inside Surah
+                    pages.forEach(p => {
+                        const port = pageAyahMap[p.toString()][sId.toString()];
+                        allQuranPortions.push({
                             surahId: sId,
                             page: p,
                             start: parseInt(port.start) || 1,
                             end: parseInt(port.end) || 1
                         });
-                    }
-                });
-            });
+                    });
+                }
+            } else {
+                for (let sId = 1; sId <= 114; sId++) {
+                    let pages = [];
+                    Object.keys(pageAyahMap).forEach(pageStr => {
+                        const pageMapping = pageAyahMap[pageStr];
+                        if (pageMapping && pageMapping[sId.toString()]) {
+                            pages.push(parseInt(pageStr));
+                        }
+                    });
+                    pages.sort((a, b) => a - b);
+                    pages.forEach(p => {
+                        const port = pageAyahMap[p.toString()][sId.toString()];
+                        allQuranPortions.push({
+                            surahId: sId,
+                            page: p,
+                            start: parseInt(port.start) || 1,
+                            end: parseInt(port.end) || 1
+                        });
+                    });
+                }
+            }
+
+            // Find the starting portion based on current progress
+            let startIndex = allQuranPortions.findIndex(p => p.surahId === startSId && p.end >= startA);
+            if (startIndex === -1) startIndex = 0; // Fallback if somehow not found
+
+            let portionsToSchedule = allQuranPortions.slice(startIndex).map(p => ({...p}));
+            
+            if (portionsToSchedule.length > 0) {
+                // Ensure the first portion starts exactly at the student's ayah
+                portionsToSchedule[0].start = Math.max(portionsToSchedule[0].start, startA);
+            }
 
             // Merge small fragments of the same surah (e.g., 1-4 ayahs on an adjacent page) to save days
             const mergedPortions = [];
@@ -617,9 +641,9 @@ export async function POST(request) {
                 }
             }
 
-            await prisma.studyPlanEntry.deleteMany({
-                where: { studentId: targetStudentId }
-            });
+            // await prisma.studyPlanEntry.deleteMany({
+            //     where: { studentId: targetStudentId }
+            // });
 
             const allowedPlanDays = [0, 1, 2, 3];
             let currentDate = new Date(startDate || new Date());
@@ -743,12 +767,14 @@ export async function POST(request) {
                     const minPage = Math.min(grp[0].page, grp[grp.length - 1].page);
                     const maxPage = Math.max(grp[0].page, grp[grp.length - 1].page);
                     const reviewSurahId = grp[0].surahId;
+                    const reviewToSurahId = grp[grp.length - 1].surahId;
 
                     return {
                         studentId: targetStudentId,
                         date: new Date(dateToUse),
                         type: 'MURAJAAH',
                         surahId: reviewSurahId,
+                        toSurahId: reviewToSurahId,
                         fromAyah: minPage, // fromAyah currently stores page
                         toAyah: maxPage,   // toAyah currently stores page
                         isCompleted: false
@@ -763,12 +789,19 @@ export async function POST(request) {
             let currentHifzSurahForReviewTracking = startSId;
             
             while (dayIdx < groupedDays.length && daysGeneratedCount < targetDays) {
-                currentDate = getNextActiveDate(currentDate);
+                if (customDates && Array.isArray(customDates)) {
+                    currentDate = new Date(customDates[daysGeneratedCount]);
+                } else {
+                    currentDate = getNextActiveDate(currentDate);
+                }
 
                 if (numDailyPages >= 1) {
                     const group = groupedDays[dayIdx];
-                    const rEntries = getReviewEntriesForDate(currentDate);
-                    rEntries.forEach(r => entriesToCreate.push(r));
+                    let rEntries = [];
+                    if (!hifzOnly) {
+                        rEntries = getReviewEntriesForDate(currentDate);
+                        rEntries.forEach(r => entriesToCreate.push(r));
+                    }
                     
                     let addedNewPages = false;
                     group.portions.forEach(portion => {
@@ -931,6 +964,7 @@ export async function POST(request) {
             }
 
             if (entriesToCreate.length > 0) {
+                console.log(`[generate] saving ${entriesToCreate.length} entries for student ${targetStudentId}`);
                 await prisma.studyPlanEntry.createMany({
                     data: entriesToCreate.map(entry => ({
                         studentId: parseInt(entry.studentId),
@@ -942,6 +976,8 @@ export async function POST(request) {
                         isCompleted: entry.isCompleted
                     }))
                 });
+            } else {
+                console.log(`[generate] entriesToCreate is EMPTY! dayIdx=${dayIdx}, groupedDays=${groupedDays.length}, targetDays=${targetDays}, numDailyPages=${numDailyPages}`);
             }
 
             return NextResponse.json({
@@ -979,9 +1015,9 @@ export async function POST(request) {
 
             const numDailyReview = parseReviewPlan(student.reviewPlan) || 20;
             
-            await prisma.studyPlanEntry.deleteMany({
-                where: { studentId: targetStudentId }
-            });
+            // await prisma.studyPlanEntry.deleteMany({
+            //     where: { studentId: targetStudentId }
+            // });
 
             const allowedPlanDays = [0, 1, 2, 3];
             let currentDate = new Date(body.startDate || new Date());
@@ -1082,6 +1118,34 @@ export async function POST(request) {
                 message: `تم توليد خطة المراجعة للطالب الخاتم بنجاح`,
                 count: entriesToCreate.length
             });
+        }
+
+        if (action === 'update') {
+            const { entries } = body;
+            if (!entries || !Array.isArray(entries)) {
+                return NextResponse.json({ error: 'لم يتم توفير أي تعديلات' }, { status: 400 });
+            }
+
+            const updatePromises = entries.map(entry => {
+                const dataToUpdate = {
+                    date: new Date(entry.date),
+                    surahId: parseInt(entry.surahId) || null,
+                    toSurahId: entry.toSurahId ? parseInt(entry.toSurahId) : null,
+                    fromAyah: parseInt(entry.fromAyah) || null,
+                    toAyah: parseInt(entry.toAyah) || null
+                };
+                
+                // Remove nulls if you don't want to overwrite them with null, 
+                // but since the UI can set them to empty, maybe we do want null.
+                
+                return prisma.studyPlanEntry.update({
+                    where: { id: entry.id },
+                    data: dataToUpdate
+                });
+            });
+
+            await Promise.all(updatePromises);
+            return NextResponse.json({ success: true, message: 'تم تحديث البيانات بنجاح' });
         }
 
         if (action === 'shift') {

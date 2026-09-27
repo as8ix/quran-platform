@@ -131,36 +131,51 @@ const getReviewRangeText = (r) => {
         }
     }
 
+    // Smart Format: Priority to manually saved surahs, fallback to guessing from pages
     const sIdsMin = Object.keys(minMapping).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k))).map(Number).sort((a, b) => a - b);
-    if(sIdsMin.length === 0) return `مراجعة صفحات (${minP} - ${maxP})`;
-    const firstSId = sIdsMin[sIdsMin.length - 1];
-    const firstAyah = minMapping[firstSId.toString()].start;
-    const firstSurah = quranData.find(s => s.id === firstSId);
-
     const sIdsMax = Object.keys(maxMapping).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k))).map(Number).sort((a, b) => a - b);
-    if(sIdsMax.length === 0) return `مراجعة صفحات (${minP} - ${maxP})`;
-    const lastSId = sIdsMax[sIdsMax.length - 1];
-    const lastAyah = maxMapping[lastSId.toString()].end;
+    
+    if (sIdsMin.length === 0 || sIdsMax.length === 0) return `مراجعة صفحات (${minP} - ${maxP})`;
+
+    let firstSId = r.surahId && sIdsMin.includes(r.surahId) ? r.surahId : sIdsMin[0];
+    let lastSId = r.toSurahId && sIdsMax.includes(r.toSurahId) ? r.toSurahId : sIdsMax[sIdsMax.length - 1];
+    
+    // If the user explicitly provided both but they aren't on the pages, still respect them
+    if (r.surahId) firstSId = r.surahId;
+    if (r.toSurahId) lastSId = r.toSurahId;
+
+    const firstSurah = quranData.find(s => s.id === firstSId);
     const lastSurah = quranData.find(s => s.id === lastSId);
+    if (!firstSurah || !lastSurah) return `مراجعة صفحات (${minP} - ${maxP})`;
 
-    let startText = firstSurah ? firstSurah.name : firstSId;
-    if (firstAyah !== 1) {
-        startText += ` (آية ${firstAyah})`;
-    }
-
-    let endText = lastSurah ? lastSurah.name : lastSId;
-    if (lastSurah && lastAyah !== lastSurah.ayahs) {
-        endText += ` (آية ${lastAyah})`;
-    }
+    // Fallback ayahs if the mapped ayahs aren't found for the explicit surahs
+    const firstAyah = minMapping[firstSId.toString()]?.start || 1;
+    const lastAyah = maxMapping[lastSId.toString()]?.end || lastSurah.ayahs;
 
     if (firstSId === lastSId) {
-        if (firstAyah === 1 && lastSurah && lastAyah === lastSurah.ayahs) {
+        if (firstAyah === 1 && lastAyah === lastSurah.ayahs) {
             return `سورة ${firstSurah.name}`;
         }
-        return `سورة ${firstSurah.name} (آية ${firstAyah} - آية ${lastAyah})`;
+        return `سورة ${firstSurah.name} (من صفحة ${minP} - ${maxP})`;
     }
 
-    return `من سورة ${startText} إلى ${endText}`;
+    // Highest Surah (Top text) - Meaning larger Surah ID (e.g. Nas = 114)
+    let topSurah = firstSId > lastSId ? firstSurah : lastSurah;
+    let bottomSurah = firstSId < lastSId ? firstSurah : lastSurah;
+    let topPage = firstSId > lastSId ? minP : maxP;
+    let bottomPage = firstSId < lastSId ? minP : maxP;
+
+    let topText = `سورة ${topSurah.name}`;
+    let bottomText = `سورة ${bottomSurah.name}`;
+
+    // Determine order based on input direction
+    const isReverseDirection = fromPage > toPage;
+    
+    if (isReverseDirection) {
+        return `من ${topText} (صفحة ${topPage}) إلى ${bottomText} (صفحة ${bottomPage})`;
+    } else {
+        return `من ${bottomText} (صفحة ${bottomPage}) إلى ${topText} (صفحة ${topPage})`;
+    }
 };
 
 export default function PlansPrintPage() {
@@ -305,14 +320,21 @@ export default function PlansPrintPage() {
 
     useEffect(() => {
         if (bulkPrintData) {
+            const originalTitle = document.title;
+            document.title = 'طباعة الخطط المجمعة - منصة معين';
+            
             const timer = setTimeout(() => {
                 window.print();
                 setTimeout(() => {
+                    document.title = originalTitle;
                     setBulkPrintData(null);
                     setPrinting(false);
                 }, 1000);
             }, 500);
-            return () => clearTimeout(timer);
+            return () => {
+                clearTimeout(timer);
+                document.title = originalTitle;
+            };
         }
     }, [bulkPrintData]);
 
@@ -418,7 +440,6 @@ export default function PlansPrintPage() {
                         return (
                             <div key={student.id} className="w-full relative z-0" style={{ pageBreakAfter: 'always', minHeight: '100vh' }}>
                                 {/* Elegant Islamic Watermark Background */}
-                                <div className="absolute inset-0 z-[-1] opacity-5 pointer-events-none" style={{ backgroundImage: "url('data:image/svg+xml,%3Csvg width=\\'60\\' height=\\'60\\' viewBox=\\'0 0 60 60\\' xmlns=\\'http://www.w3.org/2000/svg\\'%3E%3Cg fill=\\'none\\' fill-rule=\\'evenodd\\'%3E%3Cg fill=\\'%23059669\\' fill-opacity=\\'1\\'%3E%3Cpath d=\\'M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z\\'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')", backgroundSize: "100px 100px" }}></div>
 
                                 {/* Premium Teal Header Bar */}
                                 <div className="h-4 bg-teal-600 w-full mb-8"></div>
