@@ -387,6 +387,7 @@ export async function POST(request) {
                     }
                 });
 
+                let matchedMurajaah = false;
                 for (const entry of todayPlanEntries) {
                     let isMatch = false;
 
@@ -399,7 +400,10 @@ export async function POST(request) {
                             isMatch = true;
                         }
                     } else if (entry.type === 'MURAJAAH' && (murajaahFromSurah || minorMurajaahFromSurah)) {
-                        isMatch = true;
+                        if (!matchedMurajaah) {
+                            isMatch = true;
+                            matchedMurajaah = true;
+                        }
                     }
 
                     if (isMatch) {

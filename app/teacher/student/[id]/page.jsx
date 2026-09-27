@@ -352,57 +352,59 @@ export default function StudentDetailsPage() {
                 setHifzToPage(foundToPage);
 
             } else if (entry.type === 'MURAJAAH') {
-                hasReview = true;
+                if (!hasReview) {
+                    hasReview = true;
 
-                if (entry.surahId) {
-                    setMFromSurah(entry.surahId);
-                    if (entry.fromAyah > 300) {
-                        const pm = pageAyahMap[entry.fromAyah.toString()];
-                        if (pm && pm[entry.surahId]) {
-                            setMFromAyah(typeof pm[entry.surahId] === 'object' ? pm[entry.surahId].start : 1);
+                    if (entry.surahId) {
+                        setMFromSurah(entry.surahId);
+                        if (entry.fromAyah > 300) {
+                            const pm = pageAyahMap[entry.fromAyah.toString()];
+                            if (pm && pm[entry.surahId]) {
+                                setMFromAyah(typeof pm[entry.surahId] === 'object' ? pm[entry.surahId].start : 1);
+                            } else {
+                                setMFromAyah(1);
+                            }
                         } else {
+                            setMFromAyah(entry.fromAyah || 1);
+                        }
+                    } else {
+                        const startPos = getAyahAtPosition(entry.fromAyah + 0.001);
+                        if (startPos) {
+                            setMFromSurah(startPos.surahId);
+                            setMFromAyah(startPos.ayah);
+                        } else {
+                            setMFromSurah(entry.surahId);
                             setMFromAyah(1);
                         }
-                    } else {
-                        setMFromAyah(entry.fromAyah || 1);
                     }
-                } else {
-                    const startPos = getAyahAtPosition(entry.fromAyah + 0.001);
-                    if (startPos) {
-                        setMFromSurah(startPos.surahId);
-                        setMFromAyah(startPos.ayah);
-                    } else {
-                        setMFromSurah(entry.surahId);
-                        setMFromAyah(1);
-                    }
-                }
 
-                const tId = entry.toSurahId || entry.surahId;
-                if (tId) {
-                    setMToSurah(tId);
-                    if (entry.toAyah > 300) {
-                        const pm = pageAyahMap[entry.toAyah.toString()];
-                        if (pm && pm[tId]) {
-                            setMToAyah(typeof pm[tId] === 'object' ? pm[tId].end : pm[tId]);
+                    const tId = entry.toSurahId || entry.surahId;
+                    if (tId) {
+                        setMToSurah(tId);
+                        if (entry.toAyah > 300) {
+                            const pm = pageAyahMap[entry.toAyah.toString()];
+                            if (pm && pm[tId]) {
+                                setMToAyah(typeof pm[tId] === 'object' ? pm[tId].end : pm[tId]);
+                            } else {
+                                const ts = quranData.find(s => s.id === tId);
+                                setMToAyah(ts ? ts.ayahs : 1);
+                            }
                         } else {
-                            const ts = quranData.find(s => s.id === tId);
-                            setMToAyah(ts ? ts.ayahs : 1);
+                            setMToAyah(entry.toAyah || 1);
                         }
                     } else {
-                        setMToAyah(entry.toAyah || 1);
+                        const endPos = getAyahAtPosition(entry.toAyah + 0.999);
+                        if (endPos) {
+                            setMToSurah(endPos.surahId);
+                            setMToAyah(endPos.ayah);
+                        } else {
+                            setMToSurah(entry.toSurahId || entry.surahId);
+                            setMToAyah(10); // fallback
+                        }
                     }
-                } else {
-                    const endPos = getAyahAtPosition(entry.toAyah + 0.999);
-                    if (endPos) {
-                        setMToSurah(endPos.surahId);
-                        setMToAyah(endPos.ayah);
-                    } else {
-                        setMToSurah(entry.toSurahId || entry.surahId);
-                        setMToAyah(10); // fallback
-                    }
-                }
 
-                setMurajaahType('MAJOR');
+                    setMurajaahType('MAJOR');
+                }
             }
         });
 

@@ -786,7 +786,7 @@ export default function StudentDashboard() {
     const todayStr = new Date().toISOString().split('T')[0];
     let activePlanEntry = null;
     let planHifzSummary = null;
-    let planReviewSummary = null;
+    let planReviewSummaries = null;
     let planDateLabel = null;
     let planStatusType = 'auto'; // 'today' | 'overdue' | 'future' | 'auto'
 
@@ -853,62 +853,54 @@ export default function StudentDashboard() {
             }
 
             if (activePlanEntry.reviewEntries.length > 0) {
-                let firstSurahName = '';
-                let lastSurahName = '';
+                planReviewSummaries = [];
                 const sortedEntries = [...activePlanEntry.reviewEntries].sort((a, b) => {
                     const fromA = a.fromAyah || 0;
                     const fromB = b.fromAyah || 0;
                     return fromA - fromB;
                 });
 
-                const firstEntry = sortedEntries[0];
-                const lastEntry = sortedEntries[sortedEntries.length - 1];
+                for (const entry of sortedEntries) {
+                    let fromSurahName = '';
+                    let toSurahName = '';
 
-                if (firstEntry && firstEntry.surahId) {
-                    const sObj = quranData.find(s => s.id === firstEntry.surahId);
-                    if (sObj) firstSurahName = sObj.name;
-                }
-                
-                if (lastEntry) {
-                    const targetId = lastEntry.toSurahId || lastEntry.surahId;
+                    if (entry.surahId) {
+                        const sObj = quranData.find(s => s.id === entry.surahId);
+                        if (sObj) fromSurahName = sObj.name;
+                    }
+                    
+                    const targetId = entry.toSurahId || entry.surahId;
                     if (targetId) {
                         const sObj = quranData.find(s => s.id === targetId);
-                        if (sObj) lastSurahName = sObj.name;
+                        if (sObj) toSurahName = sObj.name;
                     }
-                }
 
-                const allFromPages = sortedEntries.map(r => r.fromAyah).filter(p => p && p > 0);
-                const allToPages = sortedEntries.map(r => r.toAyah).filter(p => p && p > 0);
-                const minPage = allFromPages.length > 0 ? Math.min(...allFromPages) : firstEntry?.fromAyah;
-                const maxPage = allToPages.length > 0 ? Math.max(...allToPages) : lastEntry?.toAyah;
+                    const minPage = entry.fromAyah;
+                    const maxPage = entry.toAyah;
 
-                if (!firstSurahName && minPage && pageAyahMap[minPage.toString()]) {
-                    const keys = Object.keys(pageAyahMap[minPage.toString()]).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k)));
-                    if (keys.length > 0) {
-                        const sObj = quranData.find(s => s.id === parseInt(keys[0]));
-                        if (sObj) firstSurahName = sObj.name;
+                    if (!fromSurahName && minPage && pageAyahMap[minPage.toString()]) {
+                        const keys = Object.keys(pageAyahMap[minPage.toString()]).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k)));
+                        if (keys.length > 0) {
+                            const sObj = quranData.find(s => s.id === parseInt(keys[0]));
+                            if (sObj) fromSurahName = sObj.name;
+                        }
                     }
-                }
-                if (!lastSurahName && maxPage && pageAyahMap[maxPage.toString()]) {
-                    const keys = Object.keys(pageAyahMap[maxPage.toString()]).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k)));
-                    if (keys.length > 0) {
-                        const sObj = quranData.find(s => s.id === parseInt(keys[keys.length - 1]));
-                        if (sObj) lastSurahName = sObj.name;
+                    if (!toSurahName && maxPage && pageAyahMap[maxPage.toString()]) {
+                        const keys = Object.keys(pageAyahMap[maxPage.toString()]).filter(k => k !== 'totalWeight' && !isNaN(parseInt(k)));
+                        if (keys.length > 0) {
+                            const sObj = quranData.find(s => s.id === parseInt(keys[keys.length - 1]));
+                            if (sObj) toSurahName = sObj.name;
+                        }
                     }
+
+                    planReviewSummaries.push({
+                        pagesCount: (maxPage || 0) - (minPage || 0) + 1,
+                        fromPage: minPage,
+                        toPage: maxPage,
+                        fromSurah: fromSurahName,
+                        toSurah: toSurahName
+                    });
                 }
-
-                let reviewText = firstSurahName === lastSurahName 
-                    ? `سورة ${firstSurahName} (صفحة ${minPage} - ${maxPage})`
-                    : `من ${firstSurahName} إلى ${lastSurahName} (صفحة ${minPage} - ${maxPage})`;
-
-                planReviewSummary = {
-                    text: reviewText,
-                    pagesCount: sortedEntries.reduce((acc, r) => acc + ((r.toAyah || 0) - (r.fromAyah || 0) + 1), 0),
-                    fromPage: minPage,
-                    toPage: maxPage,
-                    fromSurah: firstSurahName,
-                    toSurah: lastSurahName
-                };
             }
         }
     }
@@ -1239,38 +1231,44 @@ export default function StudentDashboard() {
                                                     <span>المراجعة المقررة</span>
                                                 </div>
                                                 <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 bg-amber-100/80 dark:bg-amber-500/10 px-3 py-1 rounded-full border border-amber-200 dark:border-amber-500/20 whitespace-nowrap shrink-0">
-                                                    {planReviewSummary ? `المقدار: ${formatArabicPagesCount(planReviewSummary.pagesCount)}` : `المقدار: ${formatArabicPagesCount(intel.review.surahPages)}`}
+                                                    {planReviewSummaries ? `المقدار: ${formatArabicPagesCount(planReviewSummaries.reduce((acc, s) => acc + (s.pagesCount || 0), 0))}` : `المقدار: ${formatArabicPagesCount(intel.review.surahPages)}`}
                                                 </span>
                                             </div>
                                             <div className="pr-5 text-xs sm:text-sm font-bold text-amber-800/90 dark:text-amber-300/90 leading-snug">
-                                                {planReviewSummary && planReviewSummary.fromSurah ? (
-                                                    planReviewSummary.fromSurah === planReviewSummary.toSurah
-                                                        ? `سورة ${planReviewSummary.fromSurah}`
-                                                        : `من ${planReviewSummary.fromSurah} إلى ${planReviewSummary.toSurah}`
-                                                ) : (!planReviewSummary && intel.review.surah ? `سورة ${intel.review.surah}` : '—')}
+                                                {planReviewSummaries && planReviewSummaries.length > 0 ? (
+                                                    planReviewSummaries.map((s, i) => (
+                                                        <div key={i} className={i > 0 ? "mt-1 pt-1 border-t border-amber-200/50 dark:border-amber-500/20" : ""}>
+                                                            {s.fromSurah === s.toSurah ? `سورة ${s.fromSurah}` : `من ${s.fromSurah} إلى ${s.toSurah}`}
+                                                        </div>
+                                                    ))
+                                                ) : (intel.review.surah ? `سورة ${intel.review.surah}` : '—')}
                                             </div>
                                         </div>
 
-                                        {planReviewSummary ? (
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div className="space-y-2">
-                                                    <span className="block text-[10px] font-black text-amber-700/70 dark:text-amber-400/60 mr-2 uppercase tracking-wide text-right">من الصفحة</span>
-                                                    <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-amber-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
-                                                        <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{planReviewSummary.fromPage || '—'}</span>
-                                                        {planReviewSummary.fromSurah && (
-                                                            <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">سورة {planReviewSummary.fromSurah}</span>
-                                                        )}
+                                        {planReviewSummaries ? (
+                                            <div className="space-y-3">
+                                                {planReviewSummaries.map((summary, idx) => (
+                                                    <div key={idx} className="grid grid-cols-2 gap-4">
+                                                        <div className="space-y-2">
+                                                            <span className="block text-[10px] font-black text-amber-700/70 dark:text-amber-400/60 mr-2 uppercase tracking-wide text-right">من الصفحة</span>
+                                                            <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-amber-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
+                                                                <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{summary.fromPage || '—'}</span>
+                                                                {summary.fromSurah && (
+                                                                    <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">سورة {summary.fromSurah}</span>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="space-y-2">
+                                                            <span className="block text-[10px] font-black text-amber-700/70 dark:text-amber-400/60 mr-2 uppercase tracking-wide text-right">إلى الصفحة</span>
+                                                            <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-amber-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
+                                                                <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{summary.toPage || '—'}</span>
+                                                                {summary.toSurah && (
+                                                                    <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">سورة {summary.toSurah}</span>
+                                                                )}
+                                                            </div>
+                                                        </div>
                                                     </div>
-                                                </div>
-                                                <div className="space-y-2">
-                                                    <span className="block text-[10px] font-black text-amber-700/70 dark:text-amber-400/60 mr-2 uppercase tracking-wide text-right">إلى الصفحة</span>
-                                                    <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-amber-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
-                                                        <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{planReviewSummary.toPage || '—'}</span>
-                                                        {planReviewSummary.toSurah && (
-                                                            <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">سورة {planReviewSummary.toSurah}</span>
-                                                        )}
-                                                    </div>
-                                                </div>
+                                                ))}
                                             </div>
                                         ) : (
                                             <div className="grid grid-cols-2 gap-4">
