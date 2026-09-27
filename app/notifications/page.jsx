@@ -87,7 +87,7 @@ export default function NotificationsPage() {
                         )}
                     </div>
                     <BackButton 
-                        href="/" 
+                        href={user?.role === 'STUDENT' ? '/student' : user?.role === 'TEACHER' ? '/teacher' : user?.role === 'SUPERVISOR' ? '/supervisor' : '/'}
                         text="العودة للرئيسية" 
                     />
                 </div>
