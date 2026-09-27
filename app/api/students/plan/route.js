@@ -260,6 +260,19 @@ export async function POST(request) {
                             toAyah: entry.toAyah ? parseInt(entry.toAyah) : undefined
                         }
                     });
+                } else {
+                    return await prisma.studyPlanEntry.create({
+                        data: {
+                            Student: { connect: { id: targetStudentId } },
+                            date: entry.date ? new Date(entry.date) : new Date(),
+                            type: entry.type || 'MURAJAAH',
+                            surahId: entry.surahId ? parseInt(entry.surahId) : 1,
+                            toSurahId: entry.toSurahId ? parseInt(entry.toSurahId) : null,
+                            fromAyah: entry.fromAyah ? parseInt(entry.fromAyah) : 1,
+                            toAyah: entry.toAyah ? parseInt(entry.toAyah) : 1,
+                            isCompleted: false
+                        }
+                    });
                 }
             }));
             return NextResponse.json(results);
