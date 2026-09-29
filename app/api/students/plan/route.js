@@ -465,13 +465,26 @@ export async function POST(request) {
                         if (sIds.length > 0) endSurahId = Math.max(...sIds);
                     }
 
+                    let actualFromAyah = 1;
+                    if (startSurahId && pageAyahMap[fromPage.toString()] && pageAyahMap[fromPage.toString()][startSurahId.toString()]) {
+                        const pData = pageAyahMap[fromPage.toString()][startSurahId.toString()];
+                        actualFromAyah = typeof pData === 'object' ? pData.start : 1;
+                    }
+
+                    let actualToAyah = 1;
+                    if (endSurahId && pageAyahMap[toPage.toString()] && pageAyahMap[toPage.toString()][endSurahId.toString()]) {
+                        const pData = pageAyahMap[toPage.toString()][endSurahId.toString()];
+                        actualToAyah = typeof pData === 'object' ? pData.end : pData;
+                    }
+
                     entriesToCreate.push({
                         studentId: targetStudentId,
                         date: new Date(currentDate),
                         type: 'MURAJAAH',
                         surahId: startSurahId,
-                        fromAyah: fromPage,
-                        toAyah: toPage,
+                        toSurahId: endSurahId,
+                        fromAyah: actualFromAyah,
+                        toAyah: actualToAyah,
                         isCompleted: false
                     });
                 }
@@ -491,7 +504,7 @@ export async function POST(request) {
 
         if (action === 'generate') {
             let { startSurahId, startAyah, endSurahId, endAyah, planDays, startDate, direction, resetReviewToNas, presetDailyPages, customDates, hifzOnly } = body;
-            direction = 'backward'; // FORCE BACKWARD HIFZ for this system logic!
+            direction = direction || 'backward';
             
             // Get student data
             const student = await prisma.student.findUnique({
@@ -586,6 +599,13 @@ export async function POST(request) {
                 portionsToSchedule[0].start = Math.max(portionsToSchedule[0].start, startA);
             }
 
+            // Cap the portions to exactly the endSurahId and endAyah provided by the user
+            let endIndex = portionsToSchedule.findIndex(p => p.surahId === endSId && p.start <= endA && p.end >= endA);
+            if (endIndex !== -1) {
+                portionsToSchedule = portionsToSchedule.slice(0, endIndex + 1);
+                portionsToSchedule[portionsToSchedule.length - 1].end = Math.min(portionsToSchedule[portionsToSchedule.length - 1].end, endA);
+            }
+
             // Merge small fragments of the same surah (e.g., 1-4 ayahs on an adjacent page) to save days
             const mergedPortions = [];
             let i = 0;
@@ -649,8 +669,27 @@ export async function POST(request) {
                     orderBy: { date: 'desc' }
                 });
                 if (lastCompletedReview) {
-                    lastReviewPage = direction === 'backward' ? lastCompletedReview.fromAyah : lastCompletedReview.toAyah;
-                    lastReviewSurahId = lastCompletedReview.surahId;
+                    const ayahValue = direction === 'backward' ? lastCompletedReview.fromAyah : lastCompletedReview.toAyah;
+                    const surahId = lastCompletedReview.surahId;
+                    
+                    let foundPage = null;
+                    for (let p = 1; p <= 604; p++) {
+                        const pData = pageAyahMap[p.toString()]?.[surahId.toString()];
+                        if (pData) {
+                            const start = (typeof pData === 'object') ? pData.start : pData;
+                            const end = (typeof pData === 'object') ? pData.end : pData;
+                            if (ayahValue >= start && ayahValue <= end) {
+                                foundPage = p;
+                                break;
+                            }
+                        }
+                    }
+                    if (!foundPage && pageAyahMap[ayahValue?.toString()]?.[surahId.toString()]) {
+                        foundPage = ayahValue;
+                    }
+                    
+                    lastReviewPage = foundPage;
+                    lastReviewSurahId = surahId;
                 }
             }
 
@@ -697,7 +736,6 @@ export async function POST(request) {
             
             // Use reviewDirection from request, default to backward
             let reviewDir = body.reviewDirection || 'backward';
-            reviewDir = 'forward'; // FORCE FORWARD REVIEW for this teacher's methodology
             const isReviewBackward = reviewDir === 'backward';
 
             let uniqueOrderedPages = []; // Will store { surahId, page }
@@ -782,15 +820,29 @@ export async function POST(request) {
                     const reviewSurahId = grp[0].surahId;
                     const reviewToSurahId = grp[grp.length - 1].surahId;
 
+                    let actualFromAyah = 1;
+                    if (reviewSurahId && pageAyahMap[minPage.toString()] && pageAyahMap[minPage.toString()][reviewSurahId.toString()]) {
+                        const pData = pageAyahMap[minPage.toString()][reviewSurahId.toString()];
+                        actualFromAyah = typeof pData === 'object' ? pData.start : 1;
+                    }
+
+                    let actualToAyah = 1;
+                    if (reviewToSurahId && pageAyahMap[maxPage.toString()] && pageAyahMap[maxPage.toString()][reviewToSurahId.toString()]) {
+                        const pData = pageAyahMap[maxPage.toString()][reviewToSurahId.toString()];
+                        actualToAyah = typeof pData === 'object' ? pData.end : pData;
+                    }
+
                     return {
                         studentId: targetStudentId,
                         date: new Date(dateToUse),
                         type: 'MURAJAAH',
                         surahId: reviewSurahId,
                         toSurahId: reviewToSurahId,
-                        fromAyah: minPage, // fromAyah currently stores page
-                        toAyah: maxPage,   // toAyah currently stores page
-                        isCompleted: false
+                        fromAyah: actualFromAyah,
+                        toAyah: actualToAyah,
+                        isCompleted: false,
+                        _internalFromPage: minPage,
+                        _internalToPage: maxPage
                     };
                 });
             };
@@ -849,8 +901,8 @@ export async function POST(request) {
 
                     if (rEntries.length > 0) {
                         const lastEntry = rEntries[rEntries.length - 1];
-                        lastReviewPage = lastEntry.toAyah;
-                        lastReviewSurahId = lastEntry.surahId;
+                        lastReviewPage = lastEntry._internalToPage;
+                        lastReviewSurahId = lastEntry.toSurahId || lastEntry.surahId;
                     }
 
                     dayIdx++;
@@ -959,14 +1011,14 @@ export async function POST(request) {
                     const day1Entries = entriesToCreate.filter(e => e.date.getTime() === scheduledDate1.getTime() && e.type === 'MURAJAAH');
                     if (day1Entries.length > 0) {
                         const lastEntry = day1Entries[day1Entries.length - 1];
-                        lastReviewPage = lastEntry.toAyah;
-                        lastReviewSurahId = lastEntry.surahId;
+                        lastReviewPage = lastEntry._internalToPage;
+                        lastReviewSurahId = lastEntry.toSurahId || lastEntry.surahId;
                     }
                     const day2Entries = entriesToCreate.filter(e => e.date.getTime() === scheduledDate2.getTime() && e.type === 'MURAJAAH');
                     if (day2Entries.length > 0) {
                         const lastEntry = day2Entries[day2Entries.length - 1];
-                        lastReviewPage = lastEntry.toAyah;
-                        lastReviewSurahId = lastEntry.surahId;
+                        lastReviewPage = lastEntry._internalToPage;
+                        lastReviewSurahId = lastEntry.toSurahId || lastEntry.surahId;
                     }
 
                     dayIdx++;
@@ -984,6 +1036,7 @@ export async function POST(request) {
                         date: entry.date,
                         type: entry.type,
                         surahId: parseInt(entry.surahId) || 114,
+                        toSurahId: entry.toSurahId ? parseInt(entry.toSurahId) : null,
                         fromAyah: parseInt(entry.fromAyah) || 1,
                         toAyah: parseInt(entry.toAyah) || 1,
                         isCompleted: entry.isCompleted
@@ -1097,13 +1150,29 @@ export async function POST(request) {
                 groups.forEach(grp => {
                     const minPage = Math.min(grp[0].page, grp[grp.length - 1].page);
                     const maxPage = Math.max(grp[0].page, grp[grp.length - 1].page);
+                    const reviewSurahId = grp[0].surahId;
+                    const reviewToSurahId = grp[grp.length - 1].surahId;
+
+                    let actualFromAyah = 1;
+                    const startPm = pageAyahMap[minPage.toString()];
+                    if (startPm && startPm[reviewSurahId.toString()]) {
+                        actualFromAyah = typeof startPm[reviewSurahId.toString()] === 'object' ? startPm[reviewSurahId.toString()].start : 1;
+                    }
+
+                    let actualToAyah = 1;
+                    const endPm = pageAyahMap[maxPage.toString()];
+                    if (endPm && endPm[reviewToSurahId.toString()]) {
+                        actualToAyah = typeof endPm[reviewToSurahId.toString()] === 'object' ? endPm[reviewToSurahId.toString()].end : endPm[reviewToSurahId.toString()];
+                    }
+
                     entriesToCreate.push({
                         studentId: targetStudentId,
                         date: new Date(currentDate),
                         type: 'MURAJAAH',
-                        surahId: grp[0].surahId,
-                        fromAyah: minPage,
-                        toAyah: maxPage,
+                        surahId: reviewSurahId,
+                        toSurahId: reviewToSurahId,
+                        fromAyah: actualFromAyah,
+                        toAyah: actualToAyah,
                         isCompleted: false
                     });
                 });
@@ -1119,6 +1188,7 @@ export async function POST(request) {
                         date: entry.date,
                         type: entry.type,
                         surahId: parseInt(entry.surahId) || 114,
+                        toSurahId: entry.toSurahId ? parseInt(entry.toSurahId) : null,
                         fromAyah: parseInt(entry.fromAyah) || 1,
                         toAyah: parseInt(entry.toAyah) || 1,
                         isCompleted: entry.isCompleted

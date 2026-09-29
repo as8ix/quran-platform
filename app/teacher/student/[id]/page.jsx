@@ -109,6 +109,7 @@ export default function StudentDetailsPage() {
     const [showTypeModal, setShowTypeModal] = useState(false);
     const [isSessionActive, setIsSessionActive] = useState(false);
     const isLoadedFromPlanRef = useRef(false);
+    const userEditedAyahRef = useRef(false);
     const [showCancelModal, setShowCancelModal] = useState(false);
     const getLocalDatetime = (dateStr = null) => {
         const now = dateStr ? new Date(dateStr) : new Date();
@@ -318,7 +319,15 @@ export default function StudentDetailsPage() {
         let hasHifz = false;
         let hasReview = false;
 
-        todayPlan.forEach(entry => {
+        let activePlan = todayPlan.filter(e => !e.isCompleted);
+        if (activePlan.length === 0) {
+            activePlan = todayPlan;
+        }
+
+        // Sort by id ascending so review #1 (lowest id) is always loaded first
+        const sortedPlan = [...activePlan].sort((a, b) => (a.id || 0) - (b.id || 0));
+
+        sortedPlan.forEach(entry => {
             if (entry.type === 'HIFZ') {
                 hasHifz = true;
                 setManualHifzSurahId(entry.surahId);
@@ -357,15 +366,10 @@ export default function StudentDetailsPage() {
 
                     if (entry.surahId) {
                         setMFromSurah(entry.surahId);
-                        if (entry.fromAyah > 300) {
-                            const pm = pageAyahMap[entry.fromAyah.toString()];
-                            if (pm && pm[entry.surahId]) {
-                                setMFromAyah(typeof pm[entry.surahId] === 'object' ? pm[entry.surahId].start : 1);
-                            } else {
-                                setMFromAyah(1);
-                            }
+                        if (entry.fromAyah) {
+                            setMFromAyah(entry.fromAyah);
                         } else {
-                            setMFromAyah(entry.fromAyah || 1);
+                            setMFromAyah(1);
                         }
                     } else {
                         const startPos = getAyahAtPosition(entry.fromAyah + 0.001);
@@ -381,16 +385,10 @@ export default function StudentDetailsPage() {
                     const tId = entry.toSurahId || entry.surahId;
                     if (tId) {
                         setMToSurah(tId);
-                        if (entry.toAyah > 300) {
-                            const pm = pageAyahMap[entry.toAyah.toString()];
-                            if (pm && pm[tId]) {
-                                setMToAyah(typeof pm[tId] === 'object' ? pm[tId].end : pm[tId]);
-                            } else {
-                                const ts = quranData.find(s => s.id === tId);
-                                setMToAyah(ts ? ts.ayahs : 1);
-                            }
+                        if (entry.toAyah) {
+                            setMToAyah(entry.toAyah);
                         } else {
-                            setMToAyah(entry.toAyah || 1);
+                            setMToAyah(1);
                         }
                     } else {
                         const endPos = getAyahAtPosition(entry.toAyah + 0.999);
@@ -422,7 +420,10 @@ export default function StudentDetailsPage() {
         let hasHifz = false;
         let hasReview = false;
 
-        entries.forEach(entry => {
+        // Sort by id ascending so review #1 (lowest id) is always loaded first
+        const sortedEntries = [...entries].sort((a, b) => (a.id || 0) - (b.id || 0));
+
+        sortedEntries.forEach(entry => {
             if (entry.type === 'HIFZ') {
                 hasHifz = true;
                 setManualHifzSurahId(entry.surahId);
@@ -458,15 +459,10 @@ export default function StudentDetailsPage() {
 
                 if (entry.surahId) {
                     setMFromSurah(entry.surahId);
-                    if (entry.fromAyah > 300) {
-                        const pm = pageAyahMap[entry.fromAyah.toString()];
-                        if (pm && pm[entry.surahId]) {
-                            setMFromAyah(typeof pm[entry.surahId] === 'object' ? pm[entry.surahId].start : 1);
-                        } else {
-                            setMFromAyah(1);
-                        }
+                    if (entry.fromAyah) {
+                        setMFromAyah(entry.fromAyah);
                     } else {
-                        setMFromAyah(entry.fromAyah || 1);
+                        setMFromAyah(1);
                     }
                 } else {
                     const startPos = getAyahAtPosition(entry.fromAyah + 0.001);
@@ -482,16 +478,10 @@ export default function StudentDetailsPage() {
                 const tId = entry.toSurahId || entry.surahId;
                 if (tId) {
                     setMToSurah(tId);
-                    if (entry.toAyah > 300) {
-                        const pm = pageAyahMap[entry.toAyah.toString()];
-                        if (pm && pm[tId]) {
-                            setMToAyah(typeof pm[tId] === 'object' ? pm[tId].end : pm[tId]);
-                        } else {
-                            const ts = quranData.find(s => s.id === tId);
-                            setMToAyah(ts ? ts.ayahs : 1);
-                        }
+                    if (entry.toAyah) {
+                        setMToAyah(entry.toAyah);
                     } else {
-                        setMToAyah(entry.toAyah || 1);
+                        setMToAyah(1);
                     }
                 } else {
                     const endPos = getAyahAtPosition(entry.toAyah + 0.999);
@@ -977,7 +967,7 @@ export default function StudentDetailsPage() {
             prevSurahIdRef.current = null;
             return;
         }
-        if (!student || editingSessionId || isLoadedFromPlanRef.current || (sessionType !== 'HIFZ' && sessionType !== 'BOTH')) return;
+        if (!student || editingSessionId || isLoadedFromPlanRef.current || userEditedAyahRef.current || (sessionType !== 'HIFZ' && sessionType !== 'BOTH')) return;
 
         let fPage = parseInt(hifzFromPage);
         let fAyah = parseInt(hifzFromAyah) || 1;
@@ -1921,6 +1911,7 @@ export default function StudentDetailsPage() {
                                                                                                 type="button"
                                                                                                 onClick={() => {
                                                                                                     setManualHifzSurahId(s.id);
+                                                                                                    userEditedAyahRef.current = false;
                                                                                                     setIsSurahDropdownOpen(false);
                                                                                                     setSurahSearchQuery('');
                                                                                                 }}
@@ -1984,6 +1975,7 @@ export default function StudentDetailsPage() {
                                                                                         type="button"
                                                                                         onClick={() => {
                                                                                             setHifzFromPage(p);
+                                                                                            userEditedAyahRef.current = false;
                                                                                             setIsHifzFromPageDropdownOpen(false);
                                                                                             if (pageAyahMap && pageAyahMap[p] && currentHifzSurah) {
                                                                                                 const pageData = pageAyahMap[p][currentHifzSurah.id];
@@ -2002,7 +1994,7 @@ export default function StudentDetailsPage() {
                                                                         </>
                                                                     )}
                                                                 </div>
-                                                                <div className="w-1/3 relative"><span className="absolute -top-6 right-0 text-[10px] text-emerald-400 font-bold">آية</span><input type="number" value={hifzFromAyah === '' ? '' : hifzFromAyah} min="1" max={currentHifzSurah?.ayahs} onFocus={(e) => e.target.select()} onChange={e => { const val = e.target.value; if (val === '') setHifzFromAyah(''); else { const parsed = parseInt(val); const max = currentHifzSurah?.ayahs || 286; if (parsed > max) setHifzFromAyah(max); else setHifzFromAyah(parsed); } }} className="w-full px-4 py-4 premium-glass border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-bold text-center dark:text-white" placeholder="آية" /></div>
+                                                                <div className="w-1/3 relative"><span className="absolute -top-6 right-0 text-[10px] text-emerald-400 font-bold">آية</span><input type="number" value={hifzFromAyah === '' ? '' : hifzFromAyah} min="1" max={currentHifzSurah?.ayahs} onFocus={(e) => e.target.select()} onChange={e => { userEditedAyahRef.current = true; const val = e.target.value; if (val === '') setHifzFromAyah(''); else { const parsed = parseInt(val); const max = currentHifzSurah?.ayahs || 286; if (parsed > max) setHifzFromAyah(max); else setHifzFromAyah(parsed); } }} className="w-full px-4 py-4 premium-glass border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-bold text-center dark:text-white" placeholder="آية" /></div>
                                                             </div>
                                                         </div>
                                                         <div>
@@ -2028,6 +2020,7 @@ export default function StudentDetailsPage() {
                                                                                         type="button"
                                                                                         onClick={() => {
                                                                                             setHifzToPage(p);
+                                                                                            userEditedAyahRef.current = false;
                                                                                             setIsHifzToPageDropdownOpen(false);
                                                                                             if (pageAyahMap && pageAyahMap[p] && currentHifzSurah) {
                                                                                                 const pageData = pageAyahMap[p][currentHifzSurah.id];
@@ -2049,7 +2042,7 @@ export default function StudentDetailsPage() {
                                                                         </>
                                                                     )}
                                                                 </div>
-                                                                <div className="w-1/3 relative"><span className="absolute -top-6 right-0 text-[10px] text-emerald-400 font-bold">آية</span><input type="number" value={hifzToAyah === '' ? '' : hifzToAyah} min="1" max={currentHifzSurah?.ayahs} onFocus={(e) => e.target.select()} onChange={e => { const val = e.target.value; if (val === '') setHifzToAyah(''); else { const parsed = parseInt(val); const max = currentHifzSurah?.ayahs || 286; if (parsed > max) setHifzToAyah(max); else setHifzToAyah(parsed); } }} className="w-full px-4 py-4 premium-glass border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-bold text-center dark:text-white" placeholder="آية" /></div>
+                                                                <div className="w-1/3 relative"><span className="absolute -top-6 right-0 text-[10px] text-emerald-400 font-bold">آية</span><input type="number" value={hifzToAyah === '' ? '' : hifzToAyah} min="1" max={currentHifzSurah?.ayahs} onFocus={(e) => e.target.select()} onChange={e => { userEditedAyahRef.current = true; const val = e.target.value; if (val === '') setHifzToAyah(''); else { const parsed = parseInt(val); const max = currentHifzSurah?.ayahs || 286; if (parsed > max) setHifzToAyah(max); else setHifzToAyah(parsed); } }} className="w-full px-4 py-4 premium-glass border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-bold text-center dark:text-white" placeholder="آية" /></div>
                                                             </div>
                                                         </div>
                                                     </div>
@@ -2771,7 +2764,7 @@ export default function StudentDetailsPage() {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleEditSession(session)}
-                                                                className="text-slate-300 hover:text-blue-500 hover:bg-blue-50 p-1.5 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+                                                                className="text-slate-400 bg-slate-100 dark:bg-slate-800 hover:text-blue-600 hover:bg-blue-100 dark:hover:bg-blue-900/40 dark:hover:text-blue-400 p-1.5 rounded-lg transition-colors opacity-100 md:opacity-0 md:group-hover:opacity-100 border border-slate-200 dark:border-slate-700 shadow-sm"
                                                                 title="تعديل الجلسة"
                                                             >
                                                                 <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
@@ -2779,7 +2772,7 @@ export default function StudentDetailsPage() {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => promptDeleteSession(session.id)}
-                                                                className="text-slate-300 hover:text-red-500 hover:bg-red-50 p-1.5 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+                                                                className="text-slate-400 bg-slate-100 dark:bg-slate-800 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-900/40 dark:hover:text-red-400 p-1.5 rounded-lg transition-colors opacity-100 md:opacity-0 md:group-hover:opacity-100 border border-slate-200 dark:border-slate-700 shadow-sm"
                                                                 title="حذف الجلسة"
                                                             >
                                                                 <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>

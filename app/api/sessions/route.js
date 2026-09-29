@@ -387,22 +387,56 @@ export async function POST(request) {
                     }
                 });
 
-                let matchedMurajaah = false;
+                const getSurahId = (surahName) => {
+                    if (!surahName) return null;
+                    const cleanName = surahName.replace('سورة ', '').trim();
+                    const s = quranData.find(s => s.name.trim() === cleanName);
+                    return s ? s.id : null;
+                };
+
+                const hifzSessionSurahId = getSurahId(hifzSurah);
+                const mFromS = getSurahId(murajaahFromSurah);
+                const mToS = getSurahId(murajaahToSurah) || mFromS;
+                const minFromS = getSurahId(minorMurajaahFromSurah);
+                const minToS = getSurahId(minorMurajaahToSurah) || minFromS;
+
+                const checkSurahOverlap = (pStart, pEnd, sStart, sEnd) => {
+                    if (!sStart) return false;
+                    const pMin = Math.min(pStart, pEnd);
+                    const pMax = Math.max(pStart, pEnd);
+                    const sMin = Math.min(sStart, sEnd);
+                    const sMax = Math.max(sStart, sEnd);
+                    return sMin <= pMax && sMax >= pMin;
+                };
+
                 for (const entry of todayPlanEntries) {
                     let isMatch = false;
 
-                    if (entry.type === 'HIFZ' && hifzSurah) {
-                        const planSurah = quranData.find(s => s.id === entry.surahId);
-                        if (planSurah && (
-                            hifzSurah.trim() === planSurah.name.trim() ||
-                            hifzSurah.replace('سورة ', '').trim() === planSurah.name.trim()
-                        )) {
-                            isMatch = true;
+                    if (entry.type === 'HIFZ' && hifzSessionSurahId) {
+                        if (entry.surahId === hifzSessionSurahId) {
+                            const hifzPlanFromAyah = entry.fromAyah || 1;
+                            const hifzPlanToAyah = entry.toAyah || 1;
+                            const sessionHFromAyah = safeParseInt(hifzFromAyah) || 1;
+                            const sessionHToAyah = safeParseInt(hifzToAyah) || 1;
+                            
+                            const pMinA = Math.min(hifzPlanFromAyah, hifzPlanToAyah);
+                            const pMaxA = Math.max(hifzPlanFromAyah, hifzPlanToAyah);
+                            const sMinA = Math.min(sessionHFromAyah, sessionHToAyah);
+                            const sMaxA = Math.max(sessionHFromAyah, sessionHToAyah);
+
+                            if (sMinA <= pMaxA && sMaxA >= pMinA) {
+                                isMatch = true;
+                            }
                         }
-                    } else if (entry.type === 'MURAJAAH' && (murajaahFromSurah || minorMurajaahFromSurah)) {
-                        if (!matchedMurajaah) {
-                            isMatch = true;
-                            matchedMurajaah = true;
+                    } else if (entry.type === 'MURAJAAH') {
+                        if (!entry.isCompleted) {
+                            const planStartS = entry.surahId;
+                            const planEndS = entry.toSurahId || entry.surahId;
+
+                            if (checkSurahOverlap(planStartS, planEndS, mFromS, mToS) || 
+                                checkSurahOverlap(planStartS, planEndS, minFromS, minToS)) {
+                                isMatch = true;
+                            }
                         }
                     }
 
