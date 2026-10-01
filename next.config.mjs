@@ -38,6 +38,9 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  experimental: {
+    memoryBasedWorkersCount: true,
+  },
   images: {
     remotePatterns: [
       {
