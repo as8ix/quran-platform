@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
-import { ArrowRightIcon, ArrowDownTrayIcon, ChartPieIcon, UserIcon } from '@heroicons/react/24/outline';
+import { ArrowRightIcon, ArrowDownTrayIcon, ChartPieIcon, UserIcon, TrashIcon } from '@heroicons/react/24/outline';
 import Navbar from '../../../../components/Navbar';
 import LoadingScreen from '../../../../components/LoadingScreen';
 import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
@@ -353,6 +353,43 @@ export default function SurveyResponsesPage({ params }) {
     }
   };
 
+  const deleteResponse = async (responseId, e) => {
+    if (e) e.stopPropagation();
+    if (!confirm('هل أنت متأكد من حذف هذا الرد؟')) return;
+    
+    try {
+      const res = await fetch(`/api/surveys/${surveyId}/responses?responseId=${responseId}`, {
+        method: 'DELETE'
+      });
+      if (res.ok) {
+        toast.success('تم حذف الرد بنجاح');
+        setResponses(prev => prev.filter(r => r.id !== responseId));
+      } else {
+        toast.error('فشل في حذف الرد');
+      }
+    } catch (error) {
+      toast.error('حدث خطأ أثناء الحذف');
+    }
+  };
+
+  const deleteAllResponses = async () => {
+    if (!confirm('تحذير: هل أنت متأكد من حذف جميع الردود نهائياً؟')) return;
+    
+    try {
+      const res = await fetch(`/api/surveys/${surveyId}/responses`, {
+        method: 'DELETE'
+      });
+      if (res.ok) {
+        toast.success('تم حذف جميع الردود بنجاح');
+        setResponses([]);
+      } else {
+        toast.error('فشل في حذف الردود');
+      }
+    } catch (error) {
+      toast.error('حدث خطأ أثناء الحذف');
+    }
+  };
+
   if (loading) return <LoadingScreen />;
   if (!survey) return <div className="text-center py-20">لم يتم العثور على الاستبيان</div>;
 
@@ -371,13 +408,23 @@ export default function SurveyResponsesPage({ params }) {
             <h1 className="text-2xl font-bold mb-2">{survey.title}</h1>
             <p className="text-gray-500 dark:text-gray-400">إجمالي الردود: <span className="font-bold text-emerald-600">{responses.length}</span> رد</p>
           </div>
-          <button 
-            onClick={exportToExcel}
-            className="flex items-center gap-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-4 py-2 rounded-lg font-bold transition"
-          >
-            <ArrowDownTrayIcon className="w-5 h-5" />
-            تصدير للإكسل
-          </button>
+          <div className="flex gap-2">
+            <button 
+                onClick={deleteAllResponses}
+                disabled={responses.length === 0}
+                className="flex items-center gap-2 bg-red-50 text-red-700 hover:bg-red-100 px-4 py-2 rounded-lg font-bold transition disabled:opacity-50"
+            >
+                <TrashIcon className="w-5 h-5" />
+                حذف جميع الردود
+            </button>
+            <button 
+              onClick={exportToExcel}
+              className="flex items-center gap-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-4 py-2 rounded-lg font-bold transition"
+            >
+              <ArrowDownTrayIcon className="w-5 h-5" />
+              تصدير للإكسل
+            </button>
+          </div>
         </div>
 
         {/* Tabs */}
@@ -519,6 +566,13 @@ export default function SurveyResponsesPage({ params }) {
                                 <span className="text-sm text-gray-400 font-medium">
                                     {new Date(response.createdAt).toLocaleString('ar-EG')}
                                 </span>
+                                <button
+                                    onClick={(e) => deleteResponse(response.id, e)}
+                                    className="p-2 text-red-500 hover:bg-red-100 rounded-lg transition-colors"
+                                    title="حذف هذا الرد"
+                                >
+                                    <TrashIcon className="w-5 h-5" />
+                                </button>
                                 <svg xmlns="http://www.w3.org/2000/svg" className={`h-5 w-5 text-gray-400 transition-transform ${expandedResponseId === response.id ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor">
                                     <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
                                 </svg>

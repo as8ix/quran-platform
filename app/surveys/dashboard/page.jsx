@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
-import { PlusIcon, TrashIcon, ChartBarIcon, LinkIcon, ArrowRightOnRectangleIcon } from '@heroicons/react/24/outline';
+import { PlusIcon, TrashIcon, ChartBarIcon, LinkIcon, ArrowRightOnRectangleIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
 import Navbar from '../../components/Navbar';
 import LoadingScreen from '../../components/LoadingScreen';
 
@@ -146,6 +146,9 @@ export default function SurveysDashboardPage() {
                       </button>
                       <button onClick={() => copyLink(survey.id)} className="bg-blue-100 hover:bg-blue-200 text-blue-700 dark:bg-blue-900 dark:text-blue-200 dark:hover:bg-blue-800 p-2 rounded-lg transition" title="نسخ رابط المشاركة العام">
                         <LinkIcon className="w-5 h-5" />
+                      </button>
+                      <button onClick={() => router.push(`/surveys/dashboard/${survey.id}/edit`)} className="bg-amber-100 hover:bg-amber-200 text-amber-700 dark:bg-amber-900 dark:text-amber-200 dark:hover:bg-amber-800 p-2 rounded-lg transition" title="تعديل الاستبيان">
+                        <PencilSquareIcon className="w-5 h-5" />
                       </button>
                       <button onClick={() => handleDelete(survey.id)} className="bg-red-100 hover:bg-red-200 text-red-700 dark:bg-red-900 dark:text-red-200 dark:hover:bg-red-800 p-2 rounded-lg transition" title="حذف">
                         <TrashIcon className="w-5 h-5" />

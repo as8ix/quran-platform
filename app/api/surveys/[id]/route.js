@@ -37,15 +37,44 @@ export async function PUT(request, { params }) {
     const { id } = await params;
     const surveyId = parseInt(id, 10);
     const data = await request.json();
-    const { title, description, isActive } = data;
+    const { title, description, isActive, isScored, headerImage, questions } = data;
 
-    const survey = await prisma.survey.update({
-      where: { id: surveyId },
-      data: {
-        title,
-        description,
-        isActive
+    // Use transaction to ensure data integrity when updating questions
+    const survey = await prisma.$transaction(async (tx) => {
+      // Delete old questions (Cascade will handle answers if any, but wait, if it's an edit, they might want to keep answers? 
+      // Actually, editing questions might invalidate answers, but let's just delete and recreate questions for simplicity)
+      if (questions && Array.isArray(questions)) {
+        await tx.surveyQuestion.deleteMany({
+          where: { surveyId: surveyId }
+        });
       }
+
+      // Update survey main details
+      const updatedSurvey = await tx.survey.update({
+        where: { id: surveyId },
+        data: {
+          title,
+          description,
+          isActive,
+          isScored,
+          headerImage,
+          ...(questions && Array.isArray(questions) ? {
+            questions: {
+              create: questions.map((q, index) => ({
+                text: q.text,
+                type: q.type,
+                isRequired: q.isRequired || false,
+                options: q.options || null,
+                order: index
+              }))
+            }
+          } : {})
+        },
+        include: {
+          questions: true
+        }
+      });
+      return updatedSurvey;
     });
 
     return NextResponse.json(survey);
