@@ -9,6 +9,146 @@ import LoadingScreen from '../../../../components/LoadingScreen';
 import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
+import * as htmlToImage from 'html-to-image';
+
+const ResultCard = ({ response, survey }) => {
+    const results = useMemo(() => {
+        if (!survey.isScored) return null;
+
+        let currentSectionName = 'القسم العام';
+        let sections = {}; 
+
+        survey.questions.forEach(q => {
+            if (q.type === 'SECTION_HEADER') {
+                currentSectionName = q.text || 'قسم بدون عنوان';
+                if (!sections[currentSectionName]) {
+                    sections[currentSectionName] = { score: 0, maxScore: 0 };
+                }
+                return;
+            }
+
+            if (!sections[currentSectionName]) {
+                sections[currentSectionName] = { score: 0, maxScore: 0 };
+            }
+
+            if (['MULTIPLE_CHOICE', 'CHECKBOXES', 'DROPDOWN'].includes(q.type) && q.options) {
+                let qMax = 0;
+                let qScore = 0;
+                
+                const ansObj = response.answers.find(a => a.questionId === q.id);
+                let ans = ansObj ? ansObj.value : undefined;
+                try { if(ans) { const parsed = JSON.parse(ans); if(Array.isArray(parsed)) ans = parsed; } } catch(e) {}
+
+                q.options.forEach(opt => {
+                    const optText = typeof opt === 'object' && opt !== null ? opt.text : opt;
+                    const optPoints = typeof opt === 'object' && opt !== null ? (Number(opt.points) || 0) : 0;
+                    
+                    if (q.type === 'CHECKBOXES') {
+                        if (optPoints > 0) qMax += optPoints;
+                        if (Array.isArray(ans) && ans.includes(optText)) {
+                            qScore += optPoints;
+                        }
+                    } else {
+                        if (optPoints > qMax) qMax = optPoints;
+                        if (ans === optText) {
+                            qScore += optPoints;
+                        }
+                    }
+                });
+
+                sections[currentSectionName].maxScore += qMax;
+                sections[currentSectionName].score += qScore;
+            }
+        });
+
+        let totalScore = 0;
+        let maxScore = 0;
+        let sectionScores = [];
+
+        Object.entries(sections).forEach(([name, data]) => {
+            totalScore += data.score;
+            maxScore += data.maxScore;
+            if (data.maxScore > 0) {
+                sectionScores.push({ name, score: data.score, maxScore: data.maxScore });
+            }
+        });
+
+        return { totalScore, maxScore, sectionScores };
+    }, [response, survey]);
+
+    if (!survey.isScored || !results) return null;
+
+    const respondentName = response.user?.name || response.student?.name || response.respondentName || 'مشارك مجهول';
+    const cardId = `result-card-${response.id}`;
+
+    const downloadImage = async () => {
+        const element = document.getElementById(cardId);
+        if (!element) return;
+        try {
+            const dataUrl = await htmlToImage.toPng(element, { 
+                quality: 1, 
+                backgroundColor: '#ffffff',
+                pixelRatio: 2
+            });
+            const link = document.createElement('a');
+            link.href = dataUrl;
+            link.download = `نتيجة_${respondentName}_${survey.title}.png`;
+            link.click();
+        } catch (error) {
+            toast.error('حدث خطأ أثناء حفظ الصورة');
+        }
+    };
+
+    return (
+        <div className="mt-8 border-t pt-8 border-gray-100">
+            <h4 className="text-lg font-bold mb-4 text-emerald-800">بطاقة النتيجة الخاصة بالطالب:</h4>
+            <div className="max-w-xl mx-auto flex flex-col gap-4">
+                <div id={cardId} className="bg-white p-8 rounded-3xl shadow-xl border-t-8 border-emerald-600 relative overflow-hidden" dir="rtl">
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100 rounded-full blur-3xl opacity-50 -mr-10 -mt-10"></div>
+                    <div className="absolute bottom-0 left-0 w-32 h-32 bg-blue-100 rounded-full blur-3xl opacity-50 -ml-10 -mb-10"></div>
+                    
+                    <div className="relative z-10 text-center mb-8">
+                        <div className="inline-flex items-center justify-center w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full mb-4 shadow-inner">
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+                            </svg>
+                        </div>
+                        <h1 className="text-3xl font-black text-gray-800 mb-2">النتائج التفصيلية</h1>
+                        <p className="text-gray-500 font-medium mb-4">{survey.title}</p>
+                        <p className="text-emerald-700 font-bold bg-emerald-50 inline-block px-4 py-1 rounded-full">{respondentName}</p>
+                    </div>
+
+                    <div className="relative z-10 space-y-4 pt-2">
+                        {results.sectionScores.map((sec, idx) => {
+                            const secPercent = sec.maxScore > 0 ? Math.round((sec.score / sec.maxScore) * 100) : 0;
+                            return (
+                                <div key={idx} className="p-4 bg-gray-50/80 rounded-2xl border border-gray-100 mb-2">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <span className="font-bold text-gray-800 leading-tight w-[70%]">{sec.name}</span>
+                                        <span className="text-sm font-black text-emerald-600 bg-emerald-100 px-3 py-1 rounded-xl whitespace-nowrap">
+                                            {sec.score} / {sec.maxScore}
+                                        </span>
+                                    </div>
+                                    <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden block">
+                                        <div className="bg-emerald-500 h-2 rounded-full" style={{ width: `${secPercent}%` }}></div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                <button 
+                    onClick={downloadImage}
+                    className="w-full py-4 bg-gray-900 hover:bg-gray-800 text-white rounded-2xl font-bold shadow-lg shadow-gray-200 transition-all flex items-center justify-center gap-2"
+                >
+                    <ArrowDownTrayIcon className="w-5 h-5" />
+                    حفظ النتيجة كصورة
+                </button>
+            </div>
+        </div>
+    );
+};
 
 export default function SurveyResponsesPage({ params }) {
   const router = useRouter();
@@ -405,6 +545,7 @@ export default function SurveyResponsesPage({ params }) {
                                     </div>
                                 );
                             })}
+                            <ResultCard response={response} survey={survey} />
                             </div>
                         )}
                     </div>

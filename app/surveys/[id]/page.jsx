@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import CustomDatePicker from '../../../components/CustomDatePicker';
-import html2canvas from 'html2canvas';
+import * as htmlToImage from 'html-to-image';
 
 // Simple loading spinner component for the public page
 const Spinner = () => (
@@ -21,7 +21,7 @@ export default function PublicSurveyPage({ params }) {
   const [submitted, setSubmitted] = useState(false);
   const [results, setResults] = useState(null);
   const [errorQuestionId, setErrorQuestionId] = useState(null);
-  const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
+  const [currentSectionIndex, setCurrentSectionIndex] = useState(-1);
 
   const groupedSections = useMemo(() => {
     if (!survey || !survey.questions) return [];
@@ -52,6 +52,57 @@ export default function PublicSurveyPage({ params }) {
   const [respondentName, setRespondentName] = useState('');
   const [respondentEmail, setRespondentEmail] = useState('');
   const [answers, setAnswers] = useState({});
+
+  useEffect(() => {
+    if (survey?.id && typeof window !== 'undefined') {
+      const savedAnswers = localStorage.getItem(`survey_progress_${survey.id}`);
+      if (savedAnswers) {
+        try {
+          setAnswers(JSON.parse(savedAnswers));
+        } catch (e) {
+          console.error('Failed to parse saved answers', e);
+        }
+      }
+      
+      const savedName = localStorage.getItem(`survey_name_${survey.id}`);
+      if (savedName) {
+        setRespondentName(savedName);
+      }
+    }
+  }, [survey?.id]);
+
+  useEffect(() => {
+    if (survey?.id && Object.keys(answers).length > 0 && typeof window !== 'undefined') {
+      localStorage.setItem(`survey_progress_${survey.id}`, JSON.stringify(answers));
+    }
+  }, [answers, survey?.id]);
+
+  useEffect(() => {
+    if (survey?.id && respondentName && typeof window !== 'undefined') {
+      localStorage.setItem(`survey_name_${survey.id}`, respondentName);
+    }
+  }, [respondentName, survey?.id]);
+
+  const downloadResultImage = async () => {
+    const element = document.getElementById('result-card');
+    if (!element) return;
+    
+    try {
+      const dataUrl = await htmlToImage.toPng(element, { 
+        quality: 1, 
+        backgroundColor: '#ffffff',
+        pixelRatio: 2
+      });
+      
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = `${survey?.title || 'survey_result'}.png`;
+      link.click();
+    } catch (error) {
+      console.error('Error saving image:', error);
+      toast.error('حدث خطأ أثناء حفظ الصورة');
+    }
+  };
 
   useEffect(() => {
     // React 19 / Next.js 15 requires awaiting params
@@ -162,6 +213,9 @@ export default function PublicSurveyPage({ params }) {
       });
 
       if (res.ok) {
+        localStorage.removeItem(`survey_progress_${survey.id}`);
+        localStorage.removeItem(`survey_name_${survey.id}`);
+
         if (survey.isScored) {
             let currentSectionName = 'القسم العام';
             let sections = {}; // key: sectionName, value: { score, maxScore }
@@ -280,14 +334,14 @@ export default function PublicSurveyPage({ params }) {
                                 {results.sectionScores.map((sec, idx) => {
                                     const secPercent = sec.maxScore > 0 ? Math.round((sec.score / sec.maxScore) * 100) : 0;
                                     return (
-                                        <div key={idx} className="p-4 bg-gray-50/80 rounded-2xl border border-gray-100 flex flex-col gap-2">
-                                            <div className="flex items-center justify-between">
-                                                <span className="font-bold text-gray-800">{sec.name}</span>
-                                                <span className="text-sm font-black text-emerald-600 bg-emerald-100 px-3 py-1 rounded-xl">
+                                        <div key={idx} className="p-4 bg-gray-50/80 rounded-2xl border border-gray-100 mb-2">
+                                            <div className="flex items-center justify-between mb-3">
+                                                <span className="font-bold text-gray-800 leading-tight w-[70%]">{sec.name}</span>
+                                                <span className="text-sm font-black text-emerald-600 bg-emerald-100 px-3 py-1 rounded-xl whitespace-nowrap">
                                                     {sec.score} / {sec.maxScore}
                                                 </span>
                                             </div>
-                                            <div className="w-full bg-gray-200 rounded-full h-2 mt-1 overflow-hidden">
+                                            <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden block">
                                                 <div className="bg-emerald-500 h-2 rounded-full" style={{ width: `${secPercent}%` }}></div>
                                             </div>
                                         </div>
@@ -345,7 +399,57 @@ export default function PublicSurveyPage({ params }) {
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {/* Questions */}
-          {groupedSections.length > 0 && groupedSections[currentSectionIndex] && (
+          {currentSectionIndex === -1 ? (
+            <div className="bg-white rounded-xl p-8 shadow-sm border-2 border-emerald-100 text-center space-y-6">
+                <div className="text-emerald-500 text-6xl mb-4">🌟</div>
+                <h2 className="text-3xl font-black text-gray-800">أهلاً بك في هذا المقياس</h2>
+                <div className="text-gray-700 text-lg leading-relaxed space-y-4 font-medium text-right bg-emerald-50 p-6 rounded-2xl border border-emerald-200">
+                    <p className="flex gap-2">
+                        <span>🎯</span> 
+                        <span><strong>الهدف:</strong> يهدف هذا المقياس إلى إعانتك على فهم ذاتك، ومعرفة مقومات التربية الذاتية لديك، لتبني عليها وتطورها في مسيرتك.</span>
+                    </p>
+                    <p className="flex gap-2">
+                        <span>💡</span> 
+                        <span><strong>تذكر:</strong> هذا المقياس صُمم من أجلك ولنفعك الشخصي، فليس هناك نجاح أو رسوب، بل هي نافذة لتطوير الذات والارتقاء بها.</span>
+                    </p>
+                    <p className="flex gap-2">
+                        <span>🔍</span> 
+                        <span><strong>نصيحة:</strong> تحرّى الصدق والشفافية التامة في إجاباتك، فأنت طبيب نفسك، وكلما كانت الإجابات دقيقة ومطابقة للواقع، كانت النتيجة أكثر فائدة لك في وضع خططك المستقبلية وعلاج القصور.</span>
+                    </p>
+                </div>
+
+                <div className="text-right space-y-2 pt-2 pb-2">
+                  <label className="block text-gray-700 font-bold mb-2">الاسم:</label>
+                  <input 
+                    type="text" 
+                    value={respondentName}
+                    onChange={(e) => setRespondentName(e.target.value)}
+                    placeholder="اكتب اسمك هنا..."
+                    className="w-full p-4 rounded-xl border border-gray-200 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none bg-gray-50 focus:bg-white transition-all duration-200 shadow-sm text-gray-800 placeholder-gray-400 font-medium"
+                    required
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!respondentName.trim()) {
+                      toast.error('الرجاء كتابة اسمك للبدء في المقياس');
+                      return;
+                    }
+                    setCurrentSectionIndex(0);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-10 py-4 rounded-xl font-bold text-lg transition-all shadow-md hover:shadow-lg w-full mt-4 inline-flex items-center justify-center gap-2"
+                >
+                  توكلت على الله، لنبدأ 
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 rotate-180" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
+                  </svg>
+                </button>
+            </div>
+          ) : (
+          groupedSections.length > 0 && groupedSections[currentSectionIndex] && (
             <div className="space-y-6">
               {groupedSections[currentSectionIndex].header && (
                   <div className="bg-emerald-600 text-white rounded-xl p-6 shadow-sm mb-2 mt-4">
@@ -560,8 +664,9 @@ export default function PublicSurveyPage({ params }) {
             </div>
           )})}
             </div>
-          )}
+          ))}
 
+          {currentSectionIndex >= 0 && (
           <div className="pt-8 flex items-center justify-between gap-4 mt-6 border-t border-gray-200">
             {groupedSections.length > 1 && currentSectionIndex > 0 ? (
               <button
@@ -591,6 +696,7 @@ export default function PublicSurveyPage({ params }) {
               </button>
             )}
           </div>
+          )}
         </form>
       </div>
     </div>
