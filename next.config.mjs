@@ -50,6 +50,22 @@ const nextConfig = {
       },
     ];
   },
+  async rewrites() {
+    return [
+      {
+        source: '/',
+        destination: '/surveys',
+      },
+      {
+        source: '/dashboard/:path*',
+        destination: '/surveys/dashboard/:path*',
+      },
+      {
+        source: '/:id(\\d+)',
+        destination: '/surveys/:id',
+      }
+    ];
+  },
 };
 
 export default withSerwist(nextConfig);
