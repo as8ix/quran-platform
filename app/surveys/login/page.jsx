@@ -16,7 +16,7 @@ export default function SurveyLoginPage() {
         if (storedUser) {
             try {
                 const user = JSON.parse(storedUser);
-                if (user.role === 'SUPERVISOR' || user.role === 'ADMIN') {
+                if (user.role === 'SUPERVISOR' || user.role === 'ADMIN' || user.role === 'DEVELOPER') {
                     router.push('/surveys/dashboard');
                     return;
                 }

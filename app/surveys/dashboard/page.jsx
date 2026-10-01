@@ -20,7 +20,7 @@ export default function SurveysDashboardPage() {
       return;
     }
     const parsedUser = JSON.parse(storedUser);
-    if (parsedUser.role !== 'SUPERVISOR' && parsedUser.role !== 'ADMIN') {
+    if (parsedUser.role !== 'SUPERVISOR' && parsedUser.role !== 'ADMIN' && parsedUser.role !== 'DEVELOPER') {
         toast.error('ليس لديك صلاحية للدخول');
         router.push('/surveys/login');
         return;
