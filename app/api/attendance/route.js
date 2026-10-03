@@ -93,7 +93,10 @@ export async function POST(request) {
                     // Prepare Update query
                     return prisma.attendance.update({
                         where: { id: existingId },
-                        data: { status: item.status }
+                        data: { 
+                            status: item.status,
+                            customResults: item.customResults && Object.keys(item.customResults).length > 0 ? item.customResults : null
+                        }
                     });
                 } else {
                     // Prepare Create query
@@ -101,6 +104,7 @@ export async function POST(request) {
                         data: {
                             studentId: item.studentId,
                             status: item.status,
+                            customResults: item.customResults && Object.keys(item.customResults).length > 0 ? item.customResults : null,
                             date: startOfDay // Store as midnight UTC
                         }
                     });

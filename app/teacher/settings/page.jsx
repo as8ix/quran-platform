@@ -277,7 +277,7 @@ export default function TeacherSettingsPage() {
                                     <p className="text-[10px] font-bold text-slate-400">اتركه فارغاً إذا لم ترغب بتحديد معيار</p>
                                 </div>
                             </div>
-                            
+
                             <div className="flex gap-4 pt-6 border-t border-slate-100 dark:border-slate-800">
                                 <button
                                     onClick={() => router.push('/teacher')}

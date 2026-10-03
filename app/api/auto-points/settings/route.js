@@ -12,9 +12,19 @@ export async function GET(request) {
             return NextResponse.json({ error: 'halaqaId is required' }, { status: 400 });
         }
 
-        const settings = await prisma.autoPointSetting.findUnique({
-            where: { halaqaId: parseInt(halaqaId) }
-        });
+        const [settings, halaqa] = await Promise.all([
+            prisma.autoPointSetting.findUnique({ where: { halaqaId: parseInt(halaqaId) } }),
+            prisma.halaqa.findUnique({ where: { id: parseInt(halaqaId) }, select: { customCriteria: true } })
+        ]);
+
+        let parsedCriteria = [];
+        if (halaqa && halaqa.customCriteria) {
+            try {
+                parsedCriteria = typeof halaqa.customCriteria === 'string' ? JSON.parse(halaqa.customCriteria) : halaqa.customCriteria;
+            } catch (e) {
+                parsedCriteria = [];
+            }
+        }
 
         // Return default settings if none exist
         if (!settings) {
@@ -25,11 +35,12 @@ export async function GET(request) {
                 absentPoints: -1,
                 hifzPoints: 2,
                 murajaahPoints: 1,
-                isActive: false
+                isActive: false,
+                customCriteria: parsedCriteria
             });
         }
 
-        return NextResponse.json(settings);
+        return NextResponse.json({ ...settings, customCriteria: parsedCriteria });
     } catch (error) {
         console.error('Error fetching auto points settings:', error);
         return NextResponse.json({ error: 'Failed to fetch settings' }, { status: 500 });
@@ -39,7 +50,7 @@ export async function GET(request) {
 export async function POST(request) {
     try {
         const body = await request.json();
-        const { halaqaId, presentPoints, latePoints, absentPoints, hifzPoints, murajaahPoints, isActive } = body;
+        const { halaqaId, presentPoints, latePoints, absentPoints, hifzPoints, murajaahPoints, isActive, customCriteria } = body;
 
         if (!halaqaId) {
             return NextResponse.json({ error: 'halaqaId is required' }, { status: 400 });
@@ -66,7 +77,14 @@ export async function POST(request) {
             }
         });
 
-        return NextResponse.json(settings);
+        if (customCriteria !== undefined) {
+            await prisma.halaqa.update({
+                where: { id: parseInt(halaqaId) },
+                data: { customCriteria: customCriteria.length > 0 ? customCriteria : null }
+            });
+        }
+
+        return NextResponse.json({ ...settings, customCriteria });
     } catch (error) {
         console.error('Error saving auto points settings:', error);
         return NextResponse.json({ error: 'Failed to save settings' }, { status: 500 });

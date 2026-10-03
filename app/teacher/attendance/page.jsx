@@ -20,6 +20,12 @@ export default function AttendancePage() {
     const [user, setUser] = useState(null);
     const [holidays, setHolidays] = useState([]);
 
+    // Custom Criteria States
+    const [viewMode, setViewMode] = useState('ATTENDANCE'); // 'ATTENDANCE' | 'CUSTOM'
+    const [halaqaCriteria, setHalaqaCriteria] = useState([]);
+    const [customResults, setCustomResults] = useState({}); // { studentId: { c1: true, c2: false } }
+    const [initialCustomResults, setInitialCustomResults] = useState({});
+
     // Scoped merged Halaqa states
     const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
     const [mergedHalaqas, setMergedHalaqas] = useState([]);
@@ -63,6 +69,17 @@ export default function AttendancePage() {
                         const primaryHalaqa = myHalaqas[0];
                         currentTeacherHalaqaId = primaryHalaqa.id;
                         setPrimaryHalaqaId(primaryHalaqa.id);
+                        
+                        if (primaryHalaqa.customCriteria) {
+                            try {
+                                const parsed = typeof primaryHalaqa.customCriteria === 'string' 
+                                    ? JSON.parse(primaryHalaqa.customCriteria) 
+                                    : primaryHalaqa.customCriteria;
+                                setHalaqaCriteria(Array.isArray(parsed) ? parsed : []);
+                            } catch (e) {
+                                setHalaqaCriteria([]);
+                            }
+                        }
 
                         // Fetch merged halaqas
                         const mergedRes = await fetch(`/api/halaqas/${primaryHalaqa.id}/merged-students`, { cache: 'no-store' });
@@ -151,17 +168,30 @@ export default function AttendancePage() {
 
                 // Map existing records
                 const newMap = {};
+                const newCustomMap = {};
 
                 // Default based on holiday status
                 const defaultStatus = isDateHoliday ? 'HOLIDAY' : 'NONE';
-                currentStudents.forEach(s => newMap[s.id] = defaultStatus);
+                currentStudents.forEach(s => {
+                    newMap[s.id] = defaultStatus;
+                    newCustomMap[s.id] = {};
+                });
 
                 data.forEach(record => {
                     newMap[record.studentId] = record.status;
+                    if (record.customResults) {
+                        try {
+                            newCustomMap[record.studentId] = typeof record.customResults === 'string' 
+                                ? JSON.parse(record.customResults) 
+                                : record.customResults;
+                        } catch (e) {}
+                    }
                 });
 
                 setAttendance(newMap);
                 setInitialAttendance({...newMap});
+                setCustomResults(newCustomMap);
+                setInitialCustomResults(JSON.parse(JSON.stringify(newCustomMap)));
             }
         } catch (e) {
             console.error(e);
@@ -175,6 +205,19 @@ export default function AttendancePage() {
                 return { ...prev, [studentId]: 'NONE' };
             }
             return { ...prev, [studentId]: status };
+        });
+    };
+
+    const handleCustomChange = (studentId, criterionId) => {
+        setCustomResults(prev => {
+            const studentResults = prev[studentId] || {};
+            return {
+                ...prev,
+                [studentId]: {
+                    ...studentResults,
+                    [criterionId]: !studentResults[criterionId]
+                }
+            };
         });
     };
 
@@ -206,6 +249,26 @@ export default function AttendancePage() {
         setAttendance(newAttendance);
     };
 
+    const toggleAllCustom = () => {
+        const newResults = { ...customResults };
+        if (allCustom) {
+            displayedStudents.forEach(student => {
+                const current = newResults[student.id] || {};
+                const updated = { ...current };
+                halaqaCriteria.forEach(c => updated[c.id] = false);
+                newResults[student.id] = updated;
+            });
+        } else {
+            displayedStudents.forEach(student => {
+                const current = newResults[student.id] || {};
+                const updated = { ...current };
+                halaqaCriteria.forEach(c => updated[c.id] = true);
+                newResults[student.id] = updated;
+            });
+        }
+        setCustomResults(newResults);
+    };
+
     const saveAttendance = async () => {
         setSaving(true);
         try {
@@ -214,6 +277,7 @@ export default function AttendancePage() {
                 .map(([id, status]) => ({
                     studentId: parseInt(id),
                     status: status === 'NONE' ? null : status,
+                    customResults: customResults[id] || {},
                     date
                 }));
 
@@ -251,6 +315,27 @@ export default function AttendancePage() {
                                                 teacherId: user.id
                                             });
                                         }
+                                    }
+
+                                    // Custom Criteria Points
+                                    if (halaqaCriteria.length > 0 && status !== 'HOLIDAY' && status !== 'NONE') {
+                                        const cResults = customResults[id] || {};
+                                        const iResults = initialCustomResults[id] || {};
+                                        
+                                        halaqaCriteria.forEach(crit => {
+                                            const isChecked = !!cResults[crit.id];
+                                            const wasChecked = !!iResults[crit.id];
+                                            
+                                            // Only award points if it was just checked (not checked before)
+                                            if (isChecked && !wasChecked && crit.points > 0) {
+                                                autoPointsToCreate.push({
+                                                    studentId: parseInt(id),
+                                                    amount: crit.points,
+                                                    reason: `تقييم مخصص (${crit.name})`,
+                                                    teacherId: user.id
+                                                });
+                                            }
+                                        });
                                     }
                                 });
 
@@ -295,6 +380,9 @@ export default function AttendancePage() {
 
     const allPresent = displayedStudents.length > 0 && displayedStudents.every(s => attendance[s.id] === 'PRESENT');
     const allLate = displayedStudents.length > 0 && displayedStudents.every(s => attendance[s.id] === 'LATE');
+    const allCustom = displayedStudents.length > 0 && halaqaCriteria.length > 0 && displayedStudents.every(s => 
+        halaqaCriteria.every(c => customResults[s.id]?.[c.id])
+    );
 
     if (loading) return <LoadingScreen message="جاري تحميل كشف الحضور..." />;
 
@@ -425,7 +513,9 @@ export default function AttendancePage() {
                             <thead>
                                 <tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-100 dark:border-slate-700">
                                     <th className="px-4 py-4 md:px-6 md:py-6 font-black text-slate-400 text-xs md:text-sm uppercase tracking-wider whitespace-nowrap w-[40%] md:w-auto">اسم الطالب</th>
-                                    <th className="px-4 py-4 md:px-6 md:py-6 font-black text-slate-400 text-xs md:text-sm uppercase tracking-wider text-center whitespace-nowrap">حالة الحضور</th>
+                                    <th className="px-4 py-4 md:px-6 md:py-6 font-black text-slate-400 text-xs md:text-sm uppercase tracking-wider text-center whitespace-nowrap">
+                                        {viewMode === 'ATTENDANCE' ? 'حالة الحضور' : 'معايير التقييم المخصصة'}
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50 dark:divide-slate-700/50">
@@ -437,26 +527,48 @@ export default function AttendancePage() {
                                         </td>
                                         <td className="px-2 py-3 md:px-6 md:py-6">
                                             <div className="flex flex-wrap md:flex-nowrap items-center justify-center gap-1.5 md:gap-2">
-                                                {[
-                                                    { id: 'PRESENT', label: 'حاضر', color: 'bg-emerald-500', shadow: 'shadow-emerald-200' },
-                                                    { id: 'LATE', label: 'متأخر', color: 'bg-amber-400', shadow: 'shadow-amber-200' },
-                                                    { id: 'ABSENT_EXCUSED', label: 'بعذر', color: 'bg-orange-500', shadow: 'shadow-orange-200' },
-                                                    { id: 'ABSENT_UNEXCUSED', label: 'غياب', color: 'bg-rose-500', shadow: 'shadow-rose-200' }
-                                                ].map((status) => (
-                                                    <button
-                                                        key={status.id}
-                                                        onClick={() => handleStatusChange(student.id, status.id)}
-                                                        className={`
-                                                            px-2 py-1.5 md:px-3 md:py-2 rounded-lg md:rounded-xl font-bold text-xs md:text-sm transition-all whitespace-nowrap flex-1 md:flex-none
-                                                            ${attendance[student.id] === status.id
-                                                                ? `${status.color} text-white shadow-md md:shadow-lg ${status.shadow}`
-                                                                : 'bg-slate-100 dark:bg-slate-700 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-600'
-                                                            }
-                                                        `}
-                                                    >
-                                                        {status.label}
-                                                    </button>
-                                                ))}
+                                                {viewMode === 'ATTENDANCE' ? (
+                                                    [
+                                                        { id: 'PRESENT', label: 'حاضر', color: 'bg-emerald-500', shadow: 'shadow-emerald-200' },
+                                                        { id: 'LATE', label: 'متأخر', color: 'bg-amber-400', shadow: 'shadow-amber-200' },
+                                                        { id: 'ABSENT_EXCUSED', label: 'بعذر', color: 'bg-orange-500', shadow: 'shadow-orange-200' },
+                                                        { id: 'ABSENT_UNEXCUSED', label: 'غياب', color: 'bg-rose-500', shadow: 'shadow-rose-200' }
+                                                    ].map((status) => (
+                                                        <button
+                                                            key={status.id}
+                                                            onClick={() => handleStatusChange(student.id, status.id)}
+                                                            className={`
+                                                                px-2 py-1.5 md:px-3 md:py-2 rounded-lg md:rounded-xl font-bold text-xs md:text-sm transition-all whitespace-nowrap flex-1 md:flex-none
+                                                                ${attendance[student.id] === status.id
+                                                                    ? `${status.color} text-white shadow-md md:shadow-lg ${status.shadow}`
+                                                                    : 'bg-slate-100 dark:bg-slate-700 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-600'
+                                                                }
+                                                            `}
+                                                        >
+                                                            {status.label}
+                                                        </button>
+                                                    ))
+                                                ) : (
+                                                    halaqaCriteria.map((criterion) => {
+                                                        const isChecked = customResults[student.id]?.[criterion.id];
+                                                        return (
+                                                            <button
+                                                                key={criterion.id}
+                                                                onClick={() => handleCustomChange(student.id, criterion.id)}
+                                                                className={`
+                                                                    flex flex-col items-center justify-center gap-1 px-3 py-2 rounded-xl font-bold text-xs transition-all flex-1 md:flex-none min-w-[70px]
+                                                                    ${isChecked 
+                                                                        ? 'bg-emerald-500 text-white shadow-md shadow-emerald-200 dark:shadow-none' 
+                                                                        : 'bg-slate-100 dark:bg-slate-700/50 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-600'
+                                                                    }
+                                                                `}
+                                                            >
+                                                                <span className="text-lg mb-0.5">{criterion.icon}</span>
+                                                                <span>{criterion.name}</span>
+                                                            </button>
+                                                        );
+                                                    })
+                                                )}
                                             </div>
                                         </td>
                                     </tr>
@@ -467,32 +579,52 @@ export default function AttendancePage() {
                 </div>
 
                 <div className="sticky bottom-6 mt-8 p-3 md:p-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200 dark:border-slate-700 shadow-2xl rounded-2xl md:rounded-3xl flex justify-center items-center gap-3 md:gap-4 z-50 w-full md:w-fit md:mr-auto md:-ml-20 lg:-ml-32 xl:-ml-40 transition-all duration-300">
-                    <button
-                        onClick={toggleAllLate}
-                        disabled={isHoliday}
-                        className={`px-2 py-3 md:px-5 md:py-3 rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all flex items-center justify-center gap-1 md:gap-2 shadow-sm disabled:opacity-50 w-[110px] md:w-auto ${allLate
-                                ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
-                                : 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/30'
-                            }`}
-                    >
-                        <span>{allLate ? '❌' : '⏱️'}</span>
-                        <span className="hidden sm:inline">{allLate ? 'إلغاء التأخير' : 'تأخير الكل'}</span>
-                        <span className="sm:inline-block hidden">{/* This was to fix sm:hidden text width */}</span>
-                        <span className="sm:hidden">{allLate ? 'إلغاء' : 'تأخير'}</span>
-                    </button>
-                    <button
-                        onClick={toggleAllPresent}
-                        disabled={isHoliday}
-                        className={`px-2 py-3 md:px-5 md:py-3 rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all flex items-center justify-center gap-1 md:gap-2 shadow-sm disabled:opacity-50 w-[110px] md:w-auto ${allPresent
-                                ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
-                                : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/30'
-                            }`}
-                    >
-                        <span>{allPresent ? '❌' : '✅'}</span>
-                        <span className="hidden sm:inline">{allPresent ? 'إلغاء الحضور' : 'تحضير الكل'}</span>
-                        <span className="sm:inline-block hidden">{/* This was to fix sm:hidden text width */}</span>
-                        <span className="sm:hidden">{allPresent ? 'إلغاء' : 'حضور'}</span>
-                    </button>
+                    {halaqaCriteria.length > 0 && viewMode === 'CUSTOM' ? (
+                        <div className="flex gap-2">
+                            <button
+                                onClick={toggleAllCustom}
+                                disabled={isHoliday}
+                                className={`px-2 py-3 md:px-5 md:py-3 rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all flex items-center justify-center gap-1 md:gap-2 shadow-sm disabled:opacity-50 w-[120px] md:w-auto ${allCustom
+                                        ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
+                                        : 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/30'
+                                    }`}
+                            >
+                                <span>{allCustom ? '❌' : '🌟'}</span>
+                                <span className="hidden sm:inline">{allCustom ? 'إلغاء التحديد' : 'تحديد الكل'}</span>
+                                <span className="sm:hidden">{allCustom ? 'إلغاء' : 'تحديد'}</span>
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            onClick={toggleAllLate}
+                            disabled={isHoliday}
+                            className={`px-2 py-3 md:px-5 md:py-3 rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all flex items-center justify-center gap-1 md:gap-2 shadow-sm disabled:opacity-50 w-[110px] md:w-auto ${allLate
+                                    ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
+                                    : 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/30'
+                                }`}
+                        >
+                            <span>{allLate ? '❌' : '⏱️'}</span>
+                            <span className="hidden sm:inline">{allLate ? 'إلغاء التأخير' : 'تأخير الكل'}</span>
+                            <span className="sm:inline-block hidden">{/* This was to fix sm:hidden text width */}</span>
+                            <span className="sm:hidden">{allLate ? 'إلغاء' : 'تأخير'}</span>
+                        </button>
+                    )}
+                    
+                    {halaqaCriteria.length > 0 && viewMode === 'CUSTOM' ? null : (
+                        <button
+                            onClick={toggleAllPresent}
+                            disabled={isHoliday}
+                            className={`px-2 py-3 md:px-5 md:py-3 rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all flex items-center justify-center gap-1 md:gap-2 shadow-sm disabled:opacity-50 w-[110px] md:w-auto ${allPresent
+                                    ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
+                                    : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/30'
+                                }`}
+                        >
+                            <span>{allPresent ? '❌' : '✅'}</span>
+                            <span className="hidden sm:inline">{allPresent ? 'إلغاء الحضور' : 'تحضير الكل'}</span>
+                            <span className="sm:inline-block hidden">{/* This was to fix sm:hidden text width */}</span>
+                            <span className="sm:hidden">{allPresent ? 'إلغاء' : 'حضور'}</span>
+                        </button>
+                    )}
                     <button
                         onClick={saveAttendance}
                         disabled={saving || isHoliday}
@@ -512,6 +644,18 @@ export default function AttendancePage() {
                         ) : (isHoliday ? 'التحضير مغلق' : 'حفظ الكشف النهائي')}
                     </button>
                 </div>
+
+                {/* Floating Button for Custom Criteria Toggle */}
+                {halaqaCriteria.length > 0 && (
+                    <button
+                        onClick={() => setViewMode(viewMode === 'ATTENDANCE' ? 'CUSTOM' : 'ATTENDANCE')}
+                        className={`fixed bottom-[100px] md:bottom-10 right-6 md:right-10 w-14 h-14 rounded-full shadow-2xl flex items-center justify-center text-3xl transition-all hover:scale-110 active:scale-95 z-50 animate-bounce-slow
+                            ${viewMode === 'CUSTOM' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-800 text-indigo-500 border-2 border-indigo-100 dark:border-indigo-900'}`}
+                        title="تغيير واجهة التقييم"
+                    >
+                        {viewMode === 'CUSTOM' ? '📝' : '🌟'}
+                    </button>
+                )}
             </main>
         </div>
     );

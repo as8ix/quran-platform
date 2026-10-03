@@ -19,7 +19,7 @@ export default function AutoPointsPage() {
     const [halaqas, setHalaqas] = useState([]);
     const [selectedHalaqa, setSelectedHalaqa] = useState('');
     const [settings, setSettings] = useState({
-        presentPoints: 1, latePoints: 0, absentPoints: -1, hifzPoints: 2, murajaahPoints: 1, isActive: false
+        presentPoints: 1, latePoints: 0, absentPoints: -1, hifzPoints: 2, murajaahPoints: 1, isActive: false, customCriteria: []
     });
     const [leaderboard, setLeaderboard] = useState([]);
     const [history, setHistory] = useState([]);
@@ -179,6 +179,7 @@ export default function AutoPointsPage() {
                     hifzPoints: data.hifzPoints ?? 2,
                     murajaahPoints: data.murajaahPoints ?? 1,
                     isActive: data.isActive ?? false,
+                    customCriteria: data.customCriteria ?? [],
                 });
             }
         } catch (e) {}
@@ -405,6 +406,94 @@ export default function AutoPointsPage() {
                                         </tr>
                                     </tbody>
                                 </table>
+                            </div>
+
+                            {/* Custom Assessment Criteria Section */}
+                            <div className="pt-6 border-t border-slate-100 dark:border-slate-800">
+                                <div className="flex items-center justify-between mb-4">
+                                    <div>
+                                        <label className="block text-sm font-black text-slate-700 dark:text-slate-300 ml-1">معايير التقييم المخصصة 🌟</label>
+                                        <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mt-1">مثل: اللباس، التجهيز المسبق، إلخ.</p>
+                                    </div>
+                                    <button 
+                                        onClick={() => {
+                                            setSettings({
+                                                ...settings,
+                                                customCriteria: [
+                                                    ...(settings.customCriteria || []), 
+                                                    { id: `c_${Date.now()}`, name: '', points: 1, icon: '🌟' }
+                                                ]
+                                            });
+                                        }}
+                                        className="px-3 py-1.5 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 text-xs font-black rounded-lg hover:bg-emerald-200 dark:hover:bg-emerald-900/50 transition-colors flex items-center gap-1"
+                                    >
+                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
+                                        إضافة معيار
+                                    </button>
+                                </div>
+
+                                <div className="space-y-3">
+                                    {!settings.customCriteria || settings.customCriteria.length === 0 ? (
+                                        <div className="text-center py-6 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700">
+                                            <span className="text-2xl opacity-50 mb-2 block">📋</span>
+                                            <p className="text-xs font-bold text-slate-400">لا توجد معايير مخصصة مضافة بعد</p>
+                                        </div>
+                                    ) : (
+                                        settings.customCriteria.map((criterion, index) => (
+                                            <div key={criterion.id} className="flex flex-col sm:flex-row gap-3 p-4 bg-white/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-2xl items-start sm:items-center">
+                                                <div className="flex-1 flex gap-2 w-full">
+                                                    <input 
+                                                        type="text" 
+                                                        value={criterion.icon} 
+                                                        onChange={(e) => {
+                                                            const newC = [...settings.customCriteria];
+                                                            newC[index].icon = e.target.value;
+                                                            setSettings({ ...settings, customCriteria: newC });
+                                                        }}
+                                                        placeholder="أيقونة"
+                                                        className="w-16 px-3 py-2 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-600 rounded-xl focus:border-emerald-500 outline-none text-center font-bold"
+                                                    />
+                                                    <input 
+                                                        type="text" 
+                                                        value={criterion.name} 
+                                                        onChange={(e) => {
+                                                            const newC = [...settings.customCriteria];
+                                                            newC[index].name = e.target.value;
+                                                            setSettings({ ...settings, customCriteria: newC });
+                                                        }}
+                                                        placeholder="اسم المعيار (مثال: اللباس)"
+                                                        className="flex-1 px-4 py-2 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-600 rounded-xl focus:border-emerald-500 outline-none font-bold dark:text-white"
+                                                    />
+                                                </div>
+                                                <div className="flex items-center gap-2 w-full sm:w-auto">
+                                                    <div className="relative flex-1 sm:w-28">
+                                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">نقاط:</span>
+                                                        <input 
+                                                            type="number" 
+                                                            value={criterion.points} 
+                                                            onChange={(e) => {
+                                                                const newC = [...settings.customCriteria];
+                                                                newC[index].points = parseInt(e.target.value) || 0;
+                                                                setSettings({ ...settings, customCriteria: newC });
+                                                            }}
+                                                            min="0"
+                                                            className="w-full pl-3 pr-12 py-2 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-600 rounded-xl focus:border-emerald-500 outline-none font-bold text-left dark:text-white"
+                                                        />
+                                                    </div>
+                                                    <button 
+                                                        onClick={() => {
+                                                            const newC = settings.customCriteria.filter((_, i) => i !== index);
+                                                            setSettings({ ...settings, customCriteria: newC });
+                                                        }}
+                                                        className="p-2.5 text-red-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors"
+                                                    >
+                                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
                             </div>
                             
                             <div className="flex justify-end mt-6">

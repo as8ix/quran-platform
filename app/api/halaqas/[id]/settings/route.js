@@ -16,7 +16,7 @@ export async function PUT(request, { params }) {
         }
 
         const body = await request.json();
-        const { name, logo, streakCriteria, maxErrors, maxAlerts } = body;
+        const { name, logo, streakCriteria, maxErrors, maxAlerts, customCriteria } = body;
 
         // Verify ownership (only the teacher or supervisor can update)
         const halaqa = await prisma.halaqa.findUnique({
@@ -41,6 +41,7 @@ export async function PUT(request, { params }) {
                 streakCriteria: streakCriteria !== undefined ? streakCriteria : undefined,
                 maxErrors: maxErrors !== undefined ? maxErrors : undefined,
                 maxAlerts: maxAlerts !== undefined ? maxAlerts : undefined,
+                customCriteria: customCriteria !== undefined ? (customCriteria.length > 0 ? customCriteria : null) : undefined,
             }
         });
 

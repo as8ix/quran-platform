@@ -44,6 +44,7 @@ export async function GET(request) {
                 streakCriteria: true,
                 maxErrors: true,
                 maxAlerts: true,
+                customCriteria: true,
                 teacher: {
                     select: { id: true, name: true }
                 },

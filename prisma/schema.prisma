@@ -52,6 +52,7 @@ model Halaqa {
   streakCriteria            String            @default("ATTENDANCE_AND_DAILY_TARGET")
   maxAlerts                 Int?
   maxErrors                 Int?
+  customCriteria            Json?
   autoPointSetting          AutoPointSetting?
   families                  Family[]
   mergedWith                Halaqa?           @relation("HalaqaMerge", fields: [mergedWithId], references: [id])
@@ -146,12 +147,13 @@ model Point {
 }
 
 model Attendance {
-  id        Int      @id @default(autoincrement())
-  studentId Int
-  date      DateTime @default(now())
-  status    String
-  mosqueId  Int?     @default(1)
-  mosque    Mosque?  @relation(fields: [mosqueId], references: [id])
+  id            Int      @id @default(autoincrement())
+  studentId     Int
+  date          DateTime @default(now())
+  status        String
+  customResults Json?
+  mosqueId      Int?     @default(1)
+  mosque        Mosque?  @relation(fields: [mosqueId], references: [id])
   student   Student  @relation(fields: [studentId], references: [id])
 
   @@index([mosqueId])
