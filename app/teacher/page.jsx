@@ -421,6 +421,8 @@ export default function TeacherDashboard() {
     const [showBulkReviewModal, setShowBulkReviewModal] = useState(false);
     const [bulkReviewPlan, setBulkReviewPlan] = useState('20');
     const [bulkActionLoading, setBulkActionLoading] = useState(false);
+    const [showDeleteConfirmModal, setShowDeleteConfirmModal] = useState(false);
+    const [deleteLoading, setDeleteLoading] = useState(false);
 
     const toggleSelectStudent = (id) => {
         setSelectedStudents(prev => {
@@ -489,6 +491,36 @@ export default function TeacherDashboard() {
             setBulkActionLoading(false);
             setShowBulkReviewModal(false);
         }
+    };
+
+    const handleBulkDeleteStudents = async () => {
+        if (selectedStudents.size === 0) return;
+        setDeleteLoading(true);
+        let successCount = 0;
+        let failCount = 0;
+        const ids = Array.from(selectedStudents);
+        for (const id of ids) {
+            try {
+                const res = await fetch(`/api/students?id=${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    successCount++;
+                } else {
+                    failCount++;
+                }
+            } catch (e) {
+                failCount++;
+            }
+        }
+        if (successCount > 0) {
+            toast.success(`تم حذف ${successCount} طالب بنجاح`);
+        }
+        if (failCount > 0) {
+            toast.error(`فشل حذف ${failCount} طالب`);
+        }
+        setDeleteLoading(false);
+        setShowDeleteConfirmModal(false);
+        exitSelectionMode();
+        fetchStudents();
     };
 
     const getFirstName = (fullName) => {
@@ -1315,6 +1347,13 @@ export default function TeacherDashboard() {
                                 >
                                     <span>🔄</span> تعديل المراجعة
                                 </button>
+                                <button
+                                    onClick={() => setShowDeleteConfirmModal(true)}
+                                    className="flex items-center gap-1.5 px-4 py-2.5 bg-rose-600 text-white rounded-xl font-black text-xs hover:bg-rose-700 transition-all active:scale-95 shadow-lg shadow-rose-200 dark:shadow-none"
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                    حذف الطلاب
+                                </button>
                             </>
                         )}
                         <div className="w-[1px] h-8 bg-slate-200 dark:bg-slate-800 hidden sm:block"></div>
@@ -1423,6 +1462,53 @@ export default function TeacherDashboard() {
                             <button
                                 onClick={() => setShowBulkReviewModal(false)}
                                 className="flex-1 py-4 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 rounded-2xl font-black hover:bg-slate-200 dark:hover:bg-slate-600 transition-all active:scale-95"
+                            >
+                                إلغاء
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Delete Students Confirmation Modal */}
+            {showDeleteConfirmModal && (
+                <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 backdrop-blur-[12px] md:backdrop-blur-[20px]">
+                    <div className="absolute inset-0 bg-slate-900/40 dark:bg-slate-900/60 animate-fadeIn" onClick={() => !deleteLoading && setShowDeleteConfirmModal(false)}></div>
+                    <div className="relative bg-white dark:bg-slate-900 rounded-[2rem] w-full max-w-md p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-slate-800 animate-scale-in">
+                        <div className="flex items-center gap-4 mb-6">
+                            <div className="w-14 h-14 bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center justify-center text-2xl shadow-inner">
+                                🗑️
+                            </div>
+                            <div>
+                                <h3 className="text-xl font-black text-slate-800 dark:text-white">تأكيد حذف الطلاب</h3>
+                                <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{selectedStudents.size} طالب محدد للحذف</p>
+                            </div>
+                        </div>
+
+                        <div className="bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-300 p-4 rounded-xl text-sm font-bold border border-rose-100 dark:border-rose-900/30 flex items-start gap-3 mb-6">
+                            <span className="text-xl mt-0.5">⚠️</span>
+                            <div>
+                                <p className="mb-1">هل أنت متأكد من حذف <span className="text-rose-800 dark:text-rose-200 font-black">{selectedStudents.size}</span> طالب؟</p>
+                                <p className="text-xs text-rose-500 dark:text-rose-400">سيتم حذف جميع بيانات الطلاب المحددين بما في ذلك الجلسات والحضور والنقاط والخطط. هذا الإجراء لا يمكن التراجع عنه!</p>
+                            </div>
+                        </div>
+
+                        <div className="flex gap-3">
+                            <button
+                                onClick={handleBulkDeleteStudents}
+                                disabled={deleteLoading}
+                                className="flex-[2] py-4 bg-rose-600 text-white rounded-2xl font-black hover:bg-rose-700 transition-all active:scale-95 shadow-lg shadow-rose-200 dark:shadow-none disabled:opacity-50 flex items-center justify-center gap-2"
+                            >
+                                {deleteLoading ? (
+                                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                ) : (
+                                    'نعم، احذف الطلاب'
+                                )}
+                            </button>
+                            <button
+                                onClick={() => setShowDeleteConfirmModal(false)}
+                                disabled={deleteLoading}
+                                className="flex-1 py-4 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 rounded-2xl font-black hover:bg-slate-200 dark:hover:bg-slate-600 transition-all active:scale-95 disabled:opacity-50"
                             >
                                 إلغاء
                             </button>

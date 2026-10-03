@@ -394,6 +394,48 @@ export async function POST(request) {
                     return s ? s.id : null;
                 };
 
+                // Fetch all hifz sessions today for this student (cumulative coverage check)
+                const allTodayHifzSessions = await prisma.session.findMany({
+                    where: {
+                        studentId: targetStudentId,
+                        date: { gte: startOfDay, lte: endOfDay },
+                        hifzSurah: { not: null }
+                    },
+                    select: { hifzSurah: true, hifzFromAyah: true, hifzToAyah: true }
+                });
+
+                // Group ayah ranges by surah ID for consistent matching
+                const hifzCoverageBySurahId = {};
+                allTodayHifzSessions.forEach(s => {
+                    if (s.hifzFromAyah != null && s.hifzToAyah != null) {
+                        const sId = getSurahId(s.hifzSurah);
+                        if (sId) {
+                            if (!hifzCoverageBySurahId[sId]) {
+                                hifzCoverageBySurahId[sId] = [];
+                            }
+                            hifzCoverageBySurahId[sId].push([
+                                Math.min(s.hifzFromAyah, s.hifzToAyah),
+                                Math.max(s.hifzFromAyah, s.hifzToAyah)
+                            ]);
+                        }
+                    }
+                });
+
+                // Helper: merge ayah ranges and check if they fully cover [planMin, planMax]
+                const checkFullCoverage = (ranges, planMin, planMax) => {
+                    if (!ranges || ranges.length === 0) return false;
+                    const sorted = [...ranges].sort((a, b) => a[0] - b[0]);
+                    const merged = [];
+                    for (const [start, end] of sorted) {
+                        if (merged.length > 0 && start <= merged[merged.length - 1][1] + 1) {
+                            merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], end);
+                        } else {
+                            merged.push([start, end]);
+                        }
+                    }
+                    return merged.some(([mStart, mEnd]) => mStart <= planMin && mEnd >= planMax);
+                };
+
                 const hifzSessionSurahId = getSurahId(hifzSurah);
                 const mFromS = getSurahId(murajaahFromSurah);
                 const mToS = getSurahId(murajaahToSurah) || mFromS;
@@ -416,15 +458,13 @@ export async function POST(request) {
                         if (entry.surahId === hifzSessionSurahId) {
                             const hifzPlanFromAyah = entry.fromAyah || 1;
                             const hifzPlanToAyah = entry.toAyah || 1;
-                            const sessionHFromAyah = safeParseInt(hifzFromAyah) || 1;
-                            const sessionHToAyah = safeParseInt(hifzToAyah) || 1;
-                            
                             const pMinA = Math.min(hifzPlanFromAyah, hifzPlanToAyah);
                             const pMaxA = Math.max(hifzPlanFromAyah, hifzPlanToAyah);
-                            const sMinA = Math.min(sessionHFromAyah, sessionHToAyah);
-                            const sMaxA = Math.max(sessionHFromAyah, sessionHToAyah);
 
-                            if (sMinA <= pMaxA && sMaxA >= pMinA) {
+                            // Cumulative coverage: check if ALL today's hifz sessions combined
+                            // fully cover the plan's required ayah range
+                            const surahRanges = hifzCoverageBySurahId[entry.surahId] || [];
+                            if (checkFullCoverage(surahRanges, pMinA, pMaxA)) {
                                 isMatch = true;
                             }
                         }

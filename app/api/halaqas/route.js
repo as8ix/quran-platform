@@ -231,17 +231,34 @@ export async function DELETE(request) {
 
         if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 });
 
-        // Unlink students first
-        await prisma.student.updateMany({
-            where: { halaqaId: parseInt(id) },
-            data: { halaqaId: null }
-        });
+        const halaqaId = parseInt(id);
 
-        await prisma.halaqa.delete({
-            where: { id: parseInt(id) }
+        // Get all student IDs in this halaqa
+        const studentsInHalaqa = await prisma.student.findMany({
+            where: { halaqaId },
+            select: { id: true }
         });
+        const studentIds = studentsInHalaqa.map(s => s.id);
 
-        return NextResponse.json({ message: 'Halaqa deleted' });
+        // Delete all students and their relations, then the halaqa, in a single transaction
+        const ops = [];
+        if (studentIds.length > 0) {
+            ops.push(
+                prisma.attendance.deleteMany({ where: { studentId: { in: studentIds } } }),
+                prisma.session.deleteMany({ where: { studentId: { in: studentIds } } }),
+                prisma.exam.deleteMany({ where: { studentId: { in: studentIds } } }),
+                prisma.notification.deleteMany({ where: { studentId: { in: studentIds } } }),
+                prisma.eventAssignment.deleteMany({ where: { studentId: { in: studentIds } } }),
+                prisma.studyPlanEntry.deleteMany({ where: { studentId: { in: studentIds } } }),
+                prisma.point.deleteMany({ where: { studentId: { in: studentIds } } }),
+                prisma.student.deleteMany({ where: { id: { in: studentIds } } })
+            );
+        }
+        ops.push(prisma.halaqa.delete({ where: { id: halaqaId } }));
+
+        await prisma.$transaction(ops);
+
+        return NextResponse.json({ message: 'Halaqa and all students deleted', deletedStudents: studentIds.length });
     } catch (error) {
         console.error("Delete Halaqa Error:", error);
         return NextResponse.json({ error: 'Failed to delete halaqa' }, { status: 500 });

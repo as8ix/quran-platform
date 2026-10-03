@@ -296,7 +296,7 @@ export default function SupervisorDashboard() {
             <div className="premium-glass p-6 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-800 flex flex-col gap-4 min-w-[300px]">
                 <div className="font-bold text-slate-800 dark:text-white text-lg">
                     هل أنت متأكد من حذف حلقة "{name}"؟
-                    <div className="text-sm text-red-500 mt-2 font-medium">سيتم إلغاء ربط الطلاب بالحلقة ولكن لن يتم حذفهم.</div>
+                    <div className="text-sm text-red-500 mt-2 font-medium">⚠️ سيتم حذف الحلقة وجميع طلابها نهائياً بما في ذلك جلساتهم وحضورهم ونقاطهم وخططهم. هذا الإجراء لا يمكن التراجع عنه!</div>
                 </div>
                 <div className="flex gap-3 mt-2">
                     <button onClick={() => { toast.dismiss(t.id); performDeleteHalaqa(id); }} className="flex-1 px-4 py-2.5 bg-red-600 text-white rounded-xl text-sm font-bold hover:bg-red-700 transition-colors shadow-lg shadow-red-200">نعم، حذف</button>
