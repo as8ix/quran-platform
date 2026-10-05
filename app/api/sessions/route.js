@@ -273,7 +273,7 @@ export async function POST(request) {
             errorsCount, alertsCount, cleanPagesCount,
             minorErrorsCount, minorAlertsCount, minorCleanPagesCount,
             hifzErrors, hifzAlerts, hifzCleanPages,
-            quranicEventId
+            quranicEventId, stations
         } = body;
 
         const targetStudentId = parseInt(studentId);
@@ -336,7 +336,8 @@ export async function POST(request) {
                 minorCleanPagesCount: safeParseFloat(minorCleanPagesCount),
                 isGoalAchieved: body.isGoalAchieved || false,
                 quranicEventId: safeParseInt(quranicEventId),
-                date: body.sessionDate ? new Date(body.sessionDate) : new Date()
+                date: body.sessionDate ? new Date(body.sessionDate) : new Date(),
+                stations: stations || null
             }
         });
 
@@ -394,19 +395,18 @@ export async function POST(request) {
                     return s ? s.id : null;
                 };
 
-                // Fetch all hifz sessions today for this student (cumulative coverage check)
-                const allTodayHifzSessions = await prisma.session.findMany({
+                // Fetch all sessions today for this student (cumulative coverage check)
+                const allTodaySessions = await prisma.session.findMany({
                     where: {
                         studentId: targetStudentId,
-                        date: { gte: startOfDay, lte: endOfDay },
-                        hifzSurah: { not: null }
+                        date: { gte: startOfDay, lte: endOfDay }
                     },
-                    select: { hifzSurah: true, hifzFromAyah: true, hifzToAyah: true }
+                    select: { hifzSurah: true, hifzFromAyah: true, hifzToAyah: true, stations: true }
                 });
 
                 // Group ayah ranges by surah ID for consistent matching
                 const hifzCoverageBySurahId = {};
-                allTodayHifzSessions.forEach(s => {
+                allTodaySessions.forEach(s => {
                     if (s.hifzFromAyah != null && s.hifzToAyah != null) {
                         const sId = getSurahId(s.hifzSurah);
                         if (sId) {
@@ -418,6 +418,20 @@ export async function POST(request) {
                                 Math.max(s.hifzFromAyah, s.hifzToAyah)
                             ]);
                         }
+                    }
+                    if (s.stations && Array.isArray(s.stations)) {
+                        s.stations.forEach(st => {
+                            if (st.type === 'HIFZ' && st.fromAyah != null && st.toAyah != null) {
+                                const sId = getSurahId(st.surah);
+                                if (sId) {
+                                    if (!hifzCoverageBySurahId[sId]) hifzCoverageBySurahId[sId] = [];
+                                    hifzCoverageBySurahId[sId].push([
+                                        Math.min(st.fromAyah, st.toAyah),
+                                        Math.max(st.fromAyah, st.toAyah)
+                                    ]);
+                                }
+                            }
+                        });
                     }
                 });
 
@@ -451,6 +465,23 @@ export async function POST(request) {
                     return sMin <= pMax && sMax >= pMin;
                 };
 
+                // Build a list of all Murajaah ranges from this session (Main + Minor + Stations)
+                const murajaahRanges = [];
+                if (mFromS) murajaahRanges.push({ start: mFromS, end: mToS });
+                if (minFromS) murajaahRanges.push({ start: minFromS, end: minToS });
+                
+                if (stations && Array.isArray(stations)) {
+                    stations.forEach(st => {
+                        if (st.type === 'MURAJAAH' && st.surah) {
+                            const stFromS = getSurahId(st.surah);
+                            const stToS = getSurahId(st.toSurah) || stFromS;
+                            if (stFromS) {
+                                murajaahRanges.push({ start: stFromS, end: stToS });
+                            }
+                        }
+                    });
+                }
+
                 for (const entry of todayPlanEntries) {
                     let isMatch = false;
 
@@ -473,9 +504,11 @@ export async function POST(request) {
                             const planStartS = entry.surahId;
                             const planEndS = entry.toSurahId || entry.surahId;
 
-                            if (checkSurahOverlap(planStartS, planEndS, mFromS, mToS) || 
-                                checkSurahOverlap(planStartS, planEndS, minFromS, minToS)) {
-                                isMatch = true;
+                            for (const range of murajaahRanges) {
+                                if (checkSurahOverlap(planStartS, planEndS, range.start, range.end)) {
+                                    isMatch = true;
+                                    break;
+                                }
                             }
                         }
                     }
@@ -639,6 +672,7 @@ export async function PUT(request) {
         if (fields.minorCleanPagesCount !== undefined)     updateData.minorCleanPagesCount = safeParseFloat(fields.minorCleanPagesCount);
         if (fields.isGoalAchieved !== undefined)           updateData.isGoalAchieved = fields.isGoalAchieved;
         if (fields.quranicEventId !== undefined)           updateData.quranicEventId = safeParseInt(fields.quranicEventId);
+        if (fields.stations !== undefined)                 updateData.stations = fields.stations;
 
         const updated = await prisma.session.update({
             where: { id: parseInt(id) },

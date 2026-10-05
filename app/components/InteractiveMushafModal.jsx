@@ -116,7 +116,7 @@ function SinglePageView({ pageData, pageNum, wordMarks, savedMistakes = [], hand
     }
 
     const pageBgColor = hasAssigned 
-        ? (mode === 'HIFZ' ? (isDarkMode ? 'bg-[#0B2C24]/80' : 'bg-emerald-100') : mode === 'MURAJAAH' ? (isDarkMode ? 'bg-[#1A1F36]/80' : 'bg-indigo-100') : mode === 'MINOR_MURAJAAH' ? (isDarkMode ? 'bg-[#152336]/80' : 'bg-blue-100') : '') 
+        ? (mode === 'HIFZ' ? (isDarkMode ? 'bg-[#0B2C24]/80' : 'bg-emerald-100') : mode === 'MURAJAAH' ? (isDarkMode ? 'bg-[#1A1F36]/80' : 'bg-indigo-100') : mode === 'MINOR_MURAJAAH' ? (isDarkMode ? 'bg-[#152336]/80' : 'bg-blue-100') : mode?.startsWith('STATION_') ? (isDarkMode ? 'bg-[#1e1b4b]/80' : 'bg-indigo-50') : '') 
         : '';
 
     return (
@@ -292,13 +292,14 @@ function SinglePageView({ pageData, pageNum, wordMarks, savedMistakes = [], hand
 export default function InteractiveMushafModal({
     isOpen,
     onClose,
-    mode = 'HIFZ', // 'HIFZ' | 'MURAJAAH'
+    mode = 'HIFZ', // 'HIFZ' | 'MURAJAAH' | 'MINOR_MURAJAAH' | 'STATION_X'
     initialPage = 1,
     assignedRange = null,
     hifzLimitRange = null,
     studentName = '',
     studentId = null, // For mistake tracking
     teacherId = null, // For mistake tracking
+    extraStations = [], // New: Receive stations from parent
     onConfirmSession, // Callback returning session evaluation data
     onModeToggle, // Optional callback to switch mode in parent
     assignedStartPage // The exact start page for the current assigned mode
@@ -1093,8 +1094,8 @@ export default function InteractiveMushafModal({
                                     </button>
                                 </div>
 
-                                {/* Left Side: Switch to Murajaah */}
-                                <div className="flex-1 flex justify-end">
+                                {/* Left Side: Switch to Murajaah or Stations */}
+                                <div className="flex-1 flex justify-end items-center gap-1 sm:gap-2">
                                     {onModeToggle && mode === 'HIFZ' ? (
                                         <button 
                                             onClick={(e) => { e.stopPropagation(); onModeToggle('MURAJAAH_ANY'); }} 
@@ -1102,7 +1103,28 @@ export default function InteractiveMushafModal({
                                         >
                                             <span className="text-[11px] sm:text-xs font-black">للمراجعة 🔄</span>
                                         </button>
-                                    ) : <div />}
+                                    ) : onModeToggle && mode !== 'HIFZ' ? (
+                                        <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto hide-scrollbar max-w-[120px] sm:max-w-[200px]">
+                                            <button
+                                                onClick={(e) => { e.stopPropagation(); onModeToggle?.('STATION_NEW'); }}
+                                                className={`shrink-0 px-2 sm:px-3 py-1.5 rounded-xl border text-[10px] sm:text-xs font-black shadow-sm flex items-center gap-1 transition-all ${isDarkMode ? 'bg-[#152336] text-blue-300 border-[#2A3F5F] hover:bg-[#1E3048]' : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'}`}
+                                                title="إضافة محطة مراجعة"
+                                            >
+                                                <span>➕</span> <span className="hidden sm:inline">محطة</span>
+                                            </button>
+                                            
+                                            {/* Render Extra Stations */}
+                                            {extraStations.map((st, idx) => (
+                                                <button
+                                                    key={st.id || idx}
+                                                    onClick={(e) => { e.stopPropagation(); onModeToggle?.(`STATION_${st.id}`); }}
+                                                    className={`shrink-0 px-2 sm:px-3 py-1.5 rounded-xl border text-[10px] sm:text-xs font-black shadow-sm transition-all ${mode === 'STATION_' + st.id ? (isDarkMode ? 'bg-[#312e81] text-indigo-200 border-indigo-500' : 'bg-indigo-600 text-white border-indigo-700') : (isDarkMode ? 'bg-[#1A1F36] text-indigo-400 border-[#2A3F5F]' : 'bg-white text-indigo-600 border-indigo-200')}`}
+                                                >
+                                                    محطة {idx + 1}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    ) : null}
                                 </div>
                             </div>
                         </>

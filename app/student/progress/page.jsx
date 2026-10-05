@@ -296,46 +296,47 @@ export default function StudentProgressPage() {
                                 )}
 
                                 <div className="overflow-hidden rounded-[2.5rem] p-4">
-                                    <div
-                                        className="flex transition-transform duration-500 ease-in-out"
-                                        style={{ transform: `translateX(${currentCertIndex * 100}%)`, direction: 'ltr' }}
-                                    >
-                                        {certificates.map((cert) => (
-                                            <div key={cert.id} className="w-full flex-shrink-0" dir="rtl">
-                                                <div
-                                                    onClick={() => document.getElementById(`modal-${cert.id}`).showModal()}
-                                                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2rem] p-6 flex flex-col sm:flex-row items-center gap-6 cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all group"
-                                                >
-                                                    <div className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700 rounded-[1.5rem] p-3 flex flex-col items-center justify-center relative overflow-hidden group-hover:scale-105 transition-transform shadow-inner">
-                                                        <div className="text-4xl mb-1 filter drop-shadow-sm">🎓</div>
-                                                        <div className="text-[10px] font-black text-slate-500 dark:text-slate-400">فرع {cert.branchNumber}</div>
-                                                    </div>
-
-                                                    <div className="flex-1 text-center sm:text-right">
-                                                        <h4 className="text-xl font-black text-slate-800 dark:text-white mb-2 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">{cert.branchName}</h4>
-                                                        <div className="inline-flex flex-wrap justify-center sm:justify-start gap-2 mb-3">
-                                                            <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">التقدير: {cert.grade} ({cert.percentage}%)</span>
-                                                            <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">التاريخ: {String(cert.date).split('T')[0]}</span>
+                                        <div
+                                            className="flex transition-transform duration-500 ease-in-out"
+                                            style={{ transform: `translateX(-${currentCertIndex * 100}%)`, direction: 'ltr' }}
+                                        >
+                                            {certificates.map((cert) => (
+                                                <div key={cert.id} className="w-full flex-shrink-0" dir="rtl">
+                                                    <div
+                                                        onClick={() => document.getElementById(`modal-${cert.id}`).showModal()}
+                                                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2rem] p-6 flex flex-col sm:flex-row items-center gap-6 cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all group"
+                                                    >
+                                                        <div className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700 rounded-[1.5rem] p-3 flex flex-col items-center justify-center relative overflow-hidden group-hover:scale-105 transition-transform shadow-inner">
+                                                            <div className="text-4xl mb-1 filter drop-shadow-sm">🎓</div>
+                                                            <div className="text-[10px] font-black text-slate-500 dark:text-slate-400">فرع {cert.branchNumber}</div>
                                                         </div>
-                                                        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">اضغط لعرض الشهادة وتفاصيل الاختبار</p>
-                                                    </div>
-                                                </div>
 
-                                                <dialog id={`modal-${cert.id}`} className="modal">
-                                                    <div className="modal-box w-11/12 max-w-4xl bg-transparent shadow-none p-0 overflow-hidden rounded-[2rem]">
-                                                        <ViewKhayrukumCertificateModal
-                                                            certificate={cert}
-                                                            student={student}
-                                                            onClose={() => document.getElementById(`modal-${cert.id}`).close()}
-                                                        />
+                                                        <div className="flex-1 text-center sm:text-right">
+                                                            <h4 className="text-xl font-black text-slate-800 dark:text-white mb-2 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">{cert.title || `فرع ${cert.branchNumber}`}</h4>
+                                                            <div className="inline-flex flex-wrap justify-center sm:justify-start gap-2 mb-3">
+                                                                <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">التقدير: {cert.grade}%</span>
+                                                                <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">التاريخ: {cert.examDate ? String(cert.examDate).split('T')[0] : 'غير محدد'}</span>
+                                                            </div>
+                                                            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">اضغط لعرض الشهادة وتفاصيل الاختبار</p>
+                                                        </div>
                                                     </div>
-                                                    <form method="dialog" className="modal-backdrop bg-slate-900/60 backdrop-blur-sm">
-                                                        <button>close</button>
-                                                    </form>
-                                                </dialog>
-                                            </div>
-                                        ))}
-                                    </div>
+
+                                                    <dialog id={`modal-${cert.id}`} className="modal">
+                                                        <div className="modal-box w-11/12 max-w-4xl bg-transparent shadow-none p-0 overflow-hidden rounded-[2rem]">
+                                                            <ViewKhayrukumCertificateModal
+                                                                isOpen={true}
+                                                                certificate={cert}
+                                                                studentName={student?.name}
+                                                                onClose={() => document.getElementById(`modal-${cert.id}`).close()}
+                                                            />
+                                                        </div>
+                                                        <form method="dialog" className="modal-backdrop bg-slate-900/60 backdrop-blur-sm">
+                                                            <button>close</button>
+                                                        </form>
+                                                    </dialog>
+                                                </div>
+                                            ))}
+                                        </div>
                                 </div>
                             </div>
                             {/* Dots Indicator */}

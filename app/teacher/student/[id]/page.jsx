@@ -59,6 +59,9 @@ export default function StudentDetailsPage() {
     const [alertsCount, setAlertsCount] = useState(0); // For Major Murajaah
     const [hifzErrors, setHifzErrors] = useState(0);    // For Hifz
     const [hifzAlerts, setHifzAlerts] = useState(0);    // For Hifz
+
+    // Extra Stations State
+    const [extraStations, setExtraStations] = useState([]);
     const [hifzCleanPages, setHifzCleanPages] = useState(0); // For Hifz
     const [cleanPagesCount, setCleanPagesCount] = useState(0); // For Major Murajaah
     const [minorErrors, setMinorErrors] = useState(0); // For Minor Murajaah
@@ -99,6 +102,20 @@ export default function StudentDetailsPage() {
                 setMinorMToSurah(data.newToSurah);
                 setMinorMToAyah(data.newToAyah);
             }
+        } else if (data.mode?.startsWith('STATION_')) {
+            const stId = Number(data.mode.replace('STATION_', ''));
+            setExtraStations(prev => prev.map(st => {
+                if (st.id === stId) {
+                    return {
+                        ...st,
+                        errors: data.errorsCount,
+                        alerts: data.alertsCount,
+                        cleanPages: data.cleanPagesCount,
+                        ...(data.newToSurah && data.newToAyah ? { toSurah: data.newToSurah, toAyah: data.newToAyah } : {})
+                    };
+                }
+                return st;
+            }));
         }
         setShowMushafModal(false);
     };
@@ -1230,7 +1247,23 @@ export default function StudentDetailsPage() {
             // Re-calculate Review Pages explicitly:
             let reviewDone = 0;
             if (includesReview && murajaahType) {
-                reviewDone = parseFloat(pagesCount);
+                let majorPages = (murajaahType === 'MAJOR' || murajaahType === 'BOTH') ? (parseFloat(pagesCount) || 0) : 0;
+                let minorPages = (murajaahType === 'MINOR' || murajaahType === 'BOTH') ? (parseFloat(minorPagesCount) || 0) : 0;
+                let stationsPages = 0;
+                if (extraStations?.length > 0) {
+                    extraStations.forEach(st => {
+                        const startPos = getExactPosition(Number(st.fromSurah), Number(st.fromAyah), false);
+                        const endPos = getExactPosition(Number(st.toSurah), Number(st.toAyah), true);
+                        if (startPos !== null && endPos !== null) {
+                            let val = (endPos || 0) - (startPos || 0);
+                            if (isNaN(val)) val = 0;
+                            if (val < 0) val = Math.abs(val);
+                            if (val === 0 && (Number(st.fromSurah) !== Number(st.toSurah) || Number(st.fromAyah) !== Number(st.toAyah))) val = 0.5;
+                            stationsPages += Math.ceil(val * 2) / 2;
+                        }
+                    });
+                }
+                reviewDone = majorPages + minorPages + stationsPages;
                 if (reviewDone < 0) reviewDone = 0;
             }
 
@@ -1293,8 +1326,8 @@ export default function StudentDetailsPage() {
                     minorCleanPagesCount: (includesReview && (murajaahType === 'MINOR' || murajaahType === 'BOTH')) ? (parseFloat(minorCleanPages) || 0) : 0,
 
                     // Summary Stats (Total of Hifz + Murajaah)
-                    pagesCount: (includesReview ? parseFloat(pagesCount) : 0) + (includesHifz ? hifzDone : 0),
-                    resultString: `${((includesReview ? parseFloat(pagesCount) : 0) + (includesHifz ? hifzDone : 0)).toFixed(1)} صفحة`,
+                    pagesCount: reviewDone + (includesHifz ? hifzDone : 0),
+                    resultString: `${(reviewDone + (includesHifz ? hifzDone : 0)).toFixed(1)} صفحة`,
                     notes,
                     errorsCount: (includesReview && (murajaahType === 'MAJOR' || murajaahType === 'BOTH')) ? (parseInt(errorsCount) || 0) : 0,
                     alertsCount: (includesReview && (murajaahType === 'MAJOR' || murajaahType === 'BOTH')) ? (parseInt(alertsCount) || 0) : 0,
@@ -1307,7 +1340,8 @@ export default function StudentDetailsPage() {
                     isFinishedSurah: includesHifz ? isFinishedSurah : false,
                     isGoalAchieved,
                     quranicEventId: isQuranicDaySession ? activeEvent?.id : null,
-                    sessionDate: sessionDate ? new Date(sessionDate).toISOString() : null
+                    sessionDate: sessionDate ? new Date(sessionDate).toISOString() : null,
+                    stations: extraStations
                 })
             });
 
@@ -2457,6 +2491,63 @@ export default function StudentDetailsPage() {
                                                                 </div>
                                                             </div>
                                                         )}
+                                                        
+                                                        {/* Extra Stations UI */}
+                                                        {!isQuranicDaySession && (
+                                                            <div className="mt-4">
+                                                                <div className="flex justify-between items-center mb-4">
+                                                                    <h4 className="text-sm font-black text-indigo-500 px-2">محطات إضافية</h4>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setExtraStations([...extraStations, { id: Date.now(), fromSurah: 1, fromAyah: 1, toSurah: 1, toAyah: 1, errors: 0, alerts: 0, cleanPages: 0 }])}
+                                                                        className="px-3 py-1.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-slate-800 dark:text-indigo-400 dark:hover:bg-slate-700 text-xs font-bold rounded-lg transition-all"
+                                                                    >
+                                                                        + إضافة محطة
+                                                                    </button>
+                                                                </div>
+                                                                
+                                                                {extraStations.map((st, idx) => {
+                                                                    const recalc = (s) => {
+                                                                        const startPos = getExactPosition(Number(s.fromSurah), Number(s.fromAyah), false);
+                                                                        const endPos = getExactPosition(Number(s.toSurah), Number(s.toAyah), true);
+                                                                        if (startPos === null || endPos === null) return { ...s, cleanPages: 0 };
+                                                                        let val = (endPos || 0) - (startPos || 0);
+                                                                        if (isNaN(val)) val = 0;
+                                                                        if (val < 0) val = Math.abs(val);
+                                                                        if (val === 0 && (Number(s.fromSurah) !== Number(s.toSurah) || Number(s.fromAyah) !== Number(s.toAyah))) val = 0.5;
+                                                                        const pagesCount = Math.ceil(val * 2) / 2;
+                                                                        const newClean = Math.max(0, pagesCount - (parseInt(s.errors) || 0) - (parseInt(s.alerts) || 0));
+                                                                        return { ...s, cleanPages: newClean };
+                                                                    };
+                                                                    return (
+                                                                    <div key={st.id} className="p-4 premium-glass rounded-2xl border border-indigo-100 dark:border-indigo-800 shadow-sm mb-4 relative">
+                                                                        <button type="button" onClick={() => setExtraStations(extraStations.filter(s => s.id !== st.id))} className="absolute top-2 left-2 w-6 h-6 flex items-center justify-center bg-red-50 text-red-500 hover:bg-red-100 rounded-full text-xs font-bold">✕</button>
+                                                                        <h5 className="text-xs font-bold text-slate-500 mb-3">محطة {idx + 1}</h5>
+                                                                        
+                                                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+                                                                            <div className="flex gap-2">
+                                                                                <select value={st.fromSurah} onChange={e => setExtraStations(extraStations.map(s => s.id === st.id ? recalc({ ...s, fromSurah: parseInt(e.target.value) }) : s))} className="w-2/3 px-3 py-2 bg-indigo-50/50 dark:bg-slate-800 rounded-xl text-xs font-bold text-slate-900 dark:text-white">
+                                                                                    {reviewableSurahs.map(s => <option key={s.id} value={s.id} className="text-slate-900 dark:text-white dark:bg-slate-900">{s.name}</option>)}
+                                                                                </select>
+                                                                                <input type="number" value={st.fromAyah} min="1" max={quranData.find(x => x.id === st.fromSurah)?.ayahs} onFocus={(e) => e.target.select()} onChange={e => { const val = e.target.value; setExtraStations(extraStations.map(s => { if (s.id !== st.id) return s; if (val === '') return recalc({ ...s, fromAyah: '' }); const parsed = parseInt(val); const max = quranData.find(x => x.id === s.fromSurah)?.ayahs || 1; return recalc({ ...s, fromAyah: parsed > max ? max : parsed }); })); }} className="w-1/3 px-3 py-2 bg-indigo-50/50 dark:bg-slate-800 rounded-xl text-xs font-bold text-center text-slate-900 dark:text-white" placeholder="آية" />
+                                                                            </div>
+                                                                            <div className="flex gap-2">
+                                                                                <select value={st.toSurah} onChange={e => { const surahId = parseInt(e.target.value); const maxAyahs = quranData.find(x => x.id === surahId)?.ayahs || 1; setExtraStations(extraStations.map(s => s.id === st.id ? recalc({ ...s, toSurah: surahId, toAyah: maxAyahs }) : s)); }} className="w-2/3 px-3 py-2 bg-indigo-50/50 dark:bg-slate-800 rounded-xl text-xs font-bold text-slate-900 dark:text-white">
+                                                                                    {reviewableSurahs.map(s => <option key={s.id} value={s.id} className="text-slate-900 dark:text-white dark:bg-slate-900">{s.name}</option>)}
+                                                                                </select>
+                                                                                <input type="number" value={st.toAyah} min="1" max={quranData.find(x => x.id === st.toSurah)?.ayahs} onFocus={(e) => e.target.select()} onChange={e => { const val = e.target.value; setExtraStations(extraStations.map(s => { if (s.id !== st.id) return s; if (val === '') return recalc({ ...s, toAyah: '' }); const parsed = parseInt(val); const max = quranData.find(x => x.id === s.toSurah)?.ayahs || 1; return recalc({ ...s, toAyah: parsed > max ? max : parsed }); })); }} className="w-1/3 px-3 py-2 bg-indigo-50/50 dark:bg-slate-800 rounded-xl text-xs font-bold text-center text-slate-900 dark:text-white" placeholder="آية" />
+                                                                            </div>
+                                                                        </div>
+                                                                        
+                                                                        <div className="grid grid-cols-3 gap-2">
+                                                                            <input type="number" placeholder="أخطاء" min="0" value={st.errors === 0 ? '' : st.errors} onFocus={(e) => e.target.select()} onChange={e => setExtraStations(extraStations.map(s => s.id === st.id ? recalc({ ...s, errors: e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value) || 0) }) : s))} className="px-3 py-2 bg-red-50/50 dark:bg-red-900/30 border border-red-100 dark:border-red-800 rounded-xl text-xs font-bold text-red-600 dark:text-red-400 text-center" />
+                                                                            <input type="number" placeholder="تنبيهات" min="0" value={st.alerts === 0 ? '' : st.alerts} onFocus={(e) => e.target.select()} onChange={e => setExtraStations(extraStations.map(s => s.id === st.id ? recalc({ ...s, alerts: e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value) || 0) }) : s))} className="px-3 py-2 bg-orange-50/50 dark:bg-orange-900/30 border border-orange-100 dark:border-orange-800 rounded-xl text-xs font-bold text-orange-600 dark:text-orange-400 text-center" />
+                                                                            <input type="number" step="0.1" placeholder="نقية" min="0" value={st.cleanPages === 0 ? '' : st.cleanPages} onFocus={(e) => e.target.select()} onChange={e => setExtraStations(extraStations.map(s => s.id === st.id ? { ...s, cleanPages: e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0) } : s))} className="px-3 py-2 bg-emerald-50/50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800 rounded-xl text-xs font-bold text-emerald-600 dark:text-emerald-400 text-center" />
+                                                                        </div>
+                                                                    </div>
+                                                                )})}
+                                                            </div>
+                                                        )}
                                                     </>
                                                 ) : (
                                                     <div className="text-center py-10 bg-white/50 dark:bg-slate-800/50 rounded-3xl border-2 border-dashed border-indigo-200 dark:border-indigo-800">
@@ -2846,11 +2937,36 @@ export default function StudentDetailsPage() {
                                                         </div>
                                                     )}
 
+                                                    {/* Extra Stations */}
+                                                    {session.stations && session.stations.length > 0 && (
+                                                        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                                                            {session.stations.map((st, i) => {
+                                                                const sFrom = quranData.find(x => x.id === st.fromSurah)?.name || `سورة ${st.fromSurah}`;
+                                                                const sTo = quranData.find(x => x.id === st.toSurah)?.name || `سورة ${st.toSurah}`;
+                                                                return (
+                                                                    <div key={i}>
+                                                                        <div className="text-[10px] font-bold text-teal-500 uppercase tracking-wider mb-1">محطة إضافية {session.stations.length > 1 ? i + 1 : ''}</div>
+                                                                        <div className="text-[15px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
+                                                                            {sFrom}
+                                                                            {st.fromAyah && <span className="text-xs font-normal text-slate-400 mx-1">(آية {st.fromAyah})</span>}
+                                                                            <span className="text-slate-300 dark:text-slate-600 mx-2 font-light">←</span>
+                                                                            {sTo}
+                                                                            {st.toAyah && <span className="text-xs font-normal text-slate-400 mx-1">(آية {st.toAyah})</span>}
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    )}
+
                                                     {/* === LEVEL 4: Quality metrics — only show non-zero values === */}
                                                     {(() => {
-                                                        const totalErrors = (session.errorsCount || 0) + (session.hifzErrors || 0) + (session.minorErrorsCount || 0);
-                                                        const totalAlerts = (session.alertsCount || 0) + (session.hifzAlerts || 0) + (session.minorAlertsCount || 0);
-                                                        const totalClean = (session.cleanPagesCount || 0) + (session.hifzCleanPages || 0) + (session.minorCleanPagesCount || 0);
+                                                        const stErrors = session.stations?.reduce((sum, st) => sum + (st.errors || 0), 0) || 0;
+                                                        const stAlerts = session.stations?.reduce((sum, st) => sum + (st.alerts || 0), 0) || 0;
+                                                        const stClean = session.stations?.reduce((sum, st) => sum + (st.cleanPages || 0), 0) || 0;
+                                                        const totalErrors = (session.errorsCount || 0) + (session.hifzErrors || 0) + (session.minorErrorsCount || 0) + stErrors;
+                                                        const totalAlerts = (session.alertsCount || 0) + (session.hifzAlerts || 0) + (session.minorAlertsCount || 0) + stAlerts;
+                                                        const totalClean = (session.cleanPagesCount || 0) + (session.hifzCleanPages || 0) + (session.minorCleanPagesCount || 0) + stClean;
                                                         const hasAny = totalErrors > 0 || totalAlerts > 0 || totalClean > 0;
                                                         if (!hasAny) return null;
                                                         return (
@@ -3168,15 +3284,26 @@ export default function StudentDetailsPage() {
                 isOpen={showMushafModal}
                 onClose={() => setShowMushafModal(false)}
                 mode={mushafMode}
+                extraStations={extraStations}
                 onModeToggle={(() => {
                     const modes = [];
                     if (sessionType === 'HIFZ' || sessionType === 'BOTH') modes.push('HIFZ');
                     if (sessionType === 'MURAJAAH' || sessionType === 'BOTH') {
                         if (murajaahType === 'MAJOR' || murajaahType === 'BOTH') modes.push('MURAJAAH');
                         if (murajaahType === 'MINOR' || murajaahType === 'BOTH') modes.push('MINOR_MURAJAAH');
+                        extraStations.forEach(st => modes.push(`STATION_${st.id}`));
                     }
+                    modes.push('STATION_NEW');
                     if (modes.length <= 1) return undefined;
                     return (targetMode) => {
+                        if (targetMode === 'STATION_NEW') {
+                            const newId = Date.now();
+                            const defS = currentHifzSurah?.id || 1;
+                            const defA = currentHifzSurah?.ayahs || 1;
+                            setExtraStations(prev => [...prev, { id: newId, fromSurah: defS, fromAyah: 1, toSurah: defS, toAyah: defA, errors: 0, alerts: 0, cleanPages: 0 }]);
+                            setMushafMode(`STATION_${newId}`);
+                            return;
+                        }
                         if (targetMode && modes.includes(targetMode)) {
                             setMushafMode(targetMode);
                         } else if (targetMode === 'MURAJAAH_ANY') {
@@ -3195,41 +3322,61 @@ export default function StudentDetailsPage() {
                         ? (Math.floor(getExactPosition(Number(mFromSurah) || 1, Number(mFromAyah) || 1, false)) || 1)
                         : mushafMode === 'MINOR_MURAJAAH'
                             ? (Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1)
-                            : (parseInt(hifzFromPage) || student?.currentHifzPage || 1)
+                            : mushafMode?.startsWith('STATION_') 
+                                ? (Math.floor(getExactPosition(extraStations.find(s => s.id == mushafMode.replace('STATION_', ''))?.fromSurah || 1, extraStations.find(s => s.id == mushafMode.replace('STATION_', ''))?.fromAyah || 1, false)) || 1)
+                                : Math.floor(getExactPosition(currentHifzSurah?.id || 1, 1, false))
+                }
+                assignedRange={
+                    mushafMode === 'MURAJAAH'
+                        ? {
+                            fromSurah: parseInt(mFromSurah) || 1,
+                            toSurah: parseInt(mToSurah) || 1,
+                            fromAyah: parseInt(mFromAyah) || 1,
+                            toAyah: parseInt(mToAyah) || 1,
+                            fromPage: Math.floor(getExactPosition(Number(mFromSurah) || 1, Number(mFromAyah) || 1, false)) || 1,
+                            toPage: Math.floor(getExactPosition(Number(mToSurah) || 1, Number(mToAyah) || 1, true)) || 1
+                        }
+                        : mushafMode === 'MINOR_MURAJAAH'
+                            ? {
+                                fromSurah: parseInt(minorMFromSurah) || 1,
+                                toSurah: parseInt(minorMToSurah) || 1,
+                                fromAyah: parseInt(minorMFromAyah) || 1,
+                                toAyah: parseInt(minorMToAyah) || 1,
+                                fromPage: Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1,
+                                toPage: Math.floor(getExactPosition(Number(minorMToSurah) || 1, Number(minorMToAyah) || 1, true)) || 1
+                            }
+                            : mushafMode?.startsWith('STATION_')
+                                ? (() => { 
+                                    const st = extraStations.find(s => s.id == mushafMode.replace('STATION_', '')); 
+                                    return st ? { 
+                                        fromSurah: parseInt(st.fromSurah) || 1, 
+                                        toSurah: parseInt(st.toSurah) || 1,
+                                        fromAyah: parseInt(st.fromAyah) || 1, 
+                                        toAyah: parseInt(st.toAyah) || 1,
+                                        fromPage: Math.floor(getExactPosition(Number(st.fromSurah) || 1, Number(st.fromAyah) || 1, false)) || 1, 
+                                        toPage: Math.floor(getExactPosition(Number(st.toSurah) || 1, Number(st.toAyah) || 1, true)) || 1 
+                                    } : null; 
+                                })()
+                                : {
+                                    fromSurah: currentHifzSurah?.id || 1,
+                                    toSurah: currentHifzSurah?.id || 1,
+                                    fromAyah: parseInt(hifzFromAyah) || 1,
+                                    toAyah: parseInt(hifzToAyah) || 1,
+                                    fromPage: parseInt(hifzFromPage) || student?.currentHifzPage || 1,
+                                    toPage: parseInt(hifzToPage) || student?.currentHifzPage || 1
+                                }
                 }
                 assignedStartPage={
                     mushafMode === 'MURAJAAH'
                         ? (Math.floor(getExactPosition(Number(mFromSurah) || 1, Number(mFromAyah) || 1, false)) || 1)
                         : mushafMode === 'MINOR_MURAJAAH'
                             ? (Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1)
-                            : (parseInt(hifzFromPage) || student?.currentHifzPage || 1)
+                            : mushafMode?.startsWith('STATION_') 
+                                ? (Math.floor(getExactPosition(extraStations.find(s => s.id == mushafMode.replace('STATION_', ''))?.fromSurah || 1, extraStations.find(s => s.id == mushafMode.replace('STATION_', ''))?.fromAyah || 1, false)) || 1)
+                                : (parseInt(hifzFromPage) || student?.currentHifzPage || 1)
                 }
                 studentId={studentId}
                 teacherId={user?.id}
-                assignedRange={
-                    mushafMode === 'MURAJAAH' ? {
-                        fromSurah: parseInt(mFromSurah) || 1,
-                        toSurah: parseInt(mToSurah) || 1,
-                        fromAyah: parseInt(mFromAyah) || 1,
-                        toAyah: parseInt(mToAyah) || 1,
-                        fromPage: Math.floor(getExactPosition(Number(mFromSurah) || 1, Number(mFromAyah) || 1, false)) || 1,
-                        toPage: Math.floor(getExactPosition(Number(mToSurah) || 1, Number(mToAyah) || 1, true)) || 1
-                    } : mushafMode === 'MINOR_MURAJAAH' ? {
-                        fromSurah: parseInt(minorMFromSurah) || 1,
-                        toSurah: parseInt(minorMToSurah) || 1,
-                        fromAyah: parseInt(minorMFromAyah) || 1,
-                        toAyah: parseInt(minorMToAyah) || 1,
-                        fromPage: Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1,
-                        toPage: Math.floor(getExactPosition(Number(minorMToSurah) || 1, Number(minorMToAyah) || 1, true)) || 1
-                    } : {
-                        fromSurah: currentHifzSurah?.id || 1,
-                        toSurah: currentHifzSurah?.id || 1,
-                        fromAyah: parseInt(hifzFromAyah) || 1,
-                        toAyah: parseInt(hifzToAyah) || 1,
-                        fromPage: parseInt(hifzFromPage) || student?.currentHifzPage || 1,
-                        toPage: parseInt(hifzToPage) || student?.currentHifzPage || 1
-                    }
-                }
             />
         </div>
     );

@@ -194,6 +194,7 @@ model Session {
   minorErrorsCount       Int           @default(0)
   hifzToSurah            String?
   hifzSurahEvaluations   Json?
+  stations               Json?
   isFinishedSurah        Boolean       @default(false)
   teacherId              Int?
   mosqueId               Int?          @default(1)
