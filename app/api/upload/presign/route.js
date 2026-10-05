@@ -40,8 +40,9 @@ export async function POST(request) {
       .replace(/[^a-zA-Z0-9.-]/g, "_")
       .replace(/_{2,}/g, "_"); // remove duplicate underscores
 
-    // Organize uploads inside a notifications folder with unique timestamp
-    const key = `notifications/${Date.now()}_${sanitizedFilename}`;
+    // Organize uploads inside a folder (default: notifications) with unique timestamp
+    const folder = body.folder || 'notifications';
+    const key = `${folder}/${Date.now()}_${sanitizedFilename}`;
 
     const { PutObjectCommand } = await import("@aws-sdk/client-s3");
     const { getSignedUrl } = await import("@aws-sdk/s3-request-presigner");
