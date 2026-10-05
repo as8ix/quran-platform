@@ -250,15 +250,20 @@ export async function POST(request) {
             }
             const results = await Promise.all(entries.map(async (entry) => {
                 if (entry.id) {
+                    const updateData = {
+                        date: entry.date ? new Date(entry.date) : undefined,
+                        surahId: entry.surahId ? parseInt(entry.surahId) : undefined,
+                        toSurahId: entry.toSurahId ? parseInt(entry.toSurahId) : undefined,
+                        fromAyah: entry.fromAyah ? parseInt(entry.fromAyah) : undefined,
+                        toAyah: entry.toAyah ? parseInt(entry.toAyah) : undefined
+                    };
+                    if (entry.isCompleted !== undefined) {
+                        updateData.isCompleted = entry.isCompleted;
+                        updateData.actualDate = entry.isCompleted ? new Date() : null;
+                    }
                     return await prisma.studyPlanEntry.update({
                         where: { id: parseInt(entry.id) },
-                        data: {
-                            date: entry.date ? new Date(entry.date) : undefined,
-                            surahId: entry.surahId ? parseInt(entry.surahId) : undefined,
-                            toSurahId: entry.toSurahId ? parseInt(entry.toSurahId) : undefined,
-                            fromAyah: entry.fromAyah ? parseInt(entry.fromAyah) : undefined,
-                            toAyah: entry.toAyah ? parseInt(entry.toAyah) : undefined
-                        }
+                        data: updateData
                     });
                 } else {
                     return await prisma.studyPlanEntry.create({
@@ -1217,6 +1222,11 @@ export async function POST(request) {
                     fromAyah: parseInt(entry.fromAyah) || null,
                     toAyah: parseInt(entry.toAyah) || null
                 };
+
+                if (entry.isCompleted !== undefined) {
+                    dataToUpdate.isCompleted = entry.isCompleted;
+                    dataToUpdate.actualDate = entry.isCompleted ? new Date() : null;
+                }
                 
                 // Remove nulls if you don't want to overwrite them with null, 
                 // but since the UI can set them to empty, maybe we do want null.

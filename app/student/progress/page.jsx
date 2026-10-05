@@ -206,8 +206,8 @@ export default function StudentProgressPage() {
                             <div className="absolute inset-0 opacity-5 pointer-events-none select-none overflow-hidden flex flex-wrap gap-4 items-center justify-center text-4xl">
                                 {Array(20).fill('🏆')}
                             </div>
-                            <div className="relative z-10">
-                                <div className="text-6xl mb-4 inline-block">🎓</div>
+                            <div className="relative z-10 flex flex-col items-center">
+                                <img src="/371819.png" alt="شعار خيركم" className="w-20 h-20 mb-4 object-contain filter drop-shadow-md" />
                                 <h3 className="text-3xl font-black text-amber-900 dark:text-amber-100 mb-2">لقد أتممت حفظ القرآن كاملاً!</h3>
                                 <p className="text-amber-700 dark:text-amber-400 font-bold max-w-2xl mx-auto">
                                     "خيركم من تعلم القرآن وعلمه"، نفع الله بك وبعلمك الأمة.
@@ -307,7 +307,7 @@ export default function StudentProgressPage() {
                                                         className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2rem] p-6 flex flex-col sm:flex-row items-center gap-6 cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all group"
                                                     >
                                                         <div className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700 rounded-[1.5rem] p-3 flex flex-col items-center justify-center relative overflow-hidden group-hover:scale-105 transition-transform shadow-inner">
-                                                            <div className="text-4xl mb-1 filter drop-shadow-sm">🎓</div>
+                                                            <img src="/371819.png" alt="شعار خيركم" className="w-10 h-10 sm:w-12 sm:h-12 mb-2 object-contain filter drop-shadow-sm" />
                                                             <div className="text-[10px] font-black text-slate-500 dark:text-slate-400">فرع {cert.branchNumber}</div>
                                                         </div>
 

@@ -367,6 +367,47 @@ export default function StudentQuranPlanPage() {
         }
     };
 
+    const handleToggleStatus = async (group) => {
+        const newStatus = !group.isCompleted;
+        const entriesToUpdate = [...group.hifzEntries, ...group.reviewEntries].map(e => ({
+            id: e.id,
+            date: e.date,
+            surahId: e.surahId,
+            toSurahId: e.toSurahId,
+            fromAyah: e.fromAyah,
+            toAyah: e.toAyah,
+            isCompleted: newStatus
+        }));
+
+        try {
+            const toastId = toast.loading('جاري تحديث الحالة...');
+            const res = await fetch('/api/students/plan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'update',
+                    studentId: id,
+                    entries: entriesToUpdate
+                })
+            });
+
+            if (res.ok) {
+                toast.success('تم تحديث الحالة بنجاح', { id: toastId });
+                setPlanEntries(prev => prev.map(entry => {
+                    if (group.ids.includes(entry.id)) {
+                        return { ...entry, isCompleted: newStatus, actualDate: newStatus ? new Date().toISOString() : null };
+                    }
+                    return entry;
+                }));
+            } else {
+                toast.error('حدث خطأ أثناء التحديث', { id: toastId });
+            }
+        } catch (error) {
+            console.error(error);
+            toast.error('خطأ في الاتصال');
+        }
+    };
+
     if (loading) {
         return (
             <div className="min-h-screen bg-slate-50 flex items-center justify-center font-bold text-emerald-600 animate-pulse text-xl">
@@ -1244,6 +1285,17 @@ export default function StudentQuranPlanPage() {
                                                     {/* Actions Column */}
                                                     <td className="p-4 text-center border-r border-slate-100/50 dark:border-slate-800">
                                                         <div className="flex items-center justify-center gap-2">
+                                                            <button
+                                                                onClick={() => handleToggleStatus(group)}
+                                                                className={`w-8 h-8 flex items-center justify-center rounded-xl transition-all shadow-sm opacity-0 group-hover:opacity-100 ${
+                                                                    group.isCompleted 
+                                                                        ? 'bg-amber-50 text-amber-500 hover:bg-amber-100 dark:bg-amber-900/20 dark:hover:bg-amber-900/40' 
+                                                                        : 'bg-emerald-50 text-emerald-500 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:hover:bg-emerald-900/40'
+                                                                }`}
+                                                                title={group.isCompleted ? 'إلغاء الاكتمال' : 'تحديد كمكتمل'}
+                                                            >
+                                                                {group.isCompleted ? '⏳' : '✅'}
+                                                            </button>
                                                             <button
                                                                 onClick={() => {
                                                                     setEditingGroup(group);
