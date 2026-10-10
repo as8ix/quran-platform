@@ -431,6 +431,10 @@ export default function StudentQuranPlanPage() {
     const selectedStartSurahName = quranData.find(s => s.id === startSurahId)?.name || 'غير محدد';
     const selectedEndSurahName = quranData.find(s => s.id === endSurahId)?.name || 'غير محدد';
 
+    const memorizedSurahs = quranData.filter(s => 
+        hifzDirection === 'backward' ? s.id >= startSurahId : s.id <= startSurahId
+    );
+
     // Group plan entries by date to simplify UI display
     const groupedEntries = [];
     const dateGroups = {};
@@ -647,12 +651,14 @@ export default function StudentQuranPlanPage() {
                             const upd = (idx, field, val) =>
                                 setMurRows(prev => prev.map((r, i) => i === idx ? { ...r, [field]: val } : r));
 
-                            const SurahSel = ({ val, onChange }) => (
-                                <select value={val || '2'} onChange={e => onChange(e.target.value)}
+                            const SurahSel = ({ val, onChange }) => {
+                                return (
+                                <select value={val || (memorizedSurahs.length > 0 ? memorizedSurahs[0].id : '2')} onChange={e => onChange(e.target.value)}
                                     className="text-xs px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-white focus:outline-none focus:border-indigo-500 min-w-[160px]">
-                                    {quranData.map(s => <option key={s.id} value={s.id}>{s.id}. {s.name} ({s.ayahs})</option>)}
+                                    {memorizedSurahs.map(s => <option key={s.id} value={s.id}>{s.id}. {s.name} ({s.ayahs})</option>)}
                                 </select>
-                            );
+                                );
+                            };
 
                             const AyahIn = ({ val, onChange, max }) => (
                                 <input type="number" min="1" max={max} placeholder="آية" value={val || ''}
@@ -1470,7 +1476,7 @@ export default function StudentQuranPlanPage() {
                                                     className="w-full text-sm font-bold text-slate-800 dark:text-white rounded-xl border-2 border-slate-200 dark:border-slate-700 p-2.5 dark:bg-slate-800 focus:border-indigo-500 focus:ring-0"
                                                 >
                                                     <option value="">-</option>
-                                                    {quranData.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                                                    {(entry.type === 'HIFZ' ? quranData : memorizedSurahs).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                                                 </select>
                                             </div>
                                             <div>
@@ -1532,7 +1538,7 @@ export default function StudentQuranPlanPage() {
                                                     className="w-full text-sm font-bold text-slate-800 dark:text-white rounded-xl border-2 border-slate-200 dark:border-slate-700 p-2.5 dark:bg-slate-800 focus:border-indigo-500 focus:ring-0"
                                                 >
                                                     <option value="">-</option>
-                                                    {quranData.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                                                    {(entry.type === 'HIFZ' ? quranData : memorizedSurahs).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                                                 </select>
                                             </div>
                                             <div>
