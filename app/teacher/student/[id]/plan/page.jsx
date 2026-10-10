@@ -434,7 +434,19 @@ export default function StudentQuranPlanPage() {
     // Group plan entries by date to simplify UI display
     const groupedEntries = [];
     const dateGroups = {};
-    const todayStr = new Date().toISOString().split('T')[0];
+    // Local YYYY-MM-DD (avoids UTC off-by-one around midnight)
+    const toLocalDateKey = (d) => {
+        const x = new Date(d);
+        return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    };
+    const todayStr = toLocalDateKey(new Date());
+    const formatCompletionDate = (d) => {
+        try {
+            return new Date(d).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { weekday: 'long', day: 'numeric', month: 'numeric' });
+        } catch {
+            return toLocalDateKey(d);
+        }
+    };
 
     planEntries.forEach(entry => {
         try {
@@ -457,9 +469,14 @@ export default function StudentQuranPlanPage() {
             }
             // Track if any entry was completed late (actualDate > planned date)
             if (entry.isCompleted && entry.actualDate) {
-                const actualDateStr = new Date(entry.actualDate).toISOString().split('T')[0];
+                const actualDateStr = toLocalDateKey(entry.actualDate);
                 if (actualDateStr > dateKey) {
                     dateGroups[dateKey].isLateCompleted = true;
+                }
+                // Keep the latest completion moment for display
+                const prev = dateGroups[dateKey].completedAt;
+                if (!prev || new Date(entry.actualDate) > new Date(prev)) {
+                    dateGroups[dateKey].completedAt = entry.actualDate;
                 }
             }
 
@@ -485,6 +502,8 @@ export default function StudentQuranPlanPage() {
             g.rowStatus = 'pending'; // ⏳ future
         }
     });
+
+    const missedDaysCount = groupedEntries.filter(g => g.rowStatus === 'missed').length;
 
     const displayEntries = printLimit ? groupedEntries.slice(0, printLimit) : groupedEntries;
 
@@ -1078,9 +1097,9 @@ export default function StudentQuranPlanPage() {
 
                             {planEntries.length > 0 && (
                                 <div className="mt-6 flex justify-end gap-3 items-center no-print">
-                                    {student?.delayedDaysCount > 0 && (
+                                    {missedDaysCount > 0 && (
                                         <div className="px-4 py-3 bg-rose-50 text-rose-600 rounded-xl font-bold flex items-center gap-2 shadow-sm border border-rose-100">
-                                            <span>⚠️</span> عدد الأيام المتأخرة: {student.delayedDaysCount}
+                                            <span>⚠️</span> عدد الأيام المتأخرة: {missedDaysCount}
                                         </div>
                                     )}
                                     <div className="relative" ref={bottomPrintMenuRef}>
@@ -1157,9 +1176,11 @@ export default function StudentQuranPlanPage() {
                                                     const toSurah = h.toSurahId ? quranData.find(s => s.id === h.toSurahId) : null;
 
                                                     if (toSurah && toSurah.id !== surah.id) {
-                                                        return `من سورة ${surah.name} (آية ${h.fromAyah}) إلى سورة ${toSurah.name} (آية ${h.toAyah})`;
+                                                        const toAyahStr = h.toAyah === 999 ? 'نهاية السورة' : `آية ${h.toAyah}`;
+                                                        return `من سورة ${surah.name} (آية ${h.fromAyah}) إلى سورة ${toSurah.name} (${toAyahStr})`;
                                                     }
-                                                    return `سورة ${surah ? surah.name : h.surahId} (الآيات:\u00A0${h.fromAyah}\u00A0\u2011\u00A0${h.toAyah})`;
+                                                    const toAyahStr2 = h.toAyah === 999 ? 'نهاية السورة' : h.toAyah;
+                                                    return `سورة ${surah ? surah.name : h.surahId} (الآيات:\u00A0${h.fromAyah}\u00A0\u2011\u00A0${toAyahStr2})`;
                                                 }).join(' و ');
                                             }
 
@@ -1181,7 +1202,8 @@ export default function StudentQuranPlanPage() {
                                                     return `سورة ${firstSurah.name} (الآيات: ${Math.min(fromAyah, toAyah)} - ${Math.max(fromAyah, toAyah)})`;
                                                 }
 
-                                                return `من سورة ${firstSurah.name} (آية ${fromAyah}) إلى سورة ${lastSurah.name} (آية ${toAyah})`;
+                                                const toAyahStr = toAyah === 999 ? 'نهاية السورة' : `آية ${toAyah}`;
+                                                return `من سورة ${firstSurah.name} (آية ${fromAyah}) إلى سورة ${lastSurah.name} (${toAyahStr})`;
                                             };
 
                                             const getCombinedReviewText = (entries) => {
@@ -1266,6 +1288,11 @@ export default function StudentQuranPlanPage() {
                                                                         : group.rowStatus === 'missed' ? '🔴 لم يُسمّع'
                                                                             : '⏳ قيد الانتظار'}
                                                             </span>
+                                                            {group.rowStatus === 'late' && group.completedAt && (
+                                                                <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                                                                    أُنجز: {formatCompletionDate(group.completedAt)}
+                                                                </span>
+                                                            )}
                                                             {/* Session errors for completed rows */}
                                                             {(group.rowStatus === 'done' || group.rowStatus === 'late') && (() => {
                                                                 const sessionData = [...group.hifzEntries, ...group.reviewEntries].find(e => e.sessionData)?.sessionData;
@@ -1818,6 +1845,11 @@ export default function StudentQuranPlanPage() {
                                                             return (
                                                                 <div className="flex flex-col items-center justify-center gap-1">
                                                                     <div className="text-[9px] font-black text-amber-700 bg-amber-100 border border-amber-300 rounded px-1 py-0.5 whitespace-nowrap">متأخر ✓</div>
+                                                                    {group.completedAt && (
+                                                                        <div className="text-[8px] text-amber-700 font-bold whitespace-nowrap">
+                                                                            {`أُنجز: ${formatCompletionDate(group.completedAt)}`}
+                                                                        </div>
+                                                                    )}
                                                                     {sessionData && (
                                                                         <div className="text-[8px] text-slate-500 font-bold whitespace-nowrap">
                                                                             {`أخطاء: ${sessionData.hifzErrors + sessionData.errorsCount}`}

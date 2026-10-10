@@ -50,7 +50,7 @@ export async function GET(request) {
 export async function POST(request) {
     try {
         const body = await request.json();
-        const { halaqaId, presentPoints, latePoints, absentPoints, hifzPoints, murajaahPoints, isActive, customCriteria } = body;
+        const { halaqaId, presentPoints, latePoints, absentPoints, hifzPoints, murajaahPoints, doubleMurajaahIfHifzLocked, isActive, customCriteria } = body;
 
         if (!halaqaId) {
             return NextResponse.json({ error: 'halaqaId is required' }, { status: 400 });
@@ -64,6 +64,7 @@ export async function POST(request) {
                 absentPoints: parseInt(absentPoints),
                 hifzPoints: parseInt(hifzPoints),
                 murajaahPoints: parseInt(murajaahPoints),
+                doubleMurajaahIfHifzLocked: doubleMurajaahIfHifzLocked !== undefined ? doubleMurajaahIfHifzLocked : false,
                 isActive: isActive !== undefined ? isActive : false
             },
             create: {
@@ -73,6 +74,7 @@ export async function POST(request) {
                 absentPoints: parseInt(absentPoints),
                 hifzPoints: parseInt(hifzPoints),
                 murajaahPoints: parseInt(murajaahPoints),
+                doubleMurajaahIfHifzLocked: doubleMurajaahIfHifzLocked !== undefined ? doubleMurajaahIfHifzLocked : false,
                 isActive: isActive !== undefined ? isActive : false
             }
         });

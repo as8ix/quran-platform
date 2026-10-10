@@ -556,25 +556,21 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
                             <div>
                                 <label className="block text-sm font-bold text-teal-600 dark:text-teal-400 mb-3 mr-1 flex items-center gap-2">
                                     <span>📖</span>
-                                    خطة الحفظ (لمقدار الحفظ الجديد)
+                                    خطة الحفظ (مقدار الحفظ اليومي بالآيات)
                                 </label>
                                 <div className="relative">
-                                    <select
-                                        className="w-full px-5 py-4 bg-white dark:bg-slate-800 border-2 border-transparent focus:border-emerald-500 rounded-2xl transition-all outline-none appearance-none dark:text-white font-bold shadow-sm"
-                                        value={hifzPlanType}
-                                        onChange={(e) => {
-                                            setHifzPlanType(e.target.value);
-                                            if (e.target.value !== 'custom') setDailyTargetPages(e.target.value);
-                                        }}
-                                    >
-                                        <option value="0.5">نصف صفحة</option>
-                                        <option value="1">صفحة واحدة</option>
-                                        <option value="2">صفحتين</option>
-                                        <option value="custom">تحديد مخصص...</option>
-                                    </select>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        step="1"
+                                        className="w-full px-5 py-4 bg-white dark:bg-slate-800 border-2 border-transparent focus:border-emerald-500 rounded-2xl transition-all outline-none dark:text-white font-bold shadow-sm text-center"
+                                        placeholder="أدخل عدد الآيات (مثال: 5)"
+                                        value={dailyTargetPages}
+                                        onChange={(e) => setDailyTargetPages(e.target.value)}
+                                    />
                                     <div className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none text-teal-400">
                                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
                                         </svg>
                                     </div>
                                 </div>

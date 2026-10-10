@@ -31,6 +31,7 @@ model User {
   mosque                Mosque?                @relation(fields: [mosqueId], references: [id])
   assistantHalaqas      Halaqa[]               @relation("AssistantTeachers")
   participatingEvents   QuranicEvent[]         @relation("EventTeachers")
+  conductedQuranExams   QuranExam[]            @relation("ExaminerExams")
 
   @@index([mosqueId])
   @@index([role])
@@ -117,6 +118,7 @@ model Student {
   studentStamps         StudentStamp[]
   StudyPlanEntry        StudyPlanEntry[]
   surveyResponses       SurveyResponse[]
+  quranExams            QuranExam[]
 
   @@index([mosqueId])
   @@index([halaqaId])
@@ -380,6 +382,8 @@ model Mosque {
   studyPlanEntries      StudyPlanEntry[]
   surveys               Survey[]
   users                 User[]
+  quranExamBranches     QuranExamBranch[]
+  quranExams            QuranExam[]
 }
 
 model StudentStamp {
@@ -396,17 +400,18 @@ model StudentStamp {
 }
 
 model AutoPointSetting {
-  id             Int      @id @default(autoincrement())
-  halaqaId       Int      @unique
-  presentPoints  Int      @default(1)
-  latePoints     Int      @default(0)
-  absentPoints   Int      @default(-1)
-  hifzPoints     Int      @default(2)
-  murajaahPoints Int      @default(1)
-  isActive       Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  halaqa         Halaqa   @relation(fields: [halaqaId], references: [id], onDelete: Cascade)
+  id                         Int      @id @default(autoincrement())
+  halaqaId                   Int      @unique
+  presentPoints              Int      @default(1)
+  latePoints                 Int      @default(0)
+  absentPoints               Int      @default(-1)
+  hifzPoints                 Int      @default(2)
+  murajaahPoints             Int      @default(1)
+  doubleMurajaahIfHifzLocked Boolean  @default(false)
+  isActive                   Boolean  @default(false)
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+  halaqa                     Halaqa   @relation(fields: [halaqaId], references: [id], onDelete: Cascade)
 }
 
 model AutoPoint {
@@ -507,5 +512,97 @@ model SurveyAnswer {
   response   SurveyResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
 
   @@index([responseId])
+  @@index([questionId])
+}
+
+model QuranExamBranch {
+  id               Int         @id @default(autoincrement())
+  name             String
+  questionsCount   Int
+  linesPerQuestion Int
+  isActive         Boolean     @default(true)
+  mosqueId         Int?        @default(1)
+  mosque           Mosque?     @relation(fields: [mosqueId], references: [id])
+  exams            QuranExam[]
+}
+
+model QuranExam {
+  id                 Int         @id @default(autoincrement())
+  studentId          Int
+  examinerId         Int
+  branchId           Int
+  status             String      // DRAFT, SCHEDULED, IN_PROGRESS, PENDING_APPROVAL, APPROVED, CANCELLED, ABSENT
+  examDate           DateTime    @default(now())
+  
+  // Snapshots for historical integrity
+  branchName         String
+  questionsCount     Int
+  linesPerQuestion   Int
+  
+  // Scoring configuration snapshots
+  hifzScoreWeight    Float       @default(80)
+  tajweedAppWeight   Float       @default(15)
+  tajweedTheoWeight  Float       @default(5)
+  rulesSnapshot      Json?       // E.g., deductions mapping
+
+  // Results
+  hifzScore          Float?
+  tajweedAppScore    Float?
+  tajweedTheoScore   Float?
+  finalScore         Float?
+  
+  notes              String?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  mosqueId           Int?        @default(1)
+
+  student            Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  examiner           User        @relation("ExaminerExams", fields: [examinerId], references: [id])
+  branch             QuranExamBranch @relation(fields: [branchId], references: [id])
+  mosque             Mosque?     @relation(fields: [mosqueId], references: [id])
+  
+  questions          QuranExamQuestion[]
+  
+  @@index([studentId])
+  @@index([examinerId])
+  @@index([mosqueId])
+}
+
+model QuranExamQuestion {
+  id               Int      @id @default(autoincrement())
+  examId           Int
+  order            Int
+  
+  // Question range
+  surahId          Int
+  startAyah        Int
+  endSurahId       Int
+  endAyah          Int
+  startPage        Int
+  endPage          Int
+  
+  // Evaluation
+  isAnswered       Boolean  @default(false)
+  
+  exam             QuranExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  errors           QuranExamError[]
+  
+  @@index([examId])
+  @@unique([examId, order])
+}
+
+model QuranExamError {
+  id               Int      @id @default(autoincrement())
+  questionId       Int
+  errorType        String   // ALERT, PROMPT, TAJWEED_HIDDEN, TAJWEED_THEO
+  deduction        Float
+  surahId          Int?
+  ayahNumber       Int?
+  wordIndex        Int?
+  notes            String?
+  createdAt        DateTime @default(now())
+  
+  question         QuranExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  
   @@index([questionId])
 }

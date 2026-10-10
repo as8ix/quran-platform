@@ -167,8 +167,8 @@ const StudentCard = ({ student, router, displayName, onResetPassword, isSelectio
     return (
         <div
             className={`group premium-glass rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-7 transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl cursor-pointer relative overflow-hidden border-2 ${isSelected
-                    ? 'border-emerald-400 dark:border-emerald-500 shadow-xl shadow-emerald-500/20 bg-emerald-50/30 dark:bg-emerald-900/10'
-                    : 'border-white/20 dark:border-slate-800/50 hover:shadow-emerald-500/20'
+                ? 'border-emerald-400 dark:border-emerald-500 shadow-xl shadow-emerald-500/20 bg-emerald-50/30 dark:bg-emerald-900/10'
+                : 'border-white/20 dark:border-slate-800/50 hover:shadow-emerald-500/20'
                 }`}
             onClick={() => isSelectionMode ? onToggleSelect(student.id) : router.push(`/teacher/student/${student.id}`)}
         >
@@ -176,8 +176,8 @@ const StudentCard = ({ student, router, displayName, onResetPassword, isSelectio
             {isSelectionMode && (
                 <div
                     className={`absolute top-4 left-4 z-30 w-7 h-7 rounded-xl border-2 flex items-center justify-center transition-all duration-300 ${isSelected
-                            ? 'bg-emerald-500 border-emerald-500 scale-110 shadow-lg shadow-emerald-500/30'
-                            : 'bg-white/80 dark:bg-slate-800/80 border-slate-300 dark:border-slate-600'
+                        ? 'bg-emerald-500 border-emerald-500 scale-110 shadow-lg shadow-emerald-500/30'
+                        : 'bg-white/80 dark:bg-slate-800/80 border-slate-300 dark:border-slate-600'
                         }`}>
                     {isSelected && (
                         <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -214,8 +214,8 @@ const StudentCard = ({ student, router, displayName, onResetPassword, isSelectio
                     </div>
                     {student.isEventGuest && (
                         <div className={`px-2.5 py-1 rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-black border ${student.isSpecificallyAssigned
-                                ? 'bg-amber-500/10 dark:bg-amber-900/30 text-amber-600 dark:text-amber-500 border-amber-500/20 dark:border-amber-800 animate-pulse'
-                                : 'bg-indigo-500/10 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 border-indigo-500/20 dark:border-indigo-800'
+                            ? 'bg-amber-500/10 dark:bg-amber-900/30 text-amber-600 dark:text-amber-500 border-amber-500/20 dark:border-amber-800 animate-pulse'
+                            : 'bg-indigo-500/10 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 border-indigo-500/20 dark:border-indigo-800'
                             }`}>
                             🏆 {student.isSpecificallyAssigned ? 'ضيف: مسند' : 'متاح (عام)'}
                         </div>
@@ -904,6 +904,16 @@ export default function TeacherDashboard() {
                             شهادات خيركم
                         </button>
                         <button
+                            onClick={() => navPush('/teacher/exams', 'exams')}
+                            disabled={navigatingTo !== null}
+                            className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-amber-50 dark:bg-amber-900/30 border-2 border-amber-100 dark:border-amber-800 rounded-2xl font-bold text-amber-600 dark:text-amber-400 hover:border-amber-400 hover:text-amber-700 transition-all shadow-sm active:scale-95 disabled:opacity-70"
+                        >
+                            {navigatingTo === 'exams' ? (
+                                <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
+                            ) : <span className="text-xl">🎯</span>}
+                            الاختبارات
+                        </button>
+                        <button
                             onClick={() => navPush('/teacher/plans-print', 'plans-print')}
                             disabled={navigatingTo !== null}
                             className="flex-shrink-0 flex items-center gap-2 px-6 py-3 bg-teal-50 dark:bg-teal-900/30 border-2 border-teal-100 dark:border-teal-800 rounded-2xl font-bold text-teal-600 dark:text-teal-400 hover:border-teal-400 hover:text-teal-700 transition-all shadow-sm active:scale-95 disabled:opacity-70"
@@ -935,7 +945,7 @@ export default function TeacherDashboard() {
                                 {navigatingTo === 'points' ? (
                                     <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
                                 ) : <span>🪙</span>}
-                                رصد النقاط
+                                نظام النقاط
                             </button>
                         )}
                         {pointsEnabled && (
@@ -946,7 +956,7 @@ export default function TeacherDashboard() {
                             >
                                 {navigatingTo === 'auto-points' ? (
                                     <svg className="animate-spin h-5 w-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
-                                ) : <span>🤖</span>}
+                                ) : <span></span>}
                                 النقاط التلقائية
                             </button>
                         )}
@@ -1183,8 +1193,8 @@ export default function TeacherDashboard() {
                                 <button
                                     onClick={() => setShowRegularStudents(v => !v)}
                                     className={`flex items-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm md:text-base font-black transition-all border cursor-pointer ${showRegularStudents
-                                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-lg shadow-emerald-500/20'
-                                            : 'bg-emerald-50/50 dark:bg-emerald-900/10 text-emerald-600 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-800/40 hover:bg-emerald-100/50 dark:hover:bg-emerald-900/20'
+                                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-lg shadow-emerald-500/20'
+                                        : 'bg-emerald-50/50 dark:bg-emerald-900/10 text-emerald-600 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-800/40 hover:bg-emerald-100/50 dark:hover:bg-emerald-900/20'
                                         }`}
                                 >
                                     <span>👥</span>
@@ -1214,8 +1224,8 @@ export default function TeacherDashboard() {
                                         key={h.id}
                                         onClick={() => setVisibleMergedHalaqas(prev => ({ ...prev, [h.id]: !prev[h.id] }))}
                                         className={`flex items-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm md:text-base font-black transition-all border cursor-pointer ${isVisible
-                                                ? 'bg-violet-600 text-white border-violet-600 shadow-lg shadow-violet-500/20'
-                                                : 'bg-violet-50/50 dark:bg-violet-900/10 text-violet-600 dark:text-violet-400 border-violet-200/50 dark:border-violet-800/40 hover:bg-violet-100/50 dark:hover:bg-violet-900/20'
+                                            ? 'bg-violet-600 text-white border-violet-600 shadow-lg shadow-violet-500/20'
+                                            : 'bg-violet-50/50 dark:bg-violet-900/10 text-violet-600 dark:text-violet-400 border-violet-200/50 dark:border-violet-800/40 hover:bg-violet-100/50 dark:hover:bg-violet-900/20'
                                             }`}
                                     >
                                         <span>👥</span>
@@ -1426,8 +1436,8 @@ export default function TeacherDashboard() {
                                         key={val}
                                         onClick={() => setBulkReviewPlan(val)}
                                         className={`py-3 rounded-xl font-black text-sm transition-all border-2 ${bulkReviewPlan === val
-                                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-200 dark:shadow-none scale-105'
-                                                : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-200 dark:shadow-none scale-105'
+                                            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
                                             }`}
                                     >
                                         {val} صفحة

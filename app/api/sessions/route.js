@@ -360,18 +360,8 @@ export async function POST(request) {
                             sessionId: session.id
                         }
                     });
-
-                    // Decrement delayedDaysCount — count distinct dates that were missed
-                    const distinctMissedDates = new Set(missedEntries.map(e => new Date(e.date).toISOString().split('T')[0]));
-                    const daysToDecrement = distinctMissedDates.size;
-                    if (daysToDecrement > 0) {
-                        await prisma.student.update({
-                            where: { id: targetStudentId },
-                            data: {
-                                delayedDaysCount: { decrement: daysToDecrement }
-                            }
-                        });
-                    }
+                    // Entries keep their original planned date; actualDate records the late completion.
+                    // Delayed days are computed from past uncompleted entries (no stored counter).
                 }
             } else {
                 // TODAY'S PLAN: Match by session date as usual

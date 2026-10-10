@@ -1152,7 +1152,7 @@ export default function StudentDashboard() {
                                 <div className="flex items-center gap-3 mb-6 px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60">
                                     <span className="text-xl shrink-0">ℹ️</span>
                                     <p className="text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400">
-                                        لم يُعيَّن لك خطة من المعلم بعد — البيانات الظاهرة محسوبة تلقائياً بناءً على مستواك الحالي
+                                        لا توجد خطة مقررة لك حالياً. يرجى مراجعة معلمك لإضافة خطة جديدة.
                                     </p>
                                 </div>
                             )}
@@ -1160,7 +1160,7 @@ export default function StudentDashboard() {
                             {/* Main Assignment Grid */}
                             <div className={`grid grid-cols-1 ${(isKhatim || student?.currentHifzSurahId === 1) ? 'max-w-md mx-auto w-full' : 'md:grid-cols-2'} gap-6 sm:gap-8`}>
                                 {/* Hifz Section */}
-                                {!(isKhatim || student?.currentHifzSurahId === 1 || (student?.isHifzLocked && !planHifzSummary)) && (
+                                {!(isKhatim || student?.currentHifzSurahId === 1 || (student?.isHifzLocked && !planHifzSummary)) && planStatusType !== 'auto' && (
                                     <div className="p-6 sm:p-8 bg-emerald-50/50 dark:bg-slate-900/50 rounded-[2rem] sm:rounded-[2.5rem] border border-emerald-500/20 shadow-inner group/card hover:bg-emerald-50 dark:hover:bg-slate-900 transition-all text-right flex flex-col justify-between" dir="rtl">
                                         <div>
                                             <div className="mb-6 space-y-1.5 min-h-[58px] flex flex-col justify-start">
@@ -1170,15 +1170,15 @@ export default function StudentDashboard() {
                                                         <span>الحفظ المقرر</span>
                                                     </div>
                                                     <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100/80 dark:bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-200 dark:border-emerald-500/20 whitespace-nowrap shrink-0">
-                                                        {planHifzSummary ? formatArabicPagesCount(planHifzSummary.count, 'بالخطة') : formatArabicPagesCount(intel.hifz.surahPages, 'بالسورة')}
+                                                        {planHifzSummary ? formatArabicPagesCount(planHifzSummary.count, 'بالخطة') : ''}
                                                     </span>
                                                 </div>
                                                 <div className="pr-5 text-xs sm:text-sm font-bold text-emerald-800/90 dark:text-emerald-300/90 leading-snug">
-                                                    {planHifzSummary ? `سورة ${planHifzSummary.surah}` : `سورة ${intel.hifz.surah}`}
+                                                    {planHifzSummary ? `سورة ${planHifzSummary.surah}` : ''}
                                                 </div>
                                             </div>
 
-                                            {planHifzSummary ? (
+                                            {planHifzSummary && (
                                                 <div className="grid grid-cols-2 gap-4">
                                                     <div className="space-y-2">
                                                         <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">من الآية</span>
@@ -1195,23 +1195,6 @@ export default function StudentDashboard() {
                                                         </div>
                                                     </div>
                                                 </div>
-                                            ) : (
-                                                <div className="grid grid-cols-2 gap-4">
-                                                    <div className="space-y-2">
-                                                        <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">من الصفحة</span>
-                                                        <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-emerald-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
-                                                            <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{intel.hifz.fromPage}</span>
-                                                            <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">آية {intel.hifz.fromAyah}</span>
-                                                        </div>
-                                                    </div>
-                                                    <div className="space-y-2">
-                                                        <span className="block text-[10px] font-black text-emerald-700/70 dark:text-emerald-400/60 mr-2 uppercase tracking-wide text-right">إلى الصفحة</span>
-                                                        <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-emerald-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
-                                                            <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{intel.hifz.toPage}</span>
-                                                            <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">آية {intel.hifz.toAyah}</span>
-                                                        </div>
-                                                    </div>
-                                                </div>
                                             )}
                                         </div>
 
@@ -1222,6 +1205,7 @@ export default function StudentDashboard() {
                                 )}
 
                                 {/* Review Section */}
+                                {planStatusType !== 'auto' && (
                                 <div className="p-6 sm:p-8 bg-amber-50/50 dark:bg-slate-900/50 rounded-[2rem] sm:rounded-[2.5rem] border border-amber-500/20 shadow-inner group/card hover:bg-amber-50 dark:hover:bg-slate-900 transition-all text-right flex flex-col justify-between" dir="rtl">
                                     <div>
                                         <div className="mb-6 space-y-1.5 min-h-[58px] flex flex-col justify-start">
@@ -1231,7 +1215,7 @@ export default function StudentDashboard() {
                                                     <span>المراجعة المقررة</span>
                                                 </div>
                                                 <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 bg-amber-100/80 dark:bg-amber-500/10 px-3 py-1 rounded-full border border-amber-200 dark:border-amber-500/20 whitespace-nowrap shrink-0">
-                                                    {planReviewSummaries ? `المقدار: ${formatArabicPagesCount(planReviewSummaries.reduce((acc, s) => acc + (s.pagesCount || 0), 0))}` : `المقدار: ${formatArabicPagesCount(intel.review.surahPages)}`}
+                                                    {planReviewSummaries ? `المقدار: ${planReviewSummaries.reduce((acc, s) => acc + (s.pagesCount || 0), 0)} آية` : ''}
                                                 </span>
                                             </div>
                                             <div className="pr-5 text-xs sm:text-sm font-bold text-amber-800/90 dark:text-amber-300/90 leading-snug">
@@ -1241,16 +1225,16 @@ export default function StudentDashboard() {
                                                             {s.fromSurah === s.toSurah ? `سورة ${s.fromSurah}` : `من ${s.fromSurah} إلى ${s.toSurah}`}
                                                         </div>
                                                     ))
-                                                ) : (intel.review.surah ? `سورة ${intel.review.surah}` : '—')}
+                                                ) : '—'}
                                             </div>
                                         </div>
 
-                                        {planReviewSummaries ? (
+                                        {planReviewSummaries && (
                                             <div className="space-y-3">
                                                 {planReviewSummaries.map((summary, idx) => (
                                                     <div key={idx} className="grid grid-cols-2 gap-4">
                                                         <div className="space-y-2">
-                                                            <span className="block text-[10px] font-black text-amber-700/70 dark:text-amber-400/60 mr-2 uppercase tracking-wide text-right">من الصفحة</span>
+                                                            <span className="block text-[10px] font-black text-amber-700/70 dark:text-amber-400/60 mr-2 uppercase tracking-wide text-right">من الآية</span>
                                                             <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-amber-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
                                                                 <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{summary.fromPage || '—'}</span>
                                                                 {summary.fromSurah && (
@@ -1259,7 +1243,7 @@ export default function StudentDashboard() {
                                                             </div>
                                                         </div>
                                                         <div className="space-y-2">
-                                                            <span className="block text-[10px] font-black text-amber-700/70 dark:text-amber-400/60 mr-2 uppercase tracking-wide text-right">إلى الصفحة</span>
+                                                            <span className="block text-[10px] font-black text-amber-700/70 dark:text-amber-400/60 mr-2 uppercase tracking-wide text-right">إلى الآية</span>
                                                             <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-amber-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
                                                                 <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{summary.toPage || '—'}</span>
                                                                 {summary.toSurah && (
@@ -1270,23 +1254,6 @@ export default function StudentDashboard() {
                                                     </div>
                                                 ))}
                                             </div>
-                                        ) : (
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div className="space-y-2">
-                                                    <span className="block text-[10px] font-black text-amber-700/70 dark:text-amber-500/60 mr-2 uppercase tracking-wide text-right">من الصفحة</span>
-                                                    <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-amber-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
-                                                        <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{intel.review.fromPage}</span>
-                                                        <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">آية {intel.review.fromAyah}</span>
-                                                    </div>
-                                                </div>
-                                                <div className="space-y-2">
-                                                    <span className="block text-[10px] font-black text-amber-700/70 dark:text-amber-500/60 mr-2 uppercase tracking-wide text-right">إلى الصفحة</span>
-                                                    <div className="bg-white dark:bg-slate-950 px-2 py-3 rounded-2xl border border-amber-100 dark:border-slate-800 text-center shadow-sm min-h-[92px] flex flex-col items-center justify-center">
-                                                        <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white leading-tight">{intel.review.toPage}</span>
-                                                        <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium leading-snug text-center">آية {intel.review.toAyah}</span>
-                                                    </div>
-                                                </div>
-                                            </div>
                                         )}
                                     </div>
 
@@ -1294,6 +1261,7 @@ export default function StudentDashboard() {
                                         "تثبيت اليوم .. طمأنينة الغد"
                                     </p>
                                 </div>
+                                )}
                             </div>
                         </div>
                     </div>

@@ -302,7 +302,8 @@ export default function InteractiveMushafModal({
     extraStations = [], // New: Receive stations from parent
     onConfirmSession, // Callback returning session evaluation data
     onModeToggle, // Optional callback to switch mode in parent
-    assignedStartPage // The exact start page for the current assigned mode
+    assignedStartPage, // The exact start page for the current assigned mode
+    hasMurajaah = true // Whether this student has murajaah available
 }) {
     const [currentPage, setCurrentPage] = useState(initialPage);
     const [pageData, setPageData] = useState(null);
@@ -803,6 +804,8 @@ export default function InteractiveMushafModal({
             endPage: currentPage,
             isGoalAchieved: perfectMatch || (finalErrors === 0 && finalAlerts === 0),
             wordMarks,
+            newFromSurah: dynamicRange?.fromSurah,
+            newFromAyah: dynamicRange?.fromAyah,
             newToSurah: dynamicRange?.toSurah,
             newToAyah: dynamicRange?.toAyah
         });
@@ -999,7 +1002,22 @@ export default function InteractiveMushafModal({
                                 <div className="shrink-0 flex justify-center items-center px-4 w-full gap-3 pt-2 z-30">
                                     {dynamicRange?.fromPage === currentPage && currentPage > 1 && (
                                         <button
-                                            onClick={(e) => { e.stopPropagation(); setDynamicRange(prev => ({...prev, fromPage: prev.fromPage - 1})); }}
+                                            onClick={(e) => { 
+                                                e.stopPropagation(); 
+                                                const prevPData = allPagesCache?.[currentPage - 1] || allPagesCache?.[String(currentPage - 1)];
+                                                let newFromSurah = dynamicRange.fromSurah;
+                                                let newFromAyah = dynamicRange.fromAyah;
+                                                if (prevPData && prevPData.lines) {
+                                                    for (const line of prevPData.lines) {
+                                                        if (line.words && line.words.length > 0) {
+                                                            newFromSurah = Number(line.words[0].surah);
+                                                            newFromAyah = Number(line.words[0].ayah);
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+                                                setDynamicRange(prev => ({...prev, fromPage: prev.fromPage - 1, fromSurah: newFromSurah, fromAyah: newFromAyah})); 
+                                            }}
                                             className={`px-3 py-1.5 rounded-full shadow-sm text-[10px] sm:text-xs font-bold border transition-all active:scale-95 flex items-center gap-1 animate-pulse-slow ${isDarkMode ? 'bg-[#2A2A2A]/90 border-[#444] text-amber-400 hover:bg-[#333]' : 'bg-amber-100/90 border-amber-300 text-amber-800 hover:bg-amber-200'}`}
                                         >
                                             <span>🔼</span> اكشف السابقة
@@ -1007,7 +1025,23 @@ export default function InteractiveMushafModal({
                                     )}
                                     {dynamicRange?.toPage === currentPage && currentPage < 604 && (
                                         <button
-                                            onClick={(e) => { e.stopPropagation(); setDynamicRange(prev => ({...prev, toPage: prev.toPage + 1})); }}
+                                            onClick={(e) => { 
+                                                e.stopPropagation(); 
+                                                const nextPData = allPagesCache?.[currentPage + 1] || allPagesCache?.[String(currentPage + 1)];
+                                                let newToSurah = dynamicRange.toSurah;
+                                                let newToAyah = dynamicRange.toAyah;
+                                                if (nextPData && nextPData.lines) {
+                                                    for (let i = nextPData.lines.length - 1; i >= 0; i--) {
+                                                        const line = nextPData.lines[i];
+                                                        if (line.words && line.words.length > 0) {
+                                                            newToSurah = Number(line.words[line.words.length - 1].surah);
+                                                            newToAyah = Number(line.words[line.words.length - 1].ayah);
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+                                                setDynamicRange(prev => ({...prev, toPage: prev.toPage + 1, toSurah: newToSurah, toAyah: newToAyah})); 
+                                            }}
                                             className={`px-3 py-1.5 rounded-full shadow-sm text-[10px] sm:text-xs font-bold border transition-all active:scale-95 flex items-center gap-1 animate-pulse-slow ${isDarkMode ? 'bg-[#2A2A2A]/90 border-[#444] text-amber-400 hover:bg-[#333]' : 'bg-amber-100/90 border-amber-300 text-amber-800 hover:bg-amber-200'}`}
                                         >
                                             <span>🔽</span> اكشف التالية
@@ -1096,7 +1130,7 @@ export default function InteractiveMushafModal({
 
                                 {/* Left Side: Switch to Murajaah or Stations */}
                                 <div className="flex-1 flex justify-end items-center gap-1 sm:gap-2">
-                                    {onModeToggle && mode === 'HIFZ' ? (
+                                    {onModeToggle && mode === 'HIFZ' && hasMurajaah ? (
                                         <button 
                                             onClick={(e) => { e.stopPropagation(); onModeToggle('MURAJAAH_ANY'); }} 
                                             className={`flex items-center gap-1 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl transition-all shadow-sm border ${isDarkMode ? 'bg-[#1A1F36]/80 text-[#818cf8] border-[#1A1F36] hover:bg-[#1A1F36]' : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'}`}

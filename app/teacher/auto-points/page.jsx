@@ -404,6 +404,24 @@ export default function AutoPointsPage() {
                                                 <input type="number" value={settings.murajaahPoints} onChange={e => setSettings({...settings, murajaahPoints: e.target.value})} className="w-20 bg-slate-100 dark:bg-slate-900 border-0 rounded-lg px-3 py-2 text-center font-bold text-slate-800 dark:text-white outline-none ring-2 ring-transparent focus:ring-indigo-500/50" />
                                             </td>
                                         </tr>
+                                        <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                                            <td className="py-4 px-4 font-bold text-emerald-600 dark:text-emerald-400">
+                                                <div className="flex items-center gap-2">
+                                                    <span>🔒 مضاعفة المراجعة إذا الحفظ مقفل</span>
+                                                </div>
+                                            </td>
+                                            <td className="py-3 px-4">
+                                                <label className="relative inline-flex items-center cursor-pointer">
+                                                    <input 
+                                                        type="checkbox" 
+                                                        className="sr-only peer"
+                                                        checked={settings.doubleMurajaahIfHifzLocked || false}
+                                                        onChange={(e) => setSettings({...settings, doubleMurajaahIfHifzLocked: e.target.checked})}
+                                                    />
+                                                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-emerald-500"></div>
+                                                </label>
+                                            </td>
+                                        </tr>
                                     </tbody>
                                 </table>
                             </div>
