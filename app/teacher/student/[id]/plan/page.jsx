@@ -367,8 +367,34 @@ export default function StudentQuranPlanPage() {
         }
     };
 
-    const handleToggleStatus = async (group) => {
-        const newStatus = !group.isCompleted;
+    const handleSetCompletionStatus = async (group, type) => {
+        const isOnTime = type === 'on_time';
+        const isCurrentlyOnTime = group.isCompleted && !group.isLateCompleted;
+        const isCurrentlyLate = group.isCompleted && group.isLateCompleted;
+
+        // If clicking the currently active status, unmark it (undo completion)
+        const isCancelling = (isOnTime && isCurrentlyOnTime) || (!isOnTime && isCurrentlyLate);
+        const newCompleted = !isCancelling;
+
+        let newActualDate = null;
+        if (newCompleted) {
+            if (isOnTime) {
+                // Completed on scheduled date -> actualDate matches the planned entry date
+                newActualDate = new Date(group.date).toISOString();
+            } else {
+                // Completed late -> actualDate set to current time, or after the planned date
+                const now = new Date();
+                if (toLocalDateKey(now) <= toLocalDateKey(group.date)) {
+                    const future = new Date(group.date);
+                    future.setDate(future.getDate() + 1);
+                    future.setHours(12, 0, 0, 0);
+                    newActualDate = future.toISOString();
+                } else {
+                    newActualDate = now.toISOString();
+                }
+            }
+        }
+
         const entriesToUpdate = [...group.hifzEntries, ...group.reviewEntries].map(e => ({
             id: e.id,
             date: e.date,
@@ -376,14 +402,25 @@ export default function StudentQuranPlanPage() {
             toSurahId: e.toSurahId,
             fromAyah: e.fromAyah,
             toAyah: e.toAyah,
-            isCompleted: newStatus
+            isCompleted: newCompleted,
+            actualDate: newActualDate
         }));
 
         try {
-            const toastId = toast.loading('جاري تحديث الحالة...');
+            const loadingMsg = isCancelling
+                ? 'جاري إلغاء الإنجاز...'
+                : isOnTime
+                    ? 'جاري تسجيل إتمام الورد في اليوم المحدد...'
+                    : 'جاري تسجيل الإنجاز المتأخر...';
+            const toastId = toast.loading(loadingMsg);
+
             const res = await fetch('/api/students/plan', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-user-id': user.id,
+                    'x-user-role': user.role
+                },
                 body: JSON.stringify({
                     action: 'update',
                     studentId: id,
@@ -392,10 +429,20 @@ export default function StudentQuranPlanPage() {
             });
 
             if (res.ok) {
-                toast.success('تم تحديث الحالة بنجاح', { id: toastId });
+                const successMsg = isCancelling
+                    ? 'تم إلغاء إنجاز الورد بنجاح'
+                    : isOnTime
+                        ? 'تم تسجيل إتمام الورد في اليوم المحدد بنجاح 🎉'
+                        : 'تم تسجيل إنجاز الورد كمتأخر بنجاح ⏳';
+                toast.success(successMsg, { id: toastId });
+
                 setPlanEntries(prev => prev.map(entry => {
                     if (group.ids.includes(entry.id)) {
-                        return { ...entry, isCompleted: newStatus, actualDate: newStatus ? new Date().toISOString() : null };
+                        return {
+                            ...entry,
+                            isCompleted: newCompleted,
+                            actualDate: newActualDate
+                        };
                     }
                     return entry;
                 }));
@@ -454,7 +501,7 @@ export default function StudentQuranPlanPage() {
 
     planEntries.forEach(entry => {
         try {
-            const dateKey = new Date(entry.date).toISOString().split('T')[0];
+            const dateKey = toLocalDateKey(entry.date);
             if (!dateGroups[dateKey]) {
                 dateGroups[dateKey] = {
                     date: entry.date,
@@ -1317,24 +1364,39 @@ export default function StudentQuranPlanPage() {
 
                                                     {/* Actions Column */}
                                                     <td className="p-4 text-center border-r border-slate-100/50 dark:border-slate-800">
-                                                        <div className="flex items-center justify-center gap-2">
+                                                        <div className="flex items-center justify-center gap-1.5">
+                                                            {/* أتم الورد (في اليوم المحدد له) */}
                                                             <button
-                                                                onClick={() => handleToggleStatus(group)}
-                                                                className={`w-8 h-8 flex items-center justify-center rounded-xl transition-all shadow-sm opacity-0 group-hover:opacity-100 ${
-                                                                    group.isCompleted 
-                                                                        ? 'bg-amber-50 text-amber-500 hover:bg-amber-100 dark:bg-amber-900/20 dark:hover:bg-amber-900/40' 
-                                                                        : 'bg-emerald-50 text-emerald-500 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:hover:bg-emerald-900/40'
+                                                                onClick={() => handleSetCompletionStatus(group, 'on_time')}
+                                                                className={`w-8 h-8 flex items-center justify-center rounded-xl transition-all shadow-sm opacity-100 md:opacity-0 md:group-hover:opacity-100 ${
+                                                                    group.isCompleted && !group.isLateCompleted
+                                                                        ? 'bg-emerald-600 text-white shadow-emerald-500/20 ring-2 ring-emerald-400 dark:ring-emerald-500 scale-105'
+                                                                        : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:scale-105 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50 border border-emerald-200/60 dark:border-emerald-800/50'
                                                                 }`}
-                                                                title={group.isCompleted ? 'إلغاء الاكتمال' : 'تحديد كمكتمل'}
+                                                                title={group.isCompleted && !group.isLateCompleted ? 'أتم الورد في اليوم المحدد (مكتمل - انقر للإلغاء)' : 'أتم الورد (في اليوم المحدد له)'}
                                                             >
-                                                                {group.isCompleted ? '⏳' : '✅'}
+                                                                <span className="text-sm">✅</span>
                                                             </button>
+
+                                                            {/* إنجاز متأخر */}
+                                                            <button
+                                                                onClick={() => handleSetCompletionStatus(group, 'late')}
+                                                                className={`w-8 h-8 flex items-center justify-center rounded-xl transition-all shadow-sm opacity-100 md:opacity-0 md:group-hover:opacity-100 ${
+                                                                    group.isCompleted && group.isLateCompleted
+                                                                        ? 'bg-amber-500 text-white shadow-amber-500/20 ring-2 ring-amber-400 dark:ring-amber-500 scale-105'
+                                                                        : 'bg-amber-50 text-amber-600 hover:bg-amber-100 hover:scale-105 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-900/50 border border-amber-200/60 dark:border-amber-800/50'
+                                                                }`}
+                                                                title={group.isCompleted && group.isLateCompleted ? 'إنجاز متأخر (مفعّل - انقر للإلغاء)' : 'إنجاز متأخر (بتاريخ اليوم)'}
+                                                            >
+                                                                <span className="text-sm">⏳</span>
+                                                            </button>
+
                                                             <button
                                                                 onClick={() => {
                                                                     setEditingGroup(group);
                                                                     setEditingEntries([...group.hifzEntries, ...group.reviewEntries].map(e => ({ ...e })));
                                                                 }}
-                                                                className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:bg-slate-800/80 dark:hover:bg-blue-900/30 transition-all opacity-0 group-hover:opacity-100"
+                                                                className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:bg-slate-800/80 dark:hover:bg-blue-900/30 transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 hover:scale-105"
                                                                 title="تعديل اليوم"
                                                             >
                                                                 ✏️
@@ -1350,7 +1412,7 @@ export default function StudentQuranPlanPage() {
                                                                         toast.success('تم حذف اليوم بنجاح');
                                                                     }
                                                                 }}
-                                                                className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:bg-slate-800/80 dark:hover:bg-rose-900/30 transition-all opacity-0 group-hover:opacity-100"
+                                                                className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:bg-slate-800/80 dark:hover:bg-rose-900/30 transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 hover:scale-105"
                                                                 title="حذف اليوم"
                                                             >
                                                                 🗑️

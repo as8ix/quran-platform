@@ -259,7 +259,11 @@ export async function POST(request) {
                     };
                     if (entry.isCompleted !== undefined) {
                         updateData.isCompleted = entry.isCompleted;
-                        updateData.actualDate = entry.isCompleted ? new Date() : null;
+                        if (entry.isCompleted) {
+                            updateData.actualDate = entry.actualDate ? new Date(entry.actualDate) : new Date();
+                        } else {
+                            updateData.actualDate = null;
+                        }
                     }
                     return await prisma.studyPlanEntry.update({
                         where: { id: parseInt(entry.id) },
@@ -1225,7 +1229,11 @@ export async function POST(request) {
 
                 if (entry.isCompleted !== undefined) {
                     dataToUpdate.isCompleted = entry.isCompleted;
-                    dataToUpdate.actualDate = entry.isCompleted ? new Date() : null;
+                    if (entry.isCompleted) {
+                        dataToUpdate.actualDate = entry.actualDate ? new Date(entry.actualDate) : new Date();
+                    } else {
+                        dataToUpdate.actualDate = null;
+                    }
                 }
                 
                 // Remove nulls if you don't want to overwrite them with null, 
