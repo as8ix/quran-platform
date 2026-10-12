@@ -79,8 +79,12 @@ export async function POST(request) {
         // 2. Prepare all create and update queries in memory
         const transactionQueries = attendanceData.map(item => {
             const existingId = existingMap.get(item.studentId);
+            const hasCustom = item.customResults && Object.values(item.customResults).some(Boolean);
+            const effectiveStatus = (item.status === null || item.status === 'NONE' || item.status === '')
+                ? (hasCustom ? 'PRESENT' : null)
+                : item.status;
             
-            if (item.status === null || item.status === 'NONE' || item.status === '') {
+            if (effectiveStatus === null) {
                 if (existingId) {
                     // Prepare Delete query
                     return prisma.attendance.delete({
@@ -94,7 +98,7 @@ export async function POST(request) {
                     return prisma.attendance.update({
                         where: { id: existingId },
                         data: { 
-                            status: item.status,
+                            status: effectiveStatus,
                             customResults: item.customResults && Object.keys(item.customResults).length > 0 ? item.customResults : null
                         }
                     });
@@ -103,7 +107,7 @@ export async function POST(request) {
                     return prisma.attendance.create({
                         data: {
                             studentId: item.studentId,
-                            status: item.status,
+                            status: effectiveStatus,
                             customResults: item.customResults && Object.keys(item.customResults).length > 0 ? item.customResults : null,
                             date: startOfDay // Store as midnight UTC
                         }

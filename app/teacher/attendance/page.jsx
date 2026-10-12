@@ -219,6 +219,14 @@ export default function AttendancePage() {
                 }
             };
         });
+
+        // If attendance was not yet set, default to PRESENT when giving a custom assessment
+        setAttendance(prev => {
+            if (!prev[studentId] || prev[studentId] === 'NONE') {
+                return { ...prev, [studentId]: 'PRESENT' };
+            }
+            return prev;
+        });
     };
 
     const toggleAllPresent = () => {
@@ -251,6 +259,7 @@ export default function AttendancePage() {
 
     const toggleAllCustom = () => {
         const newResults = { ...customResults };
+        const newAttendance = { ...attendance };
         if (allCustom) {
             displayedStudents.forEach(student => {
                 const current = newResults[student.id] || {};
@@ -264,7 +273,11 @@ export default function AttendancePage() {
                 const updated = { ...current };
                 halaqaCriteria.forEach(c => updated[c.id] = true);
                 newResults[student.id] = updated;
+                if (!newAttendance[student.id] || newAttendance[student.id] === 'NONE') {
+                    newAttendance[student.id] = 'PRESENT';
+                }
             });
+            setAttendance(newAttendance);
         }
         setCustomResults(newResults);
     };
@@ -274,12 +287,20 @@ export default function AttendancePage() {
         try {
             const attendanceData = Object.entries(attendance)
                 .filter(([id, status]) => status !== 'HOLIDAY')
-                .map(([id, status]) => ({
-                    studentId: parseInt(id),
-                    status: status === 'NONE' ? null : status,
-                    customResults: customResults[id] || {},
-                    date
-                }));
+                .map(([id, status]) => {
+                    const sCustom = customResults[id] || {};
+                    const hasActiveCustom = Object.values(sCustom).some(Boolean);
+                    let finalStatus = status;
+                    if ((!finalStatus || finalStatus === 'NONE') && hasActiveCustom) {
+                        finalStatus = 'PRESENT';
+                    }
+                    return {
+                        studentId: parseInt(id),
+                        status: finalStatus === 'NONE' ? null : finalStatus,
+                        customResults: sCustom,
+                        date
+                    };
+                });
 
             const response = await fetch('/api/attendance', {
                 method: 'POST',
@@ -290,64 +311,70 @@ export default function AttendancePage() {
             if (response.ok) {
                 // Auto points logic
                 try {
+                    let settings = null;
                     if (primaryHalaqaId) {
                         const settingsRes = await fetch(`/api/auto-points/settings?halaqaId=${primaryHalaqaId}`);
                         if (settingsRes.ok) {
-                            const settings = await settingsRes.json();
-                            
-                            if (settings.isActive) {
-                                const autoPointsToCreate = [];
+                            settings = await settingsRes.json();
+                        }
+                    }
+
+                    const autoPointsToCreate = [];
+
+                    // 1. Regular Attendance points (if settings.isActive is true)
+                    if (settings && settings.isActive) {
+                        Object.entries(attendance).forEach(([id, status]) => {
+                            const initialStatus = initialAttendance[id];
+                            if (status !== initialStatus && status !== 'HOLIDAY' && status !== 'NONE') {
+                                let amount = 0;
+                                let reason = '';
+                                if (status === 'PRESENT') { amount = settings.presentPoints; reason = 'حضور'; }
+                                else if (status === 'LATE') { amount = settings.latePoints; reason = 'تأخر'; }
+                                else if (status === 'ABSENT') { amount = settings.absentPoints; reason = 'غياب'; }
                                 
-                                Object.entries(attendance).forEach(([id, status]) => {
-                                    const initialStatus = initialAttendance[id];
-                                    if (status !== initialStatus && status !== 'HOLIDAY' && status !== 'NONE') {
-                                        let amount = 0;
-                                        let reason = '';
-                                        if (status === 'PRESENT') { amount = settings.presentPoints; reason = 'حضور'; }
-                                        else if (status === 'LATE') { amount = settings.latePoints; reason = 'تأخر'; }
-                                        else if (status === 'ABSENT') { amount = settings.absentPoints; reason = 'غياب'; }
-                                        
-                                        if (amount !== 0) {
-                                            autoPointsToCreate.push({
-                                                studentId: parseInt(id),
-                                                amount,
-                                                reason: `رصد آلي (${reason})`,
-                                                teacherId: user.id
-                                            });
-                                        }
-                                    }
-
-                                    // Custom Criteria Points
-                                    if (halaqaCriteria.length > 0 && status !== 'HOLIDAY' && status !== 'NONE') {
-                                        const cResults = customResults[id] || {};
-                                        const iResults = initialCustomResults[id] || {};
-                                        
-                                        halaqaCriteria.forEach(crit => {
-                                            const isChecked = !!cResults[crit.id];
-                                            const wasChecked = !!iResults[crit.id];
-                                            
-                                            // Only award points if it was just checked (not checked before)
-                                            if (isChecked && !wasChecked && crit.points > 0) {
-                                                autoPointsToCreate.push({
-                                                    studentId: parseInt(id),
-                                                    amount: crit.points,
-                                                    reason: `تقييم مخصص (${crit.name})`,
-                                                    teacherId: user.id
-                                                });
-                                            }
-                                        });
-                                    }
-                                });
-
-                                if (autoPointsToCreate.length > 0) {
-                                    await fetch('/api/auto-points', {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({ points: autoPointsToCreate })
+                                if (amount !== 0) {
+                                    autoPointsToCreate.push({
+                                        studentId: parseInt(id),
+                                        amount,
+                                        reason: `رصد آلي (${reason})`,
+                                        teacherId: user.id
                                     });
                                 }
                             }
-                        }
+                        });
+                    }
+
+                    // 2. Custom Criteria Points (independent of settings.isActive - always awarded when checked)
+                    if (halaqaCriteria.length > 0) {
+                        Object.entries(customResults).forEach(([id, cResults]) => {
+                            const status = attendance[id];
+                            if (status === 'HOLIDAY') return;
+
+                            const iResults = initialCustomResults[id] || {};
+                            
+                            halaqaCriteria.forEach(crit => {
+                                const isChecked = !!cResults?.[crit.id];
+                                const wasChecked = !!iResults?.[crit.id];
+                                
+                                // Only award points if it was just checked (not checked before)
+                                if (isChecked && !wasChecked && crit.points > 0) {
+                                    autoPointsToCreate.push({
+                                        studentId: parseInt(id),
+                                        amount: crit.points,
+                                        reason: `تقييم مخصص (${crit.name})`,
+                                        teacherId: user.id
+                                    });
+                                }
+                            });
+                        });
+                    }
+
+                    if (autoPointsToCreate.length > 0) {
+                        await fetch('/api/auto-points', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ points: autoPointsToCreate })
+                        });
                     }
                 } catch (e) { console.error('Auto points error:', e); }
 
@@ -375,7 +402,8 @@ export default function AttendancePage() {
 
     const hasAnySelection = displayedStudents.some(s => {
         const st = attendance[s.id];
-        return st && st !== 'NONE' && st !== 'HOLIDAY';
+        const hasCustom = customResults[s.id] && Object.values(customResults[s.id]).some(Boolean);
+        return (st && st !== 'NONE' && st !== 'HOLIDAY') || hasCustom;
     });
 
     const allPresent = displayedStudents.length > 0 && displayedStudents.every(s => attendance[s.id] === 'PRESENT');

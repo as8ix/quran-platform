@@ -1505,6 +1505,137 @@ export default function StudentDashboard() {
                                             </div>
                                         )}
 
+                                        {/* Minor Murajaah Details */}
+                                        {session.minorMurajaahFromSurah && (
+                                            <div className="mb-8 pt-8 border-t border-slate-200/60 dark:border-white/5 animate-in fade-in slide-in-from-right-2 duration-700 text-right">
+                                                <h4 className="text-lg font-black text-blue-700 dark:text-blue-400 flex items-center gap-3 mb-6 text-right">
+                                                    <span className="w-2.5 h-2.5 bg-blue-500 rounded-full shadow-[0_0_8px_rgba(59,130,246,0.5)]"></span>
+                                                    المراجعة الصغرى
+                                                </h4>
+                                                <div className="bg-white dark:bg-slate-950/80 p-4 sm:p-6 rounded-3xl border border-slate-200 dark:border-slate-800 mb-4 shadow-sm">
+                                                    <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+                                                        <div className="text-center flex-1 w-full">
+                                                            <div className="text-[10px] text-slate-400 dark:text-slate-500 font-bold mb-1">من سورة</div>
+                                                            <div className="text-base sm:text-lg font-black text-slate-800 dark:text-white">{session.minorMurajaahFromSurah}</div>
+                                                            <div className="text-[9px] text-blue-600 dark:text-blue-400 font-bold uppercase mt-1">آية {session.minorMurajaahFromAyah || 1}</div>
+                                                        </div>
+                                                        <div className="px-4 text-slate-400 dark:text-slate-700 rotate-90 sm:rotate-0">←</div>
+                                                        <div className="text-center flex-1 w-full">
+                                                            <div className="text-[10px] text-slate-400 dark:text-slate-500 font-bold mb-1">إلى سورة</div>
+                                                            <div className="text-base sm:text-lg font-black text-slate-800 dark:text-white">{session.minorMurajaahToSurah}</div>
+                                                            <div className="text-[9px] text-blue-600 dark:text-blue-400 font-bold uppercase mt-1">آية {session.minorMurajaahToAyah === 999 ? 'نهاية السورة' : (session.minorMurajaahToAyah || '؟')}</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                {(session.minorErrorsCount > 0 || session.minorAlertsCount > 0 || session.minorCleanPagesCount > 0) && (
+                                                    <div className="grid grid-cols-3 gap-3">
+                                                        <div className="bg-white dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-sm">
+                                                            <div className="text-[9px] font-black text-red-600 dark:text-red-500 mb-2 uppercase">أخطاء</div>
+                                                            <div className="text-xl font-black text-slate-800 dark:text-white">{session.minorErrorsCount || 0}</div>
+                                                        </div>
+                                                        <div className="bg-white dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-sm">
+                                                            <div className="text-[9px] font-black text-amber-600 dark:text-amber-500 mb-2 uppercase">تنبيهات</div>
+                                                            <div className="text-xl font-black text-slate-800 dark:text-white">{session.minorAlertsCount || 0}</div>
+                                                        </div>
+                                                        <div className="bg-white dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-sm">
+                                                            <div className="text-[9px] font-black text-blue-600 dark:text-blue-500 mb-2 uppercase">نقية</div>
+                                                            <div className="text-xl font-black text-slate-800 dark:text-white">{session.minorCleanPagesCount || 0}</div>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {/* Extra Stations Details */}
+                                        {(() => {
+                                            let stationsList = [];
+                                            if (session.stations) {
+                                                if (Array.isArray(session.stations)) {
+                                                    stationsList = session.stations;
+                                                } else if (typeof session.stations === 'string') {
+                                                    try { stationsList = JSON.parse(session.stations); } catch (e) { stationsList = []; }
+                                                }
+                                            }
+                                            if (!stationsList || stationsList.length === 0) return null;
+
+                                            const resolveSurah = (val) => {
+                                                if (!val) return '';
+                                                const num = parseInt(val);
+                                                if (!isNaN(num)) {
+                                                    const found = quranData.find(x => x.id === num);
+                                                    if (found) return found.name;
+                                                }
+                                                const foundByName = quranData.find(x => x.name === val);
+                                                if (foundByName) return foundByName.name;
+                                                return typeof val === 'number' ? `سورة ${val}` : val;
+                                            };
+
+                                            return (
+                                                <div className="mb-8 pt-8 border-t border-slate-200/60 dark:border-white/5 animate-in fade-in slide-in-from-right-2 duration-700 text-right">
+                                                    <h4 className="text-lg font-black text-teal-700 dark:text-teal-400 flex items-center gap-3 mb-6 text-right">
+                                                        <span className="w-2.5 h-2.5 bg-teal-500 rounded-full shadow-[0_0_8px_rgba(20,184,166,0.5)]"></span>
+                                                        المحطات الإضافية
+                                                        {stationsList.length > 1 && (
+                                                            <span className="text-xs px-2.5 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 font-bold">
+                                                                {stationsList.length} محطات
+                                                            </span>
+                                                        )}
+                                                    </h4>
+                                                    <div className="space-y-6">
+                                                        {stationsList.map((st, idx) => {
+                                                            const sFrom = resolveSurah(st.fromSurah);
+                                                            const sTo = resolveSurah(st.toSurah);
+                                                            const hasStats = (st.errors !== undefined && st.errors !== null) || 
+                                                                             (st.alerts !== undefined && st.alerts !== null) || 
+                                                                             (st.cleanPages !== undefined && st.cleanPages !== null);
+
+                                                            return (
+                                                                <div key={st.id || idx} className="space-y-3">
+                                                                    {stationsList.length > 1 && (
+                                                                        <div className="text-xs font-black text-teal-600 dark:text-teal-400 mr-2 flex items-center gap-1.5">
+                                                                            <span>📍</span>
+                                                                            <span>المحطة {idx + 1}</span>
+                                                                        </div>
+                                                                    )}
+                                                                    <div className="bg-white dark:bg-slate-950/80 p-4 sm:p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                                                                        <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+                                                                            <div className="text-center flex-1 w-full">
+                                                                                <div className="text-[10px] text-slate-400 dark:text-slate-500 font-bold mb-1">من سورة</div>
+                                                                                <div className="text-base sm:text-lg font-black text-slate-800 dark:text-white">{sFrom}</div>
+                                                                                <div className="text-[9px] text-teal-600 dark:text-teal-400 font-bold uppercase mt-1">آية {st.fromAyah || 1}</div>
+                                                                            </div>
+                                                                            <div className="px-4 text-slate-400 dark:text-slate-700 rotate-90 sm:rotate-0">←</div>
+                                                                            <div className="text-center flex-1 w-full">
+                                                                                <div className="text-[10px] text-slate-400 dark:text-slate-500 font-bold mb-1">إلى سورة</div>
+                                                                                <div className="text-base sm:text-lg font-black text-slate-800 dark:text-white">{sTo}</div>
+                                                                                <div className="text-[9px] text-teal-600 dark:text-teal-400 font-bold uppercase mt-1">آية {st.toAyah === 999 ? 'نهاية السورة' : (st.toAyah || '؟')}</div>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                    {hasStats && (
+                                                                        <div className="grid grid-cols-3 gap-3">
+                                                                            <div className="bg-white dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-sm">
+                                                                                <div className="text-[9px] font-black text-red-600 dark:text-red-500 mb-2 uppercase">أخطاء</div>
+                                                                                <div className="text-xl font-black text-slate-800 dark:text-white">{st.errors || 0}</div>
+                                                                            </div>
+                                                                            <div className="bg-white dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-sm">
+                                                                                <div className="text-[9px] font-black text-amber-600 dark:text-amber-500 mb-2 uppercase">تنبيهات</div>
+                                                                                <div className="text-xl font-black text-slate-800 dark:text-white">{st.alerts || 0}</div>
+                                                                            </div>
+                                                                            <div className="bg-white dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-sm">
+                                                                                <div className="text-[9px] font-black text-teal-600 dark:text-teal-500 mb-2 uppercase">نقية</div>
+                                                                                <div className="text-xl font-black text-slate-800 dark:text-white">{st.cleanPages || 0}</div>
+                                                                            </div>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })()}
+
                                         {session.notes && (
                                             <div className="mt-8 pt-6 border-t border-slate-200/60 dark:border-white/5 text-xs text-slate-600 dark:text-slate-400 italic font-medium text-right">
                                                 <div className="text-[10px] font-black text-slate-400 dark:text-slate-600 mb-2 tracking-widest uppercase text-right">ملاحظات المعلم:</div>
