@@ -337,7 +337,8 @@ export default function AttendancePage() {
                                         studentId: parseInt(id),
                                         amount,
                                         reason: `رصد آلي (${reason})`,
-                                        teacherId: user.id
+                                        teacherId: user.id,
+                                        createdAt: date ? new Date(date).toISOString() : new Date().toISOString()
                                     });
                                 }
                             }
@@ -346,6 +347,7 @@ export default function AttendancePage() {
 
                     // 2. Custom Criteria Points (independent of settings.isActive - always awarded when checked)
                     if (halaqaCriteria.length > 0) {
+                        const pointDateStr = date ? new Date(date).toISOString() : new Date().toISOString();
                         Object.entries(customResults).forEach(([id, cResults]) => {
                             const status = attendance[id];
                             if (status === 'HOLIDAY') return;
@@ -362,7 +364,8 @@ export default function AttendancePage() {
                                         studentId: parseInt(id),
                                         amount: crit.points,
                                         reason: `تقييم مخصص (${crit.name})`,
-                                        teacherId: user.id
+                                        teacherId: user.id,
+                                        createdAt: pointDateStr
                                     });
                                 }
                             });

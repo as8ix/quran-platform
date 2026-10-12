@@ -45,6 +45,18 @@ export async function GET(request) {
             if (typesArr.includes('hifz')) typeConditions.push({ reason: { contains: 'حفظ' } });
             if (typesArr.includes('murajaah')) typeConditions.push({ reason: { contains: 'مراجعة' } });
             
+            // Custom criteria filters (e.g. اللباس, التجهيز)
+            const standardTypes = ['positive', 'negative', 'attendance', 'late', 'absent', 'hifz', 'murajaah'];
+            typesArr.forEach(t => {
+                if (t && !standardTypes.includes(t)) {
+                    try {
+                        typeConditions.push({ reason: { contains: decodeURIComponent(t) } });
+                    } catch (e) {
+                        typeConditions.push({ reason: { contains: t } });
+                    }
+                }
+            });
+            
             if (typeConditions.length > 0) {
                 where.OR = typeConditions;
             }
@@ -169,26 +181,50 @@ export async function GET(request) {
 export async function POST(request) {
     try {
         const body = await request.json();
-        const { points } = body; // Array of { studentId, amount, reason }
+        const { points } = body; // Array of { studentId, amount, reason, teacherId, createdAt }
 
         if (!Array.isArray(points) || points.length === 0) {
             return NextResponse.json({ error: 'Valid points array is required' }, { status: 400 });
         }
 
-        const createdPoints = await prisma.$transaction(
-            points.map(p => 
-                prisma.autoPoint.create({
-                    data: {
-                        studentId: parseInt(p.studentId),
-                        amount: parseInt(p.amount),
-                        reason: p.reason,
-                        teacherId: p.teacherId ? parseInt(p.teacherId) : null
-                    }
-                })
-            )
-        );
+        const autoPointOperations = points.map(p => {
+            const pointDate = p.createdAt ? new Date(p.createdAt) : new Date();
+            return prisma.autoPoint.create({
+                data: {
+                    studentId: parseInt(p.studentId),
+                    amount: parseInt(p.amount),
+                    reason: p.reason,
+                    teacherId: p.teacherId ? parseInt(p.teacherId) : null,
+                    createdAt: pointDate
+                }
+            });
+        });
 
-        return NextResponse.json({ success: true, count: createdPoints.length });
+        // Also record in Point table so students and teachers see points in their balances & profiles
+        const pointOperations = points.map(p => {
+            const pointDate = p.createdAt ? new Date(p.createdAt) : new Date();
+            let category = 'ATTENDANCE';
+            if (p.reason?.includes('حفظ') || p.reason?.includes('مراجعة')) {
+                category = 'DISTINCTION';
+            }
+            return prisma.point.create({
+                data: {
+                    studentId: parseInt(p.studentId),
+                    amount: parseInt(p.amount),
+                    reason: p.reason,
+                    category: category,
+                    teacherId: p.teacherId ? parseInt(p.teacherId) : null,
+                    createdAt: pointDate
+                }
+            });
+        });
+
+        const createdPoints = await prisma.$transaction([
+            ...autoPointOperations,
+            ...pointOperations
+        ]);
+
+        return NextResponse.json({ success: true, count: points.length });
     } catch (error) {
         console.error('Error creating auto points:', error);
         return NextResponse.json({ error: 'Failed to create auto points' }, { status: 500 });

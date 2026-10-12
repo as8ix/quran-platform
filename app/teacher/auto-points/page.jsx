@@ -118,6 +118,39 @@ export default function AutoPointsPage() {
         return `${d}/${m}/${y}`;
     };
 
+    const getHalaqaCustomCriteria = useCallback(() => {
+        const currentHalaqaObj = halaqas.find(h => h.id.toString() === selectedHalaqa.toString());
+        let criteriaList = [];
+        if (settings.customCriteria && Array.isArray(settings.customCriteria) && settings.customCriteria.length > 0) {
+            criteriaList = [...settings.customCriteria];
+        } else if (currentHalaqaObj?.customCriteria) {
+            try {
+                const parsed = typeof currentHalaqaObj.customCriteria === 'string'
+                    ? JSON.parse(currentHalaqaObj.customCriteria)
+                    : currentHalaqaObj.customCriteria;
+                if (Array.isArray(parsed)) criteriaList = [...parsed];
+            } catch (e) {}
+        }
+
+        const existingNames = new Set(criteriaList.map(c => c.name));
+        history.forEach(item => {
+            if (item.reason && item.reason.includes('تقييم مخصص (')) {
+                const match = item.reason.match(/تقييم مخصص \(([^)]+)\)/);
+                if (match && match[1]) {
+                    const name = match[1].trim();
+                    if (!existingNames.has(name)) {
+                        existingNames.add(name);
+                        criteriaList.push({ id: name, name, icon: '🌟' });
+                    }
+                }
+            }
+        });
+
+        return criteriaList;
+    }, [halaqas, selectedHalaqa, settings.customCriteria, history]);
+
+    const halaqaCustomCriteriaList = getHalaqaCustomCriteria();
+
     useEffect(() => {
         const handleOutsideClick = (e) => {
             if (!e.target.closest('.lb-calendar-dropdown')) setShowLbCalendar(false);
@@ -654,6 +687,28 @@ export default function AutoPointsPage() {
                                                     />
                                                 </label>
                                             ))}
+                                            {halaqaCustomCriteriaList.length > 0 && (
+                                                <>
+                                                    <div className="px-4 py-1.5 border-t border-b border-slate-100 dark:border-slate-700 my-1 bg-slate-50/50 dark:bg-slate-800/50">
+                                                        <span className="text-[10px] font-black text-indigo-500 dark:text-indigo-400">التقييمات المخصصة للحلقة</span>
+                                                    </div>
+                                                    {halaqaCustomCriteriaList.map(crit => (
+                                                        <label
+                                                            key={crit.id || crit.name}
+                                                            className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors w-full cursor-pointer"
+                                                        >
+                                                            <span className="text-xl opacity-90 drop-shadow-sm">{crit.icon || '🌟'}</span>
+                                                            <span className="flex-1 text-sm font-bold text-slate-700 dark:text-slate-300 text-right">{crit.name}</span>
+                                                            <input 
+                                                                type="checkbox" 
+                                                                checked={lbSelectedTypes.includes(crit.name)}
+                                                                onChange={() => toggleLbType(crit.name)}
+                                                                className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 cursor-pointer"
+                                                            />
+                                                        </label>
+                                                    ))}
+                                                </>
+                                            )}
                                         </div>
                                     </div>
                                 )}
@@ -806,6 +861,15 @@ export default function AutoPointsPage() {
                                         <option value="غياب">❌ غياب</option>
                                         <option value="حفظ">📖 حفظ</option>
                                         <option value="مراجعة">🔄 مراجعة</option>
+                                        {halaqaCustomCriteriaList.length > 0 && (
+                                            <optgroup label="التقييمات المخصصة للحلقة">
+                                                {halaqaCustomCriteriaList.map(crit => (
+                                                    <option key={crit.id || crit.name} value={crit.name}>
+                                                        {crit.icon || '🌟'} {crit.name}
+                                                    </option>
+                                                ))}
+                                            </optgroup>
+                                        )}
                                     </select>
                                     <div className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
                                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
@@ -816,7 +880,7 @@ export default function AutoPointsPage() {
                             {/* Results */}
                             {(() => {
                                 const filtered = history.filter(item => {
-                                    const nameMatch = !historySearch || item.student?.name?.includes(historySearch);
+                                    const nameMatch = !historySearch || item.student?.name?.includes(historySearch) || item.reason?.includes(historySearch);
                                     let typeMatch = true;
                                     if (historyTypeFilter === 'positive') typeMatch = item.amount > 0;
                                     else if (historyTypeFilter === 'negative') typeMatch = item.amount < 0;
