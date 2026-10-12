@@ -10,6 +10,8 @@ import Navbar from '../../../../components/Navbar';
 import BackButton from '../../../../components/BackButton';
 import { ApiClient } from '@/app/services/apiClient';
 import InteractiveMushafSelectorModal from '../../../../components/InteractiveMushafSelectorModal';
+import CustomSurahSelect from '../../../../components/CustomSurahSelect';
+import CustomDatePicker from '../../../../components/CustomDatePicker';
 
 // Helper to get first name
 const getFirstName = (name) => {
@@ -699,11 +701,15 @@ export default function StudentQuranPlanPage() {
                                 setMurRows(prev => prev.map((r, i) => i === idx ? { ...r, [field]: val } : r));
 
                             const SurahSel = ({ val, onChange }) => {
+                                const list = memorizedSurahs && memorizedSurahs.length > 0 ? memorizedSurahs : quranData;
+                                const currentVal = val || (list.length > 0 ? String(list[0].id) : '2');
                                 return (
-                                <select value={val || (memorizedSurahs.length > 0 ? memorizedSurahs[0].id : '2')} onChange={e => onChange(e.target.value)}
-                                    className="text-xs px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-white focus:outline-none focus:border-indigo-500 min-w-[160px]">
-                                    {memorizedSurahs.map(s => <option key={s.id} value={s.id}>{s.id}. {s.name} ({s.ayahs})</option>)}
-                                </select>
+                                    <CustomSurahSelect
+                                        value={currentVal}
+                                        onChange={onChange}
+                                        surahs={list}
+                                        compact={true}
+                                    />
                                 );
                             };
 
@@ -722,7 +728,7 @@ export default function StudentQuranPlanPage() {
                                 : <span className="text-[9px] text-slate-300 dark:text-slate-600 whitespace-nowrap">ص —</span>;
 
                             return (
-                                <div className="bg-white dark:bg-slate-800 rounded-[2rem] border border-slate-100 dark:border-slate-700 shadow-xl overflow-hidden">
+                                <div className="bg-white dark:bg-slate-800 rounded-[2rem] border border-slate-100 dark:border-slate-700 shadow-xl relative">
                                     {/* Table rows */}
                                     <div className="divide-y divide-slate-100 dark:divide-slate-700/40">
                                         {murRows.map((row, idx) => {
@@ -738,9 +744,11 @@ export default function StudentQuranPlanPage() {
                                                     <span className="w-7 h-7 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-xs font-black shrink-0">{idx + 1}</span>
 
                                                     {/* Date */}
-                                                    <input type="date" value={row.date || ''}
-                                                        onChange={e => upd(idx, 'date', e.target.value)}
-                                                        className="text-xs font-bold px-3 py-1.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white focus:outline-none focus:border-indigo-500" />
+                                                    <CustomDatePicker
+                                                        value={row.date || ''}
+                                                        onChange={d => upd(idx, 'date', d)}
+                                                        compact={true}
+                                                    />
 
                                                     {/* Separator */}
                                                     <span className="text-slate-200 dark:text-slate-700 font-black text-lg hidden sm:block">|</span>
@@ -796,7 +804,7 @@ export default function StudentQuranPlanPage() {
                                     </div>
 
                                     {/* Footer */}
-                                    <div className="flex items-center justify-between px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-700">
+                                    <div className="flex items-center justify-between px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-700 rounded-b-[2rem]">
                                         <button
                                             onClick={() => {
                                                 const last = murRows[murRows.length - 1];
@@ -1052,11 +1060,11 @@ export default function StudentQuranPlanPage() {
 
                                         <div className="flex flex-col gap-1">
                                             <label className="text-[10px] font-bold text-slate-500">تاريخ البدء</label>
-                                            <input
-                                                type="date"
+                                            <CustomDatePicker
                                                 value={startDate}
-                                                onChange={(e) => setStartDate(e.target.value)}
-                                                className="text-xs p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                onChange={(d) => setStartDate(d)}
+                                                fullWidth={true}
+                                                compact={true}
                                             />
                                         </div>
 
@@ -1520,11 +1528,11 @@ export default function StudentQuranPlanPage() {
                                         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                                             <div>
                                                 <label className="block text-xs font-bold text-slate-500 mb-1">من سورة</label>
-                                                <select
+                                                <CustomSurahSelect
                                                     value={entry.surahId || ''}
-                                                    onChange={(e) => {
+                                                    onChange={(val) => {
                                                         const newEntries = [...editingEntries];
-                                                        const newSurahId = e.target.value ? parseInt(e.target.value) : null;
+                                                        const newSurahId = val ? parseInt(val) : null;
                                                         newEntries[idx].surahId = newSurahId;
                                                         if (newSurahId) {
                                                             if (entry.type === 'HIFZ') {
@@ -1535,11 +1543,11 @@ export default function StudentQuranPlanPage() {
                                                         }
                                                         setEditingEntries(newEntries);
                                                     }}
-                                                    className="w-full text-sm font-bold text-slate-800 dark:text-white rounded-xl border-2 border-slate-200 dark:border-slate-700 p-2.5 dark:bg-slate-800 focus:border-indigo-500 focus:ring-0"
-                                                >
-                                                    <option value="">-</option>
-                                                    {(entry.type === 'HIFZ' ? quranData : memorizedSurahs).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                                                </select>
+                                                    surahs={entry.type === 'HIFZ' ? quranData : (memorizedSurahs.length > 0 ? memorizedSurahs : quranData)}
+                                                    fullWidth={true}
+                                                    compact={false}
+                                                    placeholder="اختر السورة..."
+                                                />
                                             </div>
                                             <div>
                                                 <label className="block text-xs font-bold text-slate-500 mb-1">من {entry.type === 'HIFZ' ? 'آية' : 'صفحة'}</label>
@@ -1581,11 +1589,11 @@ export default function StudentQuranPlanPage() {
                                             </div>
                                             <div>
                                                 <label className="block text-xs font-bold text-slate-500 mb-1">إلى سورة</label>
-                                                <select
+                                                <CustomSurahSelect
                                                     value={entry.toSurahId || ''}
-                                                    onChange={(e) => {
+                                                    onChange={(val) => {
                                                         const newEntries = [...editingEntries];
-                                                        const newSurahId = e.target.value ? parseInt(e.target.value) : null;
+                                                        const newSurahId = val ? parseInt(val) : null;
                                                         newEntries[idx].toSurahId = newSurahId;
                                                         if (newSurahId) {
                                                             if (entry.type === 'HIFZ') {
@@ -1597,11 +1605,11 @@ export default function StudentQuranPlanPage() {
                                                         }
                                                         setEditingEntries(newEntries);
                                                     }}
-                                                    className="w-full text-sm font-bold text-slate-800 dark:text-white rounded-xl border-2 border-slate-200 dark:border-slate-700 p-2.5 dark:bg-slate-800 focus:border-indigo-500 focus:ring-0"
-                                                >
-                                                    <option value="">-</option>
-                                                    {(entry.type === 'HIFZ' ? quranData : memorizedSurahs).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                                                </select>
+                                                    surahs={entry.type === 'HIFZ' ? quranData : (memorizedSurahs.length > 0 ? memorizedSurahs : quranData)}
+                                                    fullWidth={true}
+                                                    compact={false}
+                                                    placeholder="اختر السورة..."
+                                                />
                                             </div>
                                             <div>
                                                 <label className="block text-xs font-bold text-slate-500 mb-1">إلى {entry.type === 'HIFZ' ? 'آية' : 'صفحة'}</label>
@@ -1643,15 +1651,15 @@ export default function StudentQuranPlanPage() {
                                             </div>
                                             <div>
                                                 <label className="block text-xs font-bold text-slate-500 mb-1">تاريخ الواجب</label>
-                                                <input
-                                                    type="date"
+                                                <CustomDatePicker
                                                     value={entry.date ? new Date(entry.date).toISOString().split('T')[0] : ''}
-                                                    onChange={(e) => {
+                                                    onChange={(d) => {
                                                         const newEntries = [...editingEntries];
-                                                        newEntries[idx].date = e.target.value;
+                                                        newEntries[idx].date = d;
                                                         setEditingEntries(newEntries);
                                                     }}
-                                                    className="w-full text-sm font-bold text-slate-800 dark:text-white rounded-xl border-2 border-slate-200 dark:border-slate-700 p-2.5 dark:bg-slate-800 focus:border-indigo-500 focus:ring-0"
+                                                    fullWidth={true}
+                                                    compact={false}
                                                 />
                                             </div>
                                         </div>
