@@ -96,14 +96,6 @@ export default function FamiliesRankingPage() {
     const [revealedIds, setRevealedIds] = useState([]);
     const [deckState, setDeckState] = useState({});
 
-    // Press & Hold States
-    const [holdProgress, setHoldProgress] = useState({});
-    const [isHoldingId, setIsHoldingId] = useState(null);
-    const activeProgressRef = useRef({});
-    const updateLoopRef = useRef({});
-    const justRevealedRef = useRef(null);
-    const [finalRevealCardId, setFinalRevealCardId] = useState(null);
-
     const { width, height } = useWindowSize();
     const [showConfetti, setShowConfetti] = useState(false);
     const prevFirstPlaceId = useRef(null);
@@ -184,7 +176,7 @@ export default function FamiliesRankingPage() {
         } else {
             router.push('/login');
         }
-    }, []);
+    }, [router]);
 
     const fetchFamiliesData = useCallback(async (isInitial = false, bypassCache = false) => {
         if (isInitial) setLoading(true);
@@ -226,7 +218,7 @@ export default function FamiliesRankingPage() {
             }
 
             // 2. Clear Service Worker caches (api-live-cache & api-cache)
-            if ('caches' in window) {
+            if (typeof window !== 'undefined' && 'caches' in window) {
                 const cacheNames = await caches.keys();
                 await Promise.all(
                     cacheNames
@@ -235,11 +227,19 @@ export default function FamiliesRankingPage() {
                 );
             }
 
-            // 3. Re-fetch fresh data
+            // 3. Tell SW to purge if active
+            if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+                navigator.serviceWorker.controller.postMessage({
+                    type: 'CLEAR_CACHE',
+                    urlPattern: '/api/points'
+                });
+            }
+
+            // 4. Force hard re-fetch bypassing all caches
             await fetchFamiliesData(false, true);
-            toast.success('تم تحديث البيانات بنجاح! ✅', { id: toastId });
+
+            toast.success('تم التحديث وجلب أحدث البيانات بنجاح! 🔄', { id: toastId });
         } catch (err) {
-            console.error('Force refresh error:', err);
             toast.error('حدث خطأ أثناء التحديث', { id: toastId });
         } finally {
             setIsRefreshing(false);
@@ -266,8 +266,6 @@ export default function FamiliesRankingPage() {
     const startRevealMode = () => {
         setRevealMode('gathering');
         setRevealedIds([]);
-        setHoldProgress({});
-        activeProgressRef.current = {};
         prevFirstPlaceId.current = null; // Reset confetti tracker
 
         // Initialize deck state to gather all cards in the center
@@ -281,7 +279,7 @@ export default function FamiliesRankingPage() {
         setTimeout(() => {
             setRevealMode('shuffling');
             let shuffles = 0;
-            const maxShuffles = 16;
+            const maxShuffles = 8;
 
             const interval = setInterval(() => {
                 setDeckState(prev => {
@@ -330,121 +328,24 @@ export default function FamiliesRankingPage() {
 
                         setTimeout(() => {
                             setRevealMode('ready');
-                        }, 1100); // Wait for distribution to finish
+                        }, 800); // Wait for distribution to finish
                     }, 600); // Wait for last card to return to center
                 }
             }, 500); // 500ms cycle
-        }, 1500); // 1500ms gathering animation time
+        }, 800); // 800ms gathering animation time
     };
 
     const cancelRevealMode = () => {
         setRevealMode('idle');
         setRevealedIds([]);
-        setHoldProgress({});
-        activeProgressRef.current = {};
         setDeckState({});
         fetchFamiliesData(false, true); // re-fetch to restore normal
     };
 
-    const handlePointerDown = (e, familyId) => {
-        if (revealMode !== 'ready' || revealedIds.includes(familyId)) return;
-        
-        setIsHoldingId(familyId);
-        
-        if (updateLoopRef.current[familyId]) {
-            cancelAnimationFrame(updateLoopRef.current[familyId]);
+    const handleRevealCard = (familyId) => {
+        if (revealMode === 'ready' && !revealedIds.includes(familyId)) {
+            setRevealedIds(prev => [...prev, familyId]);
         }
-        
-        let lastTime = Date.now();
-        
-        const fillStep = () => {
-            const now = Date.now();
-            const delta = now - lastTime;
-            lastTime = now;
-            
-            let current = activeProgressRef.current[familyId] || 0;
-            current = Math.min(current + (delta / 1500) * 100, 100);
-            
-            activeProgressRef.current[familyId] = current;
-            setHoldProgress(prev => ({ ...prev, [familyId]: current }));
-            
-            if (current >= 100) {
-                completeHold(familyId);
-            } else {
-                updateLoopRef.current[familyId] = requestAnimationFrame(fillStep);
-            }
-        };
-        
-        updateLoopRef.current[familyId] = requestAnimationFrame(fillStep);
-    };
-    
-    const cancelHold = (familyId) => {
-        setIsHoldingId(null);
-        if (updateLoopRef.current[familyId]) {
-            cancelAnimationFrame(updateLoopRef.current[familyId]);
-        }
-        
-        let lastTime = Date.now();
-        const startProgress = activeProgressRef.current[familyId] || 0;
-        let elapsedDraining = 0;
-        const drainDuration = 400; // ms
-        
-        const drainStep = () => {
-            const now = Date.now();
-            elapsedDraining += (now - lastTime);
-            lastTime = now;
-            
-            let t = Math.min(elapsedDraining / drainDuration, 1);
-            const easeOut = 1 - Math.pow(1 - t, 3);
-            
-            let current = startProgress * (1 - easeOut);
-            
-            if (current < 0.1) current = 0;
-            
-            activeProgressRef.current[familyId] = current;
-            setHoldProgress(prev => ({ ...prev, [familyId]: current }));
-            
-            if (current > 0) {
-                updateLoopRef.current[familyId] = requestAnimationFrame(drainStep);
-            } else {
-                updateLoopRef.current[familyId] = null;
-            }
-        };
-        
-        updateLoopRef.current[familyId] = requestAnimationFrame(drainStep);
-    };
-
-    const handlePointerUp = (e, familyId) => {
-        if (isHoldingId === familyId) {
-            cancelHold(familyId);
-        }
-    };
-    
-    const handleCardClick = (familyId) => {
-        if (justRevealedRef.current === familyId) return;
-        if (revealMode === 'ready' && revealedIds.includes(familyId)) {
-            setRevealedIds(prev => prev.filter(id => id !== familyId));
-        }
-    };
-    
-    const completeHold = (familyId) => {
-        setIsHoldingId(null);
-        if (updateLoopRef.current[familyId]) {
-            cancelAnimationFrame(updateLoopRef.current[familyId]);
-            updateLoopRef.current[familyId] = null;
-        }
-        
-        justRevealedRef.current = familyId;
-        setFinalRevealCardId(familyId);
-        setRevealedIds(prev => [...prev, familyId]);
-        
-        activeProgressRef.current[familyId] = 100;
-        setHoldProgress(prev => ({ ...prev, [familyId]: 100 }));
-        
-        setTimeout(() => {
-            setFinalRevealCardId(null);
-            justRevealedRef.current = null;
-        }, 900);
     };
     // ---------------------------
 
@@ -580,13 +481,14 @@ export default function FamiliesRankingPage() {
                     </button>
                 )}
 
-                {showFullscreenPrompt && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/75 backdrop-blur-lg p-4">
-                        <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 max-w-md w-full shadow-2xl text-center border border-slate-200 dark:border-slate-800 animate-in fade-in zoom-in duration-300">
-                            <div className="text-6xl mb-6 animate-bounce">🍿</div>
-                            <h2 className="text-2xl font-black text-slate-800 dark:text-white mb-2">وضع التشويق!</h2>
-                            <p className="text-slate-600 dark:text-slate-400 mb-8 font-bold leading-relaxed">
-                                هل تود تفعيل حماس الطلاب وعرض ترتيب الأسر بأسلوب تشويقي وممتع؟
+                {/* Fullscreen Reveal Mode Prompt Modal */}
+                {showFullscreenPrompt && revealMode === 'idle' && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+                        <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 max-w-md w-full shadow-2xl border border-slate-100 dark:border-slate-800 text-center relative overflow-hidden">
+                            <div className="text-6xl mb-4 animate-bounce-slow">✨</div>
+                            <h3 className="text-2xl font-black text-slate-800 dark:text-white mb-2">عرض تشويقي؟</h3>
+                            <p className="text-slate-500 dark:text-slate-400 font-bold mb-6">
+                                هل ترغب في بدء العرض بوضع الإعلان التشويقي وإخفاء النتائج للكشف عنها تباعاً؟
                             </p>
                             <div className="flex flex-col gap-3">
                                 <button
@@ -646,15 +548,6 @@ export default function FamiliesRankingPage() {
                                 const ds = deckState[family.id] || { x: 0, r: 0, z: 1 };
                                 const isVisualShuffling = revealMode === 'gathering' || revealMode === 'shuffling' || revealMode === 'distributing';
 
-                                const isFinalReveal = finalRevealCardId === family.id;
-                                const currentScale = isStacked ? 1 : isFinalReveal ? 1.04 : (index === 0 && !isSecret ? 1.05 : index === 1 && !isSecret ? 1.02 : 1);
-                                const getGlowColor = (idx, alpha) => {
-                                    if (idx === 0) return `rgba(251,191,36,${alpha})`; // Gold
-                                    if (idx === 1) return `rgba(148,163,184,${alpha})`; // Silver
-                                    if (idx === 2) return `rgba(217,119,6,${alpha})`; // Bronze
-                                    return `rgba(127,143,254,${alpha})`; // Default Purple
-                                };
-
                                 return (
                                     <motion.div
                                         layout
@@ -664,50 +557,25 @@ export default function FamiliesRankingPage() {
                                             y: 0,
                                             x: isStacked ? ds.x : 0,
                                             rotate: isStacked ? ds.r : 0,
-                                            scale: currentScale
+                                            scale: isStacked ? 1 : (index === 0 && !isSecret ? 1.05 : index === 1 && !isSecret ? 1.02 : 1)
                                         }}
-                                        transition={
-                                            isFinalReveal 
-                                                ? { duration: 0.4, ease: 'easeOut' } 
-                                                : { type: "spring", stiffness: 250, damping: 25, mass: 1.2 }
-                                        }
+                                        transition={{
+                                            type: "spring",
+                                            stiffness: 250,
+                                            damping: 25,
+                                            mass: 1.2
+                                        }}
                                         key={family.id}
-                                        onPointerDown={(e) => handlePointerDown(e, family.id)}
-                                        onPointerUp={(e) => handlePointerUp(e, family.id)}
-                                        onPointerLeave={(e) => handlePointerUp(e, family.id)}
-                                        onPointerCancel={(e) => handlePointerUp(e, family.id)}
-                                        onClick={(e) => handleCardClick(family.id)}
-                                        style={{ zIndex: isStacked ? ds.z : isFinalReveal ? 50 : (families.length - index), touchAction: 'none' }}
-                                        className={`relative ${isStacked ? 'col-start-1 row-start-1 w-[320px] shadow-2xl' : 'w-full md:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] min-w-[280px]'} max-w-sm bg-white dark:bg-slate-900 rounded-[2rem] overflow-hidden select-none ${isSecret && revealMode === 'ready' ? 'cursor-pointer hover:ring-4 ring-amber-400' : ''} ${index === 0 && !isSecret && !isStacked ? 'border-amber-400 dark:border-amber-500 border-2 shadow-[0_10px_35px_rgba(251,191,36,0.4)] z-30' : index === 1 && !isSecret && !isStacked ? 'border-slate-400 dark:border-slate-500 border-2 shadow-[0_10px_20px_rgba(148,163,184,0.25)] z-20' : index === 2 && !isSecret && !isStacked ? 'border-amber-700/50 dark:border-amber-700 border-2 shadow-[0_5px_15px_rgba(180,83,9,0.15)] z-10' : 'border-slate-200 dark:border-slate-800 border-2'} ${!isSharing && index > 2 && !isSecret && !isStacked ? 'premium-glass shadow-xl hover:shadow-2xl hover:-translate-y-1' : ''}`}
+                                        onClick={() => handleRevealCard(family.id)}
+                                        style={{ zIndex: isStacked ? ds.z : (families.length - index) }}
+                                        className={`${isStacked ? 'col-start-1 row-start-1 w-[320px] shadow-2xl' : 'w-full md:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] min-w-[280px]'} max-w-sm bg-white dark:bg-slate-900 rounded-[2rem] overflow-hidden ${isSecret && revealMode === 'ready' ? 'cursor-pointer hover:ring-4 ring-amber-400' : ''} ${index === 0 && !isSecret && !isStacked ? 'border-amber-400 dark:border-amber-500 border-2 shadow-[0_10px_35px_rgba(251,191,36,0.4)] z-30' : index === 1 && !isSecret && !isStacked ? 'border-slate-400 dark:border-slate-500 border-2 shadow-[0_10px_20px_rgba(148,163,184,0.25)] z-20' : index === 2 && !isSecret && !isStacked ? 'border-amber-700/50 dark:border-amber-700 border-2 shadow-[0_5px_15px_rgba(180,83,9,0.15)] z-10' : 'border-slate-200 dark:border-slate-800 border-2'} ${!isSharing && index > 2 && !isSecret && !isStacked ? 'premium-glass shadow-xl hover:shadow-2xl hover:-translate-y-1' : ''}`}
                                     >
-                                        {/* Fill Bar */}
-                                        {holdProgress[family.id] > 0 && !revealedIds.includes(family.id) && (
-                                            <div 
-                                                className="absolute bottom-0 left-0 w-full pointer-events-none transition-none bg-gradient-to-t from-indigo-500/30 to-indigo-500/5 dark:from-[#7f8ffe]/35 dark:to-[#7f8ffe]/5"
-                                                style={{ 
-                                                    height: `${holdProgress[family.id]}%`, 
-                                                    zIndex: 5
-                                                }}
-                                            ></div>
-                                        )}
-                                        
-                                        {/* Glow Effect */}
-                                        <div 
-                                            className={`absolute inset-0 pointer-events-none transition-all duration-700 ${isFinalReveal ? 'opacity-100' : 'opacity-0'}`} 
-                                            style={{ 
-                                                zIndex: 100,
-                                                boxShadow: isFinalReveal 
-                                                    ? `inset 0 0 50px 15px ${getGlowColor(index, 0.3)}, 0 0 30px 10px ${getGlowColor(index, 0.6)}`
-                                                    : `inset 0 0 30px 5px ${getGlowColor(index, 0.3)}, 0 0 0px 0px ${getGlowColor(index, 0)}`
-                                            }}
-                                        ></div>
-
                                         <div className={`p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between relative overflow-hidden ${isSecret ? 'bg-slate-100 dark:bg-slate-800/80' : index === 0 ? 'bg-gradient-to-bl from-amber-100 to-amber-50 dark:from-amber-900/40 dark:to-slate-900' : index === 1 ? 'bg-gradient-to-bl from-slate-200 to-slate-50 dark:from-slate-700/40 dark:to-slate-900' : index === 2 ? 'bg-gradient-to-bl from-amber-100/50 to-orange-50 dark:from-amber-900/20 dark:to-slate-900' : 'bg-slate-50 dark:bg-slate-900/50'}`}>
                                             {/* Subtle animated glowing orb behind the title */}
                                             {index === 0 && !isSecret && <div className="absolute top-0 right-0 w-32 h-32 bg-amber-400 opacity-30 blur-3xl animate-pulse rounded-full pointer-events-none"></div>}
                                             {index === 1 && !isSecret && <div className="absolute top-0 right-0 w-32 h-32 bg-slate-400 opacity-15 blur-3xl animate-pulse rounded-full pointer-events-none" style={{ animationDelay: '0.5s' }}></div>}
                                             {index === 2 && !isSecret && <div className="absolute top-0 right-0 w-32 h-32 bg-amber-700 opacity-10 blur-3xl animate-pulse rounded-full pointer-events-none" style={{ animationDelay: '1s' }}></div>}
-                                            <div className="relative z-10 flex-1 h-10 flex items-center">
+                                            <div className="relative z-10 flex-1 h-8 flex items-center">
                                                 <AnimatePresence>
                                                     {isSecret ? (
                                                         <motion.h2
@@ -715,25 +583,17 @@ export default function FamiliesRankingPage() {
                                                             initial={{ opacity: 0 }}
                                                             animate={{ opacity: 1, transition: { duration: 0.6 } }}
                                                             exit={{ opacity: 0, transition: { duration: 0.6, ease: 'easeOut' } }}
-                                                            className="absolute inset-y-0 right-0 flex flex-col justify-center w-full"
+                                                            className="absolute inset-y-0 right-0 flex items-center gap-2 text-2xl font-black text-slate-500 dark:text-slate-400 w-full"
                                                         >
-                                                            <div className="flex items-center gap-2 text-2xl font-black text-slate-500 dark:text-slate-400">
-                                                                <span 
-                                                                    className="inline-block transition-none" 
-                                                                    style={{ transform: `scale(${1 + ((holdProgress[family.id] || 0) / 100) * 0.15})` }}
-                                                                >❓</span>
-                                                                مجموعة غامضة
-                                                            </div>
-                                                            {revealMode === 'ready' && (
-                                                                <div className="text-xs font-bold text-slate-400 opacity-60 mt-0.5">اضغط واستمر للكشف</div>
-                                                            )}
+                                                            <span className="animate-pulse inline-block">❓</span>
+                                                            مجموعة غامضة
                                                         </motion.h2>
                                                     ) : (
                                                         <motion.h2
                                                             key="real-title"
                                                             initial={{ opacity: 0, y: index === 0 ? -30 : -20, scale: index === 0 ? 0.8 : 1 }}
                                                             animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: index === 0 ? 0.8 : 0.5, ease: 'easeOut', delay: 0.2 } }}
-                                                            exit={{ opacity: 0, transition: { duration: 0 } }}
+                                                            exit={{ opacity: 0, transition: { duration: 0.4, ease: 'easeOut' } }}
                                                             className={`absolute inset-y-0 right-0 flex items-center text-2xl font-black truncate w-full ${index === 0 ? 'text-transparent bg-clip-text bg-gradient-to-r from-amber-500 to-yellow-500 dark:from-amber-400 dark:to-yellow-400 drop-shadow-md tracking-wide' : 'text-slate-800 dark:text-white'}`}
                                                             title={family.name}
                                                         >
@@ -749,7 +609,7 @@ export default function FamiliesRankingPage() {
                                         <div className="p-6 bg-slate-50 dark:bg-slate-950/50 text-center relative z-20">
                                             <div className="text-sm font-bold text-slate-500 mb-1">مجموع النقاط</div>
                                             <div className={`text-5xl font-black ${isSecret || isVisualShuffling ? 'text-slate-400' : index === 0 ? 'text-amber-500 dark:text-amber-400 drop-shadow-[0_0_15px_rgba(251,191,36,0.6)]' : index === 1 ? 'text-slate-500 dark:text-slate-300 drop-shadow-[0_0_10px_rgba(148,163,184,0.5)]' : index === 2 ? 'text-amber-700 dark:text-amber-600 drop-shadow-[0_0_10px_rgba(180,83,9,0.4)]' : 'text-indigo-600 dark:text-indigo-400'}`}>
-                                                {isVisualShuffling || isSecret ? "???" : <CountUp end={family.totalPoints} duration={2500} delay={revealMode === 'ready' ? 0 : (families.length - 1 - index) * 300} />}
+                                                {isVisualShuffling ? "???" : <CountUp end={family.totalPoints} duration={2500} delay={revealMode === 'ready' ? 0 : (families.length - 1 - index) * 300} />}
                                             </div>
                                         </div>
                                         <div className="p-4 bg-white dark:bg-slate-900 relative">
@@ -761,7 +621,7 @@ export default function FamiliesRankingPage() {
                                                             key="secret"
                                                             initial={{ opacity: 0, y: -8 }}
                                                             animate={{ opacity: 1, y: 0, transition: { duration: 0.6, ease: 'easeOut', delay: 0.2 } }}
-                                                            exit={{ opacity: 0, transition: { duration: 0.2 } }}
+                                                            exit={{ opacity: 0, y: -8, transition: { duration: 0.6, ease: 'easeOut' } }}
                                                             className="absolute inset-0 flex flex-col items-center justify-center text-center p-8 space-y-6 opacity-80 bg-white dark:bg-slate-900 z-10"
                                                         >
                                                             {isVisualShuffling ? (
@@ -774,7 +634,7 @@ export default function FamiliesRankingPage() {
                                                                         </svg>
                                                                     </div>
                                                                     <p className="text-xl font-black text-slate-600 dark:text-slate-300">
-                                                                        اضغط واستمر للكشف!
+                                                                        انقر للكشف عن المجموعة!
                                                                     </p>
                                                                 </>
                                                             )}
@@ -784,7 +644,7 @@ export default function FamiliesRankingPage() {
                                                             key="revealed"
                                                             initial={{ opacity: 0, y: 8 }}
                                                             animate={{ opacity: 1, y: 0, transition: { duration: 0.9, ease: 'easeOut', delay: 0.2 } }}
-                                                            exit={{ opacity: 0, transition: { duration: 0 } }}
+                                                            exit={{ opacity: 0, y: 8, transition: { duration: 0.6, ease: 'easeOut' } }}
                                                             className="min-h-[300px] relative overflow-hidden rounded-xl"
                                                         >
                                                             {/* Light Sweep Effect */}
