@@ -5,10 +5,19 @@ import { getBranchTajweedLevel } from '../data/khayrukumTajweedQuestions';
 // Helper to determine minimum memorized juz required for a branch
 export const getBranchRequiredJuz = (branchName) => {
     if (!branchName) return 1;
-    if (branchName.includes('واحد') || branchName === 'جزء') return 1;
-    if (branchName.includes('جزآن') || branchName.includes('جزئين')) return 2;
     const match = branchName.match(/(\d+)/);
     if (match) return parseInt(match[1]);
+    if (branchName.includes('كامل') || branchName.includes('القرآن') || branchName.includes('ثلاثين') || branchName.includes('30')) return 30;
+    if (branchName.includes('خمسة وعشر') || branchName.includes('25')) return 25;
+    if (branchName.includes('عشرون') || branchName.includes('عشرين') || branchName.includes('20')) return 20;
+    if (branchName.includes('خمسة عشر') || branchName.includes('15')) return 15;
+    if (branchName.includes('ثلاثة عشر') || branchName.includes('13')) return 13;
+    if (branchName.includes('عشرة') || branchName.includes('عشر') || branchName.includes('10')) return 10;
+    if (branchName.includes('ثمان') || branchName.includes('8')) return 8;
+    if (branchName.includes('خمس') || branchName.includes('5')) return 5;
+    if (branchName.includes('ثلاث') || branchName.includes('3')) return 3;
+    if (branchName.includes('جزآن') || branchName.includes('جزئين') || branchName.includes('2')) return 2;
+    if (branchName.includes('واحد') || branchName === 'جزء') return 1;
     return 1;
 };
 
@@ -33,7 +42,7 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                     // Auto-select the highest eligible branch if available, or first
                     const eligible = data.filter(b => {
                         const req = getBranchRequiredJuz(b.name);
-                        return studentJuz > 0 ? req <= studentJuz : req === 1;
+                        return studentJuz > 0 ? req <= studentJuz : true;
                     });
                     if (eligible.length > 0) {
                         // Pick the highest eligible branch as default
@@ -54,11 +63,14 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
         fetchBranches();
     }, [isOpen, studentJuz]);
 
-    // Filter branches to ONLY those the student is eligible for based on memorization
+    // Filter branches to those the student is eligible for based on memorization
     const eligibleBranches = branches.filter(b => {
         const req = getBranchRequiredJuz(b.name);
-        return studentJuz > 0 ? req <= studentJuz : req === 1;
+        return studentJuz > 0 ? req <= studentJuz : true;
     });
+
+    // Fallback to all branches if none matched so teacher is never blocked
+    const displayBranches = eligibleBranches.length > 0 ? eligibleBranches : branches;
 
     const selectedBranch = branches.find(b => b.id === parseInt(selectedBranchId));
     const tajweedLevel = selectedBranch ? getBranchTajweedLevel(selectedBranch.name) : 0;
@@ -143,7 +155,7 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                                     </span>
                                 </label>
                                 <span className="text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-lg border border-amber-200/50 dark:border-amber-900/50">
-                                    {eligibleBranches.length} فروع متاحة
+                                    {displayBranches.length} فروع متاحة
                                 </span>
                             </div>
 
@@ -151,13 +163,13 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                                 <div className="py-12 text-center text-sm font-bold text-slate-400 animate-pulse">
                                     جاري مطابقة الفروع مع محفوظ الطالب...
                                 </div>
-                            ) : eligibleBranches.length === 0 ? (
+                            ) : displayBranches.length === 0 ? (
                                 <div className="p-6 text-center rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-500">
-                                    لا توجد فروع مسجلة تتوافق مع عدد الأجزاء الحالي للطالب ({studentJuz} جزء).
+                                    لا توجد فروع مسجلة حالياً في النظام.
                                 </div>
                             ) : (
                                 <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1 pl-1 custom-scrollbar">
-                                    {eligibleBranches.map(b => {
+                                    {displayBranches.map(b => {
                                         const isSelected = selectedBranchId === b.id.toString();
                                         const bTajweedLvl = getBranchTajweedLevel(b.name);
                                         const reqJuz = getBranchRequiredJuz(b.name);

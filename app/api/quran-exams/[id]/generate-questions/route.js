@@ -53,10 +53,19 @@ const calculateLines = (startP, startS, endP, endE) => {
 
 const parseJuzCount = (branchName) => {
     if (!branchName) return 1;
-    if (branchName.includes('واحد')) return 1;
-    if (branchName.includes('جزآن') || branchName.includes('جزئين')) return 2;
     const match = branchName.match(/(\d+)/);
     if (match) return parseInt(match[1]);
+    if (branchName.includes('كامل') || branchName.includes('القرآن') || branchName.includes('ثلاثين') || branchName.includes('30')) return 30;
+    if (branchName.includes('خمسة وعشر') || branchName.includes('25')) return 25;
+    if (branchName.includes('عشرون') || branchName.includes('عشرين') || branchName.includes('20')) return 20;
+    if (branchName.includes('خمسة عشر') || branchName.includes('15')) return 15;
+    if (branchName.includes('ثلاثة عشر') || branchName.includes('13')) return 13;
+    if (branchName.includes('عشرة') || branchName.includes('عشر') || branchName.includes('10')) return 10;
+    if (branchName.includes('ثمان') || branchName.includes('8')) return 8;
+    if (branchName.includes('خمس') || branchName.includes('5')) return 5;
+    if (branchName.includes('ثلاث') || branchName.includes('3')) return 3;
+    if (branchName.includes('جزآن') || branchName.includes('جزئين') || branchName.includes('2')) return 2;
+    if (branchName.includes('واحد') || branchName === 'جزء') return 1;
     return 1;
 };
 
