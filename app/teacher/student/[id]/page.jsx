@@ -14,6 +14,7 @@ import { ApiClient } from '@/app/services/apiClient';
 import AddStudentModal from '../../../components/AddStudentModal';
 import InteractiveMushafModal from '../../../components/InteractiveMushafModal';
 import BackButton from '../../../components/BackButton';
+import CustomDatePicker from '../../../components/CustomDatePicker';
 import { getExactPosition, getAyahAtPosition, normalizeSurahName, getSurahPages } from '../../../utils/quranUtils';
 
 export default function StudentDetailsPage() {
@@ -1761,53 +1762,60 @@ export default function StudentDetailsPage() {
                                 </div>
                             </div>
                         ) : (
-                            <form onSubmit={handleSaveSession} className="premium-glass rounded-[3rem] p-10 relative animate-in fade-in slide-in-from-bottom-4 duration-500">
-                                <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-10">
-                                    <h2 className="text-3xl font-black text-slate-800 dark:text-white flex items-center gap-4">
-                                        <span className="p-3 bg-emerald-100 dark:bg-emerald-900/30 rounded-2xl">✍️</span>
+                            <form onSubmit={handleSaveSession} className="premium-glass rounded-[2rem] sm:rounded-[3rem] p-4 sm:p-6 md:p-10 relative animate-in fade-in slide-in-from-bottom-4 duration-500">
+                                <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-6 sm:mb-10">
+                                    <h2 className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-white flex items-center gap-3 sm:gap-4">
+                                        <span className="p-2 sm:p-3 bg-emerald-100 dark:bg-emerald-900/30 rounded-2xl">✍️</span>
                                         {sessionType === 'HIFZ' ? 'تسجيل حفظ جديد' : sessionType === 'MURAJAAH' ? 'تسجيل مراجعة' : 'تسجيل حفظ ومراجعة'}
                                     </h2>
-                                    <div className="flex flex-col sm:flex-row w-full md:w-auto flex-wrap items-stretch sm:items-center gap-3">
+                                    <div className="flex flex-col sm:flex-row w-full md:w-auto flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
 
-                                        <div className="flex flex-row items-center justify-between sm:justify-start gap-2 sm:gap-4 bg-white dark:bg-slate-800 p-2 sm:p-3 rounded-[1.25rem] sm:rounded-[1.5rem] border-2 border-emerald-100 dark:border-emerald-500/30 w-full sm:w-auto shadow-md hover:shadow-lg transition-all">
-                                            <style>{`
-                                                .custom-date-picker::-webkit-calendar-picker-indicator {
-                                                    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%2310b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" stroke-width="3" stroke="%2310b981" stroke-linecap="round"/></svg>');
-                                                    background-size: contain;
-                                                    background-repeat: no-repeat;
-                                                    background-position: center;
-                                                    width: 22px;
-                                                    height: 22px;
-                                                    opacity: 0.8;
-                                                    cursor: pointer;
-                                                    transition: opacity 0.2s;
-                                                }
-                                                .custom-date-picker::-webkit-calendar-picker-indicator:hover {
-                                                    opacity: 1;
-                                                }
-                                                .dark .custom-date-picker::-webkit-calendar-picker-indicator {
-                                                    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%2334d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" stroke-width="3" stroke="%2334d399" stroke-linecap="round"/></svg>');
-                                                }
-                                            `}</style>
-                                            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                                                <span className="p-1.5 sm:p-2 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 rounded-lg sm:rounded-xl text-xs sm:text-sm shadow-sm">📅</span>
-                                                <label className="text-[11px] sm:text-xs font-black text-slate-700 dark:text-slate-200 whitespace-nowrap">وقت التسميع</label>
+                                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 sm:p-2.5 bg-white dark:bg-slate-800 rounded-2xl border-2 border-emerald-100 dark:border-emerald-500/30 w-full sm:w-auto shadow-sm box-border">
+                                            {/* Label Badge */}
+                                            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100/80 dark:border-emerald-500/20 shrink-0 justify-center sm:justify-start">
+                                                <span className="text-sm">📅</span>
+                                                <label className="text-xs font-black text-emerald-800 dark:text-emerald-300 whitespace-nowrap">وقت التسميع</label>
                                             </div>
-                                            <div className="relative flex-1 min-w-0">
-                                                <input
-                                                    type="datetime-local"
-                                                    value={sessionDate}
-                                                    onChange={(e) => setSessionDate(e.target.value)}
-                                                    className="w-full px-2 sm:px-4 py-2 sm:py-2.5 bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-200 dark:border-slate-700 focus:border-emerald-500 dark:focus:border-emerald-400 rounded-lg sm:rounded-xl outline-none font-bold text-[10px] sm:text-sm text-slate-800 dark:text-emerald-50 shadow-inner hover:bg-white dark:hover:bg-slate-900 transition-all cursor-pointer text-center custom-date-picker"
-                                                    dir="ltr"
-                                                    required
-                                                />
+
+                                            {/* Date & Time Controls */}
+                                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 sm:flex-none min-w-0">
+                                                {/* Custom Platform Date Picker */}
+                                                <div className="flex-1 sm:flex-none min-w-0">
+                                                    <CustomDatePicker
+                                                        value={sessionDate ? sessionDate.split('T')[0] : ''}
+                                                        onChange={(newDate) => {
+                                                            if (!newDate) return;
+                                                            const currentTime = sessionDate && sessionDate.includes('T')
+                                                                ? sessionDate.split('T')[1].slice(0, 5)
+                                                                : new Date().toTimeString().slice(0, 5);
+                                                            setSessionDate(`${newDate}T${currentTime}`);
+                                                        }}
+                                                        compact={true}
+                                                        fullWidth={true}
+                                                        className="w-full sm:w-auto bg-slate-50 dark:bg-slate-900/60 !border-slate-200/80 dark:!border-slate-700/80 hover:!border-emerald-400 dark:hover:!border-emerald-500 text-xs justify-between sm:justify-start"
+                                                    />
+                                                </div>
+
+                                                {/* Time Selector */}
+                                                <div className="flex items-center justify-center px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border-2 border-slate-200 dark:border-slate-700 hover:border-emerald-400 dark:hover:border-emerald-500 transition-colors shadow-sm min-w-0">
+                                                    <input
+                                                        type="time"
+                                                        value={sessionDate && sessionDate.includes('T') ? sessionDate.split('T')[1].slice(0, 5) : ''}
+                                                        onChange={(e) => {
+                                                            const currentDate = sessionDate ? sessionDate.split('T')[0] : new Date().toISOString().split('T')[0];
+                                                            setSessionDate(`${currentDate}T${e.target.value}`);
+                                                        }}
+                                                        className="bg-transparent font-black text-xs sm:text-sm text-slate-800 dark:text-emerald-50 outline-none cursor-pointer text-center w-full"
+                                                        dir="ltr"
+                                                        required
+                                                    />
+                                                </div>
                                             </div>
                                         </div>
                                         <button
                                             type="button"
                                             onClick={() => setShowCancelModal(true)}
-                                            className="w-full sm:w-auto px-4 py-3 sm:py-3.5 bg-red-50 dark:bg-red-900/20 text-red-500 dark:text-red-400 rounded-[1.25rem] sm:rounded-xl text-xs font-black hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-800"
+                                            className="w-full sm:w-auto px-4 py-3 sm:py-3.5 bg-red-50 dark:bg-red-900/20 text-red-500 dark:text-red-400 rounded-xl text-xs font-black hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-800 text-center"
                                         >
                                             إلغاء التسجيل ✕
                                         </button>

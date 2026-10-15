@@ -237,7 +237,7 @@ export default function CustomDatePicker({
                 <div
                     className={`absolute ${
                         dropUp ? 'bottom-full mb-2' : 'top-full mt-2'
-                    } right-0 w-[290px] sm:w-[310px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl shadow-indigo-950/20 dark:shadow-black/70 p-4 z-[70] backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150 select-none`}
+                    } right-0 w-[290px] sm:w-[310px] max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl shadow-indigo-950/20 dark:shadow-black/70 p-4 z-[70] backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150 select-none`}
                     dir="rtl"
                 >
                     <div className="flex flex-col gap-3">
