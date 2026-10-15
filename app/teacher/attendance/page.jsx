@@ -8,6 +8,7 @@ import Navbar from '../../components/Navbar';
 import { formatHijri } from '../../utils/dateUtils';
 import LoadingScreen from '../../components/LoadingScreen';
 import BackButton from '../../components/BackButton';
+import CustomDatePicker from '../../components/CustomDatePicker';
 
 export default function AttendancePage() {
     const router = useRouter();
@@ -436,47 +437,22 @@ export default function AttendancePage() {
                     </div>
 
                     <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3 sm:gap-4">
-                        <style>{`
-                            .custom-date-picker::-webkit-calendar-picker-indicator {
-                                background-color: transparent;
-                                padding: 5px;
-                                cursor: pointer;
-                                border-radius: 8px;
-                                transition: all 0.3s ease;
-                                opacity: 0.7;
-                                margin-left: 0;
-                                background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%23059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" stroke-width="3" stroke="%23059669" stroke-linecap="round"/></svg>');
-                            }
-                            .custom-date-picker::-webkit-calendar-picker-indicator:hover {
-                                opacity: 1;
-                                background-color: rgba(52, 211, 153, 0.1);
-                            }
-                            .dark .custom-date-picker::-webkit-calendar-picker-indicator {
-                                background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%2334d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" stroke-width="3" stroke="%2334d399" stroke-linecap="round"/></svg>');
-                            }
-                        `}</style>
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-                            {/* Outer container for contrast */}
-                            <div className="p-1 sm:p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/50 hover:border-emerald-200 dark:hover:border-emerald-500/30 transition-all shadow-sm w-full md:w-auto">
-                                {/* Inner container */}
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700/80 rounded-xl px-3 sm:px-4 py-2 shadow-inner">
-                                    <div className="flex items-center gap-2 min-w-0">
-                                        <span className="text-slate-500 dark:text-slate-400 font-bold text-xs sm:text-sm shrink-0">التاريخ:</span>
-                                        <div className="font-black text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm truncate">
-                                            {formatHijri(date, 'long')}
-                                        </div>
-                                    </div>
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 shadow-sm w-full md:w-auto">
+                            {/* Hijri Date Display */}
+                            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 shadow-sm min-w-0">
+                                <span className="text-slate-400 dark:text-slate-500 font-bold text-xs shrink-0">التاريخ:</span>
+                                <span className="font-black text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm truncate">
+                                    {formatHijri(date, 'long')}
+                                </span>
+                            </div>
 
-                                    <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/80 pt-1.5 sm:pt-0">
-                                        <div className="hidden sm:block h-5 w-[2px] bg-slate-200 dark:bg-slate-700 mx-1"></div>
-                                        <input
-                                            type="date"
-                                            value={date}
-                                            onChange={(e) => setDate(e.target.value)}
-                                            className="bg-transparent outline-none font-black text-xs sm:text-sm tracking-wider text-slate-800 dark:text-white cursor-pointer dark:[color-scheme:dark] custom-date-picker text-left w-full sm:w-auto"
-                                        />
-                                    </div>
-                                </div>
+                            {/* Custom Platform Calendar Picker */}
+                            <div className="flex-1 sm:flex-none">
+                                <CustomDatePicker
+                                    value={date}
+                                    onChange={setDate}
+                                    className="w-full sm:w-auto bg-white dark:bg-slate-900 !border-slate-200/80 dark:!border-slate-700/80"
+                                />
                             </div>
                         </div>
 
