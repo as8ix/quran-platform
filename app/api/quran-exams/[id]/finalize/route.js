@@ -23,41 +23,61 @@ export async function POST(request, { params }) {
             return NextResponse.json({ error: 'تم اعتماد الاختبار مسبقاً' }, { status: 400 });
         }
 
-        const hifzWeight = exam.hifzScoreWeight || 80;
-        const tajweedAppWeight = exam.tajweedAppWeight || 15;
-        const tajweedTheoWeight = exam.tajweedTheoWeight || 5;
+        let body = {};
+        try {
+            body = await request.json();
+        } catch (e) {
+            // body is optional (e.g. when called without body)
+        }
+
+        const hifzWeight = exam.hifzScoreWeight ?? 80;
+        const tajweedAppWeight = exam.tajweedAppWeight ?? 15;
+        const tajweedTheoWeight = exam.tajweedTheoWeight ?? (exam.branchName?.includes('واحد') || exam.branchName?.includes('جزآن') ? 0 : 5);
 
         let hifzDeductions = 0;
         let tajweedAppDeductions = 0;
-        let tajweedTheoDeductions = 0;
 
         exam.questions.forEach(q => {
             q.errors.forEach(err => {
                 if (err.errorType === 'HIFZ') {
                     hifzDeductions += err.deduction;
                 } else if (err.errorType === 'TAJWEED') {
-                    if (err.notes?.includes('نظري')) {
-                        tajweedTheoDeductions += err.deduction;
-                    } else {
-                        tajweedAppDeductions += err.deduction;
-                    }
+                    tajweedAppDeductions += err.deduction;
                 }
             });
         });
 
         const hifzScore = Math.max(0, hifzWeight - hifzDeductions);
         const tajweedAppScore = Math.max(0, tajweedAppWeight - tajweedAppDeductions);
-        const tajweedTheoScore = Math.max(0, tajweedTheoWeight - tajweedTheoDeductions);
-        const finalScore = hifzScore + tajweedAppScore + tajweedTheoScore;
+
+        // Theoretical score: use passed score if provided, else max possible (if no deductions)
+        let tajweedTheoScore = 0;
+        if (tajweedTheoWeight > 0) {
+            if (typeof body.tajweedTheoScore === 'number') {
+                tajweedTheoScore = Math.max(0, Math.min(tajweedTheoWeight, body.tajweedTheoScore));
+            } else if (exam.tajweedTheoScore !== null && exam.tajweedTheoScore !== undefined) {
+                tajweedTheoScore = exam.tajweedTheoScore;
+            } else {
+                tajweedTheoScore = tajweedTheoWeight;
+            }
+        }
+
+        const finalScore = Number((hifzScore + tajweedAppScore + tajweedTheoScore).toFixed(2));
+
+        const currentSnapshot = (exam.rulesSnapshot && typeof exam.rulesSnapshot === 'object') ? exam.rulesSnapshot : {};
+        if (body.tajweedAnswers) {
+            currentSnapshot.tajweedAnswers = body.tajweedAnswers;
+        }
 
         const updatedExam = await prisma.quranExam.update({
             where: { id: exam.id },
             data: {
                 status: 'APPROVED',
-                hifzScore,
-                tajweedAppScore,
-                tajweedTheoScore,
+                hifzScore: Number(hifzScore.toFixed(2)),
+                tajweedAppScore: Number(tajweedAppScore.toFixed(2)),
+                tajweedTheoScore: Number(tajweedTheoScore.toFixed(2)),
                 finalScore,
+                rulesSnapshot: currentSnapshot,
                 updatedAt: new Date()
             }
         });

@@ -2,6 +2,39 @@ import { prisma } from '../../../../lib/prisma';
 import { NextResponse } from 'next/server';
 import { exactAyahMap } from '../../../../data/exactAyahMap';
 
+const JUZ_PAGES = [
+    { juz: 1, startPage: 1, endPage: 21 },
+    { juz: 2, startPage: 22, endPage: 41 },
+    { juz: 3, startPage: 42, endPage: 61 },
+    { juz: 4, startPage: 62, endPage: 81 },
+    { juz: 5, startPage: 82, endPage: 101 },
+    { juz: 6, startPage: 102, endPage: 121 },
+    { juz: 7, startPage: 122, endPage: 141 },
+    { juz: 8, startPage: 142, endPage: 161 },
+    { juz: 9, startPage: 162, endPage: 181 },
+    { juz: 10, startPage: 182, endPage: 201 },
+    { juz: 11, startPage: 202, endPage: 221 },
+    { juz: 12, startPage: 222, endPage: 241 },
+    { juz: 13, startPage: 242, endPage: 261 },
+    { juz: 14, startPage: 262, endPage: 281 },
+    { juz: 15, startPage: 282, endPage: 301 },
+    { juz: 16, startPage: 302, endPage: 321 },
+    { juz: 17, startPage: 322, endPage: 341 },
+    { juz: 18, startPage: 342, endPage: 361 },
+    { juz: 19, startPage: 362, endPage: 381 },
+    { juz: 20, startPage: 382, endPage: 401 },
+    { juz: 21, startPage: 402, endPage: 421 },
+    { juz: 22, startPage: 422, endPage: 441 },
+    { juz: 23, startPage: 442, endPage: 461 },
+    { juz: 24, startPage: 462, endPage: 481 },
+    { juz: 25, startPage: 482, endPage: 501 },
+    { juz: 26, startPage: 502, endPage: 521 },
+    { juz: 27, startPage: 522, endPage: 541 },
+    { juz: 28, startPage: 542, endPage: 561 },
+    { juz: 29, startPage: 562, endPage: 581 },
+    { juz: 30, startPage: 582, endPage: 604 },
+];
+
 // Helper to get number of ayahs in a surah
 const getSurahAyahCount = (surahId) => {
     return Object.keys(exactAyahMap[surahId] || {}).length;
@@ -12,91 +45,204 @@ const calculateLines = (startP, startS, endP, endE) => {
     if (startP === endP) {
         return endE - startS + 1;
     }
-    // lines on start page + lines on full pages between + lines on end page
     let lines = (15 - startS + 1);
     lines += (endP - startP - 1) * 15;
     lines += endE;
     return lines;
 };
 
+const parseJuzCount = (branchName) => {
+    if (!branchName) return 1;
+    if (branchName.includes('واحد')) return 1;
+    if (branchName.includes('جزآن') || branchName.includes('جزئين')) return 2;
+    const match = branchName.match(/(\d+)/);
+    if (match) return parseInt(match[1]);
+    return 1;
+};
+
 export async function POST(request, { params }) {
     const { id } = await params;
 
     try {
+        let isForced = false;
+        try {
+            const body = await request.json().catch(() => ({}));
+            if (body && body.regenerate) isForced = true;
+        } catch (_) {}
+
         const exam = await prisma.quranExam.findUnique({
             where: { id: parseInt(id) },
             include: { 
                 questions: true,
-                student: true 
+                student: true,
+                branch: true
             }
         });
 
         if (!exam) return NextResponse.json({ error: 'Exam not found' }, { status: 404 });
-        if (exam.questions.length > 0) return NextResponse.json({ error: 'Questions already generated' }, { status: 400 });
-
-        const questionsCount = exam.questionsCount;
-        const linesPerQuestion = exam.linesPerQuestion;
-        const questions = [];
-
-        // If student is learning from the back of the Quran, they memorized from currentHifzSurahId to 114.
-        const minSurah = exam.student?.currentHifzSurahId || 78;
-        const maxSurah = 114;
         
+        // If questions already exist and not forcing regeneration
+        if (exam.questions.length > 0 && !isForced) {
+            const existing = [...exam.questions].sort((a, b) => a.order - b.order);
+            return NextResponse.json(existing);
+        }
+
+        // If forced or regenerating, delete old unanswered questions and their errors
+        if (exam.questions.length > 0 && isForced) {
+            await prisma.quranExamError.deleteMany({
+                where: { question: { examId: exam.id } }
+            });
+            await prisma.quranExamQuestion.deleteMany({
+                where: { examId: exam.id }
+            });
+        }
+
+        const questionsCount = exam.questionsCount || 5;
+        const linesPerQuestion = exam.linesPerQuestion || 7;
+        const branchName = exam.branchName || exam.branch?.name || 'جزء واحد';
+
+        // Determine tested range
+        const juzNum = parseJuzCount(branchName);
+        const startJuz = Math.max(1, 31 - juzNum);
+        const endJuz = 30;
+
+        const startPage = JUZ_PAGES[startJuz - 1].startPage;
+        // Exclude pages > 600 from question starts (Surahs 103-114 like Al-Ikhlas, Al-Falaq, An-Nas are trivial for exam starts)
+        const effectiveMaxStartPage = Math.min(600, JUZ_PAGES[endJuz - 1].endPage);
+
+        const questions = [];
+        const totalPages = Math.max(1, effectiveMaxStartPage - startPage + 1);
+        const pagesPerQuestion = totalPages / questionsCount;
+
         for (let i = 0; i < questionsCount; i++) {
-            let surahId = Math.floor(Math.random() * (maxSurah - minSurah + 1)) + minSurah;
-            let startAyah = Math.floor(Math.random() * getSurahAyahCount(surahId)) + 1;
-            
-            const startPos = exactAyahMap[surahId][startAyah];
-            if (!startPos) continue;
+            const segStartPage = Math.round(startPage + i * pagesPerQuestion);
+            const segEndPage = Math.round(startPage + (i + 1) * pagesPerQuestion - 1);
 
-            let currentSurah = surahId;
-            let currentAyah = startAyah;
-            let endSurah = currentSurah;
-            let endAyah = currentAyah;
-            let endPos = startPos;
+            const candidates = [];
 
-            let accumulatedLines = 0;
+            // Scan surahs and ayahs touching this page segment
+            for (let sId = 1; sId <= 114; sId++) {
+                // Strictly disallow starting in trivial surahs 103 to 114 (Al-Asr to An-Nas)
+                if (sId >= 103) continue;
 
-            while (accumulatedLines < linesPerQuestion) {
-                endPos = exactAyahMap[currentSurah][currentAyah];
-                if (!endPos) break;
-                
-                accumulatedLines = calculateLines(startPos.p, startPos.s, endPos.p, endPos.e);
-                
-                if (accumulatedLines >= linesPerQuestion) {
-                    endSurah = currentSurah;
-                    endAyah = currentAyah;
-                    break;
-                }
+                const totalAyahs = getSurahAyahCount(sId);
+                if (!totalAyahs) continue;
 
-                currentAyah++;
-                if (currentAyah > getSurahAyahCount(currentSurah)) {
-                    currentSurah++;
-                    currentAyah = 1;
-                    if (currentSurah > 114) {
-                        endSurah = 114;
-                        endAyah = 6;
-                        break;
+                for (let aNum = 1; aNum <= totalAyahs; aNum++) {
+                    const pos = exactAyahMap[sId]?.[aNum];
+                    if (!pos) continue;
+
+                    if (pos.p >= segStartPage && pos.p <= segEndPage) {
+                        // Prevent starting near the end of a surah
+                        if (totalAyahs <= 5 && aNum > 1) continue;
+                        if (totalAyahs > 5 && aNum > totalAyahs - 3) continue;
+
+                        // Score candidates: Ayah 1 or top of page preferred
+                        let score = 4;
+                        if (aNum === 1) score = 10;
+                        else if (pos.s <= 3) score = 8;
+                        else if (pos.s <= 6) score = 6;
+
+                        candidates.push({ surahId: sId, ayahNum: aNum, pos, score });
                     }
                 }
             }
 
-            questions.push({
-                examId: exam.id,
-                order: i + 1,
-                surahId: surahId,
-                startAyah: startAyah,
-                endSurahId: endSurah,
-                endAyah: endAyah,
-                startPage: startPos.p,
-                endPage: endPos.p,
-                isAnswered: false
-            });
+            if (candidates.length === 0) continue;
+
+            // Randomize selection weighted by score
+            candidates.sort((a, b) => (Math.random() * b.score) - (Math.random() * a.score));
+
+            let chosen = null;
+            for (const cand of candidates) {
+                const startPos = cand.pos;
+                let currentSurah = cand.surahId;
+                let currentAyah = cand.ayahNum;
+                let endSurah = currentSurah;
+                let endAyah = currentAyah;
+                let endPos = startPos;
+                let accumulatedLines = 0;
+                let crossSurah = false;
+
+                while (accumulatedLines < linesPerQuestion) {
+                    endPos = exactAyahMap[currentSurah]?.[currentAyah];
+                    if (!endPos) break;
+
+                    accumulatedLines = calculateLines(startPos.p, startPos.s, endPos.p, endPos.e);
+                    if (accumulatedLines >= linesPerQuestion) {
+                        endSurah = currentSurah;
+                        endAyah = currentAyah;
+                        break;
+                    }
+
+                    currentAyah++;
+                    if (currentAyah > getSurahAyahCount(currentSurah)) {
+                        currentSurah++;
+                        currentAyah = 1;
+                        crossSurah = true;
+                        if (currentSurah > 114) {
+                            endSurah = 114;
+                            endAyah = 6;
+                            break;
+                        }
+                    }
+                }
+
+                // Authentic Quran Exam Rules:
+                // 1. If crossing surahs, the question MUST start at ayah 1 of the initial surah
+                if (crossSurah && cand.ayahNum !== 1) {
+                    continue;
+                }
+
+                // 2. Must reach required lines
+                if (accumulatedLines < linesPerQuestion) {
+                    continue;
+                }
+
+                chosen = {
+                    examId: exam.id,
+                    order: i + 1,
+                    surahId: cand.surahId,
+                    startAyah: cand.ayahNum,
+                    endSurahId: endSurah,
+                    endAyah: endAyah,
+                    startPage: startPos.p,
+                    endPage: endPos.p,
+                    isAnswered: false
+                };
+                break;
+            }
+
+            if (chosen) {
+                questions.push(chosen);
+            }
+        }
+
+        if (questions.length === 0) {
+            return NextResponse.json({ error: 'تعذر توليد الأسئلة من نطاق الفرع المختار' }, { status: 422 });
         }
 
         await prisma.quranExamQuestion.createMany({
             data: questions
         });
+
+        // Also ensure theoretical tajweed questions are assigned if exam includes theoretical tajweed
+        if (exam.tajweedTheoWeight > 0) {
+            const currentSnapshot = (exam.rulesSnapshot && typeof exam.rulesSnapshot === 'object') ? exam.rulesSnapshot : {};
+            if (!currentSnapshot.tajweedQuestions || currentSnapshot.tajweedQuestions.length === 0) {
+                const { getRandomTajweedQuestions } = await import('../../../../data/khayrukumTajweedQuestions');
+                const tajweedQuestions = getRandomTajweedQuestions(exam.branchName, 2);
+                await prisma.quranExam.update({
+                    where: { id: exam.id },
+                    data: {
+                        rulesSnapshot: {
+                            ...currentSnapshot,
+                            tajweedQuestions
+                        }
+                    }
+                });
+            }
+        }
 
         const generated = await prisma.quranExamQuestion.findMany({
             where: { examId: exam.id },
@@ -109,3 +255,4 @@ export async function POST(request, { params }) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 }
+

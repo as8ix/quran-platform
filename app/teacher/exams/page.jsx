@@ -196,6 +196,12 @@ export default function ExamsPage() {
                     }}
                     student={selectedStudent}
                     exams={exams[selectedStudent.id] || []}
+                    onDeleteExam={(deletedExamId) => {
+                        setExams(prev => ({
+                            ...prev,
+                            [selectedStudent.id]: (prev[selectedStudent.id] || []).filter(e => e.id !== deletedExamId)
+                        }));
+                    }}
                 />
             )}
         </div>

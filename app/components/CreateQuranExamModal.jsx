@@ -1,11 +1,25 @@
 import { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
+import { getBranchTajweedLevel } from '../data/khayrukumTajweedQuestions';
+
+// Helper to determine minimum memorized juz required for a branch
+export const getBranchRequiredJuz = (branchName) => {
+    if (!branchName) return 1;
+    if (branchName.includes('واحد') || branchName === 'جزء') return 1;
+    if (branchName.includes('جزآن') || branchName.includes('جزئين')) return 2;
+    const match = branchName.match(/(\d+)/);
+    if (match) return parseInt(match[1]);
+    return 1;
+};
 
 export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, student, teacher }) {
     const [branches, setBranches] = useState([]);
     const [loadingBranches, setLoadingBranches] = useState(true);
     const [selectedBranchId, setSelectedBranchId] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [includeTajweedTheo, setIncludeTajweedTheo] = useState(true);
+
+    const studentJuz = Number(student?.juzCount || 0);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -15,6 +29,18 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                 if (res.ok) {
                     const data = await res.json();
                     setBranches(data);
+
+                    // Auto-select the highest eligible branch if available, or first
+                    const eligible = data.filter(b => {
+                        const req = getBranchRequiredJuz(b.name);
+                        return studentJuz > 0 ? req <= studentJuz : req === 1;
+                    });
+                    if (eligible.length > 0) {
+                        // Pick the highest eligible branch as default
+                        setSelectedBranchId(eligible[eligible.length - 1].id.toString());
+                    } else if (data.length > 0) {
+                        setSelectedBranchId(data[0].id.toString());
+                    }
                 } else {
                     toast.error('فشل تحميل الفروع');
                 }
@@ -26,7 +52,17 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
             }
         };
         fetchBranches();
-    }, [isOpen]);
+    }, [isOpen, studentJuz]);
+
+    // Filter branches to ONLY those the student is eligible for based on memorization
+    const eligibleBranches = branches.filter(b => {
+        const req = getBranchRequiredJuz(b.name);
+        return studentJuz > 0 ? req <= studentJuz : req === 1;
+    });
+
+    const selectedBranch = branches.find(b => b.id === parseInt(selectedBranchId));
+    const tajweedLevel = selectedBranch ? getBranchTajweedLevel(selectedBranch.name) : 0;
+    const isTajweedEligible = tajweedLevel > 0;
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -44,6 +80,7 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                     studentId: student.id,
                     examinerId: teacher.id,
                     branchId: parseInt(selectedBranchId),
+                    includeTajweedTheo: isTajweedEligible ? includeTajweedTheo : false,
                 }),
             });
 
@@ -66,62 +103,187 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm rtl font-noto" dir="rtl">
-            <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-2xl w-full max-w-md overflow-hidden border border-slate-100 dark:border-slate-800 animate-in fade-in zoom-in duration-300">
-                <div className="p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md rtl font-noto" dir="rtl">
+            <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-2xl w-full max-w-lg overflow-hidden border border-slate-100 dark:border-slate-800 animate-in fade-in zoom-in duration-300">
+                {/* Header */}
+                <div className="p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 flex justify-between items-center">
                     <div>
-                        <h2 className="text-xl font-black text-slate-800 dark:text-white">
-                            إنشاء اختبار جديد
-                        </h2>
-                        <p className="text-sm font-bold text-slate-500 mt-1">الطالب: {student?.name}</p>
+                        <div className="flex items-center gap-2">
+                            <span className="text-xl">🎯</span>
+                            <h2 className="text-xl font-black text-slate-800 dark:text-white">
+                                تجهيز اختبار قرآني جديد
+                            </h2>
+                        </div>
+                        <div className="flex items-center gap-3 mt-1.5 text-xs font-bold text-slate-500">
+                            <span>الطالب: <strong className="text-slate-800 dark:text-slate-200">{student?.name}</strong></span>
+                            <span>•</span>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-black">
+                                محفوظه: {studentJuz} {studentJuz === 1 ? 'جزء' : 'أجزاء'}
+                            </span>
+                        </div>
                     </div>
-                    <button onClick={onClose} disabled={isSubmitting} className="p-2 bg-white dark:bg-slate-800 text-slate-400 hover:text-rose-500 rounded-full hover:bg-rose-50 transition-colors shadow-sm disabled:opacity-50">
+                    <button 
+                        onClick={onClose} 
+                        disabled={isSubmitting} 
+                        className="p-2.5 bg-white dark:bg-slate-800 text-slate-400 hover:text-rose-500 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors shadow-sm disabled:opacity-50"
+                    >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
                 </div>
+
                 <div className="p-6">
                     <form onSubmit={handleSubmit} className="space-y-6">
+                        {/* Custom Branch Selector */}
                         <div>
-                            <label className="block text-sm font-black text-slate-700 dark:text-slate-300 mb-2">
-                                فرع الاختبار
-                            </label>
+                            <div className="flex items-center justify-between mb-3">
+                                <label className="text-sm font-black text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                    <span>اختر فرع الاختبار</span>
+                                    <span className="text-xs font-bold text-slate-400">
+                                        (الفروع المؤهل لها الطالب فقط)
+                                    </span>
+                                </label>
+                                <span className="text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-lg border border-amber-200/50 dark:border-amber-900/50">
+                                    {eligibleBranches.length} فروع متاحة
+                                </span>
+                            </div>
+
                             {loadingBranches ? (
-                                <div className="text-sm text-slate-500">جاري تحميل الفروع...</div>
+                                <div className="py-12 text-center text-sm font-bold text-slate-400 animate-pulse">
+                                    جاري مطابقة الفروع مع محفوظ الطالب...
+                                </div>
+                            ) : eligibleBranches.length === 0 ? (
+                                <div className="p-6 text-center rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-500">
+                                    لا توجد فروع مسجلة تتوافق مع عدد الأجزاء الحالي للطالب ({studentJuz} جزء).
+                                </div>
                             ) : (
-                                <select
-                                    value={selectedBranchId}
-                                    onChange={(e) => setSelectedBranchId(e.target.value)}
-                                    className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white font-bold focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-colors"
-                                >
-                                    <option value="">-- اختر الفرع --</option>
-                                    {branches.map(b => (
-                                        <option key={b.id} value={b.id}>{b.name} ({b.questionsCount} أسئلة)</option>
-                                    ))}
-                                </select>
+                                <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1 pl-1 custom-scrollbar">
+                                    {eligibleBranches.map(b => {
+                                        const isSelected = selectedBranchId === b.id.toString();
+                                        const bTajweedLvl = getBranchTajweedLevel(b.name);
+                                        const reqJuz = getBranchRequiredJuz(b.name);
+
+                                        return (
+                                            <div
+                                                key={b.id}
+                                                onClick={() => setSelectedBranchId(b.id.toString())}
+                                                className={`p-4 rounded-2xl cursor-pointer transition-all border text-right relative flex items-center justify-between gap-3 ${
+                                                    isSelected
+                                                        ? 'bg-amber-500/10 dark:bg-amber-500/15 border-2 border-amber-500 shadow-md shadow-amber-500/10 scale-[1.01]'
+                                                        : 'bg-slate-50/80 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-700/70 hover:border-amber-300 dark:hover:border-amber-700/60 hover:bg-amber-50/30'
+                                                }`}
+                                            >
+                                                <div className="flex items-center gap-3">
+                                                    {/* Radio indicator */}
+                                                    <div className={`w-5 h-5 rounded-full flex items-center justify-center border-2 transition-all shrink-0 ${
+                                                        isSelected 
+                                                            ? 'border-amber-500 bg-amber-500 text-white' 
+                                                            : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'
+                                                    }`}>
+                                                        {isSelected && (
+                                                            <div className="w-2 h-2 rounded-full bg-white"></div>
+                                                        )}
+                                                    </div>
+
+                                                    <div>
+                                                        <div className="font-black text-slate-800 dark:text-white text-base flex items-center gap-2">
+                                                            <span>{b.name}</span>
+                                                            {reqJuz === studentJuz && (
+                                                                <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold">
+                                                                    أقصى محفوظ
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <div className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 flex items-center gap-2">
+                                                            <span>{b.questionsCount} أسئلة</span>
+                                                            <span>•</span>
+                                                            <span>{b.linesPerQuestion} أسطر لكل سؤال</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="text-left shrink-0">
+                                                    {bTajweedLvl > 0 ? (
+                                                        <span className="text-[11px] font-black px-2.5 py-1 rounded-xl bg-amber-100/80 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-200/50 dark:border-amber-800/40">
+                                                            تجويد نظري (م {bTajweedLvl})
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-700/50 dark:text-slate-400">
+                                                            معفي من النظري
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
                             )}
                         </div>
 
-                        <div className="flex gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                        {/* Theoretical Tajweed Card */}
+                        {selectedBranch && (
+                            <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/40 transition-all">
+                                {isTajweedEligible ? (
+                                    <label className="flex items-start gap-3 cursor-pointer select-none">
+                                        <input
+                                            type="checkbox"
+                                            checked={includeTajweedTheo}
+                                            onChange={(e) => setIncludeTajweedTheo(e.target.checked)}
+                                            className="mt-1 w-5 h-5 rounded-lg text-amber-600 focus:ring-amber-500 border-slate-300 dark:border-slate-600 cursor-pointer accent-amber-600"
+                                        />
+                                        <div>
+                                            <div className="text-sm font-black text-slate-800 dark:text-white flex items-center gap-2">
+                                                <span>تضمين التجويد النظري الشفوي</span>
+                                                <span className="text-xs px-2 py-0.5 rounded-full bg-amber-200/80 dark:bg-amber-800 text-amber-900 dark:text-amber-100 font-bold">
+                                                    المستوى {tajweedLevel} (5 درجات)
+                                                </span>
+                                            </div>
+                                            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                                                {includeTajweedTheo 
+                                                    ? 'سؤالان شفهيان محددان (لكل سؤال 2.5 درجة). توزيع الدرجات: حفظ 80%، تجويد تطبيقي 15%، تجويد نظري 5%.'
+                                                    : 'تم إيقاف التجويد النظري: توزع الدرجات: حفظ 80%، تجويد تطبيقي 20%.'}
+                                            </p>
+                                        </div>
+                                    </label>
+                                ) : (
+                                    <div className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-400">
+                                        <span className="text-base">ℹ️</span>
+                                        <span>هذا الفرع معفي تماماً من التجويد النظري وفق لائحة خيركم (حفظ 80% وتجويد تطبيقي 20%).</span>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Device recommendation note */}
+                        <div className="flex items-center gap-2 p-3 bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/50 dark:border-amber-800/30 rounded-xl text-amber-800 dark:text-amber-300 text-xs font-bold">
+                            <span className="text-base">💻</span>
+                            <span>تنبيه: يُفضّل استخدام جهاز الحاسب الآلي (كمبيوتر أو لابتوب) لتقييم الاختبار بسلاسة.</span>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="flex gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
                             <button
                                 type="button"
                                 onClick={onClose}
                                 disabled={isSubmitting}
-                                className="flex-1 px-4 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold transition-colors disabled:opacity-50"
+                                className="flex-1 px-5 py-3.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-2xl font-bold transition-colors disabled:opacity-50"
                             >
                                 إلغاء
                             </button>
                             <button
                                 type="submit"
                                 disabled={isSubmitting || !selectedBranchId}
-                                className="flex-1 px-4 py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold shadow-lg shadow-amber-200/50 dark:shadow-none transition-all active:scale-95 disabled:opacity-50 disabled:active:scale-100 flex items-center justify-center gap-2"
+                                className="flex-[2] px-6 py-3.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white rounded-2xl font-black text-base shadow-lg shadow-amber-600/25 transition-all active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 flex items-center justify-center gap-2"
                             >
                                 {isSubmitting ? (
                                     <>
-                                        <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-                                        جاري الإنشاء...
+                                        <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                                        <span>جاري إنشاء الاختبار...</span>
                                     </>
                                 ) : (
-                                    <>إنشاء ومتابعة</>
+                                    <>
+                                        <span>إنشاء ومتابعة الاختبار</span>
+                                        <span className="text-lg">←</span>
+                                    </>
                                 )}
                             </button>
                         </div>

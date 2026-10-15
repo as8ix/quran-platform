@@ -29,3 +29,35 @@ export async function GET(request, { params }) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 }
+
+export async function DELETE(request, { params }) {
+    const { id } = await params;
+    
+    try {
+        const examId = parseInt(id);
+
+        // Delete all associated errors first
+        await prisma.quranExamError.deleteMany({
+            where: {
+                question: {
+                    examId: examId
+                }
+            }
+        });
+
+        // Delete all associated questions
+        await prisma.quranExamQuestion.deleteMany({
+            where: { examId: examId }
+        });
+
+        // Delete the exam
+        await prisma.quranExam.delete({
+            where: { id: examId }
+        });
+
+        return NextResponse.json({ success: true, message: 'تم حذف الاختبار بنجاح' });
+    } catch (error) {
+        console.error("Error deleting exam:", error);
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+}
