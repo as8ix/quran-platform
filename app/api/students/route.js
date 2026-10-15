@@ -69,6 +69,7 @@ export async function GET(request) {
         const halaqaId = searchParams.get('halaqaId');
         const teacherId = searchParams.get('teacherId');
         const id = searchParams.get('id');
+        const excludeMerged = searchParams.get('excludeMerged') === 'true';
 
         let where = {};
         
@@ -136,7 +137,7 @@ export async function GET(request) {
                     }
                 });
                 let allowedHalaqaIds = [parsedHalaqaId];
-                if (halaqaWithMerge) {
+                if (!excludeMerged && halaqaWithMerge) {
                     const parentId = halaqaWithMerge.mergedWithId || halaqaWithMerge.id;
                     const familyNetwork = await prisma.halaqa.findUnique({
                         where: { id: parentId },
@@ -202,16 +203,22 @@ export async function GET(request) {
                     });
                 }
 
-                myHalaqas.forEach(h => {
-                    myHalaqaIds.push(h.id);
-                    if (h.mergedWithId) myHalaqaIds.push(h.mergedWithId);
-                    if (h.mergedPartners) myHalaqaIds.push(...h.mergedPartners.map(p => p.id));
-                });
+                if (!excludeMerged) {
+                    myHalaqas.forEach(h => {
+                        myHalaqaIds.push(h.id);
+                        if (h.mergedWithId) myHalaqaIds.push(h.mergedWithId);
+                        if (h.mergedPartners) myHalaqaIds.push(...h.mergedPartners.map(p => p.id));
+                    });
 
-                parentHalaqas.forEach(p => {
-                    myHalaqaIds.push(p.id);
-                    if (p.mergedPartners) myHalaqaIds.push(...p.mergedPartners.map(mp => mp.id));
-                });
+                    parentHalaqas.forEach(p => {
+                        myHalaqaIds.push(p.id);
+                        if (p.mergedPartners) myHalaqaIds.push(...p.mergedPartners.map(mp => mp.id));
+                    });
+                } else {
+                    myHalaqas.forEach(h => {
+                        myHalaqaIds.push(h.id);
+                    });
+                }
                 
                 myHalaqaIds = [...new Set(myHalaqaIds)];
                 specificIds = specificAssignments.map(a => a.studentId);
@@ -239,7 +246,7 @@ export async function GET(request) {
                     }
                 });
                 let allowedHalaqaIds = [parsedHalaqaId];
-                if (halaqaWithMerge) {
+                if (!excludeMerged && halaqaWithMerge) {
                     const parentId = halaqaWithMerge.mergedWithId || halaqaWithMerge.id;
                     const familyNetwork = await prisma.halaqa.findUnique({
                         where: { id: parentId },
