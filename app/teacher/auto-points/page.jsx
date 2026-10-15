@@ -19,7 +19,7 @@ export default function AutoPointsPage() {
     const [halaqas, setHalaqas] = useState([]);
     const [selectedHalaqa, setSelectedHalaqa] = useState('');
     const [settings, setSettings] = useState({
-        presentPoints: 1, latePoints: 0, absentPoints: -1, hifzPoints: 2, murajaahPoints: 1, isActive: false, customCriteria: []
+        presentPoints: 1, latePoints: 0, absentPoints: -1, hifzPoints: 2, murajaahPoints: 1, doubleMurajaahIfHifzLocked: false, isActive: false, isMergedWithPoints: false, customCriteria: []
     });
     const [leaderboard, setLeaderboard] = useState([]);
     const [history, setHistory] = useState([]);
@@ -211,7 +211,9 @@ export default function AutoPointsPage() {
                     absentPoints: data.absentPoints ?? -1,
                     hifzPoints: data.hifzPoints ?? 2,
                     murajaahPoints: data.murajaahPoints ?? 1,
+                    doubleMurajaahIfHifzLocked: data.doubleMurajaahIfHifzLocked ?? false,
                     isActive: data.isActive ?? false,
+                    isMergedWithPoints: data.isMergedWithPoints ?? false,
                     customCriteria: data.customCriteria ?? [],
                 });
             }
@@ -324,11 +326,22 @@ export default function AutoPointsPage() {
                 <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200/60 dark:border-slate-800 p-6 mb-8">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                         <div>
-                            <h1 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-2">
-                                🤖 نظام النقاط التلقائية (02)
-                            </h1>
-                            <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-                                هذا النظام مستقل تماماً عن النقاط اليدوية، ويتم رصده آلياً عند تحضير الطلاب أو تسميعهم.
+                            <div className="flex items-center gap-3">
+                                <h1 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-2">
+                                    🤖 نظام النقاط التلقائية (02)
+                                </h1>
+                                <span className={`text-xs font-black px-3 py-1 rounded-full ${
+                                    settings.isMergedWithPoints 
+                                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 dark:border-amber-700' 
+                                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
+                                }`}>
+                                    {settings.isMergedWithPoints ? '🪙 مدمج مع نظام النقاط' : '🔒 مستقل'}
+                                </span>
+                            </div>
+                            <p className="text-slate-500 dark:text-slate-400 text-sm mt-1 font-medium">
+                                {settings.isMergedWithPoints 
+                                    ? 'يتم رصد النقاط آلياً وتُدمج مباشرة في «نظام النقاط» العام شاملة جميع المعايير الإضافية.' 
+                                    : 'هذا النظام مستقل حالياً عن نظام النقاط العام. يمكنك تفعيل الدمج في أي وقت من تبويب الإعدادات.'}
                             </p>
                         </div>
                         
@@ -370,6 +383,7 @@ export default function AutoPointsPage() {
                     {/* Content */}
                     {activeTab === 'settings' && (
                         <div className="space-y-6 animate-fade-in">
+                            {/* تفعيل الرصد الآلي */}
                             <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
                                 <div>
                                     <h3 className="font-bold text-slate-800 dark:text-white text-lg flex items-center gap-2">
@@ -389,6 +403,46 @@ export default function AutoPointsPage() {
                                     <span
                                         className={`inline-block h-6 w-6 transform rounded-full bg-white transition-transform ${
                                             settings.isActive ? '-translate-x-1' : '-translate-x-7'
+                                        }`}
+                                    />
+                                </button>
+                            </div>
+
+                            {/* خيار دمج النقاط مع نظام النقاط العام */}
+                            <div className="flex items-center justify-between bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent dark:from-amber-500/20 dark:via-slate-800 dark:to-slate-800 p-5 rounded-2xl border-2 border-amber-300 dark:border-amber-500/30 shadow-sm">
+                                <div className="max-w-[80%]">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xl">🪙</span>
+                                        <h3 className="font-black text-slate-800 dark:text-white text-lg">
+                                            دمج النقاط مع «نظام النقاط»
+                                        </h3>
+                                        <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-full ${
+                                            settings.isMergedWithPoints 
+                                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' 
+                                                : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                                        }`}>
+                                            {settings.isMergedWithPoints ? 'مفعل (مدمج)' : 'معطل (مستقل)'}
+                                        </span>
+                                    </div>
+                                    <p className="text-slate-600 dark:text-slate-300 text-sm mt-1.5 leading-relaxed font-medium">
+                                        عند تفعيل الدمج، ستصل جميع نقاط هذا النظام (الحضور والغياب، الحفظ والمراجعة، بالإضافة إلى <strong>جميع معايير التقييم الإضافية المخصصة</strong>) تلقائياً إلى «نظام النقاط» العام وتظهر في لوحة الصدارة ورصيد الطالب.
+                                    </p>
+                                    <p className="text-xs text-amber-700 dark:text-amber-400 font-bold mt-1">
+                                        {settings.isMergedWithPoints 
+                                            ? '✅ الدمج مفعّل: تظهر كل النقاط التلقائية والمعايير الإضافية في نظام النقاط العام.' 
+                                            : '🔒 النظامان منفصلان: النقاط هنا مستقلة تماماً ولن تتدخل في نظام النقاط العام.'}
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setSettings({ ...settings, isMergedWithPoints: !settings.isMergedWithPoints })}
+                                    className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors shrink-0 ${
+                                        settings.isMergedWithPoints ? 'bg-amber-500 shadow-md shadow-amber-500/30' : 'bg-slate-300 dark:bg-slate-600'
+                                    }`}
+                                >
+                                    <span
+                                        className={`inline-block h-6 w-6 transform rounded-full bg-white transition-transform ${
+                                            settings.isMergedWithPoints ? '-translate-x-1' : '-translate-x-7'
                                         }`}
                                     />
                                 </button>

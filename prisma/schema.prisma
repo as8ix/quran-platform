@@ -142,6 +142,9 @@ model Point {
   student           Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
   teacher           User?    @relation("TeacherPoints", fields: [teacherId], references: [id])
 
+  autoPointId       Int?     @unique
+  autoPoint         AutoPoint? @relation(fields: [autoPointId], references: [id], onDelete: Cascade)
+
   @@index([mosqueId])
   @@index([studentId])
   @@index([familyId])
@@ -409,6 +412,7 @@ model AutoPointSetting {
   murajaahPoints             Int      @default(1)
   doubleMurajaahIfHifzLocked Boolean  @default(false)
   isActive                   Boolean  @default(false)
+  isMergedWithPoints         Boolean  @default(false)
   createdAt                  DateTime @default(now())
   updatedAt                  DateTime @updatedAt
   halaqa                     Halaqa   @relation(fields: [halaqaId], references: [id], onDelete: Cascade)
@@ -422,6 +426,7 @@ model AutoPoint {
   createdAt DateTime @default(now())
   mosqueId  Int?     @default(1)
   teacherId Int?
+  point     Point?
   mosque    Mosque?  @relation(fields: [mosqueId], references: [id])
   student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   teacher   User?    @relation("AutoPointTeacher", fields: [teacherId], references: [id])

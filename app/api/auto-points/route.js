@@ -187,42 +187,80 @@ export async function POST(request) {
             return NextResponse.json({ error: 'Valid points array is required' }, { status: 400 });
         }
 
-        const autoPointOperations = points.map(p => {
-            const pointDate = p.createdAt ? new Date(p.createdAt) : new Date();
-            return prisma.autoPoint.create({
-                data: {
-                    studentId: parseInt(p.studentId),
-                    amount: parseInt(p.amount),
-                    reason: p.reason,
-                    teacherId: p.teacherId ? parseInt(p.teacherId) : null,
-                    createdAt: pointDate
+        // Fetch halaqas of students to determine which ones have merge enabled
+        const studentIds = [...new Set(points.map(p => parseInt(p.studentId)).filter(id => !isNaN(id)))];
+        const students = await prisma.student.findMany({
+            where: { id: { in: studentIds } },
+            select: {
+                id: true,
+                halaqaId: true,
+                familyId: true,
+                mosqueId: true,
+                halaqa: {
+                    select: {
+                        id: true,
+                        autoPointSetting: {
+                            select: { isMergedWithPoints: true }
+                        }
+                    }
                 }
-            });
-        });
-
-        // Also record in Point table so students and teachers see points in their balances & profiles
-        const pointOperations = points.map(p => {
-            const pointDate = p.createdAt ? new Date(p.createdAt) : new Date();
-            let category = 'ATTENDANCE';
-            if (p.reason?.includes('حفظ') || p.reason?.includes('مراجعة')) {
-                category = 'DISTINCTION';
             }
-            return prisma.point.create({
-                data: {
-                    studentId: parseInt(p.studentId),
-                    amount: parseInt(p.amount),
-                    reason: p.reason,
-                    category: category,
-                    teacherId: p.teacherId ? parseInt(p.teacherId) : null,
-                    createdAt: pointDate
-                }
-            });
         });
 
-        const createdPoints = await prisma.$transaction([
-            ...autoPointOperations,
-            ...pointOperations
-        ]);
+        const studentMap = new Map();
+        students.forEach(s => studentMap.set(s.id, s));
+
+        // 1. Create auto points in AutoPoint table
+        const createdAutoPoints = await prisma.$transaction(
+            points.map(p => {
+                const pointDate = p.createdAt ? new Date(p.createdAt) : new Date();
+                return prisma.autoPoint.create({
+                    data: {
+                        studentId: parseInt(p.studentId),
+                        amount: parseInt(p.amount),
+                        reason: p.reason,
+                        teacherId: p.teacherId ? parseInt(p.teacherId) : null,
+                        createdAt: pointDate
+                    }
+                });
+            })
+        );
+
+        // 2. For students whose halaqa has isMergedWithPoints === true, sync to Point table
+        const pointsToSync = [];
+        createdAutoPoints.forEach(ap => {
+            const studentInfo = studentMap.get(ap.studentId);
+            const isMerged = studentInfo?.halaqa?.autoPointSetting?.isMergedWithPoints === true;
+
+            if (isMerged) {
+                let category = 'ATTENDANCE';
+                if (ap.reason?.includes('حفظ') || ap.reason?.includes('مراجعة')) {
+                    category = 'QURAN';
+                } else if (ap.reason?.includes('تقييم مخصص') || ap.reason?.includes('مخصص')) {
+                    category = 'BEHAVIOR';
+                }
+
+                pointsToSync.push(
+                    prisma.point.create({
+                        data: {
+                            studentId: ap.studentId,
+                            familyId: studentInfo?.familyId || null,
+                            amount: ap.amount,
+                            reason: ap.reason,
+                            category,
+                            teacherId: ap.teacherId,
+                            createdAt: ap.createdAt,
+                            mosqueId: ap.mosqueId || studentInfo?.mosqueId || 1,
+                            autoPointId: ap.id
+                        }
+                    })
+                );
+            }
+        });
+
+        if (pointsToSync.length > 0) {
+            await prisma.$transaction(pointsToSync);
+        }
 
         return NextResponse.json({ success: true, count: points.length });
     } catch (error) {
@@ -267,9 +305,23 @@ export async function DELETE(request) {
             }
         }
 
-        const { count } = await prisma.autoPoint.deleteMany({ where });
+        // Deleting from autoPoint cascades to point via autoPointId.
+        // Also delete any unlinked points created previously with reason "رصد آلي" or "تقييم مخصص"
+        let pointWhere = {};
+        if (halaqaId) pointWhere.student = { halaqaId: parseInt(halaqaId) };
+        if (studentId) pointWhere.studentId = parseInt(studentId);
+        if (where.createdAt) pointWhere.createdAt = where.createdAt;
+        pointWhere.OR = [
+            { reason: { contains: 'رصد آلي' } },
+            { reason: { contains: 'تقييم مخصص' } }
+        ];
 
-        return NextResponse.json({ success: true, deleted: count });
+        const [autoRes] = await Promise.all([
+            prisma.autoPoint.deleteMany({ where }),
+            prisma.point.deleteMany({ where: pointWhere })
+        ]);
+
+        return NextResponse.json({ success: true, deleted: autoRes.count });
     } catch (error) {
         console.error('Error resetting auto points:', error);
         return NextResponse.json({ error: 'Failed to reset auto points' }, { status: 500 });
