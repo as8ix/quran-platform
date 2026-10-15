@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '../../components/Navbar';
 import { useTheme } from '../../components/ThemeProvider';
@@ -47,6 +47,8 @@ export default function AutoPointsPage() {
     const [showLbCalendar, setShowLbCalendar] = useState(false);
     const [lbSelectedTypes, setLbSelectedTypes] = useState([]);
     const [showLbTypeDropdown, setShowLbTypeDropdown] = useState(false);
+    const [showHalaqaDropdown, setShowHalaqaDropdown] = useState(false);
+    const halaqaDropdownRef = useRef(null);
     const [lbCalYear, setLbCalYear] = useState(() => new Date().getFullYear());
     const [lbCalMonth, setLbCalMonth] = useState(() => new Date().getMonth());
 
@@ -119,7 +121,7 @@ export default function AutoPointsPage() {
     };
 
     const getHalaqaCustomCriteria = useCallback(() => {
-        const currentHalaqaObj = halaqas.find(h => h.id.toString() === selectedHalaqa.toString());
+        const currentHalaqaObj = halaqas.find(h => h.id.toString() === selectedHalaqa.toString()) || halaqas[0];
         let criteriaList = [];
         if (settings.customCriteria && Array.isArray(settings.customCriteria) && settings.customCriteria.length > 0) {
             criteriaList = [...settings.customCriteria];
@@ -129,7 +131,7 @@ export default function AutoPointsPage() {
                     ? JSON.parse(currentHalaqaObj.customCriteria)
                     : currentHalaqaObj.customCriteria;
                 if (Array.isArray(parsed)) criteriaList = [...parsed];
-            } catch (e) {}
+            } catch (e) { }
         }
 
         const existingNames = new Set(criteriaList.map(c => c.name));
@@ -153,12 +155,29 @@ export default function AutoPointsPage() {
 
     useEffect(() => {
         const handleOutsideClick = (e) => {
+            if (halaqaDropdownRef.current && !halaqaDropdownRef.current.contains(e.target)) {
+                setShowHalaqaDropdown(false);
+            }
             if (!e.target.closest('.lb-calendar-dropdown')) setShowLbCalendar(false);
             if (!e.target.closest('.lb-type-dropdown')) setShowLbTypeDropdown(false);
             if (!e.target.closest('.hist-calendar-dropdown')) setShowHistoryCalendar(false);
         };
-        document.addEventListener('click', handleOutsideClick);
-        return () => document.removeEventListener('click', handleOutsideClick);
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setShowHalaqaDropdown(false);
+                setShowLbCalendar(false);
+                setShowLbTypeDropdown(false);
+                setShowHistoryCalendar(false);
+            }
+        };
+        document.addEventListener('mousedown', handleOutsideClick);
+        document.addEventListener('touchstart', handleOutsideClick);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handleOutsideClick);
+            document.removeEventListener('touchstart', handleOutsideClick);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
     }, []);
 
     useEffect(() => {
@@ -180,12 +199,13 @@ export default function AutoPointsPage() {
 
     async function fetchTeacherHalaqas(teacherId) {
         try {
-            const res = await fetch(`/api/halaqas?teacherId=${teacherId}`);
+            const res = await fetch(`/api/halaqas?teacherId=${teacherId}&includeMerged=true`, { cache: 'no-store' });
             if (res.ok) {
                 const data = await res.json();
                 setHalaqas(data);
                 if (data.length > 0) {
-                    setSelectedHalaqa(data[0].id.toString());
+                    const defaultHalaqa = data.find(h => !h.isMerged) || data[0];
+                    setSelectedHalaqa(defaultHalaqa.id.toString());
                 }
             }
         } catch (e) { console.error(e); }
@@ -201,8 +221,13 @@ export default function AutoPointsPage() {
     }, [selectedHalaqa, activeTab]);
 
     async function fetchSettings() {
+        const targetId = selectedHalaqa === 'all'
+            ? (halaqas.find(h => !h.isMerged)?.id || halaqas[0]?.id)
+            : selectedHalaqa;
+        if (!targetId) return;
+
         try {
-            const res = await fetch(`/api/auto-points/settings?halaqaId=${selectedHalaqa}`);
+            const res = await fetch(`/api/auto-points/settings?halaqaId=${targetId}`);
             if (res.ok) {
                 const data = await res.json();
                 setSettings({
@@ -217,12 +242,18 @@ export default function AutoPointsPage() {
                     customCriteria: data.customCriteria ?? [],
                 });
             }
-        } catch (e) {}
+        } catch (e) { }
     };
 
     async function fetchLeaderboard(sDate = lbStartDate, eDate = lbEndDate, types = lbSelectedTypes) {
         try {
-            let url = `/api/auto-points?halaqaId=${selectedHalaqa}&aggregate=true`;
+            let url = `/api/auto-points?aggregate=true`;
+            if (selectedHalaqa === 'all') {
+                const allIds = halaqas.map(h => h.id).join(',');
+                url += `&halaqaIds=${allIds}`;
+            } else {
+                url += `&halaqaId=${selectedHalaqa}`;
+            }
             if (sDate && eDate) {
                 url += `&startDate=${sDate}&endDate=${eDate}`;
             }
@@ -234,7 +265,7 @@ export default function AutoPointsPage() {
                 const data = await res.json();
                 setLeaderboard(data);
             }
-        } catch (e) {}
+        } catch (e) { }
     };
 
     const handleApplyLbFilter = () => {
@@ -249,7 +280,7 @@ export default function AutoPointsPage() {
 
     const toggleLbType = (typeId) => {
         setLbSelectedTypes(prev => {
-            const newTypes = prev.includes(typeId) 
+            const newTypes = prev.includes(typeId)
                 ? prev.filter(t => t !== typeId)
                 : [...prev, typeId];
             fetchLeaderboard(lbStartDate, lbEndDate, newTypes);
@@ -259,21 +290,31 @@ export default function AutoPointsPage() {
 
     async function fetchHistory() {
         try {
-            const res = await fetch(`/api/auto-points?halaqaId=${selectedHalaqa}`);
+            let url = `/api/auto-points?`;
+            if (selectedHalaqa === 'all') {
+                const allIds = halaqas.map(h => h.id).join(',');
+                url += `halaqaIds=${allIds}`;
+            } else {
+                url += `halaqaId=${selectedHalaqa}`;
+            }
+            const res = await fetch(url);
             if (res.ok) {
                 const data = await res.json();
                 setHistory(data);
             }
-        } catch (e) {}
+        } catch (e) { }
     };
 
     const handleSaveSettings = async () => {
         setIsSaving(true);
+        const targetId = selectedHalaqa === 'all'
+            ? (halaqas.find(h => !h.isMerged)?.id || halaqas[0]?.id)
+            : selectedHalaqa;
         try {
             const res = await fetch('/api/auto-points/settings', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ halaqaId: selectedHalaqa, ...settings })
+                body: JSON.stringify({ halaqaId: targetId, ...settings })
             });
             if (res.ok) {
                 toast.success('تم حفظ إعدادات النقاط التلقائية بنجاح!');
@@ -287,6 +328,10 @@ export default function AutoPointsPage() {
     };
 
     const handleReset = async () => {
+        if (selectedHalaqa === 'all') {
+            toast.error('يرجى تحديد حلقة معينة لتصفير نقاطها');
+            return;
+        }
         setIsResetting(true);
         try {
             let url = `/api/auto-points?halaqaId=${selectedHalaqa}`;
@@ -330,49 +375,151 @@ export default function AutoPointsPage() {
                                 <h1 className="text-2xl font-black text-slate-800 dark:text-white flex items-center gap-2">
                                     🤖 نظام النقاط التلقائية (02)
                                 </h1>
-                                <span className={`text-xs font-black px-3 py-1 rounded-full ${
-                                    settings.isMergedWithPoints 
-                                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 dark:border-amber-700' 
-                                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
-                                }`}>
+                                <span className={`text-xs font-black px-3 py-1 rounded-full ${settings.isMergedWithPoints
+                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
+                                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
+                                    }`}>
                                     {settings.isMergedWithPoints ? '🪙 مدمج مع نظام النقاط' : '🔒 مستقل'}
                                 </span>
                             </div>
                             <p className="text-slate-500 dark:text-slate-400 text-sm mt-1 font-medium">
-                                {settings.isMergedWithPoints 
-                                    ? 'يتم رصد النقاط آلياً وتُدمج مباشرة في «نظام النقاط» العام شاملة جميع المعايير الإضافية.' 
+                                {settings.isMergedWithPoints
+                                    ? 'يتم رصد النقاط آلياً وتُدمج مباشرة في «نظام النقاط» العام شاملة جميع المعايير الإضافية.'
                                     : 'هذا النظام مستقل حالياً عن نظام النقاط العام. يمكنك تفعيل الدمج في أي وقت من تبويب الإعدادات.'}
                             </p>
                         </div>
-                        
-                        {halaqas.length > 0 && (
-                            <select
-                                value={selectedHalaqa}
-                                onChange={(e) => setSelectedHalaqa(e.target.value)}
-                                className="bg-slate-100 dark:bg-slate-800 border-0 rounded-xl px-4 py-2.5 text-slate-700 dark:text-slate-200 font-bold outline-none ring-2 ring-transparent focus:ring-indigo-500/50 transition-all cursor-pointer"
-                            >
-                                {halaqas.map(h => (
-                                    <option key={h.id} value={h.id}>{h.name}</option>
-                                ))}
-                            </select>
-                        )}
+
+                        {halaqas.length > 0 && (() => {
+                            const currentHalaqa = halaqas.find(h => h.id.toString() === selectedHalaqa);
+                            const hasMerged = halaqas.some(h => h.isMerged);
+
+                            return (
+                                <div ref={halaqaDropdownRef} className="halaqa-dropdown relative shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowHalaqaDropdown(!showHalaqaDropdown)}
+                                        className="flex items-center gap-3 px-4 py-2.5 bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200/70 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700/80 hover:border-indigo-500/50 dark:hover:border-indigo-500/50 rounded-2xl font-bold text-slate-800 dark:text-slate-100 shadow-sm hover:shadow transition-all outline-none cursor-pointer w-full sm:w-auto min-w-[220px] max-w-full justify-between backdrop-blur-md"
+                                    >
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <span className="text-xs sm:text-sm font-black truncate text-right">
+                                                {selectedHalaqa === 'all'
+                                                    ? 'جميع الحلقات (شامل المدمجة)'
+                                                    : (currentHalaqa?.name || 'اختر الحلقة')}
+                                            </span>
+                                        </div>
+
+                                        <div className="flex items-center gap-2 shrink-0 mr-2">
+                                            {currentHalaqa?.isMerged && (
+                                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60">
+                                                    مدمجة
+                                                </span>
+                                            )}
+                                            <svg
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                fill="none"
+                                                viewBox="0 0 24 24"
+                                                strokeWidth={2.5}
+                                                stroke="currentColor"
+                                                className={`w-4 h-4 text-slate-400 dark:text-slate-500 transition-transform duration-200 ${showHalaqaDropdown ? 'rotate-180 text-indigo-500' : ''}`}
+                                            >
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                                            </svg>
+                                        </div>
+                                    </button>
+
+                                    {showHalaqaDropdown && (
+                                        <div className="absolute left-0 mt-2 w-full min-w-[260px] sm:min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/90 rounded-2xl shadow-2xl z-50 overflow-hidden py-1.5 backdrop-blur-xl animate-fade-in select-none">
+                                            <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+                                                <span className="text-[11px] font-black text-slate-400 dark:text-slate-500">اختر الحلقة المعروضة</span>
+                                                <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded-full">
+                                                    {hasMerged ? `${halaqas.length} حلقات` : `${halaqas.length} حلقة`}
+                                                </span>
+                                            </div>
+
+                                            <div className="p-1.5 space-y-1 max-h-[300px] overflow-y-auto">
+                                                {hasMerged && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setSelectedHalaqa('all');
+                                                            setShowHalaqaDropdown(false);
+                                                        }}
+                                                        className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-right transition-all cursor-pointer ${selectedHalaqa === 'all'
+                                                                ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-black'
+                                                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 font-bold'
+                                                            }`}
+                                                    >
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className="text-xs sm:text-sm font-black truncate">جميع الحلقات (شامل المدمجة)</div>
+                                                            <div className="text-[10px] text-slate-400 dark:text-slate-500 font-medium truncate">عرض مشترك لكافة الطلاب والنقاط</div>
+                                                        </div>
+                                                        {selectedHalaqa === 'all' && (
+                                                            <span className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-black shrink-0">
+                                                                ✓
+                                                            </span>
+                                                        )}
+                                                    </button>
+                                                )}
+
+                                                {halaqas.map(h => {
+                                                    const isSelected = selectedHalaqa === h.id.toString();
+                                                    return (
+                                                        <button
+                                                            key={h.id}
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setSelectedHalaqa(h.id.toString());
+                                                                setShowHalaqaDropdown(false);
+                                                            }}
+                                                            className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-right transition-all cursor-pointer ${isSelected
+                                                                    ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-black'
+                                                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 font-bold'
+                                                                }`}
+                                                        >
+                                                            <div className="flex-1 min-w-0">
+                                                                <div className="text-xs sm:text-sm font-black truncate">{h.name}</div>
+                                                                <div className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+                                                                    {h.isMerged ? 'حلقة شريكة مدمجة' : 'حلقتك الأساسية'}
+                                                                </div>
+                                                            </div>
+                                                            <div className="flex items-center gap-2 shrink-0">
+                                                                {h.isMerged && (
+                                                                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60">
+                                                                        مدمجة
+                                                                    </span>
+                                                                )}
+                                                                {isSelected && (
+                                                                    <span className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-black">
+                                                                        ✓
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })()}
                     </div>
 
                     {/* Tabs */}
                     <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl mb-8">
-                        <button 
+                        <button
                             onClick={() => setActiveTab('leaderboard')}
                             className={`flex-1 py-2.5 rounded-xl font-bold transition-all text-sm sm:text-base ${activeTab === 'leaderboard' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
                         >
                             🏆 لوحة الصدارة
                         </button>
-                        <button 
+                        <button
                             onClick={() => setActiveTab('history')}
                             className={`flex-1 py-2.5 rounded-xl font-bold transition-all text-sm sm:text-base ${activeTab === 'history' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
                         >
                             📜 سجل العمليات
                         </button>
-                        <button 
+                        <button
                             onClick={() => setActiveTab('settings')}
                             className={`flex-1 py-2.5 rounded-xl font-bold transition-all text-sm sm:text-base ${activeTab === 'settings' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
                         >
@@ -383,75 +530,85 @@ export default function AutoPointsPage() {
                     {/* Content */}
                     {activeTab === 'settings' && (
                         <div className="space-y-6 animate-fade-in">
+                            {selectedHalaqa === 'all' && (
+                                <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-2xl p-4 text-amber-800 dark:text-amber-200 text-sm font-bold flex items-center gap-2">
+                                    <span className="text-lg">💡</span>
+                                    <span>
+                                        أنت تستعرض حالياً إعدادات الحلقة الأساسية ({halaqas.find(h => !h.isMerged)?.name || halaqas[0]?.name}). لحفظ إعدادات حلقة مدمجة محددة، يرجى اختيارها من القائمة المنسدلة بالأعلى.
+                                    </span>
+                                </div>
+                            )}
                             {/* تفعيل الرصد الآلي */}
-                            <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-                                <div>
-                                    <h3 className="font-bold text-slate-800 dark:text-white text-lg flex items-center gap-2">
+                            {/* تفعيل الرصد الآلي */}
+                            <div className="flex items-center justify-between gap-4 bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                                <div className="flex-1 min-w-0">
+                                    <h3 className="font-bold text-slate-800 dark:text-white text-base sm:text-lg flex items-center gap-2">
                                         تفعيل النظام
                                     </h3>
-                                    <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+                                    <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm mt-1 leading-relaxed">
                                         عند تفعيل هذا الخيار سيتم رصد النقاط للطلاب بناءً على القيم المحددة بالأسفل تلقائياً.
                                     </p>
                                 </div>
                                 <button
                                     type="button"
+                                    role="switch"
+                                    aria-checked={settings.isActive}
                                     onClick={() => setSettings({ ...settings, isActive: !settings.isActive })}
-                                    className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors ${
-                                        settings.isActive ? 'bg-indigo-500' : 'bg-slate-300 dark:bg-slate-600'
-                                    }`}
+                                    dir="ltr"
+                                    className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full p-0.5 transition-colors duration-200 ease-in-out focus:outline-none ${settings.isActive ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'
+                                        }`}
                                 >
                                     <span
-                                        className={`inline-block h-6 w-6 transform rounded-full bg-white transition-transform ${
-                                            settings.isActive ? '-translate-x-1' : '-translate-x-7'
-                                        }`}
+                                        className={`pointer-events-none inline-block h-6 w-6 rounded-full bg-white shadow-md transform transition-transform duration-200 ease-in-out ${settings.isActive ? 'translate-x-5' : 'translate-x-0'
+                                            }`}
                                     />
                                 </button>
                             </div>
 
                             {/* خيار دمج النقاط مع نظام النقاط العام */}
-                            <div className="flex items-center justify-between bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent dark:from-amber-500/20 dark:via-slate-800 dark:to-slate-800 p-5 rounded-2xl border-2 border-amber-300 dark:border-amber-500/30 shadow-sm">
-                                <div className="max-w-[80%]">
-                                    <div className="flex items-center gap-2">
+                            <div className="flex items-center justify-between gap-4 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent dark:from-amber-500/20 dark:via-slate-800 dark:to-slate-800 p-4 sm:p-5 rounded-2xl border-2 border-amber-300 dark:border-amber-500/30 shadow-sm">
+                                <div className="flex-1 min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
                                         <span className="text-xl">🪙</span>
-                                        <h3 className="font-black text-slate-800 dark:text-white text-lg">
+                                        <h3 className="font-black text-slate-800 dark:text-white text-base sm:text-lg">
                                             دمج النقاط مع «نظام النقاط»
                                         </h3>
-                                        <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-full ${
-                                            settings.isMergedWithPoints 
-                                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' 
-                                                : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
-                                        }`}>
+                                        <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-full ${settings.isMergedWithPoints
+                                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                            : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                                            }`}>
                                             {settings.isMergedWithPoints ? 'مفعل (مدمج)' : 'معطل (مستقل)'}
                                         </span>
                                     </div>
-                                    <p className="text-slate-600 dark:text-slate-300 text-sm mt-1.5 leading-relaxed font-medium">
+                                    <p className="text-slate-600 dark:text-slate-300 text-xs sm:text-sm mt-1.5 leading-relaxed font-medium">
                                         عند تفعيل الدمج، ستصل جميع نقاط هذا النظام (الحضور والغياب، الحفظ والمراجعة، بالإضافة إلى <strong>جميع معايير التقييم الإضافية المخصصة</strong>) تلقائياً إلى «نظام النقاط» العام وتظهر في لوحة الصدارة ورصيد الطالب.
                                     </p>
                                     <p className="text-xs text-amber-700 dark:text-amber-400 font-bold mt-1">
-                                        {settings.isMergedWithPoints 
-                                            ? '✅ الدمج مفعّل: تظهر كل النقاط التلقائية والمعايير الإضافية في نظام النقاط العام.' 
+                                        {settings.isMergedWithPoints
+                                            ? '✅ الدمج مفعّل: تظهر كل النقاط التلقائية والمعايير الإضافية في نظام النقاط العام.'
                                             : '🔒 النظامان منفصلان: النقاط هنا مستقلة تماماً ولن تتدخل في نظام النقاط العام.'}
                                     </p>
                                 </div>
                                 <button
                                     type="button"
+                                    role="switch"
+                                    aria-checked={settings.isMergedWithPoints}
                                     onClick={() => setSettings({ ...settings, isMergedWithPoints: !settings.isMergedWithPoints })}
-                                    className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors shrink-0 ${
-                                        settings.isMergedWithPoints ? 'bg-amber-500 shadow-md shadow-amber-500/30' : 'bg-slate-300 dark:bg-slate-600'
-                                    }`}
+                                    dir="ltr"
+                                    className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full p-0.5 transition-colors duration-200 ease-in-out focus:outline-none ${settings.isMergedWithPoints ? 'bg-amber-500 shadow-md shadow-amber-500/30' : 'bg-slate-300 dark:bg-slate-700'
+                                        }`}
                                 >
                                     <span
-                                        className={`inline-block h-6 w-6 transform rounded-full bg-white transition-transform ${
-                                            settings.isMergedWithPoints ? '-translate-x-1' : '-translate-x-7'
-                                        }`}
+                                        className={`pointer-events-none inline-block h-6 w-6 rounded-full bg-white shadow-md transform transition-transform duration-200 ease-in-out ${settings.isMergedWithPoints ? 'translate-x-5' : 'translate-x-0'
+                                            }`}
                                     />
                                 </button>
                             </div>
-                            
+
                             <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-2xl p-4 text-amber-800 dark:text-amber-300 text-sm font-medium">
                                 قم بتحديد قيمة النقاط (سواء موجبة أو سالبة) لكل حدث. سيتم رصد هذه النقاط للطلاب في هذه الحلقة تلقائياً.
                             </div>
-                            
+
                             <div className="overflow-x-auto">
                                 <table className="w-full text-right border-collapse">
                                     <thead>
@@ -464,31 +621,31 @@ export default function AutoPointsPage() {
                                         <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                                             <td className="py-4 px-4 font-bold text-emerald-600 dark:text-emerald-400">✅ الحضور (مبكر)</td>
                                             <td className="py-3 px-4">
-                                                <input type="number" value={settings.presentPoints} onChange={e => setSettings({...settings, presentPoints: e.target.value})} className="w-20 bg-slate-100 dark:bg-slate-900 border-0 rounded-lg px-3 py-2 text-center font-bold text-slate-800 dark:text-white outline-none ring-2 ring-transparent focus:ring-indigo-500/50" />
+                                                <input type="number" value={settings.presentPoints} onChange={e => setSettings({ ...settings, presentPoints: e.target.value })} className="w-20 bg-slate-100 dark:bg-slate-900 border-0 rounded-lg px-3 py-2 text-center font-bold text-slate-800 dark:text-white outline-none ring-2 ring-transparent focus:ring-indigo-500/50" />
                                             </td>
                                         </tr>
                                         <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                                             <td className="py-4 px-4 font-bold text-amber-500 dark:text-amber-400">⏳ التأخر</td>
                                             <td className="py-3 px-4">
-                                                <input type="number" value={settings.latePoints} onChange={e => setSettings({...settings, latePoints: e.target.value})} className="w-20 bg-slate-100 dark:bg-slate-900 border-0 rounded-lg px-3 py-2 text-center font-bold text-slate-800 dark:text-white outline-none ring-2 ring-transparent focus:ring-indigo-500/50" />
+                                                <input type="number" value={settings.latePoints} onChange={e => setSettings({ ...settings, latePoints: e.target.value })} className="w-20 bg-slate-100 dark:bg-slate-900 border-0 rounded-lg px-3 py-2 text-center font-bold text-slate-800 dark:text-white outline-none ring-2 ring-transparent focus:ring-indigo-500/50" />
                                             </td>
                                         </tr>
                                         <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                                             <td className="py-4 px-4 font-bold text-red-500 dark:text-red-400">❌ الغياب</td>
                                             <td className="py-3 px-4">
-                                                <input type="number" value={settings.absentPoints} onChange={e => setSettings({...settings, absentPoints: e.target.value})} className="w-20 bg-slate-100 dark:bg-slate-900 border-0 rounded-lg px-3 py-2 text-center font-bold text-slate-800 dark:text-white outline-none ring-2 ring-transparent focus:ring-indigo-500/50" />
+                                                <input type="number" value={settings.absentPoints} onChange={e => setSettings({ ...settings, absentPoints: e.target.value })} className="w-20 bg-slate-100 dark:bg-slate-900 border-0 rounded-lg px-3 py-2 text-center font-bold text-slate-800 dark:text-white outline-none ring-2 ring-transparent focus:ring-indigo-500/50" />
                                             </td>
                                         </tr>
                                         <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                                             <td className="py-4 px-4 font-bold text-indigo-500 dark:text-indigo-400">📖 تسميع حفظ جديد</td>
                                             <td className="py-3 px-4">
-                                                <input type="number" value={settings.hifzPoints} onChange={e => setSettings({...settings, hifzPoints: e.target.value})} className="w-20 bg-slate-100 dark:bg-slate-900 border-0 rounded-lg px-3 py-2 text-center font-bold text-slate-800 dark:text-white outline-none ring-2 ring-transparent focus:ring-indigo-500/50" />
+                                                <input type="number" value={settings.hifzPoints} onChange={e => setSettings({ ...settings, hifzPoints: e.target.value })} className="w-20 bg-slate-100 dark:bg-slate-900 border-0 rounded-lg px-3 py-2 text-center font-bold text-slate-800 dark:text-white outline-none ring-2 ring-transparent focus:ring-indigo-500/50" />
                                             </td>
                                         </tr>
                                         <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                                             <td className="py-4 px-4 font-bold text-blue-500 dark:text-blue-400">🔄 تسميع مراجعة</td>
                                             <td className="py-3 px-4">
-                                                <input type="number" value={settings.murajaahPoints} onChange={e => setSettings({...settings, murajaahPoints: e.target.value})} className="w-20 bg-slate-100 dark:bg-slate-900 border-0 rounded-lg px-3 py-2 text-center font-bold text-slate-800 dark:text-white outline-none ring-2 ring-transparent focus:ring-indigo-500/50" />
+                                                <input type="number" value={settings.murajaahPoints} onChange={e => setSettings({ ...settings, murajaahPoints: e.target.value })} className="w-20 bg-slate-100 dark:bg-slate-900 border-0 rounded-lg px-3 py-2 text-center font-bold text-slate-800 dark:text-white outline-none ring-2 ring-transparent focus:ring-indigo-500/50" />
                                             </td>
                                         </tr>
                                         <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
@@ -499,11 +656,11 @@ export default function AutoPointsPage() {
                                             </td>
                                             <td className="py-3 px-4">
                                                 <label className="relative inline-flex items-center cursor-pointer">
-                                                    <input 
-                                                        type="checkbox" 
+                                                    <input
+                                                        type="checkbox"
                                                         className="sr-only peer"
                                                         checked={settings.doubleMurajaahIfHifzLocked || false}
-                                                        onChange={(e) => setSettings({...settings, doubleMurajaahIfHifzLocked: e.target.checked})}
+                                                        onChange={(e) => setSettings({ ...settings, doubleMurajaahIfHifzLocked: e.target.checked })}
                                                     />
                                                     <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-emerald-500"></div>
                                                 </label>
@@ -520,12 +677,12 @@ export default function AutoPointsPage() {
                                         <label className="block text-sm font-black text-slate-700 dark:text-slate-300 ml-1">معايير التقييم المخصصة 🌟</label>
                                         <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mt-1">مثل: اللباس، التجهيز المسبق، إلخ.</p>
                                     </div>
-                                    <button 
+                                    <button
                                         onClick={() => {
                                             setSettings({
                                                 ...settings,
                                                 customCriteria: [
-                                                    ...(settings.customCriteria || []), 
+                                                    ...(settings.customCriteria || []),
                                                     { id: `c_${Date.now()}`, name: '', points: 1, icon: '🌟' }
                                                 ]
                                             });
@@ -545,52 +702,54 @@ export default function AutoPointsPage() {
                                         </div>
                                     ) : (
                                         settings.customCriteria.map((criterion, index) => (
-                                            <div key={criterion.id} className="flex flex-col sm:flex-row gap-3 p-4 bg-white/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-2xl items-start sm:items-center">
-                                                <div className="flex-1 flex gap-2 w-full">
-                                                    <input 
-                                                        type="text" 
-                                                        value={criterion.icon} 
+                                            <div key={criterion.id} className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 p-3 sm:p-4 bg-white/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-2xl items-stretch sm:items-center w-full min-w-0 box-border">
+                                                <div className="flex-1 min-w-0 flex items-center gap-2 w-full">
+                                                    <input
+                                                        type="text"
+                                                        value={criterion.icon}
                                                         onChange={(e) => {
                                                             const newC = [...settings.customCriteria];
                                                             newC[index].icon = e.target.value;
                                                             setSettings({ ...settings, customCriteria: newC });
                                                         }}
                                                         placeholder="أيقونة"
-                                                        className="w-16 px-3 py-2 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-600 rounded-xl focus:border-emerald-500 outline-none text-center font-bold"
+                                                        className="w-12 sm:w-14 h-10 px-1 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-600 rounded-xl focus:border-emerald-500 outline-none text-center font-bold text-base shrink-0"
                                                     />
-                                                    <input 
-                                                        type="text" 
-                                                        value={criterion.name} 
+                                                    <input
+                                                        type="text"
+                                                        value={criterion.name}
                                                         onChange={(e) => {
                                                             const newC = [...settings.customCriteria];
                                                             newC[index].name = e.target.value;
                                                             setSettings({ ...settings, customCriteria: newC });
                                                         }}
                                                         placeholder="اسم المعيار (مثال: اللباس)"
-                                                        className="flex-1 px-4 py-2 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-600 rounded-xl focus:border-emerald-500 outline-none font-bold dark:text-white"
+                                                        className="flex-1 min-w-0 w-full h-10 px-3 py-2 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-600 rounded-xl focus:border-emerald-500 outline-none font-bold text-sm sm:text-base dark:text-white"
                                                     />
                                                 </div>
-                                                <div className="flex items-center gap-2 w-full sm:w-auto">
-                                                    <div className="relative flex-1 sm:w-28">
-                                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">نقاط:</span>
-                                                        <input 
-                                                            type="number" 
-                                                            value={criterion.points} 
+                                                <div className="flex items-center gap-2 w-full sm:w-auto shrink-0 justify-between sm:justify-start">
+                                                    <div className="relative flex-1 sm:w-28 min-w-0">
+                                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none">نقاط:</span>
+                                                        <input
+                                                            type="number"
+                                                            value={criterion.points}
                                                             onChange={(e) => {
                                                                 const newC = [...settings.customCriteria];
                                                                 newC[index].points = parseInt(e.target.value) || 0;
                                                                 setSettings({ ...settings, customCriteria: newC });
                                                             }}
                                                             min="0"
-                                                            className="w-full pl-3 pr-12 py-2 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-600 rounded-xl focus:border-emerald-500 outline-none font-bold text-left dark:text-white"
+                                                            className="w-full h-10 pl-3 pr-12 py-2 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-600 rounded-xl focus:border-emerald-500 outline-none font-bold text-left dark:text-white text-sm"
                                                         />
                                                     </div>
-                                                    <button 
+                                                    <button
+                                                        type="button"
                                                         onClick={() => {
                                                             const newC = settings.customCriteria.filter((_, i) => i !== index);
                                                             setSettings({ ...settings, customCriteria: newC });
                                                         }}
-                                                        className="p-2.5 text-red-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors"
+                                                        className="h-10 w-10 flex items-center justify-center text-red-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors shrink-0"
+                                                        title="حذف المعيار"
                                                     >
                                                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                                                     </button>
@@ -600,7 +759,7 @@ export default function AutoPointsPage() {
                                     )}
                                 </div>
                             </div>
-                            
+
                             <div className="flex justify-end mt-6">
                                 <button
                                     onClick={handleSaveSettings}
@@ -615,7 +774,7 @@ export default function AutoPointsPage() {
 
                     {activeTab === 'leaderboard' && (
                         <div className="animate-fade-in">
-                            
+
                             {/* Filters Bar */}
                             <div className="flex flex-col sm:flex-row gap-4 mb-6 relative z-10">
                                 {/* Custom Calendar Date Picker */}
@@ -636,7 +795,7 @@ export default function AutoPointsPage() {
                                                 <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
                                             </svg>
                                         </button>
-                                        
+
                                         {/* Clear button */}
                                         {(lbStartDate || lbEndDate) && (
                                             <button
@@ -684,9 +843,8 @@ export default function AutoPointsPage() {
                                                                 key={idx}
                                                                 type="button"
                                                                 onClick={() => handleLbDayClick(d)}
-                                                                className={`h-9 w-9 rounded-xl flex items-center justify-center text-xs font-bold transition-all cursor-pointer ${
-                                                                    !d.isCurrentMonth ? 'text-slate-300 hover:bg-slate-50' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
-                                                                } ${isBetween ? 'bg-emerald-50 text-emerald-700 rounded-none' : ''} ${isStart ? 'bg-emerald-600 text-white shadow-md shadow-emerald-100' : ''} ${isEnd ? 'bg-emerald-600 text-white shadow-md shadow-emerald-100' : ''}`}
+                                                                className={`h-9 w-9 rounded-xl flex items-center justify-center text-xs font-bold transition-all cursor-pointer ${!d.isCurrentMonth ? 'text-slate-300 hover:bg-slate-50' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                                                    } ${isBetween ? 'bg-emerald-50 text-emerald-700 rounded-none' : ''} ${isStart ? 'bg-emerald-600 text-white shadow-md shadow-emerald-100' : ''} ${isEnd ? 'bg-emerald-600 text-white shadow-md shadow-emerald-100' : ''}`}
                                                             >
                                                                 {d.day}
                                                             </button>
@@ -703,7 +861,7 @@ export default function AutoPointsPage() {
                                         </div>
                                     )}
                                 </div>
-                                
+
                                 {/* Filter Types Dropdown */}
                                 <div className="lb-type-dropdown relative flex-1 sm:flex-none">
                                     <label className="block text-xs font-black text-slate-500 dark:text-slate-400 mb-2 mr-1">تصفية حسب نوع النقاط</label>
@@ -718,59 +876,59 @@ export default function AutoPointsPage() {
                                             <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
                                         </svg>
                                     </button>
-                                
-                                {showLbTypeDropdown && (
-                                    <div className="absolute right-0 mt-2 w-[220px] bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-3xl shadow-2xl z-50 overflow-hidden py-2 select-none">
-                                        <div className="px-4 pb-2 pt-1 border-b border-slate-100 dark:border-slate-700 mb-1 flex justify-between items-center">
-                                            <span className="text-[11px] font-black text-slate-400">الأنواع المحددة</span>
-                                            <span className="text-[10px] font-bold bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full">{lbSelectedTypes.length === 0 ? 'الكل' : lbSelectedTypes.length}</span>
-                                        </div>
-                                        <div className="flex flex-col">
-                                            {POINT_TYPES.map(type => (
-                                                <label
-                                                    key={type.id}
-                                                    className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors w-full cursor-pointer"
-                                                >
-                                                    <span className="text-xl opacity-90 drop-shadow-sm">{type.icon}</span>
-                                                    <span className="flex-1 text-sm font-bold text-slate-700 dark:text-slate-300 text-right">{type.label}</span>
-                                                    <input 
-                                                        type="checkbox" 
-                                                        checked={lbSelectedTypes.includes(type.id)}
-                                                        onChange={() => toggleLbType(type.id)}
-                                                        className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 cursor-pointer"
-                                                    />
-                                                </label>
-                                            ))}
-                                            {halaqaCustomCriteriaList.length > 0 && (
-                                                <>
-                                                    <div className="px-4 py-1.5 border-t border-b border-slate-100 dark:border-slate-700 my-1 bg-slate-50/50 dark:bg-slate-800/50">
-                                                        <span className="text-[10px] font-black text-indigo-500 dark:text-indigo-400">التقييمات المخصصة للحلقة</span>
-                                                    </div>
-                                                    {halaqaCustomCriteriaList.map(crit => (
-                                                        <label
-                                                            key={crit.id || crit.name}
-                                                            className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors w-full cursor-pointer"
-                                                        >
-                                                            <span className="text-xl opacity-90 drop-shadow-sm">{crit.icon || '🌟'}</span>
-                                                            <span className="flex-1 text-sm font-bold text-slate-700 dark:text-slate-300 text-right">{crit.name}</span>
-                                                            <input 
-                                                                type="checkbox" 
-                                                                checked={lbSelectedTypes.includes(crit.name)}
-                                                                onChange={() => toggleLbType(crit.name)}
-                                                                className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 cursor-pointer"
-                                                            />
-                                                        </label>
-                                                    ))}
-                                                </>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
 
-                        <div className="flex items-center justify-between mb-4">
-                            <p className="text-sm text-slate-500 dark:text-slate-400">
+                                    {showLbTypeDropdown && (
+                                        <div className="absolute right-0 mt-2 w-[220px] bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-3xl shadow-2xl z-50 overflow-hidden py-2 select-none">
+                                            <div className="px-4 pb-2 pt-1 border-b border-slate-100 dark:border-slate-700 mb-1 flex justify-between items-center">
+                                                <span className="text-[11px] font-black text-slate-400">الأنواع المحددة</span>
+                                                <span className="text-[10px] font-bold bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full">{lbSelectedTypes.length === 0 ? 'الكل' : lbSelectedTypes.length}</span>
+                                            </div>
+                                            <div className="flex flex-col">
+                                                {POINT_TYPES.map(type => (
+                                                    <label
+                                                        key={type.id}
+                                                        className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors w-full cursor-pointer"
+                                                    >
+                                                        <span className="text-xl opacity-90 drop-shadow-sm">{type.icon}</span>
+                                                        <span className="flex-1 text-sm font-bold text-slate-700 dark:text-slate-300 text-right">{type.label}</span>
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={lbSelectedTypes.includes(type.id)}
+                                                            onChange={() => toggleLbType(type.id)}
+                                                            className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 cursor-pointer"
+                                                        />
+                                                    </label>
+                                                ))}
+                                                {halaqaCustomCriteriaList.length > 0 && (
+                                                    <>
+                                                        <div className="px-4 py-1.5 border-t border-b border-slate-100 dark:border-slate-700 my-1 bg-slate-50/50 dark:bg-slate-800/50">
+                                                            <span className="text-[10px] font-black text-indigo-500 dark:text-indigo-400">التقييمات المخصصة للحلقة</span>
+                                                        </div>
+                                                        {halaqaCustomCriteriaList.map(crit => (
+                                                            <label
+                                                                key={crit.id || crit.name}
+                                                                className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors w-full cursor-pointer"
+                                                            >
+                                                                <span className="text-xl opacity-90 drop-shadow-sm">{crit.icon || '🌟'}</span>
+                                                                <span className="flex-1 text-sm font-bold text-slate-700 dark:text-slate-300 text-right">{crit.name}</span>
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={lbSelectedTypes.includes(crit.name)}
+                                                                    onChange={() => toggleLbType(crit.name)}
+                                                                    className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 cursor-pointer"
+                                                                />
+                                                            </label>
+                                                        ))}
+                                                    </>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="flex items-center justify-between mb-4">
+                                <p className="text-sm text-slate-500 dark:text-slate-400">
                                     {leaderboard.length > 0 ? `${leaderboard.length} طالب في الترتيب` : 'لا يوجد نقاط بعد'}
                                 </p>
                                 {leaderboard.length > 0 && (
@@ -784,7 +942,7 @@ export default function AutoPointsPage() {
                             </div>
                             {leaderboard.length === 0 ? (
                                 <div className="text-center py-12 text-slate-500 dark:text-slate-400">
-                                    <div className="text-4xl mb-3">👻</div>
+                                    <div className="text-4xl mb-3"></div>
                                     لا توجد نقاط تلقائية حتى الآن.
                                 </div>
                             ) : (
@@ -795,7 +953,14 @@ export default function AutoPointsPage() {
                                                 {index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : <span className="text-slate-400">{index + 1}</span>}
                                             </div>
                                             <div className="flex-grow pr-4 border-r border-slate-200 dark:border-slate-700 mx-4">
-                                                <h3 className="font-bold text-slate-800 dark:text-white">{item.studentName}</h3>
+                                                <div className="flex items-center gap-2">
+                                                    <h3 className="font-bold text-slate-800 dark:text-white">{item.studentName}</h3>
+                                                    {item.halaqaName && selectedHalaqa === 'all' && (
+                                                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                                                            {item.halaqaName}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
                                             <div className="shrink-0 flex items-center gap-2 bg-indigo-50 dark:bg-indigo-500/10 px-4 py-2 rounded-xl">
                                                 <span className="font-black text-xl text-indigo-600 dark:text-indigo-400" dir="ltr">{item.totalPoints > 0 ? `+${item.totalPoints}` : item.totalPoints}</span>
@@ -851,12 +1016,12 @@ export default function AutoPointsPage() {
                                             </div>
                                             {/* Week Days Header */}
                                             <div className="grid grid-cols-7 gap-1 text-center">
-                                                {['ح','ن','ث','ر','خ','ج','س'].map((wd, i) => <span key={i} className="text-[10px] font-black text-slate-400 py-1">{wd}</span>)}
+                                                {['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'].map((wd, i) => <span key={i} className="text-[10px] font-black text-slate-400 py-1">{wd}</span>)}
                                             </div>
                                             {/* Days Grid */}
                                             <div className="grid grid-cols-7 gap-1">
                                                 {generateCalendarDays(histCalYear, histCalMonth).map((d, idx) => {
-                                                    const cellStr = `${d.year}-${String(d.month+1).padStart(2,'0')}-${String(d.day).padStart(2,'0')}`;
+                                                    const cellStr = `${d.year}-${String(d.month + 1).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
                                                     const isStart = historyStartDate === cellStr;
                                                     const isEnd = historyEndDate === cellStr;
                                                     const isBetween = historyStartDate && historyEndDate && new Date(cellStr) > new Date(historyStartDate) && new Date(cellStr) < new Date(historyEndDate);
@@ -870,9 +1035,8 @@ export default function AutoPointsPage() {
                                                                     else { setHistoryEndDate(cellStr); setShowHistoryCalendar(false); }
                                                                 }
                                                             }}
-                                                            className={`h-9 w-9 rounded-xl flex items-center justify-center text-xs font-bold transition-all cursor-pointer ${
-                                                                !d.isCurrentMonth ? 'text-slate-300 hover:bg-slate-50' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
-                                                            } ${isBetween ? 'bg-emerald-50 text-emerald-700 rounded-none' : ''} ${isStart ? 'bg-emerald-600 text-white shadow-md shadow-emerald-100' : ''} ${isEnd ? 'bg-emerald-600 text-white shadow-md shadow-emerald-100' : ''}`}
+                                                            className={`h-9 w-9 rounded-xl flex items-center justify-center text-xs font-bold transition-all cursor-pointer ${!d.isCurrentMonth ? 'text-slate-300 hover:bg-slate-50' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                                                } ${isBetween ? 'bg-emerald-50 text-emerald-700 rounded-none' : ''} ${isStart ? 'bg-emerald-600 text-white shadow-md shadow-emerald-100' : ''} ${isEnd ? 'bg-emerald-600 text-white shadow-md shadow-emerald-100' : ''}`}
                                                         >{d.day}</button>
                                                     );
                                                 })}
@@ -891,7 +1055,7 @@ export default function AutoPointsPage() {
                             <div className="flex flex-col sm:flex-row gap-3">
                                 {/* Student search */}
                                 <div className="relative flex-1">
-                                    <svg xmlns="http://www.w3.org/2000/svg" className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                    <svg xmlns="http://www.w3.org/2000/svg" className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
                                     <input
                                         type="text"
                                         placeholder="ابحث عن طالب..."
@@ -926,7 +1090,7 @@ export default function AutoPointsPage() {
                                         )}
                                     </select>
                                     <div className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
                                     </div>
                                 </div>
                             </div>
@@ -976,7 +1140,14 @@ export default function AutoPointsPage() {
                                                         {item.amount > 0 ? '+' : ''}{item.amount}
                                                     </div>
                                                     <div>
-                                                        <div className="font-bold text-slate-800 dark:text-white text-sm">{item.student.name}</div>
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="font-bold text-slate-800 dark:text-white text-sm">{item.student.name}</span>
+                                                            {item.student?.halaqa?.name && selectedHalaqa === 'all' && (
+                                                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                                                                    {item.student.halaqa.name}
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                         <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                                                             {item.reason}
                                                             {item.teacher && <span className="mr-1 inline-block opacity-75">({item.teacher.name})</span>}
@@ -1012,7 +1183,9 @@ export default function AutoPointsPage() {
                                         تصفير النقاط التلقائية
                                     </h2>
                                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                                        {halaqas.find(h => h.id.toString() === selectedHalaqa)?.name ? `الحلقة: ${halaqas.find(h => h.id.toString() === selectedHalaqa).name}` : 'حدد نطاق التصفير'}
+                                        {selectedHalaqa === 'all'
+                                            ? '⚠️ يرجى تحديد حلقة معينة أولاً لتصفير نقاطها'
+                                            : (halaqas.find(h => h.id.toString() === selectedHalaqa)?.name ? `الحلقة: ${halaqas.find(h => h.id.toString() === selectedHalaqa).name}` : 'حدد نطاق التصفير')}
                                     </p>
                                 </div>
                             </div>
@@ -1034,11 +1207,10 @@ export default function AutoPointsPage() {
                             {/* Option 1: Delete All */}
                             <label
                                 onClick={() => setResetMode('all')}
-                                className={`flex items-start gap-3.5 p-4 rounded-2xl border-2 transition-all cursor-pointer ${
-                                    resetMode === 'all'
-                                        ? 'border-red-500 bg-red-50/50 dark:bg-red-950/20 shadow-sm'
-                                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                                }`}
+                                className={`flex items-start gap-3.5 p-4 rounded-2xl border-2 transition-all cursor-pointer ${resetMode === 'all'
+                                    ? 'border-red-500 bg-red-50/50 dark:bg-red-950/20 shadow-sm'
+                                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                                    }`}
                             >
                                 <input
                                     type="radio"
@@ -1060,11 +1232,10 @@ export default function AutoPointsPage() {
                             {/* Option 2: From Date Onwards */}
                             <label
                                 onClick={() => setResetMode('from_date')}
-                                className={`flex items-start gap-3.5 p-4 rounded-2xl border-2 transition-all cursor-pointer ${
-                                    resetMode === 'from_date'
-                                        ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/20 shadow-sm'
-                                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                                }`}
+                                className={`flex items-start gap-3.5 p-4 rounded-2xl border-2 transition-all cursor-pointer ${resetMode === 'from_date'
+                                    ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/20 shadow-sm'
+                                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                                    }`}
                             >
                                 <input
                                     type="radio"
@@ -1086,11 +1257,10 @@ export default function AutoPointsPage() {
                             {/* Option 3: Before Date */}
                             <label
                                 onClick={() => setResetMode('before_date')}
-                                className={`flex items-start gap-3.5 p-4 rounded-2xl border-2 transition-all cursor-pointer ${
-                                    resetMode === 'before_date'
-                                        ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/20 shadow-sm'
-                                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                                }`}
+                                className={`flex items-start gap-3.5 p-4 rounded-2xl border-2 transition-all cursor-pointer ${resetMode === 'before_date'
+                                    ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/20 shadow-sm'
+                                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                                    }`}
                             >
                                 <input
                                     type="radio"
@@ -1116,7 +1286,7 @@ export default function AutoPointsPage() {
                                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
                                     {resetMode === 'from_date' ? 'حذف النقاط المسجلة ابتداءً من:' : 'حذف النقاط المسجلة قبل:'}
                                 </label>
-                                
+
                                 <input
                                     type="datetime-local"
                                     value={resetDateTime}
@@ -1184,12 +1354,11 @@ export default function AutoPointsPage() {
                             </button>
                             <button
                                 onClick={handleReset}
-                                disabled={isResetting}
-                                className={`flex-1 py-3 px-4 rounded-xl font-bold text-white transition-all shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 text-sm ${
-                                    resetMode === 'all'
-                                        ? 'bg-red-600 hover:bg-red-700 shadow-red-500/20'
-                                        : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-500/20'
-                                }`}
+                                disabled={isResetting || selectedHalaqa === 'all'}
+                                className={`flex-1 py-3 px-4 rounded-xl font-bold text-white transition-all shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 text-sm ${resetMode === 'all'
+                                    ? 'bg-red-600 hover:bg-red-700 shadow-red-500/20'
+                                    : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-500/20'
+                                    }`}
                             >
                                 {isResetting ? (
                                     <>

@@ -17,15 +17,55 @@ export async function GET(request) {
             }
             where.id = parsedId;
         }
+        const includeMerged = searchParams.get('includeMerged') === 'true';
+        let parsedTeacherId = null;
+
         if (teacherId) {
-            const parsedTeacherId = parseInt(teacherId);
+            parsedTeacherId = parseInt(teacherId);
             if (isNaN(parsedTeacherId)) {
                 return NextResponse.json({ error: 'Invalid teacher ID format' }, { status: 400 });
             }
-            where.OR = [
-                { teacherId: parsedTeacherId },
-                { assistants: { some: { id: parsedTeacherId } } }
-            ];
+
+            if (includeMerged) {
+                const directHalaqas = await prisma.halaqa.findMany({
+                    where: {
+                        OR: [
+                            { teacherId: parsedTeacherId },
+                            { assistants: { some: { id: parsedTeacherId } } }
+                        ]
+                    },
+                    select: {
+                        id: true,
+                        mergedWithId: true,
+                        mergedPartners: { select: { id: true } }
+                    }
+                });
+
+                const networkIds = new Set(directHalaqas.map(h => h.id));
+                for (const h of directHalaqas) {
+                    if (h.mergedWithId) networkIds.add(h.mergedWithId);
+                    if (h.mergedPartners) h.mergedPartners.forEach(p => networkIds.add(p.id));
+                }
+
+                const mergedWithIds = directHalaqas.filter(h => h.mergedWithId).map(h => h.mergedWithId);
+                if (mergedWithIds.length > 0) {
+                    const parentHalaqas = await prisma.halaqa.findMany({
+                        where: { id: { in: mergedWithIds } },
+                        select: { id: true, mergedPartners: { select: { id: true } } }
+                    });
+                    for (const p of parentHalaqas) {
+                        networkIds.add(p.id);
+                        if (p.mergedPartners) p.mergedPartners.forEach(mp => networkIds.add(mp.id));
+                    }
+                }
+
+                where = { id: { in: Array.from(networkIds) } };
+            } else {
+                where.OR = [
+                    { teacherId: parsedTeacherId },
+                    { assistants: { some: { id: parsedTeacherId } } }
+                ];
+            }
         }
 
         const halaqas = await prisma.halaqa.findMany({
@@ -63,9 +103,32 @@ export async function GET(request) {
             }
         });
 
-        const response = NextResponse.json(halaqas);
-        // Cache for 60s, stale-while-revalidate for 5 minutes
-        response.headers.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+        const result = halaqas.map(h => {
+            const isOwn = parsedTeacherId
+                ? (h.teacherId === parsedTeacherId || h.assistants?.some(a => a.id === parsedTeacherId))
+                : true;
+            return {
+                ...h,
+                isOwn,
+                isMerged: !isOwn
+            };
+        });
+
+        if (includeMerged && parsedTeacherId) {
+            result.sort((a, b) => {
+                if (a.isOwn && !b.isOwn) return -1;
+                if (!a.isOwn && b.isOwn) return 1;
+                return (a.name || '').localeCompare(b.name || '', 'ar');
+            });
+        }
+
+        const response = NextResponse.json(result);
+        if (includeMerged) {
+            response.headers.set('Cache-Control', 'no-store');
+        } else {
+            // Cache for 60s, stale-while-revalidate for 5 minutes
+            response.headers.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+        }
         return response;
 
     } catch (error) {

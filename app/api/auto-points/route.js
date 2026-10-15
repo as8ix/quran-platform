@@ -7,6 +7,7 @@ export async function GET(request) {
     try {
         const { searchParams } = new URL(request.url);
         const halaqaId = searchParams.get('halaqaId');
+        const halaqaIdsStr = searchParams.get('halaqaIds');
         const studentId = searchParams.get('studentId');
         const aggregate = searchParams.get('aggregate');
         const startDateStr = searchParams.get('startDate');
@@ -14,7 +15,12 @@ export async function GET(request) {
         
         let where = {};
         
-        if (halaqaId) {
+        if (halaqaIdsStr) {
+            const ids = halaqaIdsStr.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n));
+            if (ids.length > 0) {
+                where.student = { halaqaId: { in: ids } };
+            }
+        } else if (halaqaId && halaqaId !== 'all') {
             where.student = { halaqaId: parseInt(halaqaId) };
         }
         
@@ -84,7 +90,7 @@ export async function GET(request) {
                     halaqaId: true, 
                     familyId: true, 
                     family: { select: { name: true } },
-                    halaqa: { select: { streakCriteria: true } },
+                    halaqa: { select: { id: true, name: true, streakCriteria: true } },
                     attendance: {
                         where: {
                             date: { gte: ninetyDaysAgo },
@@ -148,6 +154,8 @@ export async function GET(request) {
                     studentName: student?.name || 'طالب غير معروف',
                     avatar: student?.avatar || null,
                     family: student?.family,
+                    halaqaId: student?.halaqaId,
+                    halaqaName: student?.halaqa?.name || null,
                     totalPoints: g._sum.amount || 0,
                     streak: streak
                 };
@@ -161,7 +169,12 @@ export async function GET(request) {
             where,
             include: {
                 student: {
-                    select: { id: true, name: true, halaqaId: true }
+                    select: { 
+                        id: true, 
+                        name: true, 
+                        halaqaId: true,
+                        halaqa: { select: { id: true, name: true } }
+                    }
                 },
                 teacher: {
                     select: { id: true, name: true }
