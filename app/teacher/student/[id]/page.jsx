@@ -16,7 +16,7 @@ import InteractiveMushafModal from '../../../components/InteractiveMushafModal';
 import BackButton from '../../../components/BackButton';
 import CustomDatePicker from '../../../components/CustomDatePicker';
 import CustomTimePicker from '../../../components/CustomTimePicker';
-import { getExactPosition, getAyahAtPosition, normalizeSurahName, getSurahPages } from '../../../utils/quranUtils';
+import { getExactPosition, getAyahAtPosition, normalizeSurahName, getSurahPages, getPageForAyah } from '../../../utils/quranUtils';
 
 export default function StudentDetailsPage() {
     const params = useParams();
@@ -83,15 +83,27 @@ export default function StudentDetailsPage() {
             setHifzErrors(data.errorsCount);
             setHifzAlerts(data.alertsCount);
             setHifzCleanPages(data.cleanPagesCount);
-            if (data.newFromSurah && data.newFromAyah) {
-                const newPos = Math.floor(getExactPosition(data.newFromSurah, data.newFromAyah, false));
+            if (data.newFromPage) {
+                setHifzFromPage(data.newFromPage);
+            } else if (data.newFromSurah && data.newFromAyah) {
+                const newPos = getPageForAyah(data.newFromSurah, data.newFromAyah);
                 if (newPos) setHifzFromPage(newPos);
+            }
+            if (data.newFromAyah) {
                 setHifzFromAyah(data.newFromAyah);
             }
-            if (data.newToSurah && data.newToAyah) {
-                const newPos = Math.floor(getExactPosition(data.newToSurah, data.newToAyah, true));
+            if (data.newToPage) {
+                setHifzToPage(data.newToPage);
+            } else if (data.newToSurah && data.newToAyah) {
+                const newPos = getPageForAyah(data.newToSurah, data.newToAyah);
                 if (newPos) setHifzToPage(newPos);
+            }
+            if (data.newToAyah) {
                 setHifzToAyah(data.newToAyah);
+                if (currentHifzSurah || data.newToSurah) {
+                    const toP = getPageForAyah(data.newToSurah || currentHifzSurah?.id, data.newToAyah);
+                    if (toP) setHifzToPage(toP);
+                }
             }
         } else if (data.mode === 'MURAJAAH') {
             skipAutoCalcRef.current.MAJOR = true;
@@ -2065,7 +2077,34 @@ export default function StudentDetailsPage() {
                                                                         </>
                                                                     )}
                                                                 </div>
-                                                                <div className="w-1/3 relative"><span className="absolute -top-6 right-0 text-[10px] text-emerald-400 font-bold">آية</span><input type="number" value={hifzFromAyah === '' ? '' : hifzFromAyah} min="1" max={currentHifzSurah?.ayahs} onFocus={(e) => e.target.select()} onChange={e => { userEditedAyahRef.current = true; const val = e.target.value; if (val === '') setHifzFromAyah(''); else { const parsed = parseInt(val); const max = currentHifzSurah?.ayahs || 286; if (parsed > max) setHifzFromAyah(max); else setHifzFromAyah(parsed); } }} className="w-full px-4 py-4 premium-glass border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-bold text-center dark:text-white" placeholder="آية" /></div>
+                                                                <div className="w-1/3 relative">
+                                                                    <span className="absolute -top-6 right-0 text-[10px] text-emerald-400 font-bold">آية</span>
+                                                                    <input 
+                                                                        type="number" 
+                                                                        value={hifzFromAyah === '' ? '' : hifzFromAyah} 
+                                                                        min="1" 
+                                                                        max={currentHifzSurah?.ayahs} 
+                                                                        onFocus={(e) => e.target.select()} 
+                                                                        onChange={e => { 
+                                                                            userEditedAyahRef.current = true; 
+                                                                            const val = e.target.value; 
+                                                                            if (val === '') {
+                                                                                setHifzFromAyah(''); 
+                                                                            } else { 
+                                                                                const parsed = parseInt(val); 
+                                                                                const max = currentHifzSurah?.ayahs || 286; 
+                                                                                const actual = parsed > max ? max : (parsed < 1 ? 1 : parsed);
+                                                                                setHifzFromAyah(actual); 
+                                                                                if (currentHifzSurah) {
+                                                                                    const autoPage = getPageForAyah(currentHifzSurah.id, actual);
+                                                                                    if (autoPage) setHifzFromPage(autoPage);
+                                                                                }
+                                                                            } 
+                                                                        }} 
+                                                                        className="w-full px-4 py-4 premium-glass border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-bold text-center dark:text-white" 
+                                                                        placeholder="آية" 
+                                                                    />
+                                                                </div>
                                                             </div>
                                                         </div>
                                                         <div>
@@ -2113,7 +2152,34 @@ export default function StudentDetailsPage() {
                                                                         </>
                                                                     )}
                                                                 </div>
-                                                                <div className="w-1/3 relative"><span className="absolute -top-6 right-0 text-[10px] text-emerald-400 font-bold">آية</span><input type="number" value={hifzToAyah === '' ? '' : hifzToAyah} min="1" max={currentHifzSurah?.ayahs} onFocus={(e) => e.target.select()} onChange={e => { userEditedAyahRef.current = true; const val = e.target.value; if (val === '') setHifzToAyah(''); else { const parsed = parseInt(val); const max = currentHifzSurah?.ayahs || 286; if (parsed > max) setHifzToAyah(max); else setHifzToAyah(parsed); } }} className="w-full px-4 py-4 premium-glass border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-bold text-center dark:text-white" placeholder="آية" /></div>
+                                                                <div className="w-1/3 relative">
+                                                                    <span className="absolute -top-6 right-0 text-[10px] text-emerald-400 font-bold">آية</span>
+                                                                    <input 
+                                                                        type="number" 
+                                                                        value={hifzToAyah === '' ? '' : hifzToAyah} 
+                                                                        min="1" 
+                                                                        max={currentHifzSurah?.ayahs} 
+                                                                        onFocus={(e) => e.target.select()} 
+                                                                        onChange={e => { 
+                                                                            userEditedAyahRef.current = true; 
+                                                                            const val = e.target.value; 
+                                                                            if (val === '') {
+                                                                                setHifzToAyah(''); 
+                                                                            } else { 
+                                                                                const parsed = parseInt(val); 
+                                                                                const max = currentHifzSurah?.ayahs || 286; 
+                                                                                const actual = parsed > max ? max : (parsed < 1 ? 1 : parsed);
+                                                                                setHifzToAyah(actual); 
+                                                                                if (currentHifzSurah) {
+                                                                                    const autoPage = getPageForAyah(currentHifzSurah.id, actual);
+                                                                                    if (autoPage) setHifzToPage(autoPage);
+                                                                                }
+                                                                            } 
+                                                                        }} 
+                                                                        className="w-full px-4 py-4 premium-glass border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-bold text-center dark:text-white" 
+                                                                        placeholder="آية" 
+                                                                    />
+                                                                </div>
                                                             </div>
                                                         </div>
                                                     </div>
@@ -3355,6 +3421,33 @@ export default function StudentDetailsPage() {
                     };
                 })()}
                 onConfirmSession={handleMushafConfirm}
+                onRangeChange={(range) => {
+                    if (range.mode === 'HIFZ') {
+                        skipAutoCalcRef.current.HIFZ = true;
+                        skipAutoCalcRef.current.SYNC = true;
+                        setTimeout(() => { skipAutoCalcRef.current.SYNC = false; }, 500);
+                        if (range.toAyah !== undefined) setHifzToAyah(range.toAyah);
+                        if (range.toPage !== undefined) setHifzToPage(range.toPage);
+                        if (range.fromAyah !== undefined) setHifzFromAyah(range.fromAyah);
+                        if (range.fromPage !== undefined) setHifzFromPage(range.fromPage);
+                    } else if (range.mode === 'MURAJAAH') {
+                        skipAutoCalcRef.current.MAJOR = true;
+                        skipAutoCalcRef.current.SYNC = true;
+                        setTimeout(() => { skipAutoCalcRef.current.SYNC = false; }, 500);
+                        if (range.toAyah !== undefined) setMToAyah(range.toAyah);
+                        if (range.toSurah !== undefined) setMToSurah(range.toSurah);
+                        if (range.fromAyah !== undefined) setMFromAyah(range.fromAyah);
+                        if (range.fromSurah !== undefined) setMFromSurah(range.fromSurah);
+                    } else if (range.mode === 'MINOR_MURAJAAH') {
+                        skipAutoCalcRef.current.MINOR = true;
+                        skipAutoCalcRef.current.SYNC = true;
+                        setTimeout(() => { skipAutoCalcRef.current.SYNC = false; }, 500);
+                        if (range.toAyah !== undefined) setMinorMToAyah(range.toAyah);
+                        if (range.toSurah !== undefined) setMinorMToSurah(range.toSurah);
+                        if (range.fromAyah !== undefined) setMinorMFromAyah(range.fromAyah);
+                        if (range.fromSurah !== undefined) setMinorMFromSurah(range.fromSurah);
+                    }
+                }}
                 initialPage={
                     mushafMode === 'MURAJAAH'
                         ? (Math.floor(getExactPosition(Number(mFromSurah) || 1, Number(mFromAyah) || 1, false)) || 1)

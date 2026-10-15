@@ -6,28 +6,43 @@ export const normalizeSurahName = (name) => {
     return name.replace('سورة ', '').trim();
 };
 
-export const getExactPosition = (surahId, ayahNum, isEnd = false) => {
-    if (!surahId || isNaN(surahId) || ayahNum === '' || ayahNum === undefined) return null;
-    let p = 1;
-    const surahObj = quranData.find(s => s.id === surahId);
-    if (surahObj) {
-        p = surahObj.startPage;
+export const getPageForAyah = (surahId, ayahNum) => {
+    if (!surahId || ayahNum === '' || ayahNum === undefined || isNaN(Number(ayahNum))) return null;
+    const sId = Number(surahId);
+    const aNum = Number(ayahNum);
+    const surahObj = quranData.find(s => s.id === sId);
+    if (!surahObj) return 1;
 
-        const maxPage = Math.min(604, surahObj.startPage + 50);
-        for (let i = surahObj.startPage; i <= maxPage; i++) {
-            if (!pageAyahMap || !pageAyahMap[i]) continue;
-            const sData = pageAyahMap[i][String(surahId)];
-            if (sData) {
-                const start = Number((typeof sData === 'object') ? sData.start : sData);
-                const end = Number((typeof sData === 'object') ? sData.end : sData);
+    const maxPage = Math.min(604, surahObj.startPage + 50);
+    for (let i = surahObj.startPage; i <= maxPage; i++) {
+        if (!pageAyahMap || !pageAyahMap[i]) continue;
+        const sData = pageAyahMap[i][String(sId)];
+        if (sData) {
+            const start = Number((typeof sData === 'object') ? sData.start : sData);
+            const end = Number((typeof sData === 'object') ? sData.end : sData);
 
-                if (Number(ayahNum) >= start && Number(ayahNum) <= end) {
-                    p = i;
-                    break;
-                }
+            if (aNum >= start && aNum <= end) {
+                return i;
             }
         }
     }
+
+    for (const [pageStr, surahsMap] of Object.entries(pageAyahMap || {})) {
+        const sData = surahsMap[String(sId)];
+        if (!sData) continue;
+        const start = Number((typeof sData === 'object') ? sData.start : sData);
+        const end = Number((typeof sData === 'object') ? sData.end : sData);
+        if (aNum >= start && aNum <= end) {
+            return parseInt(pageStr);
+        }
+    }
+
+    return surahObj.startPage;
+};
+
+export const getExactPosition = (surahId, ayahNum, isEnd = false) => {
+    if (!surahId || isNaN(surahId) || ayahNum === '' || ayahNum === undefined) return null;
+    let p = getPageForAyah(surahId, ayahNum) || 1;
 
     if (!pageAyahMap || !pageAyahMap[p]) return p;
 

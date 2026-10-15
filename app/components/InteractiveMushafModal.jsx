@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { getSurahPages, getPageForAyah } from '../utils/quranUtils';
+import { quranData } from '../data/quranData';
 
 const SURAH_NAMES = [
   "الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف", "الأنفال", "التوبة", "يونس",
@@ -21,14 +23,17 @@ function getNormalizedRange(range) {
     let tS = Number(range.toSurah || range.fromSurah);
     let tA = Number(range.toAyah || 999);
 
+    const fromP = getPageForAyah(fS, fA) || range.fromPage || 1;
+    const toP = getPageForAyah(tS, tA) || range.toPage || fromP;
+
     if (fS > tS || (fS === tS && fA > tA)) {
         return {
             fromSurah: tS,
             fromAyah: tA,
             toSurah: fS,
             toAyah: fA,
-            fromPage: range.toPage || range.fromPage,
-            toPage: range.fromPage || range.toPage
+            fromPage: toP,
+            toPage: fromP
         };
     }
     return {
@@ -36,8 +41,8 @@ function getNormalizedRange(range) {
         fromAyah: fA,
         toSurah: tS,
         toAyah: tA,
-        fromPage: range.fromPage,
-        toPage: range.toPage
+        fromPage: fromP,
+        toPage: toP
     };
 }
 
@@ -239,23 +244,31 @@ function SinglePageView({ pageData, pageNum, wordMarks, savedMistakes = [], hand
 
                                 let bgClass = isDarkMode ? 'hover:bg-[#2A2A2A]/80 rounded transition-all cursor-pointer' : 'hover:bg-amber-100/60 rounded transition-all cursor-pointer';
                                 if (isEndSymbol) {
-                                    bgClass = 'cursor-pointer select-none ' + (isDarkMode ? 'text-[#a38d68] hover:text-[#d4af37]' : 'text-[#8c7853] hover:text-indigo-600') + ' transition-colors';
+                                    const isCurrentEnd = dynamicRange && Number(word.surah) === dynamicRange.toSurah && Number(word.ayah) === dynamicRange.toAyah;
+                                    const isCurrentStart = dynamicRange && Number(word.surah) === dynamicRange.fromSurah && Number(word.ayah) === dynamicRange.fromAyah;
+                                    if (isCurrentEnd) {
+                                        bgClass = 'cursor-pointer select-none text-emerald-500 dark:text-emerald-400 font-black scale-110 drop-shadow-[0_0_8px_rgba(16,185,129,0.7)] animate-pulse-slow';
+                                    } else if (isCurrentStart) {
+                                        bgClass = 'cursor-pointer select-none text-amber-500 dark:text-amber-400 font-bold';
+                                    } else {
+                                        bgClass = 'cursor-pointer select-none ' + (isDarkMode ? 'text-[#a38d68] hover:text-emerald-400' : 'text-[#8c7853] hover:text-emerald-600') + ' hover:scale-125 transition-all';
+                                    }
                                 } else if (mark === 'ALERT' && !isOldMistake) {
                                     // تنبيه جديد (جلسة حالية)
                                     bgClass = 'bg-amber-300 text-amber-950 font-bold rounded ring-1 ring-amber-400 px-0.5 shadow-sm animate-pulse';
                                 } else if (mark === 'ALERT' && isOldMistake) {
                                     // تنبيه قديم (من قاعدة البيانات)
                                     bgClass = isDarkMode 
-                                        ? 'bg-amber-600/20 text-amber-200 rounded ring-1 ring-amber-700/30 px-0.5 border-b-2 border-dotted border-amber-600' 
-                                        : 'bg-amber-200/30 text-amber-900 rounded ring-1 ring-amber-300/30 px-0.5 border-b-2 border-dotted border-amber-400';
+                                         ? 'bg-amber-600/20 text-amber-200 rounded ring-1 ring-amber-700/30 px-0.5 border-b-2 border-dotted border-amber-600' 
+                                         : 'bg-amber-200/30 text-amber-900 rounded ring-1 ring-amber-300/30 px-0.5 border-b-2 border-dotted border-amber-400';
                                 } else if (mark === 'ERROR' && !isOldMistake) {
                                     // خطأ جديد (جلسة حالية)
                                     bgClass = 'bg-rose-500 text-white font-bold rounded ring-1 ring-rose-600 px-0.5 shadow-sm';
                                 } else if (mark === 'ERROR' && isOldMistake) {
                                     // خطأ قديم (من قاعدة البيانات)
                                     bgClass = isDarkMode 
-                                        ? 'bg-rose-800/20 text-rose-300 rounded ring-1 ring-rose-700/30 px-0.5 border-b-2 border-dotted border-rose-600' 
-                                        : 'bg-rose-200/30 text-rose-900 rounded ring-1 ring-rose-300/30 px-0.5 border-b-2 border-dotted border-rose-400';
+                                         ? 'bg-rose-800/20 text-rose-300 rounded ring-1 ring-rose-700/30 px-0.5 border-b-2 border-dotted border-rose-600' 
+                                         : 'bg-rose-200/30 text-rose-900 rounded ring-1 ring-rose-300/30 px-0.5 border-b-2 border-dotted border-rose-400';
                                 }
 
                                 return (
@@ -269,7 +282,7 @@ function SinglePageView({ pageData, pageNum, wordMarks, savedMistakes = [], hand
                                             handleWordClick(word, e, pageNum, wordActive, isOldMistake ? mark : null);
                                         }}
                                         className={`inline-block px-[0.5px] py-0.5 select-none ${bgClass} ${inactiveClass} ${isEndSymbol ? 'hover:scale-110 active:scale-95 transition-transform' : ''}`}
-                                        title={isEndSymbol ? `نهاية آية ${word.ayah}` : `سورة ${word.surah} - آية ${word.ayah}`}
+                                        title={isEndSymbol ? (mode === 'HIFZ' ? `آية ${word.ayah} (انقر لتحديد نهاية الحفظ)` : `نهاية آية ${word.ayah}`) : `سورة ${word.surah} - آية ${word.ayah}`}
                                     >
                                         {word.text}
                                     </span>
@@ -302,6 +315,7 @@ export default function InteractiveMushafModal({
     extraStations = [], // New: Receive stations from parent
     onConfirmSession, // Callback returning session evaluation data
     onModeToggle, // Optional callback to switch mode in parent
+    onRangeChange, // Real-time callback to sync range changes with the page outside
     assignedStartPage, // The exact start page for the current assigned mode
     hasMurajaah = true // Whether this student has murajaah available
 }) {
@@ -349,6 +363,12 @@ export default function InteractiveMushafModal({
     const normRange = getNormalizedRange(assignedRange);
     const rangeLabel = getRangeLabel(dynamicRange || normRange);
 
+    // Strict boundary enforcement for HIFZ mode: stay within the current Surah's pages
+    const hifzSurahId = (mode === 'HIFZ') ? (assignedRange?.fromSurah || dynamicRange?.fromSurah || normRange?.fromSurah) : null;
+    const hifzSurahPages = hifzSurahId ? getSurahPages(Number(hifzSurahId)) : null;
+    const hifzMinPage = (hifzSurahPages && hifzSurahPages.length > 0) ? hifzSurahPages[0] : 1;
+    const hifzMaxPage = (hifzSurahPages && hifzSurahPages.length > 0) ? hifzSurahPages[hifzSurahPages.length - 1] : 604;
+
     const isAnimating = useRef(false);
 
     const getThreshold = () => {
@@ -376,6 +396,11 @@ export default function InteractiveMushafModal({
         
         let canGoPrev = currentPage > 1;
         let canGoNext = currentPage < 604;
+
+        if (mode === 'HIFZ' && hifzSurahPages) {
+            canGoPrev = canGoPrev && currentPage > hifzMinPage;
+            canGoNext = canGoNext && currentPage < hifzMaxPage;
+        }
         
         if (isNavLocked && dynamicRange?.fromPage && dynamicRange?.toPage) {
             canGoPrev = canGoPrev && currentPage > dynamicRange.fromPage;
@@ -412,6 +437,11 @@ export default function InteractiveMushafModal({
 
         let canGoPrev = currentPage > 1;
         let canGoNext = currentPage < 604;
+
+        if (mode === 'HIFZ' && hifzSurahPages) {
+            canGoPrev = canGoPrev && currentPage > hifzMinPage;
+            canGoNext = canGoNext && currentPage < hifzMaxPage;
+        }
         
         if (isNavLocked && dynamicRange?.fromPage && dynamicRange?.toPage) {
             canGoPrev = canGoPrev && currentPage > dynamicRange.fromPage;
@@ -588,38 +618,89 @@ export default function InteractiveMushafModal({
         const wA = Number(word.ayah);
         const originalNorm = getNormalizedRange(assignedRange);
 
+        if (mode === 'HIFZ' && hifzSurahPages) {
+            if (wS !== Number(hifzSurahId)) return;
+            if (pageNum < hifzMinPage || pageNum > hifzMaxPage) return;
+        }
+
         setDynamicRange(prev => {
-            if (!prev || !originalNorm) return prev;
+            if (!prev) return prev;
             
-            // Revert forwards expansion
-            if (wS === prev.toSurah && wA === prev.toAyah && (wS > originalNorm.toSurah || (wS === originalNorm.toSurah && wA > originalNorm.toAyah))) {
-                return { ...prev, toSurah: originalNorm.toSurah, toAyah: originalNorm.toAyah };
+            // 1. Toggle / Revert if clicking the currently selected toAyah
+            if (wS === prev.toSurah && wA === prev.toAyah) {
+                if (originalNorm && (prev.toSurah !== originalNorm.toSurah || prev.toAyah !== originalNorm.toAyah || prev.toPage !== originalNorm.toPage)) {
+                    if (currentPage > originalNorm.toPage) {
+                        setCurrentPage(originalNorm.toPage);
+                    }
+                    const reverted = {
+                        ...prev,
+                        toSurah: originalNorm.toSurah,
+                        toAyah: originalNorm.toAyah,
+                        toPage: originalNorm.toPage
+                    };
+                    onRangeChange?.({
+                        mode,
+                        ...reverted
+                    });
+                    return reverted;
+                }
             }
 
-            // Revert backwards expansion
-            if (wS === prev.fromSurah && wA === prev.fromAyah && (wS < originalNorm.fromSurah || (wS === originalNorm.fromSurah && wA < originalNorm.fromAyah))) {
-                return { ...prev, fromSurah: originalNorm.fromSurah, fromAyah: originalNorm.fromAyah };
-            }
-            
-            // Expand forwards
-            if (wS > originalNorm.toSurah || (wS === originalNorm.toSurah && wA > originalNorm.toAyah)) {
-                 const newRange = { ...prev };
-                 newRange.toSurah = wS;
-                 newRange.toAyah = wA;
-                 if (pageNum > newRange.toPage) newRange.toPage = pageNum;
-                 return newRange;
-            }
-
-            // Expand backwards
-            if (wS < originalNorm.fromSurah || (wS === originalNorm.fromSurah && wA < originalNorm.fromAyah)) {
-                 const newRange = { ...prev };
-                 newRange.fromSurah = wS;
-                 newRange.fromAyah = wA;
-                 if (pageNum < newRange.fromPage) newRange.fromPage = pageNum;
-                 return newRange;
+            // 2. Toggle / Revert if clicking the currently selected fromAyah
+            if (wS === prev.fromSurah && wA === prev.fromAyah) {
+                if (originalNorm && (prev.fromSurah !== originalNorm.fromSurah || prev.fromAyah !== originalNorm.fromAyah || prev.fromPage !== originalNorm.fromPage)) {
+                    if (currentPage < originalNorm.fromPage) {
+                        setCurrentPage(originalNorm.fromPage);
+                    }
+                    const reverted = {
+                        ...prev,
+                        fromSurah: originalNorm.fromSurah,
+                        fromAyah: originalNorm.fromAyah,
+                        fromPage: originalNorm.fromPage
+                    };
+                    onRangeChange?.({
+                        mode,
+                        ...reverted
+                    });
+                    return reverted;
+                }
             }
 
-            return prev;
+            // 3. Backward expansion: clicked ayah is before fromAyah
+            if (wS < prev.fromSurah || (wS === prev.fromSurah && wA < prev.fromAyah)) {
+                const targetPage = getPageForAyah(wS, wA) || Math.min(prev.fromPage, pageNum);
+                const updated = {
+                    ...prev,
+                    fromSurah: wS,
+                    fromAyah: wA,
+                    fromPage: targetPage
+                };
+                onRangeChange?.({
+                    mode,
+                    ...updated
+                });
+                return updated;
+            }
+
+            // 4. In all other cases (wA >= prev.fromAyah):
+            // The clicked ayah becomes the NEW toAyah (shrinks or expands!)
+            const targetPage = getPageForAyah(wS, wA) || pageNum;
+            if (currentPage > targetPage) {
+                setCurrentPage(targetPage);
+            }
+
+            const updated = {
+                ...prev,
+                toSurah: wS,
+                toAyah: wA,
+                toPage: targetPage
+            };
+
+            onRangeChange?.({
+                mode,
+                ...updated
+            });
+            return updated;
         });
     };
 
@@ -659,6 +740,7 @@ export default function InteractiveMushafModal({
     const handleNextPage = (e) => {
         if (e) e.stopPropagation();
         if (isAnimating.current) return;
+        if (mode === 'HIFZ' && hifzSurahPages && currentPage >= hifzMaxPage) return;
         if (isNavLocked && dynamicRange?.toPage && currentPage >= dynamicRange.toPage) return;
         if (currentPage < 604) {
             isAnimating.current = true;
@@ -684,6 +766,7 @@ export default function InteractiveMushafModal({
     const handlePrevPage = (e) => {
         if (e) e.stopPropagation();
         if (isAnimating.current) return;
+        if (mode === 'HIFZ' && hifzSurahPages && currentPage <= hifzMinPage) return;
         if (isNavLocked && dynamicRange?.fromPage && currentPage <= dynamicRange.fromPage) return;
         if (currentPage > 1) {
             isAnimating.current = true;
@@ -806,8 +889,10 @@ export default function InteractiveMushafModal({
             wordMarks,
             newFromSurah: dynamicRange?.fromSurah,
             newFromAyah: dynamicRange?.fromAyah,
+            newFromPage: dynamicRange?.fromPage,
             newToSurah: dynamicRange?.toSurah,
-            newToAyah: dynamicRange?.toAyah
+            newToAyah: dynamicRange?.toAyah,
+            newToPage: dynamicRange?.toPage
         });
         onClose();
     };
@@ -887,6 +972,49 @@ export default function InteractiveMushafModal({
                             {isNavLocked ? '🔒 تصفح مغلق' : '🔓 تصفح مفتوح'}
                         </button>
                     )}
+
+                    {/* Active Range Display Badge */}
+                    {rangeLabel && (
+                        <div 
+                            className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800/80 text-amber-200 border border-amber-500/30 flex items-center gap-1 shadow-sm"
+                            title="المقدار الحالي للتسميع"
+                        >
+                            <span>📖</span>
+                            <span>{rangeLabel}</span>
+                        </div>
+                    )}
+
+                    {/* Restore Original Range if Modified */}
+                    {(() => {
+                        const orig = getNormalizedRange(assignedRange);
+                        const isModified = orig && dynamicRange && (
+                            dynamicRange.fromAyah !== orig.fromAyah ||
+                            dynamicRange.toAyah !== orig.toAyah ||
+                            dynamicRange.fromPage !== orig.fromPage ||
+                            dynamicRange.toPage !== orig.toPage
+                        );
+                        if (!isModified) return null;
+                        return (
+                            <button
+                                type="button"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDynamicRange(orig);
+                                    if (orig.fromPage && (currentPage < orig.fromPage || currentPage > orig.toPage)) {
+                                        setCurrentPage(orig.fromPage);
+                                    }
+                                    onRangeChange?.({
+                                        mode,
+                                        ...orig
+                                    });
+                                }}
+                                className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 transition-all flex items-center gap-1 active:scale-95"
+                                title="استعادة المقدار الأصلي المحدد في بداية الجلسة"
+                            >
+                                <span>↺</span> استعادة المقدار الأصلي
+                            </button>
+                        );
+                    })()}
                 </div>
 
             </div>
@@ -998,69 +1126,271 @@ export default function InteractiveMushafModal({
                             </div>
 
                             {/* Expand Range Buttons (Moved from floating over text) */}
-                            {isNavLocked && ((dynamicRange?.toPage === currentPage && currentPage < 604) || (dynamicRange?.fromPage === currentPage && currentPage > 1)) && (
-                                <div className="shrink-0 flex justify-center items-center px-4 w-full gap-3 pt-2 z-30">
-                                    {dynamicRange?.fromPage === currentPage && currentPage > 1 && (
-                                        <button
-                                            onClick={(e) => { 
-                                                e.stopPropagation(); 
-                                                const prevPData = allPagesCache?.[currentPage - 1] || allPagesCache?.[String(currentPage - 1)];
-                                                let newFromSurah = dynamicRange.fromSurah;
-                                                let newFromAyah = dynamicRange.fromAyah;
-                                                if (prevPData && prevPData.lines) {
-                                                    for (const line of prevPData.lines) {
-                                                        if (line.words && line.words.length > 0) {
-                                                            newFromSurah = Number(line.words[0].surah);
-                                                            newFromAyah = Number(line.words[0].ayah);
-                                                            break;
+                            {(() => {
+                                const isHifz = mode === 'HIFZ';
+                                const hifzSurah = isHifz && hifzSurahId ? quranData.find(s => s.id === Number(hifzSurahId)) : null;
+                                const hifzTotalAyahs = hifzSurah?.ayahs;
+
+                                const canExpandPrevHifz = !isHifz || (
+                                    hifzSurahPages && 
+                                    currentPage > hifzMinPage && 
+                                    (dynamicRange?.fromPage > hifzMinPage)
+                                );
+
+                                const showExpandPrev = isNavLocked && dynamicRange?.fromPage === currentPage && currentPage > 1 && canExpandPrevHifz;
+
+                                const canExpandNextHifz = !isHifz || (
+                                    hifzSurahPages && 
+                                    currentPage < hifzMaxPage && 
+                                    (dynamicRange?.toPage < hifzMaxPage) &&
+                                    (!hifzTotalAyahs || (dynamicRange?.toAyah < hifzTotalAyahs))
+                                );
+
+                                const showExpandNext = isNavLocked && dynamicRange?.toPage === currentPage && currentPage < 604 && canExpandNextHifz;
+
+                                const showShrinkNext = isNavLocked && dynamicRange?.toPage && dynamicRange?.fromPage && dynamicRange.toPage > dynamicRange.fromPage && currentPage === dynamicRange.toPage;
+
+                                const showShrinkPrev = isNavLocked && dynamicRange?.toPage && dynamicRange?.fromPage && dynamicRange.toPage > dynamicRange.fromPage && currentPage === dynamicRange.fromPage;
+
+                                if (!showExpandPrev && !showExpandNext && !showShrinkNext && !showShrinkPrev) return null;
+
+                                return (
+                                    <div className="shrink-0 flex justify-center items-center px-4 w-full gap-3 pt-2 z-30 flex-wrap">
+                                        {showExpandPrev && (
+                                            <button
+                                                onClick={(e) => { 
+                                                    e.stopPropagation(); 
+                                                    if (isHifz && hifzSurahPages && currentPage <= hifzMinPage) return;
+                                                    const targetPage = currentPage - 1;
+                                                    const prevPData = allPagesCache?.[targetPage] || allPagesCache?.[String(targetPage)];
+                                                    let newFromSurah = dynamicRange?.fromSurah;
+                                                    let newFromAyah = dynamicRange?.fromAyah;
+
+                                                    if (isHifz && hifzSurahId) {
+                                                        newFromSurah = Number(hifzSurahId);
+                                                        let foundAyah = null;
+                                                        if (prevPData && prevPData.lines) {
+                                                            for (const line of prevPData.lines) {
+                                                                if (line.words) {
+                                                                    for (const word of line.words) {
+                                                                        if (Number(word.surah) === Number(hifzSurahId)) {
+                                                                            foundAyah = Number(word.ayah);
+                                                                            break;
+                                                                        }
+                                                                    }
+                                                                }
+                                                                if (foundAyah !== null) break;
+                                                            }
+                                                        }
+                                                        if (foundAyah !== null) {
+                                                            newFromAyah = foundAyah;
+                                                        } else if (targetPage <= hifzMinPage) {
+                                                            newFromAyah = 1;
+                                                        }
+                                                    } else {
+                                                        if (prevPData && prevPData.lines) {
+                                                            for (const line of prevPData.lines) {
+                                                                if (line.words && line.words.length > 0) {
+                                                                    newFromSurah = Number(line.words[0].surah);
+                                                                    newFromAyah = Number(line.words[0].ayah);
+                                                                    break;
+                                                                }
+                                                            }
                                                         }
                                                     }
-                                                }
-                                                setDynamicRange(prev => ({...prev, fromPage: prev.fromPage - 1, fromSurah: newFromSurah, fromAyah: newFromAyah})); 
-                                            }}
-                                            className={`px-3 py-1.5 rounded-full shadow-sm text-[10px] sm:text-xs font-bold border transition-all active:scale-95 flex items-center gap-1 animate-pulse-slow ${isDarkMode ? 'bg-[#2A2A2A]/90 border-[#444] text-amber-400 hover:bg-[#333]' : 'bg-amber-100/90 border-amber-300 text-amber-800 hover:bg-amber-200'}`}
-                                        >
-                                            <span>🔼</span> اكشف السابقة
-                                        </button>
-                                    )}
-                                    {dynamicRange?.toPage === currentPage && currentPage < 604 && (
-                                        <button
-                                            onClick={(e) => { 
-                                                e.stopPropagation(); 
-                                                const nextPData = allPagesCache?.[currentPage + 1] || allPagesCache?.[String(currentPage + 1)];
-                                                let newToSurah = dynamicRange.toSurah;
-                                                let newToAyah = dynamicRange.toAyah;
-                                                if (nextPData && nextPData.lines) {
-                                                    for (let i = nextPData.lines.length - 1; i >= 0; i--) {
-                                                        const line = nextPData.lines[i];
-                                                        if (line.words && line.words.length > 0) {
-                                                            newToSurah = Number(line.words[line.words.length - 1].surah);
-                                                            newToAyah = Number(line.words[line.words.length - 1].ayah);
-                                                            break;
+
+                                                    const updated = {
+                                                        ...dynamicRange, 
+                                                        fromPage: Math.min(dynamicRange.fromPage, targetPage), 
+                                                        fromSurah: newFromSurah, 
+                                                        fromAyah: newFromAyah
+                                                    };
+                                                    setDynamicRange(updated); 
+                                                    setCurrentPage(targetPage);
+                                                    setPagesVisited(prev => new Set([...prev, targetPage]));
+                                                    onRangeChange?.({
+                                                        mode,
+                                                        ...updated
+                                                    });
+                                                }}
+                                                className={`px-3 py-1.5 rounded-full shadow-sm text-[10px] sm:text-xs font-bold border transition-all active:scale-95 flex items-center gap-1 animate-pulse-slow ${isDarkMode ? 'bg-[#2A2A2A]/90 border-[#444] text-amber-400 hover:bg-[#333]' : 'bg-amber-100/90 border-amber-300 text-amber-800 hover:bg-amber-200'}`}
+                                            >
+                                                <span>🔼</span> اكشف السابقة
+                                            </button>
+                                        )}
+                                        {showShrinkPrev && (
+                                            <button
+                                                onClick={(e) => { 
+                                                    e.stopPropagation(); 
+                                                    const targetPage = currentPage + 1;
+                                                    const targetPData = allPagesCache?.[targetPage] || allPagesCache?.[String(targetPage)];
+                                                    let newFromAyah = dynamicRange?.fromAyah;
+
+                                                    if (isHifz && hifzSurahId) {
+                                                        let foundAyah = null;
+                                                        if (targetPData && targetPData.lines) {
+                                                            for (const line of targetPData.lines) {
+                                                                if (line.words) {
+                                                                    for (const word of line.words) {
+                                                                        if (Number(word.surah) === Number(hifzSurahId)) {
+                                                                            foundAyah = Number(word.ayah);
+                                                                            break;
+                                                                        }
+                                                                    }
+                                                                }
+                                                                if (foundAyah !== null) break;
+                                                            }
+                                                        }
+                                                        if (foundAyah !== null) newFromAyah = foundAyah;
+                                                    }
+
+                                                    const updated = {
+                                                        ...dynamicRange,
+                                                        fromPage: targetPage,
+                                                        fromAyah: newFromAyah
+                                                    };
+                                                    setDynamicRange(updated);
+                                                    setCurrentPage(targetPage);
+                                                    setPagesVisited(prev => new Set([...prev, targetPage]));
+                                                    onRangeChange?.({
+                                                        mode,
+                                                        ...updated
+                                                    });
+                                                }}
+                                                className={`px-3 py-1.5 rounded-full shadow-sm text-[10px] sm:text-xs font-bold border transition-all active:scale-95 flex items-center gap-1 ${isDarkMode ? 'bg-rose-950/40 border-rose-800 text-rose-300 hover:bg-rose-900/50' : 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'}`}
+                                                title={`استبعاد صفحة ${currentPage} والبدء من صفحة ${currentPage + 1}`}
+                                            >
+                                                <span>✕</span> استبعاد صفحة {currentPage}
+                                            </button>
+                                        )}
+                                        {showShrinkNext && (
+                                            <button
+                                                onClick={(e) => { 
+                                                    e.stopPropagation(); 
+                                                    const targetPage = currentPage - 1;
+                                                    const targetPData = allPagesCache?.[targetPage] || allPagesCache?.[String(targetPage)];
+                                                    let newToAyah = dynamicRange?.toAyah;
+
+                                                    if (isHifz && hifzSurahId) {
+                                                        let foundAyah = null;
+                                                        if (targetPData && targetPData.lines) {
+                                                            for (let i = targetPData.lines.length - 1; i >= 0; i--) {
+                                                                const line = targetPData.lines[i];
+                                                                if (line.words) {
+                                                                    for (let w = line.words.length - 1; w >= 0; w--) {
+                                                                        if (Number(line.words[w].surah) === Number(hifzSurahId)) {
+                                                                            foundAyah = Number(line.words[w].ayah);
+                                                                            break;
+                                                                        }
+                                                                    }
+                                                                }
+                                                                if (foundAyah !== null) break;
+                                                            }
+                                                        }
+                                                        if (foundAyah !== null) newToAyah = foundAyah;
+                                                    }
+
+                                                    const updated = {
+                                                        ...dynamicRange,
+                                                        toPage: targetPage,
+                                                        toAyah: newToAyah
+                                                    };
+                                                    setDynamicRange(updated);
+                                                    setCurrentPage(targetPage);
+                                                    onRangeChange?.({
+                                                        mode,
+                                                        ...updated
+                                                    });
+                                                }}
+                                                className={`px-3 py-1.5 rounded-full shadow-sm text-[10px] sm:text-xs font-bold border transition-all active:scale-95 flex items-center gap-1 ${isDarkMode ? 'bg-rose-950/40 border-rose-800 text-rose-300 hover:bg-rose-900/50' : 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'}`}
+                                                title={`استبعاد صفحة ${currentPage} والعودة إلى صفحة ${currentPage - 1}`}
+                                            >
+                                                <span>✕</span> استبعاد صفحة {currentPage}
+                                            </button>
+                                        )}
+                                        {showExpandNext && (
+                                            <button
+                                                onClick={(e) => { 
+                                                    e.stopPropagation(); 
+                                                    if (isHifz && hifzSurahPages && currentPage >= hifzMaxPage) return;
+                                                    const targetPage = currentPage + 1;
+                                                    const nextPData = allPagesCache?.[targetPage] || allPagesCache?.[String(targetPage)];
+                                                    let newToSurah = dynamicRange?.toSurah;
+                                                    let newToAyah = dynamicRange?.toAyah;
+
+                                                    if (isHifz && hifzSurahId) {
+                                                        newToSurah = Number(hifzSurahId);
+                                                        let foundAyah = null;
+                                                        if (nextPData && nextPData.lines) {
+                                                            for (let i = nextPData.lines.length - 1; i >= 0; i--) {
+                                                                const line = nextPData.lines[i];
+                                                                if (line.words) {
+                                                                    for (let w = line.words.length - 1; w >= 0; w--) {
+                                                                        if (Number(line.words[w].surah) === Number(hifzSurahId)) {
+                                                                            foundAyah = Number(line.words[w].ayah);
+                                                                            break;
+                                                                        }
+                                                                    }
+                                                                }
+                                                                if (foundAyah !== null) break;
+                                                            }
+                                                        }
+                                                        if (foundAyah !== null) {
+                                                            newToAyah = foundAyah;
+                                                        } else if (targetPage >= hifzMaxPage && hifzTotalAyahs) {
+                                                            newToAyah = hifzTotalAyahs;
+                                                        }
+                                                    } else {
+                                                        if (nextPData && nextPData.lines) {
+                                                            for (let i = nextPData.lines.length - 1; i >= 0; i--) {
+                                                                const line = nextPData.lines[i];
+                                                                if (line.words && line.words.length > 0) {
+                                                                    newToSurah = Number(line.words[line.words.length - 1].surah);
+                                                                    newToAyah = Number(line.words[line.words.length - 1].ayah);
+                                                                    break;
+                                                                }
+                                                            }
                                                         }
                                                     }
-                                                }
-                                                setDynamicRange(prev => ({...prev, toPage: prev.toPage + 1, toSurah: newToSurah, toAyah: newToAyah})); 
-                                            }}
-                                            className={`px-3 py-1.5 rounded-full shadow-sm text-[10px] sm:text-xs font-bold border transition-all active:scale-95 flex items-center gap-1 animate-pulse-slow ${isDarkMode ? 'bg-[#2A2A2A]/90 border-[#444] text-amber-400 hover:bg-[#333]' : 'bg-amber-100/90 border-amber-300 text-amber-800 hover:bg-amber-200'}`}
-                                        >
-                                            <span>🔽</span> اكشف التالية
-                                        </button>
-                                    )}
-                                </div>
-                            )}
+
+                                                    const updated = {
+                                                        ...dynamicRange, 
+                                                        toPage: Math.max(dynamicRange.toPage, targetPage), 
+                                                        toSurah: newToSurah, 
+                                                        toAyah: newToAyah
+                                                    };
+                                                    setDynamicRange(updated); 
+                                                    setCurrentPage(targetPage);
+                                                    setPagesVisited(prev => new Set([...prev, targetPage]));
+                                                    onRangeChange?.({
+                                                        mode,
+                                                        ...updated
+                                                    });
+                                                }}
+                                                className={`px-3 py-1.5 rounded-full shadow-sm text-[10px] sm:text-xs font-bold border transition-all active:scale-95 flex items-center gap-1 animate-pulse-slow ${isDarkMode ? 'bg-[#2A2A2A]/90 border-[#444] text-amber-400 hover:bg-[#333]' : 'bg-amber-100/90 border-amber-300 text-amber-800 hover:bg-amber-200'}`}
+                                            >
+                                                <span>🔽</span> اكشف التالية
+                                            </button>
+                                        )}
+                                    </div>
+                                );
+                            })()}
 
                             {/* Quick Page Slider — spans only the navigable range when locked */}
                             {(() => {
                                 const locked = isNavLocked && dynamicRange?.fromPage && dynamicRange?.toPage;
-                                const sliderMin = locked ? dynamicRange.fromPage : 1;
-                                const sliderMax = locked ? dynamicRange.toPage : 604;
+                                let sliderMin = locked ? dynamicRange.fromPage : (mode === 'HIFZ' && hifzSurahPages ? hifzMinPage : 1);
+                                let sliderMax = locked ? dynamicRange.toPage : (mode === 'HIFZ' && hifzSurahPages ? hifzMaxPage : 604);
+                                if (mode === 'HIFZ' && hifzSurahPages) {
+                                    sliderMin = Math.max(sliderMin, hifzMinPage);
+                                    sliderMax = Math.min(sliderMax, hifzMaxPage);
+                                }
                                 const activeColor = isDarkMode ? '#34d399' : '#10b981';
                                 const inactiveColor = isDarkMode ? '#3A3A3A' : '#cbd5e1';
                                 const fillPct = sliderMax === sliderMin ? 100 : ((sliderMax - sliderPage) / (sliderMax - sliderMin)) * 100;
                                 return (
                                     <div className="shrink-0 flex items-center gap-2 px-5 sm:px-8 pt-1 pb-0 w-full max-w-xl mx-auto" onClick={(e) => e.stopPropagation()}>
-                                        <span className={`text-[10px] font-black shrink-0 ${isDarkMode ? 'text-slate-500' : 'text-slate-400'}`}>{sliderMax}</span>
+                                        <span className={`text-[10px] font-black shrink-0 ${isDarkMode ? 'text-slate-500' : 'text-slate-400'}`}>{sliderMin}</span>
                                         <input
                                             type="range"
                                             dir="rtl"
@@ -1082,7 +1412,7 @@ export default function InteractiveMushafModal({
                                             }}
                                             title={`صفحة ${sliderPage}`}
                                         />
-                                        <span className={`text-[10px] font-black shrink-0 ${isDarkMode ? 'text-slate-500' : 'text-slate-400'}`}>{sliderMin}</span>
+                                        <span className={`text-[10px] font-black shrink-0 ${isDarkMode ? 'text-slate-500' : 'text-slate-400'}`}>{sliderMax}</span>
                                     </div>
                                 );
                             })()}
@@ -1109,7 +1439,11 @@ export default function InteractiveMushafModal({
                                 >
                                     <button
                                         onClick={handlePrevPage}
-                                        disabled={currentPage <= 1 || (isNavLocked && dynamicRange?.fromPage && currentPage <= dynamicRange.fromPage)}
+                                        disabled={
+                                            currentPage <= 1 || 
+                                            (mode === 'HIFZ' && hifzSurahPages && currentPage <= hifzMinPage) || 
+                                            (isNavLocked && dynamicRange?.fromPage && currentPage <= dynamicRange.fromPage)
+                                        }
                                         className={`w-10 h-10 flex items-center justify-center rounded-full transition-colors disabled:opacity-30 ${isDarkMode ? 'text-slate-300 hover:bg-[#2A2A2A]' : 'text-slate-700 hover:bg-slate-100'}`}
                                         title="الصفحة السابقة"
                                     >
@@ -1120,7 +1454,11 @@ export default function InteractiveMushafModal({
                                     </div>
                                     <button
                                         onClick={handleNextPage}
-                                        disabled={currentPage >= 604 || (isNavLocked && dynamicRange?.toPage && currentPage >= dynamicRange.toPage)}
+                                        disabled={
+                                            currentPage >= 604 || 
+                                            (mode === 'HIFZ' && hifzSurahPages && currentPage >= hifzMaxPage) || 
+                                            (isNavLocked && dynamicRange?.toPage && currentPage >= dynamicRange.toPage)
+                                        }
                                         className={`w-10 h-10 flex items-center justify-center rounded-full transition-colors disabled:opacity-30 ${isDarkMode ? 'text-slate-300 hover:bg-[#2A2A2A]' : 'text-slate-700 hover:bg-slate-100'}`}
                                         title="الصفحة التالية"
                                     >
