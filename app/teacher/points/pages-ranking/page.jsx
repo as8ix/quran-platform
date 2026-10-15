@@ -223,7 +223,7 @@ export default function PagesRankingPage() {
     if (!mounted || loading) return <LoadingScreen />;
 
     return (
-        <div className={`min-h-screen bg-slate-50 dark:bg-slate-950 rtl font-noto ${isFullscreen ? 'p-8' : 'pb-20 pt-32 px-4'} relative overflow-hidden`} dir="rtl">
+        <div className={`min-h-screen bg-slate-50 dark:bg-slate-950 rtl font-noto ${isFullscreen ? 'p-8' : 'pb-20'} relative overflow-hidden`} dir="rtl">
             {!isFullscreen && <Navbar userType={user?.role === 'SUPERVISOR' ? 'supervisor' : 'teacher'} userName={user?.name || ''} />}
 
             <div className="fixed inset-0 pointer-events-none overflow-hidden opacity-30 dark:opacity-40">
@@ -231,15 +231,15 @@ export default function PagesRankingPage() {
                 <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-emerald-500 rounded-full blur-[150px] animate-pulse-slow"></div>
             </div>
             
-            <main className="max-w-7xl mx-auto relative z-10">
+            <main className={`max-w-7xl mx-auto px-4 ${isFullscreen ? '' : 'pt-6 sm:pt-8'} relative z-10`}>
                 {!isFullscreen && (
-                    <div className="flex justify-between items-center mb-8">
+                    <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 mb-8">
                         <BackButton 
                             href="/teacher/points" 
                             text="العودة لنظام النقاط" 
-                            className="!mb-0" 
+                            className="!mb-0 self-start" 
                         />
-                        <div className="flex gap-4">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                             {!isSharing && (
                                 <button 
                                     onClick={handleShare}
