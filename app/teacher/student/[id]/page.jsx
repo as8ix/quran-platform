@@ -15,6 +15,7 @@ import AddStudentModal from '../../../components/AddStudentModal';
 import InteractiveMushafModal from '../../../components/InteractiveMushafModal';
 import BackButton from '../../../components/BackButton';
 import CustomDatePicker from '../../../components/CustomDatePicker';
+import CustomTimePicker from '../../../components/CustomTimePicker';
 import { getExactPosition, getAyahAtPosition, normalizeSurahName, getSurahPages } from '../../../utils/quranUtils';
 
 export default function StudentDetailsPage() {
@@ -1796,18 +1797,18 @@ export default function StudentDetailsPage() {
                                                     />
                                                 </div>
 
-                                                {/* Time Selector */}
-                                                <div className="flex items-center justify-center px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border-2 border-slate-200 dark:border-slate-700 hover:border-emerald-400 dark:hover:border-emerald-500 transition-colors shadow-sm min-w-0">
-                                                    <input
-                                                        type="time"
+                                                {/* Custom Platform Time Picker */}
+                                                <div className="flex-1 sm:flex-none min-w-0">
+                                                    <CustomTimePicker
                                                         value={sessionDate && sessionDate.includes('T') ? sessionDate.split('T')[1].slice(0, 5) : ''}
-                                                        onChange={(e) => {
+                                                        onChange={(newTime) => {
+                                                            if (!newTime) return;
                                                             const currentDate = sessionDate ? sessionDate.split('T')[0] : new Date().toISOString().split('T')[0];
-                                                            setSessionDate(`${currentDate}T${e.target.value}`);
+                                                            setSessionDate(`${currentDate}T${newTime}`);
                                                         }}
-                                                        className="bg-transparent font-black text-xs sm:text-sm text-slate-800 dark:text-emerald-50 outline-none cursor-pointer text-center w-full"
-                                                        dir="ltr"
-                                                        required
+                                                        compact={true}
+                                                        fullWidth={true}
+                                                        className="w-full sm:w-auto bg-slate-50 dark:bg-slate-900/60 !border-slate-200/80 dark:!border-slate-700/80 hover:!border-emerald-400 dark:hover:!border-emerald-500 text-xs justify-between sm:justify-start"
                                                     />
                                                 </div>
                                             </div>
