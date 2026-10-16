@@ -119,19 +119,23 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
             <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-2xl w-full max-w-lg overflow-hidden border border-slate-100 dark:border-slate-800 animate-in fade-in zoom-in duration-300">
                 {/* Header */}
                 <div className="p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 flex justify-between items-center">
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <span className="text-xl">🎯</span>
+                    <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-2xl bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                        </div>
+                        <div>
                             <h2 className="text-xl font-black text-slate-800 dark:text-white">
                                 تجهيز اختبار قرآني جديد
                             </h2>
-                        </div>
-                        <div className="flex items-center gap-3 mt-1.5 text-xs font-bold text-slate-500">
-                            <span>الطالب: <strong className="text-slate-800 dark:text-slate-200">{student?.name}</strong></span>
-                            <span>•</span>
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-black">
-                                محفوظه: {studentJuz} {studentJuz === 1 ? 'جزء' : 'أجزاء'}
-                            </span>
+                            <div className="flex items-center gap-3 mt-1.5 text-xs font-bold text-slate-500">
+                                <span>الطالب: <strong className="text-slate-800 dark:text-slate-200">{student?.name}</strong></span>
+                                <span>•</span>
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-black">
+                                    محفوظه: {studentJuz} {studentJuz === 1 ? 'جزء' : 'أجزاء'}
+                                </span>
+                            </div>
                         </div>
                     </div>
                     <button 
@@ -262,8 +266,10 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                                         </div>
                                     </label>
                                 ) : (
-                                    <div className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-400">
-                                        <span className="text-base">ℹ️</span>
+                                    <div className="flex items-center gap-2.5 text-xs font-bold text-slate-600 dark:text-slate-400">
+                                        <svg className="w-4 h-4 text-sky-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
                                         <span>هذا الفرع معفي تماماً من التجويد النظري وفق لائحة خيركم (حفظ 80% وتجويد تطبيقي 20%).</span>
                                     </div>
                                 )}
@@ -271,8 +277,10 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                         )}
 
                         {/* Device recommendation note */}
-                        <div className="flex items-center gap-2 p-3 bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/50 dark:border-amber-800/30 rounded-xl text-amber-800 dark:text-amber-300 text-xs font-bold">
-                            <span className="text-base">💻</span>
+                        <div className="flex items-center gap-2.5 p-3 bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/50 dark:border-amber-800/30 rounded-xl text-amber-800 dark:text-amber-300 text-xs font-bold">
+                            <svg className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                            </svg>
                             <span>تنبيه: يُفضّل استخدام جهاز الحاسب الآلي (كمبيوتر أو لابتوب) لتقييم الاختبار بسلاسة.</span>
                         </div>
 
@@ -299,7 +307,9 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                                 ) : (
                                     <>
                                         <span>إنشاء ومتابعة الاختبار</span>
-                                        <span className="text-lg">←</span>
+                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                                        </svg>
                                     </>
                                 )}
                             </button>
