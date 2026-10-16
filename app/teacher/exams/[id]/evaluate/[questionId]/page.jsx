@@ -17,10 +17,10 @@ export default function QuestionEvaluatePage() {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [user, setUser] = useState(null);
     const [errors, setErrors] = useState([]);
-    
+
     // For submitting
     const [isSubmitting, setIsSubmitting] = useState(false);
-    
+
     // For word touch popover
     const [popover, setPopover] = useState(null);
 
@@ -46,7 +46,7 @@ export default function QuestionEvaluatePage() {
                     // If target question is already completed/locked, automatically redirect to the first unanswered question
                     const firstUnansweredIdx = data.questions.findIndex(q => !q.isAnswered);
                     let initialIdx = targetIdx >= 0 ? targetIdx : 0;
-                    
+
                     if (data.questions[initialIdx]?.isAnswered && firstUnansweredIdx !== -1) {
                         initialIdx = firstUnansweredIdx;
                         toast('هذا السؤال مقفل مسبقاً، تم نقلك للسؤال الحالي 🔒', { icon: 'ℹ️' });
@@ -90,7 +90,7 @@ export default function QuestionEvaluatePage() {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ isAnswered: true })
-            }).catch(() => {});
+            }).catch(() => { });
         }
 
         // Optimistically lock in local state
@@ -124,7 +124,7 @@ export default function QuestionEvaluatePage() {
         if (!exam || !question) return;
         const tempId = Date.now();
         const newError = { id: tempId, examId: exam.id, questionId: question.id, errorType: type, deduction, notes, isTemp: true };
-        
+
         // Optimistic update
         setErrors(prev => [...prev, newError]);
         setPopover(null); // Close popover if open
@@ -150,9 +150,9 @@ export default function QuestionEvaluatePage() {
                 setExam(prev => {
                     const updated = [...prev.questions];
                     const currentQ = updated[currentIndex];
-                    updated[currentIndex] = { 
-                        ...currentQ, 
-                        errors: (currentQ.errors || []).map(e => e.id === tempId ? savedError : e) 
+                    updated[currentIndex] = {
+                        ...currentQ,
+                        errors: (currentQ.errors || []).map(e => e.id === tempId ? savedError : e)
                     };
                     return { ...prev, questions: updated };
                 });
@@ -177,9 +177,9 @@ export default function QuestionEvaluatePage() {
         setExam(prev => {
             const updated = [...prev.questions];
             const currentQ = updated[currentIndex];
-            updated[currentIndex] = { 
-                ...currentQ, 
-                errors: (currentQ.errors || []).filter(e => e.id !== errorId) 
+            updated[currentIndex] = {
+                ...currentQ,
+                errors: (currentQ.errors || []).filter(e => e.id !== errorId)
             };
             return { ...prev, questions: updated };
         });
@@ -217,7 +217,7 @@ export default function QuestionEvaluatePage() {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ isAnswered: true })
                 });
-            } catch (e) {}
+            } catch (e) { }
             toast.success('تم تقفيل أسئلة الحفظ! جاري الانتقال للتجويد النظري... 📖');
             router.push(`/teacher/exams/${id}/evaluate/tajweed-theo`);
         } else {
@@ -229,7 +229,7 @@ export default function QuestionEvaluatePage() {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ isAnswered: true })
                 });
-                const finRes = await fetch(`/api/quran-exams/${id}/finalize`, { 
+                const finRes = await fetch(`/api/quran-exams/${id}/finalize`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -313,10 +313,10 @@ export default function QuestionEvaluatePage() {
                 handleAddError('HIFZ', 1.0, 'فتح');
             } else if (e.key === '3') {
                 e.preventDefault();
-                handleAddError('TAJWEED', 0.25, 'خطأ جلي');
+                handleAddError('TAJWEED', 0.25, 'لحن جلي');
             } else if (e.key === '4') {
                 e.preventDefault();
-                handleAddError('TAJWEED', 0.25, 'خطأ خفي');
+                handleAddError('TAJWEED', 0.25, 'لحن خفي');
             } else if (e.key === 'Backspace' || e.key === 'Delete' || ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z'))) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -334,11 +334,11 @@ export default function QuestionEvaluatePage() {
     useEffect(() => {
         window.handleWordClickCallback = (word, e) => {
             const rect = e.target.getBoundingClientRect();
-            setPopover({ 
-                word, 
+            setPopover({
+                word,
                 text: word.text,
-                x: rect.left + rect.width / 2, 
-                y: rect.bottom + window.scrollY + 10 
+                x: rect.left + rect.width / 2,
+                y: rect.bottom + window.scrollY + 10
             });
         };
         return () => { delete window.handleWordClickCallback; };
@@ -358,23 +358,23 @@ export default function QuestionEvaluatePage() {
     return (
         <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 font-noto" dir="rtl">
             <Navbar userType="teacher" userName={teacherName} onLogout={() => router.push('/login')} />
-            
+
             <main className="max-w-[1600px] mx-auto px-4 pt-28 pb-12 relative" onClick={() => setPopover(null)}>
                 {/* Top Bar: Back & Question Navigation Ribbon */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-                    <BackButton 
-                        href={`/teacher/exams/${id}/evaluate`} 
-                        text="خروج مؤقت من الاختبار" 
+                    <BackButton
+                        href={`/teacher/exams/${id}/evaluate`}
+                        text="خروج مؤقت من الاختبار"
                         disableHotkey={true}
                     />
-                    
+
                     {/* Navigation Buttons */}
                     <div className="flex items-center gap-2 self-end md:self-auto" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-xl font-bold text-xs border border-slate-200 dark:border-slate-700 shadow-xs">
                             <span className="text-amber-500">🔒</span>
                             <span>الأسئلة السابقة مقفلة</span>
                         </div>
-                        
+
                         <div className="text-xs md:text-sm font-black bg-amber-500/10 text-amber-700 dark:text-amber-400 px-3.5 py-1.5 rounded-xl border border-amber-300/60 dark:border-amber-700/60 flex items-center gap-1">
                             <span>السؤال</span>
                             <span className="text-amber-800 dark:text-amber-300">{question.order}</span>
@@ -403,7 +403,7 @@ export default function QuestionEvaluatePage() {
                             )
                         )}
 
-                        <button 
+                        <button
                             onClick={handleNextOrFinish}
                             disabled={isSubmitting}
                             className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-xs md:text-sm transition-all shadow-md hover:shadow-emerald-600/20 flex items-center gap-2 active:scale-95 disabled:opacity-50"
@@ -451,13 +451,12 @@ export default function QuestionEvaluatePage() {
                                     data-q-idx={idx}
                                     type="button"
                                     onClick={handleRibbonClick}
-                                    className={`w-9 h-9 rounded-xl font-black text-xs shrink-0 transition-all flex items-center justify-center relative ${
-                                        isActive
+                                    className={`w-9 h-9 rounded-xl font-black text-xs shrink-0 transition-all flex items-center justify-center relative ${isActive
                                             ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/30 scale-110 ring-4 ring-amber-500/20 z-10'
                                             : isLocked
                                                 ? 'bg-slate-100 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed opacity-80'
                                                 : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:border-amber-400'
-                                    }`}
+                                        }`}
                                     title={isLocked ? `السؤال (${q.order}) مقفل نهائياً 🔒` : isActive ? `السؤال الحالي (${q.order})` : `السؤال القادم (${q.order})`}
                                 >
                                     <span>{q.order}</span>
@@ -491,7 +490,7 @@ export default function QuestionEvaluatePage() {
                                 </span>
                             </div>
                             <div className="flex flex-col gap-2.5">
-                                <button 
+                                <button
                                     onClick={() => handleAddError('HIFZ', 0.5, 'تنبيه')}
                                     className="w-full p-3 rounded-2xl border-2 border-rose-100 dark:border-rose-900/40 bg-rose-50/60 dark:bg-rose-950/20 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-all flex items-center justify-between text-rose-700 dark:text-rose-400 font-bold active:scale-98 shadow-xs"
                                 >
@@ -501,7 +500,7 @@ export default function QuestionEvaluatePage() {
                                     </div>
                                     <span className="text-xs bg-white dark:bg-slate-800 px-2.5 py-1 rounded-lg shadow-xs font-black text-rose-600 dark:text-rose-400">-0.5 درجة</span>
                                 </button>
-                                <button 
+                                <button
                                     onClick={() => handleAddError('HIFZ', 1.0, 'فتح')}
                                     className="w-full p-3 rounded-2xl border-2 border-rose-200 dark:border-rose-900/60 bg-rose-100/70 dark:bg-rose-900/30 hover:bg-rose-200/80 dark:hover:bg-rose-900/50 transition-all flex items-center justify-between text-rose-800 dark:text-rose-300 font-bold active:scale-98 shadow-xs"
                                 >
@@ -526,23 +525,23 @@ export default function QuestionEvaluatePage() {
                                 </span>
                             </div>
                             <div className="flex flex-col gap-2.5">
-                                <button 
-                                    onClick={() => handleAddError('TAJWEED', 0.25, 'خطأ جلي')}
+                                <button
+                                    onClick={() => handleAddError('TAJWEED', 0.25, 'لحن جلي')}
                                     className="w-full p-3 rounded-2xl border-2 border-sky-100 dark:border-sky-900/40 bg-sky-50/60 dark:bg-sky-950/20 hover:bg-sky-100 dark:hover:bg-sky-900/40 transition-all flex items-center justify-between text-sky-700 dark:text-sky-400 font-bold active:scale-98 shadow-xs"
                                 >
                                     <div className="flex items-center gap-2.5">
                                         <span className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono border border-slate-200/50 dark:border-slate-700/50 font-bold">3</span>
-                                        <span className="text-sm font-black">خطأ جلي</span>
+                                        <span className="text-sm font-black">لحن جلي</span>
                                     </div>
                                     <span className="text-xs bg-white dark:bg-slate-800 px-2.5 py-1 rounded-lg shadow-xs font-black text-sky-600 dark:text-sky-400">-0.25 درجة</span>
                                 </button>
-                                <button 
-                                    onClick={() => handleAddError('TAJWEED', 0.25, 'خطأ خفي')}
+                                <button
+                                    onClick={() => handleAddError('TAJWEED', 0.25, 'لحن خفي')}
                                     className="w-full p-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all flex items-center justify-between text-slate-700 dark:text-slate-300 font-bold active:scale-98 shadow-xs"
                                 >
                                     <div className="flex items-center gap-2.5">
                                         <span className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono border border-slate-200/50 dark:border-slate-700/50 font-bold">4</span>
-                                        <span className="text-sm font-black">خطأ خفي</span>
+                                        <span className="text-sm font-black">لحن خفي</span>
                                     </div>
                                     <span className="text-xs bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg shadow-xs font-black text-slate-700 dark:text-slate-300">-0.25 درجة</span>
                                 </button>
@@ -579,10 +578,10 @@ export default function QuestionEvaluatePage() {
                                 </div>
                             </div>
                         </div>
-                        
+
                         {/* The Interactive Mushaf Viewer */}
                         <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-1.5 sm:p-3 border border-slate-100 dark:border-slate-700 min-h-[480px] sm:min-h-[600px]">
-                            <ExamMushafViewer 
+                            <ExamMushafViewer
                                 key={question.id}
                                 startPage={question.startPage}
                                 endPage={question.endPage}
@@ -632,7 +631,7 @@ export default function QuestionEvaluatePage() {
                                                     خصم {error.deduction} درجة
                                                 </div>
                                             </div>
-                                            <button 
+                                            <button
                                                 onClick={() => handleDeleteError(error.id)}
                                                 className="text-slate-400 hover:text-rose-500 p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
                                                 title="حذف هذا الخطأ"
@@ -648,20 +647,19 @@ export default function QuestionEvaluatePage() {
 
                     {/* Next Question or Finalize Button */}
                     <div>
-                        <button 
+                        <button
                             onClick={handleNextOrFinish}
                             disabled={isSubmitting}
-                            className={`w-full py-4 px-6 rounded-2xl font-black text-lg shadow-xl transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3 ${
-                                !isLastQuestion || (exam.tajweedTheoScore !== null && exam.tajweedTheoScore !== undefined)
-                                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-emerald-500/20' 
-                                : 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-amber-500/20'
-                            }`}
+                            className={`w-full py-4 px-6 rounded-2xl font-black text-lg shadow-xl transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3 ${!isLastQuestion || (exam.tajweedTheoScore !== null && exam.tajweedTheoScore !== undefined)
+                                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-emerald-500/20'
+                                    : 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-amber-500/20'
+                                }`}
                         >
                             <span>
-                                {isSubmitting 
-                                    ? 'جاري المعالجة...' 
+                                {isSubmitting
+                                    ? 'جاري المعالجة...'
                                     : !isLastQuestion
-                                        ? `حفظ والانتقال للسؤال التالي (${question.order + 1} من ${exam.questions.length})` 
+                                        ? `حفظ والانتقال للسؤال التالي (${question.order + 1} من ${exam.questions.length})`
                                         : (exam.tajweedTheoWeight > 0 && (exam.tajweedTheoScore === null || exam.tajweedTheoScore === undefined))
                                             ? 'الانتقال للتجويد النظري (سؤالان - 5 درجات)'
                                             : 'إنهاء الاختبار واعتماد النتيجة'}
@@ -677,8 +675,8 @@ export default function QuestionEvaluatePage() {
                         <span>⌨️ اختصارات لوحة المفاتيح:</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">1</kbd> تنبيه (-0.5)</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">2</kbd> فتح (-1.0)</span>
-                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">3</kbd> خطأ جلي (-0.25)</span>
-                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">4</kbd> خطأ خفي (-0.25)</span>
+                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">3</kbd> لحن جلي (-0.25)</span>
+                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">4</kbd> لحن خفي (-0.25)</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">⌫ Backspace</kbd> تراجع عن الخطأ</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">Enter أو ←</kbd> تقفيل والانتقال للتالي</span>
                     </div>
@@ -686,7 +684,7 @@ export default function QuestionEvaluatePage() {
 
                 {/* Touch Popover for Word Clicking */}
                 {popover && (
-                    <div 
+                    <div
                         className="fixed z-50 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-3 min-w-[200px] animate-in fade-in zoom-in duration-150"
                         style={{
                             left: `${popover.x}px`,
@@ -700,29 +698,29 @@ export default function QuestionEvaluatePage() {
                             <button onClick={() => setPopover(null)} className="text-slate-400 hover:text-slate-600">✕</button>
                         </div>
                         <div className="grid grid-cols-2 gap-1.5">
-                            <button 
+                            <button
                                 onClick={() => handleAddError('HIFZ', 1.0, `فتح | في كلمة: ${popover.text}`)}
                                 className="py-2 bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400 rounded-lg font-bold text-sm hover:bg-rose-200 transition-colors"
                             >
                                 فتح (-1.0)
                             </button>
-                            <button 
+                            <button
                                 onClick={() => handleAddError('HIFZ', 0.5, `تنبيه | في كلمة: ${popover.text}`)}
                                 className="py-2 bg-rose-50 text-rose-600 dark:bg-rose-900/10 dark:text-rose-300 rounded-lg font-bold text-sm hover:bg-rose-100 transition-colors border border-rose-100 dark:border-rose-900/30"
                             >
                                 تنبيه (-0.5)
                             </button>
-                            <button 
-                                onClick={() => handleAddError('TAJWEED', 0.25, `خطأ جلي | في كلمة: ${popover.text}`)}
+                            <button
+                                onClick={() => handleAddError('TAJWEED', 0.25, `لحن جلي | في كلمة: ${popover.text}`)}
                                 className="py-2 bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400 rounded-lg font-bold text-sm hover:bg-sky-200 transition-colors"
                             >
-                                خطأ جلي (-0.25)
+                                لحن جلي (-0.25)
                             </button>
-                            <button 
-                                onClick={() => handleAddError('TAJWEED', 0.25, `خطأ خفي | في كلمة: ${popover.text}`)}
+                            <button
+                                onClick={() => handleAddError('TAJWEED', 0.25, `لحن خفي | في كلمة: ${popover.text}`)}
                                 className="py-2 bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300 rounded-lg font-bold text-sm hover:bg-slate-200 transition-colors"
                             >
-                                خطأ خفي (-0.25)
+                                لحن خفي (-0.25)
                             </button>
                         </div>
                     </div>
