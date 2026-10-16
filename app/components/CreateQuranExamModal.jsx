@@ -168,65 +168,70 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                                     لا توجد فروع مسجلة حالياً في النظام.
                                 </div>
                             ) : (
-                                <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1 pl-1 custom-scrollbar">
-                                    {displayBranches.map(b => {
-                                        const isSelected = selectedBranchId === b.id.toString();
-                                        const bTajweedLvl = getBranchTajweedLevel(b.name);
-                                        const reqJuz = getBranchRequiredJuz(b.name);
+                                <div className="relative rounded-2xl bg-slate-100/60 dark:bg-slate-950/40 p-2 border border-slate-200/60 dark:border-slate-800/60 overflow-hidden">
+                                    <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1 pl-1 pb-6 custom-scrollbar">
+                                        {displayBranches.map(b => {
+                                            const isSelected = selectedBranchId === b.id.toString();
+                                            const bTajweedLvl = getBranchTajweedLevel(b.name);
+                                            const reqJuz = getBranchRequiredJuz(b.name);
 
-                                        return (
-                                            <div
-                                                key={b.id}
-                                                onClick={() => setSelectedBranchId(b.id.toString())}
-                                                className={`p-4 rounded-2xl cursor-pointer transition-all border text-right relative flex items-center justify-between gap-3 ${
-                                                    isSelected
-                                                        ? 'bg-amber-500/10 dark:bg-amber-500/15 border-2 border-amber-500 shadow-md shadow-amber-500/10 scale-[1.01]'
-                                                        : 'bg-slate-50/80 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-700/70 hover:border-amber-300 dark:hover:border-amber-700/60 hover:bg-amber-50/30'
-                                                }`}
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    {/* Radio indicator */}
-                                                    <div className={`w-5 h-5 rounded-full flex items-center justify-center border-2 transition-all shrink-0 ${
-                                                        isSelected 
-                                                            ? 'border-amber-500 bg-amber-500 text-white' 
-                                                            : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'
-                                                    }`}>
-                                                        {isSelected && (
-                                                            <div className="w-2 h-2 rounded-full bg-white"></div>
-                                                        )}
-                                                    </div>
-
-                                                    <div>
-                                                        <div className="font-black text-slate-800 dark:text-white text-base flex items-center gap-2">
-                                                            <span>{b.name}</span>
-                                                            {reqJuz === studentJuz && (
-                                                                <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold">
-                                                                    أقصى محفوظ
-                                                                </span>
+                                            return (
+                                                <div
+                                                    key={b.id}
+                                                    onClick={() => setSelectedBranchId(b.id.toString())}
+                                                    className={`p-3.5 rounded-xl cursor-pointer transition-all border text-right relative flex items-center justify-between gap-3 ${
+                                                        isSelected
+                                                            ? 'bg-amber-500/15 dark:bg-amber-500/20 border-2 border-amber-500 shadow-md shadow-amber-500/10 scale-[1.005]'
+                                                            : 'bg-white dark:bg-slate-900/80 border-slate-200/80 dark:border-slate-800/80 hover:border-amber-400/50 dark:hover:border-amber-600/50 hover:bg-amber-50/20 dark:hover:bg-slate-850 shadow-xs'
+                                                    }`}
+                                                >
+                                                    <div className="flex items-center gap-3">
+                                                        {/* Radio indicator */}
+                                                        <div className={`w-5 h-5 rounded-full flex items-center justify-center border-2 transition-all shrink-0 ${
+                                                            isSelected 
+                                                                ? 'border-amber-500 bg-amber-500 text-white' 
+                                                                : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'
+                                                        }`}>
+                                                            {isSelected && (
+                                                                <div className="w-2 h-2 rounded-full bg-white"></div>
                                                             )}
                                                         </div>
-                                                        <div className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 flex items-center gap-2">
-                                                            <span>{b.questionsCount} أسئلة</span>
-                                                            <span>•</span>
-                                                            <span>{b.linesPerQuestion} أسطر لكل سؤال</span>
+
+                                                        <div>
+                                                            <div className="font-black text-slate-800 dark:text-white text-base flex items-center gap-2">
+                                                                <span>{b.name}</span>
+                                                                {reqJuz === studentJuz && (
+                                                                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold">
+                                                                        أقصى محفوظ
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 flex items-center gap-2">
+                                                                <span>{b.questionsCount} أسئلة</span>
+                                                                <span>•</span>
+                                                                <span>{b.linesPerQuestion} أسطر لكل سؤال</span>
+                                                            </div>
                                                         </div>
                                                     </div>
-                                                </div>
 
-                                                <div className="text-left shrink-0">
-                                                    {bTajweedLvl > 0 ? (
-                                                        <span className="text-[11px] font-black px-2.5 py-1 rounded-xl bg-amber-100/80 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-200/50 dark:border-amber-800/40">
-                                                            تجويد نظري (م {bTajweedLvl})
-                                                        </span>
-                                                    ) : (
-                                                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-700/50 dark:text-slate-400">
-                                                            معفي من النظري
-                                                        </span>
-                                                    )}
+                                                    <div className="text-left shrink-0">
+                                                        {bTajweedLvl > 0 ? (
+                                                            <span className="text-[11px] font-black px-2.5 py-1 rounded-xl bg-amber-100/80 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-200/50 dark:border-amber-800/40">
+                                                                تجويد نظري (م {bTajweedLvl})
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-700/50 dark:text-slate-400">
+                                                                معفي من النظري
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        );
-                                    })}
+                                            );
+                                        })}
+                                    </div>
+
+                                    {/* Soft bottom gradient fade */}
+                                    <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-10 bg-gradient-to-t from-slate-100 via-slate-100/60 to-transparent dark:from-slate-900/90 dark:via-slate-900/40 dark:to-transparent rounded-b-2xl z-10" />
                                 </div>
                             )}
                         </div>
