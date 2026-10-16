@@ -2,11 +2,13 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
+import { formatExamResultMessage, copyToClipboard } from '../utils/examMessage';
 
 export default function ExamHistoryModal({ isOpen, onClose, student, exams, onDeleteExam }) {
     const router = useRouter();
     const [deletingId, setDeletingId] = useState(null);
     const [examToDelete, setExamToDelete] = useState(null);
+    const [copiedExamId, setCopiedExamId] = useState(null);
     
     if (!isOpen) return null;
 
@@ -32,6 +34,18 @@ export default function ExamHistoryModal({ isOpen, onClose, student, exams, onDe
             toast.error('خطأ في الاتصال بالخادم');
         } finally {
             setDeletingId(null);
+        }
+    };
+
+    const handleCopyExamMessage = async (exam) => {
+        const msg = formatExamResultMessage(exam, student?.name);
+        const success = await copyToClipboard(msg);
+        if (success) {
+            setCopiedExamId(exam.id);
+            toast.success(`تم نسخ رسالة نتيجة (${exam.branchName}) بنجاح! 📋`);
+            setTimeout(() => setCopiedExamId(null), 2500);
+        } else {
+            toast.error('تعذر نسخ الرسالة');
         }
     };
 
@@ -126,12 +140,37 @@ export default function ExamHistoryModal({ isOpen, onClose, student, exams, onDe
                                             )}
                                         </div>
 
-                                        <button
-                                            onClick={() => router.push(`/teacher/exams/${exam.id}/evaluate`)}
-                                            className="w-full sm:w-auto px-6 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-xl font-bold transition-transform active:scale-95 text-sm shrink-0"
-                                        >
-                                            {exam.status === 'APPROVED' ? 'عرض التقييم' : 'متابعة الاختبار'}
-                                        </button>
+                                        <div className="flex items-center gap-2 w-full sm:w-auto">
+                                            {exam.status === 'APPROVED' && (
+                                                <button
+                                                    onClick={() => handleCopyExamMessage(exam)}
+                                                    className={`py-2 px-3 sm:px-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 border ${
+                                                        copiedExamId === exam.id
+                                                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                                            : 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                                    }`}
+                                                    title="نسخ رسالة النتيجة لإرسالها لولي الأمر"
+                                                >
+                                                    {copiedExamId === exam.id ? (
+                                                        <>
+                                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" /></svg>
+                                                            <span>تم النسخ!</span>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
+                                                            <span>نسخ الرسالة</span>
+                                                        </>
+                                                    )}
+                                                </button>
+                                            )}
+                                            <button
+                                                onClick={() => router.push(`/teacher/exams/${exam.id}/evaluate`)}
+                                                className="flex-1 sm:flex-none px-5 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-xl font-bold transition-transform active:scale-95 text-xs sm:text-sm shrink-0 text-center"
+                                            >
+                                                {exam.status === 'APPROVED' ? 'عرض التقييم' : 'متابعة الاختبار'}
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             ))

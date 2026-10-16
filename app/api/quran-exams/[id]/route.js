@@ -30,6 +30,32 @@ export async function GET(request, { params }) {
     }
 }
 
+export async function PATCH(request, { params }) {
+    const { id } = await params;
+    try {
+        const body = await request.json();
+        const examId = parseInt(id);
+
+        const updateData = {};
+        if (typeof body.tajweedTheoScore === 'number') {
+            updateData.tajweedTheoScore = Number(body.tajweedTheoScore.toFixed(2));
+        }
+        if (body.rulesSnapshot) {
+            updateData.rulesSnapshot = body.rulesSnapshot;
+        }
+
+        const updated = await prisma.quranExam.update({
+            where: { id: examId },
+            data: updateData
+        });
+
+        return NextResponse.json(updated);
+    } catch (error) {
+        console.error("Error updating exam:", error);
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+}
+
 export async function DELETE(request, { params }) {
     const { id } = await params;
     
@@ -61,3 +87,4 @@ export async function DELETE(request, { params }) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 }
+

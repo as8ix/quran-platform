@@ -37,12 +37,18 @@ export const getHighestEligibleBranch = (juzCount) => {
 export const getPendingEligibleBranches = (juzCount, currentSurahId, certificates = []) => {
     const earnedBranchNumbers = certificates.map(cert => parseInt(cert.branchNumber));
     
+    let effectiveJuz = typeof juzCount === 'number' ? juzCount : 0;
+    if (currentSurahId) {
+        if (currentSurahId <= 1 && effectiveJuz < 30) effectiveJuz = 30;
+        else if (currentSurahId <= 4 && effectiveJuz < 25) effectiveJuz = 25; // Reaching An-Nisaa means Al-Ma'idah is completed
+    }
+    
     return KHAYRUKUM_BRANCHES.filter(branch => {
-        const hasJuz = juzCount >= branch.juzRequired;
+        const hasJuz = effectiveJuz >= branch.juzRequired;
         // Since memorization goes from 114 to 1, reaching past the branch means currentSurahId < endSurahId
         // Exception: Branch 11 (Whole Quran) where endSurahId is 1, and there is no surah < 1.
         const hasPassedSurah = currentSurahId ? 
-            (branch.number === 11 && juzCount >= 30 ? true : currentSurahId < branch.endSurahId) 
+            (branch.number === 11 && effectiveJuz >= 30 ? true : currentSurahId < branch.endSurahId) 
             : true;
         
         return hasJuz && hasPassedSurah && !earnedBranchNumbers.includes(branch.number);

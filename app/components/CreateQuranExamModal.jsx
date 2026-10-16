@@ -28,7 +28,14 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [includeTajweedTheo, setIncludeTajweedTheo] = useState(true);
 
-    const studentJuz = Number(student?.juzCount || 0);
+    const currentSurahId = Number(student?.currentHifzSurahId || 114);
+    let calculatedJuz = Number(student?.juzCount || 0);
+    // If student reached An-Nisaa (<= 4), they completed Al-Ma'idah and are eligible for 25 juz
+    if (currentSurahId <= 1 && calculatedJuz < 30) calculatedJuz = 30;
+    else if (currentSurahId <= 4 && calculatedJuz < 25) calculatedJuz = 25;
+    else if (currentSurahId <= 5 && calculatedJuz < 24) calculatedJuz = 24;
+
+    const studentJuz = calculatedJuz;
 
     useEffect(() => {
         if (!isOpen) return;

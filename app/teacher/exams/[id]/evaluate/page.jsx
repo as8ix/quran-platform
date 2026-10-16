@@ -7,6 +7,7 @@ import Navbar from '../../../../components/Navbar';
 import LoadingScreen from '../../../../components/LoadingScreen';
 import BackButton from '../../../../components/BackButton';
 import { quranData } from '../../../../data/quranData';
+import { formatExamResultMessage, copyToClipboard, openWhatsAppShare, getExamGradeInfo } from '../../../../utils/examMessage';
 
 export default function EvaluateExamPage() {
     const { id } = useParams();
@@ -17,6 +18,7 @@ export default function EvaluateExamPage() {
     const [user, setUser] = useState(null);
     const [finalizing, setFinalizing] = useState(false);
     const [confirmModal, setConfirmModal] = useState(null);
+    const [copied, setCopied] = useState(false);
     const fetchedRef = useRef(false);
 
     useEffect(() => {
@@ -149,19 +151,25 @@ export default function EvaluateExamPage() {
     const totalCount = exam?.questions ? exam.questions.length : 0;
     const firstUnansweredQuestion = exam?.questions ? (exam.questions.find(q => !q.isAnswered) || exam.questions[0]) : null;
 
-    const getGradeInfo = (score, max) => {
-        if (!max || score == null) return { text: '', color: 'text-slate-500', bg: 'bg-slate-100' };
-        const pct = (score / max) * 100;
-        if (pct >= 95) return { text: 'ممتاز مرتفع 🌟', color: 'text-emerald-700 dark:text-emerald-400', bg: 'bg-emerald-100 dark:bg-emerald-900/30' };
-        if (pct >= 90) return { text: 'ممتاز ✨', color: 'text-emerald-700 dark:text-emerald-400', bg: 'bg-emerald-100 dark:bg-emerald-900/30' };
-        if (pct >= 80) return { text: 'جيد جداً 👍', color: 'text-sky-700 dark:text-sky-400', bg: 'bg-sky-100 dark:bg-sky-900/30' };
-        if (pct >= 70) return { text: 'جيد 👏', color: 'text-amber-700 dark:text-amber-400', bg: 'bg-amber-100 dark:bg-amber-900/30' };
-        if (pct >= 60) return { text: 'مقبول', color: 'text-orange-700 dark:text-orange-400', bg: 'bg-orange-100 dark:bg-orange-900/30' };
-        return { text: 'غير مجتاز', color: 'text-rose-700 dark:text-rose-400', bg: 'bg-rose-100 dark:bg-rose-900/30' };
+    const maxScore = (exam.hifzScoreWeight ?? 80) + (exam.tajweedAppWeight ?? 20) + (exam.tajweedTheoWeight ?? 0);
+    const grade = getExamGradeInfo(exam.finalScore, maxScore);
+
+    const handleCopyResult = async () => {
+        const msg = formatExamResultMessage(exam, exam.student?.name);
+        const success = await copyToClipboard(msg);
+        if (success) {
+            setCopied(true);
+            toast.success('تم نسخ رسالة النتيجة بنجاح! 📋');
+            setTimeout(() => setCopied(false), 2500);
+        } else {
+            toast.error('تعذر نسخ الرسالة، يرجى التحديد والنسخ يدوياً');
+        }
     };
 
-    const maxScore = (exam.hifzScoreWeight || 80) + (exam.tajweedAppWeight || 15) + (exam.tajweedTheoWeight || 5);
-    const grade = getGradeInfo(exam.finalScore, maxScore);
+    const handleShareWhatsApp = () => {
+        const msg = formatExamResultMessage(exam, exam.student?.name);
+        openWhatsAppShare(msg);
+    };
 
     return (
         <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 font-noto" dir="rtl">
@@ -178,8 +186,10 @@ export default function EvaluateExamPage() {
                 {exam.status === 'APPROVED' ? (
                     <div className="space-y-6 animate-in fade-in zoom-in duration-300">
                         <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden p-8 md:p-12 text-center relative">
-                            <div className="w-24 h-24 bg-gradient-to-tr from-emerald-500 to-teal-400 text-white rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-emerald-500/20 text-4xl">
-                                🏆
+                            <div className="w-24 h-24 bg-gradient-to-tr from-emerald-500 to-teal-400 text-white rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-emerald-500/20">
+                                <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                                </svg>
                             </div>
                             <span className={`px-4 py-1.5 rounded-full text-sm font-black inline-block mb-3 ${grade.bg} ${grade.color}`}>
                                 التقدير: {grade.text}
@@ -199,7 +209,7 @@ export default function EvaluateExamPage() {
                             </div>
 
                             {/* Score Breakdown Grid */}
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-2xl mx-auto mb-8">
+                            <div className={`grid grid-cols-1 ${exam.tajweedTheoWeight > 0 ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-4 max-w-2xl mx-auto mb-8`}>
                                 <div className="p-4 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-2xl border border-emerald-100 dark:border-emerald-900/30">
                                     <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-1">درجة الحفظ والتلاوة</div>
                                     <div className="text-2xl font-black text-emerald-600 dark:text-emerald-300">
@@ -212,11 +222,55 @@ export default function EvaluateExamPage() {
                                         {exam.tajweedAppScore ?? exam.tajweedAppWeight} <span className="text-sm text-slate-400">/ {exam.tajweedAppWeight}</span>
                                     </div>
                                 </div>
-                                <div className="p-4 bg-purple-50/50 dark:bg-purple-950/20 rounded-2xl border border-purple-100 dark:border-purple-900/30">
-                                    <div className="text-xs font-bold text-purple-700 dark:text-purple-400 mb-1">التجويد النظري</div>
-                                    <div className="text-2xl font-black text-purple-600 dark:text-purple-300">
-                                        {exam.tajweedTheoScore ?? exam.tajweedTheoWeight} <span className="text-sm text-slate-400">/ {exam.tajweedTheoWeight}</span>
+                                {exam.tajweedTheoWeight > 0 && (
+                                    <div className="p-4 bg-purple-50/50 dark:bg-purple-950/20 rounded-2xl border border-purple-100 dark:border-purple-900/30">
+                                        <div className="text-xs font-bold text-purple-700 dark:text-purple-400 mb-1">التجويد النظري</div>
+                                        <div className="text-2xl font-black text-purple-600 dark:text-purple-300">
+                                            {exam.tajweedTheoScore ?? exam.tajweedTheoWeight} <span className="text-sm text-slate-400">/ {exam.tajweedTheoWeight}</span>
+                                        </div>
                                     </div>
+                                )}
+                            </div>
+
+                            {/* Share / Copy Result Box */}
+                            <div className="max-w-xl mx-auto p-5 bg-slate-50 dark:bg-slate-800/40 rounded-3xl border border-slate-200/80 dark:border-slate-700/80 mb-8 space-y-4">
+                                <div className="text-sm font-bold text-slate-700 dark:text-slate-200 text-center pb-1">
+                                    <span>📨 إرسال ومشاركة النتيجة لولي الأمر</span>
+                                </div>
+
+                                <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={handleCopyResult}
+                                        className={`w-full sm:flex-1 py-3.5 px-6 rounded-2xl font-black text-sm flex items-center justify-center gap-2.5 transition-all shadow-md active:scale-95 ${
+                                            copied 
+                                                ? 'bg-emerald-600 text-white shadow-emerald-600/30' 
+                                                : 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-emerald-500/20'
+                                        }`}
+                                    >
+                                        {copied ? (
+                                            <>
+                                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" /></svg>
+                                                <span>تم نسخ الرسالة بنجاح!</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
+                                                <span>نسخ رسالة النتيجة</span>
+                                            </>
+                                        )}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={handleShareWhatsApp}
+                                        className="w-full sm:flex-1 py-3.5 px-6 bg-[#25D366] hover:bg-[#20ba59] text-white rounded-2xl font-black text-sm flex items-center justify-center gap-2.5 transition-all shadow-md shadow-[#25D366]/20 active:scale-95"
+                                    >
+                                        <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                                            <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/>
+                                        </svg>
+                                        <span>إرسال عبر واتساب</span>
+                                    </button>
                                 </div>
                             </div>
 
@@ -231,8 +285,10 @@ export default function EvaluateExamPage() {
                 ) : (
                     /* State 2: Exam In Preparation / Ready -> Clean Launch Hub */
                     <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden p-8 md:p-12 text-center animate-in fade-in duration-300">
-                        <div className="w-20 h-20 bg-amber-50 dark:bg-amber-900/20 text-amber-600 rounded-3xl flex items-center justify-center mx-auto mb-6 text-3xl shadow-sm">
-                            🎯
+                        <div className="w-20 h-20 bg-amber-500/10 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm">
+                            <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
                         </div>
 
                         <span className="px-4 py-1.5 rounded-full text-xs font-black bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 inline-block mb-3">
@@ -249,16 +305,25 @@ export default function EvaluateExamPage() {
                         {/* Specs Pills */}
                         <div className="flex flex-wrap justify-center gap-3 mb-10">
                             <span className="bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 px-4 py-2 rounded-2xl text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                                <span>📖</span> الفرع: {exam.branchName}
+                                <svg className="w-4 h-4 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                                </svg>
+                                <span>الفرع: {exam.branchName}</span>
                             </span>
                             <span className="bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 px-4 py-2 rounded-2xl text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                                <span>🔢</span> أسئلة الحفظ: {totalCount} أسئلة
+                                <svg className="w-4 h-4 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" />
+                                </svg>
+                                <span>أسئلة الحفظ: {totalCount} أسئلة</span>
                             </span>
                             <span className="bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 px-4 py-2 rounded-2xl text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                                <span>📏</span> مقدار السؤال: {exam.linesPerQuestion} أسطر
+                                <svg className="w-4 h-4 text-sky-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                                </svg>
+                                <span>مقدار السؤال: {exam.linesPerQuestion} أسطر</span>
                             </span>
                             <span className="bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 px-4 py-2 rounded-2xl text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                                <span>🎓</span> التجويد النظري: {exam.tajweedTheoWeight > 0 ? 'سؤالان (5 درجات)' : 'معفي'}
+                                <span>التجويد النظري: {exam.tajweedTheoWeight > 0 ? 'سؤالان (5 درجات)' : 'معفي'}</span>
                             </span>
                         </div>
 
@@ -280,8 +345,10 @@ export default function EvaluateExamPage() {
 
                         {/* Computer Recommendation Notice */}
                         <div className="max-w-md mx-auto mb-6 p-4 rounded-2xl bg-amber-500/10 dark:bg-amber-950/30 border border-amber-300/80 dark:border-amber-700/60 flex items-start gap-3.5 text-right text-amber-900 dark:text-amber-200 shadow-xs">
-                            <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0 text-xl font-bold">
-                                💻
+                            <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                                <svg className="w-5 h-5 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                </svg>
                             </div>
                             <div className="text-xs md:text-sm leading-relaxed">
                                 <span className="block font-black text-amber-950 dark:text-amber-100 text-sm mb-0.5">
@@ -291,40 +358,52 @@ export default function EvaluateExamPage() {
                             </div>
                         </div>
 
-                        {/* Primary Action Button */}
+                        {/* Primary Action Buttons: Examiner's choice to start with Hifz or Theoretical Tajweed */}
                         {firstUnansweredQuestion ? (
-                            <div className="space-y-4">
+                            <div className="flex flex-col items-center gap-3 max-w-md mx-auto">
                                 <button
                                     onClick={() => router.push(`/teacher/exams/${id}/evaluate/${firstUnansweredQuestion.id}`)}
-                                    className="w-full max-w-sm py-4 px-8 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-2xl font-black text-xl shadow-xl shadow-emerald-500/25 transition-all active:scale-[0.98] inline-flex items-center justify-center gap-3"
+                                    className="w-full py-4 px-8 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-2xl font-black text-lg md:text-xl shadow-xl shadow-emerald-500/25 transition-all active:scale-[0.98] inline-flex items-center justify-center gap-3"
                                 >
-                                    <span>{answeredCount === 0 ? '🚀 بدء الاختبار الآن' : `▶️ متابعة الاختبار (السؤال ${firstUnansweredQuestion.order})`}</span>
+                                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                                    <span>
+                                        {answeredCount === 0 
+                                            ? (exam.tajweedTheoWeight > 0 ? 'بدء أسئلة الحفظ والتلاوة أولاً' : 'بدء الاختبار الآن') 
+                                            : `متابعة الحفظ والتلاوة (السؤال ${firstUnansweredQuestion.order})`}
+                                    </span>
                                     <svg className="w-5 h-5 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
                                 </button>
-                                
-                                {answeredCount === 0 && (
-                                    <div>
+
+                                {/* Optional choice to take Theoretical Tajweed at the beginning */}
+                                {exam.tajweedTheoWeight > 0 && (
+                                    exam.tajweedTheoScore !== null && exam.tajweedTheoScore !== undefined ? (
+                                        <div className="w-full py-2.5 px-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-900/40 text-emerald-700 dark:text-emerald-400 text-xs font-bold flex items-center justify-center gap-2">
+                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" /></svg>
+                                            <span>تم رصد التجويد النظري: {exam.tajweedTheoScore} من {exam.tajweedTheoWeight} درجات</span>
+                                        </div>
+                                    ) : (
                                         <button
-                                            onClick={handleRegenerateQuestions}
-                                            disabled={generating}
-                                            className="text-xs font-bold text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 transition-colors inline-flex items-center gap-1.5 py-2 px-3 rounded-lg disabled:opacity-50"
+                                            onClick={() => router.push(`/teacher/exams/${id}/evaluate/tajweed-theo`)}
+                                            className="w-full py-3.5 px-6 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-2xl font-black text-sm md:text-base shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2.5"
                                         >
-                                            <span className={generating ? 'animate-spin' : ''}>🔄</span>
-                                            <span>توليد نموذج أسئلة آخر</span>
+                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                                            <span>{answeredCount === 0 ? 'أو بدء التجويد النظري أولاً (سؤالان)' : 'أو الانتقال للتجويد النظري الآن'}</span>
                                         </button>
-                                    </div>
+                                    )
                                 )}
                             </div>
-                        ) : exam.tajweedTheoWeight > 0 ? (
+                        ) : (exam.tajweedTheoWeight > 0 && (exam.tajweedTheoScore === null || exam.tajweedTheoScore === undefined)) ? (
                             <div className="space-y-4">
-                                <div className="text-sm font-bold text-emerald-600 mb-2">
-                                    ✅ اكتملت أسئلة الحفظ والتلاوة!
+                                <div className="text-sm font-bold text-emerald-600 mb-2 flex items-center justify-center gap-1.5">
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" /></svg>
+                                    <span>اكتملت أسئلة الحفظ والتلاوة!</span>
                                 </div>
                                 <button
                                     onClick={() => router.push(`/teacher/exams/${id}/evaluate/tajweed-theo`)}
                                     className="w-full max-w-sm py-4 px-8 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-2xl font-black text-xl shadow-xl shadow-amber-500/25 transition-all active:scale-[0.98] inline-flex items-center justify-center gap-3"
                                 >
-                                    <span>📖 محطة التجويد النظري (سؤالان)</span>
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                                    <span>محطة التجويد النظري (سؤالان)</span>
                                     <svg className="w-5 h-5 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
                                 </button>
                             </div>
@@ -334,7 +413,8 @@ export default function EvaluateExamPage() {
                                 disabled={finalizing}
                                 className="w-full max-w-sm py-4 px-8 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-2xl font-black text-xl shadow-xl shadow-emerald-500/25 transition-all active:scale-[0.98] inline-flex items-center justify-center gap-3"
                             >
-                                <span>🏁 اعتماد النتيجة النهائية</span>
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                <span>اعتماد النتيجة النهائية</span>
                             </button>
                         )}
                     </div>

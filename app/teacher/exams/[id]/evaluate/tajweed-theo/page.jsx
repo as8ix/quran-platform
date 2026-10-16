@@ -80,6 +80,47 @@ export default function TajweedTheoEvaluationPage() {
 
     const totalTheoScore = Object.values(scores).reduce((acc, curr) => acc + Number(curr || 0), 0);
 
+    const answeredQuestionsCount = exam?.questions?.filter(q => q.isAnswered).length || 0;
+    const totalQuestionsCount = exam?.questions?.length || 0;
+    const isHifzCompleted = totalQuestionsCount > 0 && answeredQuestionsCount === totalQuestionsCount;
+    const firstUnansweredQuestion = exam?.questions?.find(q => !q.isAnswered) || exam?.questions?.[0];
+
+    // Save Tajweed score and proceed to Hifz questions (when Tajweed is taken at the beginning)
+    const handleSaveAndGoToHifz = async () => {
+        setIsSubmitting(true);
+        try {
+            const res = await fetch(`/api/quran-exams/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    tajweedTheoScore: totalTheoScore,
+                    rulesSnapshot: {
+                        ...(exam.rulesSnapshot || {}),
+                        tajweedQuestions: questions,
+                        tajweedAnswers: scores
+                    }
+                })
+            });
+
+            if (res.ok) {
+                toast.success('تم حفظ درجة التجويد النظري! جاري الانتقال لأسئلة الحفظ... 📖');
+                if (firstUnansweredQuestion) {
+                    router.push(`/teacher/exams/${id}/evaluate/${firstUnansweredQuestion.id}`);
+                } else {
+                    router.push(`/teacher/exams/${id}/evaluate`);
+                }
+            } else {
+                toast.error('حدث خطأ أثناء حفظ درجة التجويد');
+            }
+        } catch (err) {
+            console.error(err);
+            toast.error('خطأ في الاتصال بالخادم');
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    // Finalize exam (when Tajweed is taken at the end)
     const handleFinalize = async () => {
         setIsSubmitting(true);
         try {
@@ -263,18 +304,24 @@ export default function TajweedTheoEvaluationPage() {
                     </div>
 
                     <button
-                        onClick={handleFinalize}
+                        onClick={isHifzCompleted ? handleFinalize : handleSaveAndGoToHifz}
                         disabled={isSubmitting}
                         className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-lg rounded-2xl shadow-xl shadow-emerald-600/20 active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                     >
                         {isSubmitting ? (
                             <>
                                 <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-                                <span>جاري اعتماد النتيجة...</span>
+                                <span>جاري المعالجة...</span>
+                            </>
+                        ) : isHifzCompleted ? (
+                            <>
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                <span>اعتماد النتيجة النهائية للاختبار</span>
+                                <span className="text-xl">←</span>
                             </>
                         ) : (
                             <>
-                                <span>🏁 اعتماد النتيجة النهائية للاختبار</span>
+                                <span>حفظ درجة التجويد والانتقال لأسئلة الحفظ والتلاوة</span>
                                 <span className="text-xl">←</span>
                             </>
                         )}

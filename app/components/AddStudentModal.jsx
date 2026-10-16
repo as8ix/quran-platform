@@ -142,6 +142,8 @@ export default function AddStudentModal({ isOpen, onClose, onAdd, student, halaq
             // Calculate exact juz based on pages (604 pages total)
             const pagesMemorized = 605 - surah.startPage;
             let exactJuz = Math.floor(pagesMemorized / 20);
+            // Reaching Surah An-Nisaa (<= 4) means Al-Ma'idah is completed (25 juz)
+            if (surah.id <= 4 && exactJuz < 25) exactJuz = 25;
             if (exactJuz > 30) exactJuz = 30;
             setJuzCount(exactJuz);
         }

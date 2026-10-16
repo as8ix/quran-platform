@@ -267,11 +267,11 @@ export default function ExamMushafViewer({
     }
 
     return (
-        <div className="w-full flex flex-wrap justify-center gap-6 rounded-2xl">
+        <div className="w-full flex flex-nowrap items-start justify-center gap-3 sm:gap-5 rounded-2xl overflow-x-auto py-1 custom-scrollbar">
             {pagesData.map(pd => (
                 <div 
                     key={pd.page} 
-                    className="w-[90%] max-w-[340px] md:max-w-[400px] lg:max-w-[320px] xl:max-w-[380px] aspect-[1/1.55] bg-white shadow-md rounded-xl overflow-hidden shrink-0 border border-slate-100 dark:border-slate-800"
+                    className="w-full max-w-[300px] sm:max-w-[340px] md:max-w-[380px] xl:max-w-[420px] aspect-[1/1.55] bg-white shadow-md rounded-xl overflow-hidden shrink-0 border border-slate-100 dark:border-slate-800"
                 >
                     <SinglePageView 
                         pageData={pd.data} 

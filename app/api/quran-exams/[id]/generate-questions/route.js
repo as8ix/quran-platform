@@ -115,7 +115,13 @@ export async function POST(request, { params }) {
         const startJuz = Math.max(1, 31 - juzNum);
         const endJuz = 30;
 
-        const startPage = JUZ_PAGES[startJuz - 1].startPage;
+        let startPage = JUZ_PAGES[startJuz - 1].startPage;
+        // In 25-juz branch: strictly starts at Surah Al-Ma'idah (page 106).
+        // Pages 102 to 105 belong to Surah An-Nisaa and must not enter the exam!
+        if (juzNum === 25) {
+            startPage = 106;
+        }
+
         // Exclude pages > 600 from question starts (Surahs 103-114 like Al-Ikhlas, Al-Falaq, An-Nas are trivial for exam starts)
         const effectiveMaxStartPage = Math.min(600, JUZ_PAGES[endJuz - 1].endPage);
 
@@ -133,6 +139,9 @@ export async function POST(request, { params }) {
             for (let sId = 1; sId <= 114; sId++) {
                 // Strictly disallow starting in trivial surahs 103 to 114 (Al-Asr to An-Nas)
                 if (sId >= 103) continue;
+
+                // For 25-juz branch: strictly disallow starting in Surah An-Nisaa or earlier
+                if (juzNum === 25 && sId <= 4) continue;
 
                 const totalAyahs = getSurahAyahCount(sId);
                 if (!totalAyahs) continue;

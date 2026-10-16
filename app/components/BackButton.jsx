@@ -6,7 +6,8 @@ import { useEffect } from 'react';
 export default function BackButton({ 
     href, 
     text = "رجوع", 
-    className = "" 
+    className = "",
+    disableHotkey = false
 }) {
     const router = useRouter();
 
@@ -19,6 +20,8 @@ export default function BackButton({
     };
 
     useEffect(() => {
+        if (disableHotkey) return;
+
         const handleKeyDown = (e) => {
             // Check if user is typing in an input or textarea
             const isTyping = e.target.tagName === 'INPUT' || 
@@ -33,7 +36,7 @@ export default function BackButton({
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [href, router]); // Re-run if href changes to ensure correct target
+    }, [href, router, disableHotkey]); // Re-run if href changes to ensure correct target
 
     return (
         <button

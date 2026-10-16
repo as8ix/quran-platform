@@ -100,6 +100,9 @@ export default function QuestionEvaluatePage() {
             return { ...prev, questions: updatedQs };
         });
 
+        // Keep teacher's scroll position locked so they don't get yanked up
+        const currentScrollY = typeof window !== 'undefined' ? window.scrollY : 0;
+
         const nextQ = exam.questions[targetIndex];
         setCurrentIndex(targetIndex);
         setErrors(nextQ.errors || []);
@@ -108,6 +111,13 @@ export default function QuestionEvaluatePage() {
         toast.success(`تم تقفيل السؤال (${question.order}) نهائياً والانتقال للتالي 🔒`, { duration: 2500 });
         // Update URL quietly without triggering full Next.js page re-render
         window.history.replaceState(null, '', `/teacher/exams/${id}/evaluate/${nextQ.id}`);
+
+        // Restore scroll position cleanly
+        if (typeof window !== 'undefined') {
+            requestAnimationFrame(() => {
+                window.scrollTo({ top: currentScrollY, behavior: 'instant' });
+            });
+        }
     };
 
     const handleAddError = async (type, deduction, notes) => {
@@ -198,8 +208,8 @@ export default function QuestionEvaluatePage() {
         if (currentIndex < exam.questions.length - 1) {
             // Lock current question and advance immediately
             lockAndGoToNext(currentIndex + 1);
-        } else if (exam.tajweedTheoWeight > 0) {
-            // Last question & has Theoretical Tajweed -> lock and navigate to Tajweed station
+        } else if (exam.tajweedTheoWeight > 0 && (exam.tajweedTheoScore === null || exam.tajweedTheoScore === undefined)) {
+            // Last question & has Theoretical Tajweed and NOT answered yet -> lock and navigate to Tajweed station
             setIsSubmitting(true);
             try {
                 await fetch(`/api/quran-exams/${id}/questions/${question.id}`, {
@@ -211,7 +221,7 @@ export default function QuestionEvaluatePage() {
             toast.success('تم تقفيل أسئلة الحفظ! جاري الانتقال للتجويد النظري... 📖');
             router.push(`/teacher/exams/${id}/evaluate/tajweed-theo`);
         } else {
-            // Final question & No theoretical tajweed -> lock and finalize exam
+            // Final question & (No theoretical tajweed OR Theoretical Tajweed was ALREADY answered at the beginning!) -> lock and finalize exam
             setIsSubmitting(true);
             try {
                 await fetch(`/api/quran-exams/${id}/questions/${question.id}`, {
@@ -219,7 +229,13 @@ export default function QuestionEvaluatePage() {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ isAnswered: true })
                 });
-                const finRes = await fetch(`/api/quran-exams/${id}/finalize`, { method: 'POST' });
+                const finRes = await fetch(`/api/quran-exams/${id}/finalize`, { 
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        tajweedTheoScore: exam.tajweedTheoScore
+                    })
+                });
                 if (finRes.ok) {
                     toast.success('تم تقفيل الاختبار واعتماد النتيجة النهائية بنجاح! 🏆');
                     router.push(`/teacher/exams/${id}/evaluate`);
@@ -238,18 +254,38 @@ export default function QuestionEvaluatePage() {
 
     // Ribbon ref to automatically scroll active question into view
     const ribbonRef = useRef(null);
+    const errorsRef = useRef(errors);
+    useEffect(() => {
+        errorsRef.current = errors;
+    }, [errors]);
 
-    // Auto-scroll the active question button into view in the ribbon
+    const handleUndoLastError = () => {
+        const curErrors = errorsRef.current;
+        if (!curErrors || curErrors.length === 0) {
+            toast('لا توجد أخطاء مسجلة للتراجع عنها');
+            return;
+        }
+        const lastErr = curErrors[curErrors.length - 1];
+        handleDeleteError(lastErr.id);
+        toast.success(`تم التراجع عن: ${lastErr.notes?.split('|')[0] || 'آخر خطأ'}`);
+    };
+
+    // Auto-scroll ONLY the ribbon horizontally without moving the window vertically
     useEffect(() => {
         if (ribbonRef.current) {
             const activeBtn = ribbonRef.current.querySelector(`[data-q-idx="${currentIndex}"]`);
             if (activeBtn) {
-                activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                const container = ribbonRef.current;
+                const scrollLeft = activeBtn.offsetLeft - container.offsetWidth / 2 + activeBtn.offsetWidth / 2;
+                container.scrollTo({
+                    left: scrollLeft,
+                    behavior: 'smooth'
+                });
             }
         }
     }, [currentIndex]);
 
-    // Keyboard Shortcuts Listener for high-speed evaluation (Navigation only)
+    // Keyboard Shortcuts Listener for high-speed evaluation
     useEffect(() => {
         const handleKeyDown = (e) => {
             // Don't trigger if user is typing in an input
@@ -264,6 +300,22 @@ export default function QuestionEvaluatePage() {
                 // Return to previous question is strictly prohibited
                 e.preventDefault();
                 toast.error('الأسئلة السابقة مقفلة نهائياً ولا يمكن الرجوع إليها 🔒');
+            } else if (e.key === '1') {
+                e.preventDefault();
+                handleAddError('HIFZ', 0.5, 'تنبيه');
+            } else if (e.key === '2') {
+                e.preventDefault();
+                handleAddError('HIFZ', 1.0, 'فتح');
+            } else if (e.key === '3') {
+                e.preventDefault();
+                handleAddError('TAJWEED', 0.25, 'تطبيقي');
+            } else if (e.key === '4') {
+                e.preventDefault();
+                handleAddError('TAJWEED', 0.25, 'نظري');
+            } else if (e.key === 'Backspace' || e.key === 'Delete' || ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z'))) {
+                e.preventDefault();
+                e.stopPropagation();
+                handleUndoLastError();
             } else if (e.key === 'Escape') {
                 setPopover(null);
             }
@@ -302,12 +354,13 @@ export default function QuestionEvaluatePage() {
         <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 font-noto" dir="rtl">
             <Navbar userType="teacher" userName={teacherName} onLogout={() => router.push('/login')} />
             
-            <main className="max-w-5xl mx-auto px-4 pt-28 pb-12 relative" onClick={() => setPopover(null)}>
+            <main className="max-w-[1600px] mx-auto px-4 pt-28 pb-12 relative" onClick={() => setPopover(null)}>
                 {/* Top Bar: Back & Question Navigation Ribbon */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                     <BackButton 
                         href={`/teacher/exams/${id}/evaluate`} 
                         text="خروج مؤقت من الاختبار" 
+                        disableHotkey={true}
                     />
                     
                     {/* Navigation Buttons */}
@@ -324,13 +377,35 @@ export default function QuestionEvaluatePage() {
                             <span>{exam.questions.length}</span>
                         </div>
 
+                        {/* Theoretical Tajweed Status / Quick Jump Button */}
+                        {exam.tajweedTheoWeight > 0 && (
+                            exam.tajweedTheoScore !== null && exam.tajweedTheoScore !== undefined ? (
+                                <div className="text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 px-3 py-1.5 rounded-xl border border-emerald-200/60 dark:border-emerald-800/60 flex items-center gap-1">
+                                    <span>تجويد نظري:</span>
+                                    <span className="font-black">{exam.tajweedTheoScore}/5</span>
+                                    <span>✓</span>
+                                </div>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => router.push(`/teacher/exams/${id}/evaluate/tajweed-theo`)}
+                                    className="text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 px-3 py-1.5 rounded-xl border border-amber-300/60 dark:border-amber-700/60 transition-colors flex items-center gap-1.5"
+                                    title="اختبار التجويد النظري متاح الآن أو في نهاية أسئلة الحفظ"
+                                >
+                                    <span>📖</span>
+                                    <span>التجويد النظري</span>
+                                </button>
+                            )
+                        )}
+
                         <button 
                             onClick={handleNextOrFinish}
                             disabled={isSubmitting}
                             className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-xs md:text-sm transition-all shadow-md hover:shadow-emerald-600/20 flex items-center gap-2 active:scale-95 disabled:opacity-50"
                             title="تقفيل السؤال الحالي نهائياً والانتقال للتالي"
                         >
-                            <span>{isLastQuestion ? (exam.tajweedTheoWeight > 0 ? 'تقفيل الحفظ والانتقال للتجويد النظري 📖' : 'تقفيل واعتماد النتيجة النهائية 🏆') : 'تقفيل السؤال والانتقال للتالي ←'}</span>
+                            <span>{isLastQuestion ? (exam.tajweedTheoWeight > 0 && (exam.tajweedTheoScore === null || exam.tajweedTheoScore === undefined) ? 'تقفيل الحفظ والانتقال للتجويد النظري' : 'تقفيل واعتماد النتيجة النهائية') : 'تقفيل السؤال والانتقال للتالي'}</span>
+                            <svg className="w-4 h-4 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
                         </button>
                     </div>
                 </div>
@@ -339,7 +414,6 @@ export default function QuestionEvaluatePage() {
                 <div className="bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 shadow-sm mb-6" onClick={e => e.stopPropagation()}>
                     <div className="flex items-center justify-between mb-2 px-1">
                         <span className="text-xs font-black text-slate-500 flex items-center gap-1.5">
-                            <span>⚡</span>
                             <span>حالة الأسئلة ({exam.questions.length} أسئلة)</span>
                         </span>
                         <span className="text-[11px] font-bold text-slate-400">
@@ -394,217 +468,214 @@ export default function QuestionEvaluatePage() {
                             );
                         })}
                     </div>
-
-                    {/* Quick Keyboard Helper Strip */}
-                    <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between text-[11px] font-bold text-slate-400 gap-2">
-                        <div className="flex items-center gap-2">
-                            <span>⌨️ للتنقل:</span>
-                            <span className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800 font-mono text-[10px]">← أو Enter</span>
-                            <span>تقفيل السؤال والانتقال للتالي</span>
-                            <span className="text-slate-300">|</span>
-                            <span className="text-amber-500 dark:text-amber-400 flex items-center gap-1 font-semibold">
-                                <span>🔒</span>
-                                <span>السابق مقفل</span>
-                            </span>
-                        </div>
-                        <div className="text-slate-400 font-medium">
-                            <span>🖱️ رصد الأخطاء والخصم بالنقر المباشر</span>
-                        </div>
-                    </div>
                 </div>
 
-                {/* Question Info Header & Interactive Mushaf Viewer */}
-                <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden p-6 mb-6">
-                    <div className="flex items-center gap-4 mb-6">
-                        <div className="w-14 h-14 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 rounded-2xl flex items-center justify-center font-black text-2xl shrink-0">
-                            {question.order}
-                        </div>
-                        <div>
-                            <h1 className="text-xl font-black text-slate-800 dark:text-white">
-                                سورة {getSurahName(question.surahId)}
-                            </h1>
-                            <div className="text-sm font-bold text-slate-500 mt-1 flex flex-wrap gap-2 items-center">
-                                <span>من آية ({question.startAyah})</span>
-                                <span className="text-slate-300">←</span>
-                                <span>إلى سورة {getSurahName(question.endSurahId)} آية ({question.endAyah})</span>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    {/* The Interactive Mushaf Viewer */}
-                    <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-4 border border-slate-100 dark:border-slate-700">
-                        <ExamMushafViewer 
-                            key={question.id}
-                            startPage={question.startPage}
-                            endPage={question.endPage}
-                            startSurah={question.surahId}
-                            startAyah={question.startAyah}
-                            endSurah={question.endSurahId}
-                            endAyah={question.endAyah}
-                        />
-                    </div>
-                </div>
-
-                {/* Grading Controls & Sidebar */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    <div className="lg:col-span-2 space-y-6">
-                        {/* Hifz Errors */}
-                        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm">
-                            <div className="flex items-center justify-between mb-4">
-                                <h2 className="text-lg font-black text-slate-800 dark:text-white flex items-center gap-2">
-                                    <span className="w-2 h-6 bg-rose-500 rounded-full"></span>
+                {/* Main Interactive Row: Right Side = Error Buttons (Vertical & Sticky) | Left Side = Mushaf (Side-by-Side Pages) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start mb-6">
+                    {/* Right Column: Error Action Buttons (Stacked Vertically & Pinned in View) */}
+                    <div className="lg:col-span-3 xl:col-span-3 space-y-4 lg:sticky lg:top-32 self-start z-20 lg:pt-2">
+                        {/* Hifz Errors Box */}
+                        <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-5 border border-slate-100 dark:border-slate-800 shadow-sm">
+                            <div className="flex items-center justify-between mb-3">
+                                <h2 className="text-sm sm:text-base font-black text-slate-800 dark:text-white flex items-center gap-2">
+                                    <span className="w-2 h-4 sm:h-5 bg-rose-500 rounded-full"></span>
                                     <span>أخطاء الحفظ</span>
                                 </h2>
-                                <span className="text-xs font-bold text-slate-400">
-                                    رصد الخصم بالنقر
+                                <span className="text-[11px] font-bold text-slate-400">
+                                    (1, 2)
                                 </span>
                             </div>
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="flex flex-col gap-2.5">
                                 <button 
                                     onClick={() => handleAddError('HIFZ', 0.5, 'تنبيه')}
-                                    className="p-4 rounded-2xl border-2 border-rose-100 dark:border-rose-900/30 bg-rose-50/50 dark:bg-rose-900/10 hover:bg-rose-100 dark:hover:bg-rose-900/30 transition-colors flex flex-col items-center gap-2 text-rose-700 dark:text-rose-400 font-bold active:scale-95"
+                                    className="w-full p-3 rounded-2xl border-2 border-rose-100 dark:border-rose-900/40 bg-rose-50/60 dark:bg-rose-950/20 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-all flex items-center justify-between text-rose-700 dark:text-rose-400 font-bold active:scale-98 shadow-xs"
                                 >
-                                    <span className="text-lg">تنبيه</span>
-                                    <span className="text-xs bg-white dark:bg-slate-800 px-2 py-1 rounded-md shadow-sm">-0.5 درجة</span>
+                                    <div className="flex items-center gap-2.5">
+                                        <span className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono border border-slate-200/50 dark:border-slate-700/50 font-bold">1</span>
+                                        <span className="text-sm font-black">تنبيه</span>
+                                    </div>
+                                    <span className="text-xs bg-white dark:bg-slate-800 px-2.5 py-1 rounded-lg shadow-xs font-black text-rose-600 dark:text-rose-400">-0.5 درجة</span>
                                 </button>
                                 <button 
                                     onClick={() => handleAddError('HIFZ', 1.0, 'فتح')}
-                                    className="p-4 rounded-2xl border-2 border-rose-200 dark:border-rose-900/50 bg-rose-100 dark:bg-rose-900/20 hover:bg-rose-200 dark:hover:bg-rose-900/40 transition-colors flex flex-col items-center gap-2 text-rose-800 dark:text-rose-300 font-bold active:scale-95"
+                                    className="w-full p-3 rounded-2xl border-2 border-rose-200 dark:border-rose-900/60 bg-rose-100/70 dark:bg-rose-900/30 hover:bg-rose-200/80 dark:hover:bg-rose-900/50 transition-all flex items-center justify-between text-rose-800 dark:text-rose-300 font-bold active:scale-98 shadow-xs"
                                 >
-                                    <span className="text-lg">فتح (رد)</span>
-                                    <span className="text-xs bg-white dark:bg-slate-800 px-2 py-1 rounded-md shadow-sm">-1.0 درجة</span>
+                                    <div className="flex items-center gap-2.5">
+                                        <span className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono border border-slate-200/50 dark:border-slate-700/50 font-bold">2</span>
+                                        <span className="text-sm font-black">فتح (رد)</span>
+                                    </div>
+                                    <span className="text-xs bg-white dark:bg-slate-800 px-2.5 py-1 rounded-lg shadow-xs font-black text-rose-700 dark:text-rose-300">-1.0 درجة</span>
                                 </button>
                             </div>
                         </div>
 
-                        {/* Tajweed Errors */}
-                        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm">
-                            <div className="flex items-center justify-between mb-4">
-                                <h2 className="text-lg font-black text-slate-800 dark:text-white flex items-center gap-2">
-                                    <span className="w-2 h-6 bg-sky-500 rounded-full"></span>
+                        {/* Tajweed Errors Box */}
+                        <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-5 border border-slate-100 dark:border-slate-800 shadow-sm">
+                            <div className="flex items-center justify-between mb-3">
+                                <h2 className="text-sm sm:text-base font-black text-slate-800 dark:text-white flex items-center gap-2">
+                                    <span className="w-2 h-4 sm:h-5 bg-sky-500 rounded-full"></span>
                                     <span>أخطاء التجويد</span>
                                 </h2>
-                                <span className="text-xs font-bold text-slate-400">
-                                    رصد الخصم بالنقر
+                                <span className="text-[11px] font-bold text-slate-400">
+                                    (3, 4)
                                 </span>
                             </div>
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="flex flex-col gap-2.5">
                                 <button 
                                     onClick={() => handleAddError('TAJWEED', 0.25, 'تطبيقي')}
-                                    className="p-4 rounded-2xl border-2 border-sky-100 dark:border-sky-900/30 bg-sky-50/50 dark:bg-sky-900/10 hover:bg-sky-100 dark:hover:bg-sky-900/30 transition-colors flex flex-col items-center gap-2 text-sky-700 dark:text-sky-400 font-bold active:scale-95"
+                                    className="w-full p-3 rounded-2xl border-2 border-sky-100 dark:border-sky-900/40 bg-sky-50/60 dark:bg-sky-950/20 hover:bg-sky-100 dark:hover:bg-sky-900/40 transition-all flex items-center justify-between text-sky-700 dark:text-sky-400 font-bold active:scale-98 shadow-xs"
                                 >
-                                    <span className="text-lg">خطأ تطبيقي (جلي)</span>
-                                    <span className="text-xs bg-white dark:bg-slate-800 px-2 py-1 rounded-md shadow-sm">-0.25 درجة</span>
+                                    <div className="flex items-center gap-2.5">
+                                        <span className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono border border-slate-200/50 dark:border-slate-700/50 font-bold">3</span>
+                                        <span className="text-sm font-black">تطبيقي (جلي)</span>
+                                    </div>
+                                    <span className="text-xs bg-white dark:bg-slate-800 px-2.5 py-1 rounded-lg shadow-xs font-black text-sky-600 dark:text-sky-400">-0.25 درجة</span>
                                 </button>
                                 <button 
                                     onClick={() => handleAddError('TAJWEED', 0.25, 'نظري')}
-                                    className="p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors flex flex-col items-center gap-2 text-slate-700 dark:text-slate-300 font-bold active:scale-95"
+                                    className="w-full p-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all flex items-center justify-between text-slate-700 dark:text-slate-300 font-bold active:scale-98 shadow-xs"
                                 >
-                                    <span className="text-lg">خطأ نظري (خفي)</span>
-                                    <span className="text-xs bg-white dark:bg-slate-900 px-2 py-1 rounded-md shadow-sm">-0.25 درجة</span>
+                                    <div className="flex items-center gap-2.5">
+                                        <span className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono border border-slate-200/50 dark:border-slate-700/50 font-bold">4</span>
+                                        <span className="text-sm font-black">نظري (خفي)</span>
+                                    </div>
+                                    <span className="text-xs bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg shadow-xs font-black text-slate-700 dark:text-slate-300">-0.25 درجة</span>
                                 </button>
                             </div>
                         </div>
 
-                        {/* Next Question or Finalize Button */}
-                        <div className="pt-2">
-                            <button 
-                                onClick={handleNextOrFinish}
-                                disabled={isSubmitting}
-                                className={`w-full py-4 px-6 rounded-2xl font-black text-xl shadow-xl transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3 ${
-                                    !isLastQuestion
-                                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-emerald-500/20' 
-                                    : 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-amber-500/20'
-                                }`}
+                        {/* Quick Undo Button */}
+                        {errors.length > 0 && (
+                            <button
+                                onClick={handleUndoLastError}
+                                type="button"
+                                className="w-full py-2.5 px-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-400 border border-rose-200/60 dark:border-rose-900/50 text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-95 shadow-xs"
                             >
-                                <span>
-                                    {isSubmitting 
-                                        ? 'جاري المعالجة...' 
-                                        : !isLastQuestion
-                                            ? `حفظ والانتقال للسؤال التالي (${question.order + 1} من ${exam.questions.length})` 
-                                            : exam.tajweedTheoWeight > 0
-                                                ? 'الانتقال للتجويد النظري (سؤالان - 5 درجات)'
-                                                : '🏁 إنهاء الاختبار واعتماد النتيجة'}
-                                </span>
-                                {!isSubmitting && (
-                                    <span className="text-xl">←</span>
-                                )}
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>
+                                <span>تراجع عن آخر خطأ (Backspace)</span>
                             </button>
-                        </div>
-
-                        {/* Quick Keyboard Shortcuts Legend Bar */}
-                        <div className="p-3 bg-slate-100/70 dark:bg-slate-900/40 rounded-2xl border border-slate-200/60 dark:border-slate-800 text-[11px] font-bold text-slate-500 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
-                            <span>⌨️ اختصارات سريعة:</span>
-                            <span><kbd className="px-1 py-0.5 bg-white dark:bg-slate-800 rounded border">←</kbd> التالي</span>
-                            <span><kbd className="px-1 py-0.5 bg-white dark:bg-slate-800 rounded border">→</kbd> السابق</span>
-                            <span><kbd className="px-1 py-0.5 bg-white dark:bg-slate-800 rounded border">1</kbd> تنبيه</span>
-                            <span><kbd className="px-1 py-0.5 bg-white dark:bg-slate-800 rounded border">2</kbd> فتح</span>
-                            <span><kbd className="px-1 py-0.5 bg-white dark:bg-slate-800 rounded border">3</kbd> تطبيقي</span>
-                            <span><kbd className="px-1 py-0.5 bg-white dark:bg-slate-800 rounded border">4</kbd> خفي</span>
-                            <span><kbd className="px-1 py-0.5 bg-white dark:bg-slate-800 rounded border">⌫</kbd> تراجع</span>
-                        </div>
+                        )}
                     </div>
 
-                    {/* Summary Sidebar */}
-                    <div className="lg:col-span-1">
-                        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm sticky top-28">
-                            <div className="flex items-center justify-between mb-4">
-                                <h2 className="text-lg font-black text-slate-800 dark:text-white">
-                                    سجل أخطاء السؤال {question.order}
-                                </h2>
-                                {errors.length > 0 && (
-                                    <button
-                                        onClick={() => {
-                                            const lastErr = errors[errors.length - 1];
-                                            handleDeleteError(lastErr.id);
-                                        }}
-                                        className="text-xs text-rose-500 hover:text-rose-600 font-bold"
-                                        title="تراجع عن آخر خطأ (Backspace)"
-                                    >
-                                        ↩️ تراجع
-                                    </button>
-                                )}
+                    {/* Left Column: Interactive Mushaf Viewer */}
+                    <div className="lg:col-span-9 xl:col-span-9 bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden p-5">
+                        <div className="flex items-center gap-3.5 mb-4">
+                            <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 rounded-2xl flex items-center justify-center font-black text-xl shrink-0">
+                                {question.order}
                             </div>
-                            
-                            <div className="space-y-4 mb-6">
-                                <div className="flex justify-between items-center text-sm font-bold p-3 bg-rose-50 dark:bg-rose-900/10 rounded-xl text-rose-700 dark:text-rose-400">
-                                    <span>خصم الحفظ:</span>
-                                    <span>{hifzDeductions} درجة</span>
-                                </div>
-                                <div className="flex justify-between items-center text-sm font-bold p-3 bg-sky-50 dark:bg-sky-900/10 rounded-xl text-sky-700 dark:text-sky-400">
-                                    <span>خصم التجويد:</span>
-                                    <span>{tajweedDeductions} درجة</span>
+                            <div>
+                                <h1 className="text-lg font-black text-slate-800 dark:text-white">
+                                    سورة {getSurahName(question.surahId)}
+                                </h1>
+                                <div className="text-xs font-bold text-slate-500 mt-0.5 flex flex-wrap gap-2 items-center">
+                                    <span>من آية ({question.startAyah})</span>
+                                    <span className="text-slate-300">←</span>
+                                    <span>إلى سورة {getSurahName(question.endSurahId)} آية ({question.endAyah})</span>
                                 </div>
                             </div>
+                        </div>
+                        
+                        {/* The Interactive Mushaf Viewer */}
+                        <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-3 border border-slate-100 dark:border-slate-700 min-h-[600px]">
+                            <ExamMushafViewer 
+                                key={question.id}
+                                startPage={question.startPage}
+                                endPage={question.endPage}
+                                startSurah={question.surahId}
+                                startAyah={question.startAyah}
+                                endSurah={question.endSurahId}
+                                endAyah={question.endAyah}
+                            />
+                        </div>
+                    </div>
+                </div>
 
-                            <div className="space-y-2 max-h-60 overflow-y-auto pl-2 custom-scrollbar">
-                                {errors.length === 0 ? (
-                                    <div className="text-center py-6 text-slate-400 text-sm font-bold">
-                                        لا توجد أخطاء مسجلة لهذا السؤال
-                                    </div>
-                                ) : (
-                                    errors.map((error, idx) => (
-                                        <div key={error.id || idx} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                {/* Bottom Section: Errors Summary Record, Submit Button & Keyboard Shortcuts */}
+                <div className="space-y-4">
+                    {/* Errors Record Card */}
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                            <h2 className="text-base font-black text-slate-800 dark:text-white flex items-center gap-2">
+                                <span>سجل أخطاء السؤال {question.order}</span>
+                            </h2>
+                            <div className="flex items-center gap-3">
+                                <div className="flex items-center gap-2 text-xs font-bold px-3 py-1.5 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 rounded-xl border border-rose-200/50 dark:border-rose-900/40">
+                                    <span>خصم الحفظ:</span>
+                                    <span className="font-black text-sm">{hifzDeductions} درجة</span>
+                                </div>
+                                <div className="flex items-center gap-2 text-xs font-bold px-3 py-1.5 bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-400 rounded-xl border border-sky-200/50 dark:border-sky-900/40">
+                                    <span>خصم التجويد:</span>
+                                    <span className="font-black text-sm">{tajweedDeductions} درجة</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="space-y-2 max-h-52 overflow-y-auto pl-1 custom-scrollbar">
+                            {errors.length === 0 ? (
+                                <div className="text-center py-6 text-slate-400 text-sm font-bold">
+                                    لا توجد أخطاء مسجلة لهذا السؤال حتى الآن (درجة كاملة)
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                                    {errors.map((error, idx) => (
+                                        <div key={error.id || idx} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-700/50 shadow-xs">
                                             <div>
-                                                <div className="font-bold text-sm text-slate-700 dark:text-slate-300">
+                                                <div className="font-bold text-xs text-slate-800 dark:text-slate-200">
                                                     {error.notes}
                                                 </div>
-                                                <div className="text-xs text-slate-400 font-medium">
+                                                <div className="text-[11px] text-rose-500 font-bold mt-0.5">
                                                     خصم {error.deduction} درجة
                                                 </div>
                                             </div>
                                             <button 
                                                 onClick={() => handleDeleteError(error.id)}
-                                                className="text-rose-500 hover:text-rose-700 p-1 text-sm font-bold"
+                                                className="text-slate-400 hover:text-rose-500 p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
                                                 title="حذف هذا الخطأ"
                                             >
-                                                ✕
+                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                                             </button>
                                         </div>
-                                    ))
-                                )}
-                            </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
+                    </div>
+
+                    {/* Next Question or Finalize Button */}
+                    <div>
+                        <button 
+                            onClick={handleNextOrFinish}
+                            disabled={isSubmitting}
+                            className={`w-full py-4 px-6 rounded-2xl font-black text-lg shadow-xl transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3 ${
+                                !isLastQuestion || (exam.tajweedTheoScore !== null && exam.tajweedTheoScore !== undefined)
+                                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-emerald-500/20' 
+                                : 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-amber-500/20'
+                            }`}
+                        >
+                            <span>
+                                {isSubmitting 
+                                    ? 'جاري المعالجة...' 
+                                    : !isLastQuestion
+                                        ? `حفظ والانتقال للسؤال التالي (${question.order + 1} من ${exam.questions.length})` 
+                                        : (exam.tajweedTheoWeight > 0 && (exam.tajweedTheoScore === null || exam.tajweedTheoScore === undefined))
+                                            ? 'الانتقال للتجويد النظري (سؤالان - 5 درجات)'
+                                            : 'إنهاء الاختبار واعتماد النتيجة'}
+                            </span>
+                            {!isSubmitting && (
+                                <svg className="w-5 h-5 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                            )}
+                        </button>
+                    </div>
+
+                    {/* Quick Keyboard Shortcuts Legend Bar (WITHOUT "السابق") */}
+                    <div className="p-3 bg-slate-100/70 dark:bg-slate-900/40 rounded-2xl border border-slate-200/60 dark:border-slate-800 text-[11px] font-bold text-slate-500 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+                        <span>⌨️ اختصارات لوحة المفاتيح:</span>
+                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">1</kbd> تنبيه (-0.5)</span>
+                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">2</kbd> فتح (-1.0)</span>
+                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">3</kbd> خطأ تطبيقي (-0.25)</span>
+                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">4</kbd> خطأ نظري (-0.25)</span>
+                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">⌫ Backspace</kbd> تراجع عن الخطأ</span>
+                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">Enter أو ←</kbd> تقفيل والانتقال للتالي</span>
                     </div>
                 </div>
 
