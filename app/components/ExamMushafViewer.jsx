@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 const SURAH_NAMES = [
     "الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف", "الأنفال", "التوبة", "يونس",
@@ -192,11 +192,14 @@ export default function ExamMushafViewer({
     startSurah, 
     startAyah, 
     endSurah, 
-    endAyah,
-    isDarkMode = false
+    endAyah
 }) {
     const [pagesData, setPagesData] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [activeMobilePageIndex, setActiveMobilePageIndex] = useState(0);
+
+    const touchStartX = useRef(0);
+    const touchEndX = useRef(0);
 
     const dynamicRange = {
         fromSurah: startSurah,
@@ -206,6 +209,11 @@ export default function ExamMushafViewer({
         fromPage: startPage,
         toPage: endPage
     };
+
+    // Reset mobile active page to 0 when question/pages change
+    useEffect(() => {
+        setActiveMobilePageIndex(0);
+    }, [startPage, endPage]);
 
     useEffect(() => {
         if (!startPage || !endPage) return;
@@ -258,6 +266,23 @@ export default function ExamMushafViewer({
         fetchPages();
     }, [startPage, endPage]);
 
+    // Touch swipe handlers for mobile
+    const handleTouchStart = (e) => {
+        touchStartX.current = e.changedTouches[0].clientX;
+    };
+
+    const handleTouchEnd = (e) => {
+        touchEndX.current = e.changedTouches[0].clientX;
+        const diff = touchStartX.current - touchEndX.current;
+        // In RTL: swiping right-to-left (diff > 50) moves to next page
+        if (diff > 50 && activeMobilePageIndex < pagesData.length - 1) {
+            setActiveMobilePageIndex(prev => prev + 1);
+        } else if (diff < -50 && activeMobilePageIndex > 0) {
+            // Swiping left-to-right (diff < -50) moves to previous page
+            setActiveMobilePageIndex(prev => prev - 1);
+        }
+    };
+
     if (loading) {
         return (
             <div className="w-full h-full min-h-[400px] flex items-center justify-center">
@@ -266,21 +291,105 @@ export default function ExamMushafViewer({
         );
     }
 
+    if (!pagesData || pagesData.length === 0) {
+        return null;
+    }
+
+    const isMultiplePages = pagesData.length > 1;
+
     return (
-        <div className="w-full flex flex-nowrap items-start justify-center gap-3 sm:gap-5 rounded-2xl overflow-x-auto py-1 custom-scrollbar">
-            {pagesData.map(pd => (
-                <div 
-                    key={pd.page} 
-                    className="w-full max-w-[300px] sm:max-w-[340px] md:max-w-[380px] xl:max-w-[420px] aspect-[1/1.55] bg-white shadow-md rounded-xl overflow-hidden shrink-0 border border-slate-100 dark:border-slate-800"
-                >
-                    <SinglePageView 
-                        pageData={pd.data} 
-                        pageNum={pd.page} 
-                        dynamicRange={dynamicRange}
-                        isDarkMode={isDarkMode} 
-                    />
-                </div>
-            ))}
+        <div className="w-full flex flex-col items-center">
+            {/* Desktop Layout: Side-by-Side Pages */}
+            <div className="hidden md:flex flex-nowrap items-start justify-center gap-4 xl:gap-6 py-1 w-full overflow-x-auto custom-scrollbar">
+                {pagesData.map(pd => (
+                    <div 
+                        key={pd.page} 
+                        className="w-full max-w-[340px] md:max-w-[380px] xl:max-w-[420px] aspect-[1/1.55] bg-white shadow-md rounded-xl overflow-hidden shrink-0 border border-slate-100"
+                    >
+                        <SinglePageView 
+                            pageData={pd.data} 
+                            pageNum={pd.page} 
+                            dynamicRange={dynamicRange}
+                            isDarkMode={false} 
+                        />
+                    </div>
+                ))}
+            </div>
+
+            {/* Mobile Layout: Full-Width Single Page with Navigation Arrows & Indicator */}
+            <div className="flex md:hidden flex-col items-center w-full max-w-[420px] mx-auto gap-2.5">
+                {isMultiplePages && (
+                    <div className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-2xl border bg-white border-slate-200/90 shadow-xs">
+                        {/* Previous Page Arrow (RTL Right) */}
+                        <button
+                            type="button"
+                            onClick={() => setActiveMobilePageIndex(prev => Math.max(0, prev - 1))}
+                            disabled={activeMobilePageIndex === 0}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl transition-all select-none ${
+                                activeMobilePageIndex === 0
+                                    ? 'opacity-30 cursor-not-allowed text-slate-400'
+                                    : 'text-emerald-700 hover:bg-emerald-50 active:scale-95 bg-emerald-50/70'
+                            }`}
+                        >
+                            <svg className="w-3.5 h-3.5 rtl:rotate-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" />
+                            </svg>
+                            <span>السابقة</span>
+                        </button>
+
+                        {/* Page Tabs */}
+                        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+                            {pagesData.map((pd, idx) => (
+                                <button
+                                    key={pd.page}
+                                    type="button"
+                                    onClick={() => setActiveMobilePageIndex(idx)}
+                                    className={`px-3 py-1 text-xs font-black rounded-lg transition-all ${
+                                        activeMobilePageIndex === idx
+                                            ? 'bg-emerald-600 text-white shadow-xs'
+                                            : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                    صفحة {pd.page}
+                                </button>
+                            ))}
+                        </div>
+
+                        {/* Next Page Arrow (RTL Left) */}
+                        <button
+                            type="button"
+                            onClick={() => setActiveMobilePageIndex(prev => Math.min(pagesData.length - 1, prev + 1))}
+                            disabled={activeMobilePageIndex === pagesData.length - 1}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl transition-all select-none ${
+                                activeMobilePageIndex === pagesData.length - 1
+                                    ? 'opacity-30 cursor-not-allowed text-slate-400'
+                                    : 'text-emerald-700 hover:bg-emerald-50 active:scale-95 bg-emerald-50/70'
+                            }`}
+                        >
+                            <span>التالية</span>
+                            <svg className="w-3.5 h-3.5 rtl:rotate-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7" />
+                            </svg>
+                        </button>
+                    </div>
+                )}
+
+                {/* The Mobile Active Page at Full Width */}
+                {pagesData[activeMobilePageIndex] && (
+                    <div 
+                        onTouchStart={handleTouchStart}
+                        onTouchEnd={handleTouchEnd}
+                        className="w-full aspect-[1/1.55] bg-white shadow-md rounded-2xl overflow-hidden shrink-0 border border-slate-100 touch-pan-y"
+                    >
+                        <SinglePageView 
+                            pageData={pagesData[activeMobilePageIndex].data} 
+                            pageNum={pagesData[activeMobilePageIndex].page} 
+                            dynamicRange={dynamicRange}
+                            isDarkMode={false} 
+                        />
+                    </div>
+                )}
+            </div>
         </div>
     );
 }

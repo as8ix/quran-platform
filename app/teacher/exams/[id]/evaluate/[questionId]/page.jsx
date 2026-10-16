@@ -288,6 +288,11 @@ export default function QuestionEvaluatePage() {
     // Keyboard Shortcuts Listener for high-speed evaluation
     useEffect(() => {
         const handleKeyDown = (e) => {
+            // Disable on mobile/touch screens to avoid conflict with WhatsApp notifications, keyboards, etc.
+            if (typeof window !== 'undefined' && (window.innerWidth < 768 || window.matchMedia('(pointer: coarse)').matches)) {
+                return;
+            }
+
             // Don't trigger if user is typing in an input
             if (['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) return;
 
@@ -308,10 +313,10 @@ export default function QuestionEvaluatePage() {
                 handleAddError('HIFZ', 1.0, 'فتح');
             } else if (e.key === '3') {
                 e.preventDefault();
-                handleAddError('TAJWEED', 0.25, 'تطبيقي');
+                handleAddError('TAJWEED', 0.25, 'خطأ جلي');
             } else if (e.key === '4') {
                 e.preventDefault();
-                handleAddError('TAJWEED', 0.25, 'نظري');
+                handleAddError('TAJWEED', 0.25, 'خطأ خفي');
             } else if (e.key === 'Backspace' || e.key === 'Delete' || ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z'))) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -522,22 +527,22 @@ export default function QuestionEvaluatePage() {
                             </div>
                             <div className="flex flex-col gap-2.5">
                                 <button 
-                                    onClick={() => handleAddError('TAJWEED', 0.25, 'تطبيقي')}
+                                    onClick={() => handleAddError('TAJWEED', 0.25, 'خطأ جلي')}
                                     className="w-full p-3 rounded-2xl border-2 border-sky-100 dark:border-sky-900/40 bg-sky-50/60 dark:bg-sky-950/20 hover:bg-sky-100 dark:hover:bg-sky-900/40 transition-all flex items-center justify-between text-sky-700 dark:text-sky-400 font-bold active:scale-98 shadow-xs"
                                 >
                                     <div className="flex items-center gap-2.5">
                                         <span className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono border border-slate-200/50 dark:border-slate-700/50 font-bold">3</span>
-                                        <span className="text-sm font-black">تطبيقي (جلي)</span>
+                                        <span className="text-sm font-black">خطأ جلي</span>
                                     </div>
                                     <span className="text-xs bg-white dark:bg-slate-800 px-2.5 py-1 rounded-lg shadow-xs font-black text-sky-600 dark:text-sky-400">-0.25 درجة</span>
                                 </button>
                                 <button 
-                                    onClick={() => handleAddError('TAJWEED', 0.25, 'نظري')}
+                                    onClick={() => handleAddError('TAJWEED', 0.25, 'خطأ خفي')}
                                     className="w-full p-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all flex items-center justify-between text-slate-700 dark:text-slate-300 font-bold active:scale-98 shadow-xs"
                                 >
                                     <div className="flex items-center gap-2.5">
                                         <span className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono border border-slate-200/50 dark:border-slate-700/50 font-bold">4</span>
-                                        <span className="text-sm font-black">نظري (خفي)</span>
+                                        <span className="text-sm font-black">خطأ خفي</span>
                                     </div>
                                     <span className="text-xs bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg shadow-xs font-black text-slate-700 dark:text-slate-300">-0.25 درجة</span>
                                 </button>
@@ -558,13 +563,13 @@ export default function QuestionEvaluatePage() {
                     </div>
 
                     {/* Left Column: Interactive Mushaf Viewer */}
-                    <div className="lg:col-span-9 xl:col-span-9 bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden p-5">
-                        <div className="flex items-center gap-3.5 mb-4">
-                            <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 rounded-2xl flex items-center justify-center font-black text-xl shrink-0">
+                    <div className="lg:col-span-9 xl:col-span-9 bg-white dark:bg-slate-900 rounded-3xl sm:rounded-[2.5rem] shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden p-3 sm:p-5">
+                        <div className="flex items-center gap-3.5 mb-3 sm:mb-4">
+                            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 rounded-2xl flex items-center justify-center font-black text-lg sm:text-xl shrink-0">
                                 {question.order}
                             </div>
                             <div>
-                                <h1 className="text-lg font-black text-slate-800 dark:text-white">
+                                <h1 className="text-base sm:text-lg font-black text-slate-800 dark:text-white">
                                     سورة {getSurahName(question.surahId)}
                                 </h1>
                                 <div className="text-xs font-bold text-slate-500 mt-0.5 flex flex-wrap gap-2 items-center">
@@ -576,7 +581,7 @@ export default function QuestionEvaluatePage() {
                         </div>
                         
                         {/* The Interactive Mushaf Viewer */}
-                        <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-3 border border-slate-100 dark:border-slate-700 min-h-[600px]">
+                        <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-1.5 sm:p-3 border border-slate-100 dark:border-slate-700 min-h-[480px] sm:min-h-[600px]">
                             <ExamMushafViewer 
                                 key={question.id}
                                 startPage={question.startPage}
@@ -667,13 +672,13 @@ export default function QuestionEvaluatePage() {
                         </button>
                     </div>
 
-                    {/* Quick Keyboard Shortcuts Legend Bar (WITHOUT "السابق") */}
-                    <div className="p-3 bg-slate-100/70 dark:bg-slate-900/40 rounded-2xl border border-slate-200/60 dark:border-slate-800 text-[11px] font-bold text-slate-500 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+                    {/* Quick Keyboard Shortcuts Legend Bar (Desktop only, hidden on mobile) */}
+                    <div className="hidden md:flex p-3 bg-slate-100/70 dark:bg-slate-900/40 rounded-2xl border border-slate-200/60 dark:border-slate-800 text-[11px] font-bold text-slate-500 flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
                         <span>⌨️ اختصارات لوحة المفاتيح:</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">1</kbd> تنبيه (-0.5)</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">2</kbd> فتح (-1.0)</span>
-                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">3</kbd> خطأ تطبيقي (-0.25)</span>
-                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">4</kbd> خطأ نظري (-0.25)</span>
+                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">3</kbd> خطأ جلي (-0.25)</span>
+                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">4</kbd> خطأ خفي (-0.25)</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">⌫ Backspace</kbd> تراجع عن الخطأ</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">Enter أو ←</kbd> تقفيل والانتقال للتالي</span>
                     </div>
@@ -708,16 +713,16 @@ export default function QuestionEvaluatePage() {
                                 تنبيه (-0.5)
                             </button>
                             <button 
-                                onClick={() => handleAddError('TAJWEED', 0.25, `تطبيقي | في كلمة: ${popover.text}`)}
+                                onClick={() => handleAddError('TAJWEED', 0.25, `خطأ جلي | في كلمة: ${popover.text}`)}
                                 className="py-2 bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400 rounded-lg font-bold text-sm hover:bg-sky-200 transition-colors"
                             >
-                                خطأ تطبيقي (-0.25)
+                                خطأ جلي (-0.25)
                             </button>
                             <button 
-                                onClick={() => handleAddError('TAJWEED', 0.25, `نظري | في كلمة: ${popover.text}`)}
+                                onClick={() => handleAddError('TAJWEED', 0.25, `خطأ خفي | في كلمة: ${popover.text}`)}
                                 className="py-2 bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300 rounded-lg font-bold text-sm hover:bg-slate-200 transition-colors"
                             >
-                                خطأ نظري (-0.25)
+                                خطأ خفي (-0.25)
                             </button>
                         </div>
                     </div>

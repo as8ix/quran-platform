@@ -172,6 +172,7 @@ export default function StudentDetailsPage() {
     const [editingSessionData, setEditingSessionData] = useState(null);
     const [sessionDate, setSessionDate] = useState(getLocalDatetime());
     const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [showDeleteStudentModal, setShowDeleteStudentModal] = useState(false);
     const [sessionToDelete, setSessionToDelete] = useState(null);
     const [showAllHistory, setShowAllHistory] = useState(false);
     const [selectedDay, setSelectedDay] = useState(null); // null = show all days
@@ -1593,31 +1594,7 @@ export default function StudentDetailsPage() {
 
 
     const handleDelete = () => {
-        toast((t) => (
-            <div className="premium-glass p-6 rounded-2xl shadow-2xl border border-slate-100 flex flex-col gap-4 min-w-[300px]">
-                <div className="font-bold text-slate-800 text-lg">
-                    هل أنت متأكد من حذف هذا الطالب؟
-                    <div className="text-sm text-red-500 mt-2 font-medium">سيتم حذف جميع سجلاته نهائياً.</div>
-                </div>
-                <div className="flex gap-3 mt-2">
-                    <button
-                        onClick={() => {
-                            toast.dismiss(t.id);
-                            performDelete();
-                        }}
-                        className="flex-1 px-4 py-2.5 bg-red-600 text-white rounded-xl text-sm font-bold hover:bg-red-700 transition-colors shadow-lg shadow-red-200"
-                    >
-                        نعم، حذف
-                    </button>
-                    <button
-                        onClick={() => toast.dismiss(t.id)}
-                        className="flex-1 px-4 py-2.5 bg-slate-100 text-slate-600 rounded-xl text-sm font-bold hover:bg-slate-200 transition-colors"
-                    >
-                        إلغاء
-                    </button>
-                </div>
-            </div>
-        ), { duration: 5000, position: 'top-center' });
+        setShowDeleteStudentModal(true);
     };
 
     const performDelete = async () => {
@@ -1626,9 +1603,11 @@ export default function StudentDetailsPage() {
             const res = await fetch(`/api/students?id=${studentId}`, { method: 'DELETE' });
             if (res.ok) {
                 toast.success('تم حذف الطالب بنجاح');
+                setShowDeleteStudentModal(false);
                 router.push('/teacher');
             } else {
-                toast.error('حدث خطأ أثناء الحذف');
+                const data = await res.json().catch(() => ({}));
+                toast.error(data.error || 'حدث خطأ أثناء الحذف');
             }
         } catch (error) {
             console.error(error);
@@ -3163,6 +3142,47 @@ export default function StudentDetailsPage() {
                                 className="flex-1 py-4 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-2xl font-black hover:bg-slate-200 dark:hover:bg-slate-600 transition-all active:scale-95"
                             >
                                 تراجع
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Delete Student Modal */}
+            {showDeleteStudentModal && (
+                <div className="modal-overlay animate-fadeIn z-[120]" onClick={() => !deleting && setShowDeleteStudentModal(false)}>
+                    <div className="modal-content animate-slideUp max-w-md text-center" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-body py-8">
+                            <div className="w-20 h-20 bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-full flex items-center justify-center text-4xl mx-auto mb-6 shadow-inner ring-8 ring-rose-50/50 dark:ring-rose-900/10">
+                                🗑️
+                            </div>
+                            <h3 className="text-2xl font-black text-slate-800 dark:text-white mb-3">هل أنت متأكد من حذف هذا الطالب؟</h3>
+                            <p className="text-rose-500 dark:text-rose-400 mb-2 font-bold text-sm">سيتم حذف جميع سجلات الطالب وبياناته نهائياً.</p>
+                        </div>
+
+                        <div className="modal-footer flex gap-4">
+                            <button
+                                type="button"
+                                onClick={performDelete}
+                                disabled={deleting}
+                                className="flex-1 py-4 bg-rose-600 text-white rounded-2xl font-black hover:bg-rose-700 transition-all active:scale-95 shadow-lg shadow-rose-200 dark:shadow-none disabled:opacity-50 flex items-center justify-center gap-2"
+                            >
+                                {deleting ? (
+                                    <>
+                                        <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                                        <span>جاري الحذف...</span>
+                                    </>
+                                ) : (
+                                    <span>نعم، حذف</span>
+                                )}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setShowDeleteStudentModal(false)}
+                                disabled={deleting}
+                                className="flex-1 py-4 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-2xl font-black hover:bg-slate-200 dark:hover:bg-slate-600 transition-all active:scale-95 disabled:opacity-50"
+                            >
+                                إلغاء
                             </button>
                         </div>
                     </div>

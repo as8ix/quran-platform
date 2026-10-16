@@ -122,10 +122,17 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md rtl font-noto" dir="rtl">
-            <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-2xl w-full max-w-lg overflow-hidden border border-slate-100 dark:border-slate-800 animate-in fade-in zoom-in duration-300">
-                {/* Header */}
-                <div className="p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 flex justify-between items-center">
+        <div 
+            className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/80 backdrop-blur-md rtl font-noto" 
+            dir="rtl"
+            onClick={onClose}
+        >
+            <div 
+                onClick={(e) => e.stopPropagation()}
+                className="bg-white dark:bg-slate-900 rounded-3xl sm:rounded-[2.5rem] shadow-2xl w-full max-w-lg max-h-[92dvh] sm:max-h-[90vh] flex flex-col overflow-hidden border border-slate-100 dark:border-slate-800 animate-in fade-in zoom-in duration-200"
+            >
+                {/* Header (Sticky / Shrink-0) */}
+                <div className="p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 flex justify-between items-center shrink-0">
                     <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-2xl bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -133,13 +140,13 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                             </svg>
                         </div>
                         <div>
-                            <h2 className="text-xl font-black text-slate-800 dark:text-white">
+                            <h2 className="text-lg sm:text-xl font-black text-slate-800 dark:text-white">
                                 تجهيز اختبار قرآني جديد
                             </h2>
-                            <div className="flex items-center gap-3 mt-1.5 text-xs font-bold text-slate-500">
+                            <div className="flex items-center gap-2 sm:gap-3 mt-1 text-xs font-bold text-slate-500">
                                 <span>الطالب: <strong className="text-slate-800 dark:text-slate-200">{student?.name}</strong></span>
                                 <span>•</span>
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-black">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-black">
                                     محفوظه: {studentJuz} {studentJuz === 1 ? 'جزء' : 'أجزاء'}
                                 </span>
                             </div>
@@ -149,13 +156,15 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                         onClick={onClose} 
                         disabled={isSubmitting} 
                         className="p-2.5 bg-white dark:bg-slate-800 text-slate-400 hover:text-rose-500 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors shadow-sm disabled:opacity-50"
+                        title="إغلاق"
                     >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
                 </div>
 
-                <div className="p-6">
-                    <form onSubmit={handleSubmit} className="space-y-6">
+                <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                    {/* Scrollable Body */}
+                    <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5 custom-scrollbar">
                         {/* Custom Branch Selector */}
                         <div>
                             <div className="flex items-center justify-between mb-3">
@@ -180,7 +189,7 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                                 </div>
                             ) : (
                                 <div className="relative rounded-2xl bg-slate-100/60 dark:bg-slate-950/40 p-2 border border-slate-200/60 dark:border-slate-800/60 overflow-hidden">
-                                    <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1 pl-1 pb-6 custom-scrollbar">
+                                    <div className="space-y-2 max-h-[220px] sm:max-h-[250px] overflow-y-auto pr-1 pl-1 pb-4 custom-scrollbar">
                                         {displayBranches.map(b => {
                                             const isSelected = selectedBranchId === b.id.toString();
                                             const bTajweedLvl = getBranchTajweedLevel(b.name);
@@ -190,7 +199,7 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                                                 <div
                                                     key={b.id}
                                                     onClick={() => setSelectedBranchId(b.id.toString())}
-                                                    className={`p-3.5 rounded-xl cursor-pointer transition-all border text-right relative flex items-center justify-between gap-3 ${
+                                                    className={`p-3 sm:p-3.5 rounded-xl cursor-pointer transition-all border text-right relative flex items-center justify-between gap-3 ${
                                                         isSelected
                                                             ? 'bg-amber-500/15 dark:bg-amber-500/20 border-2 border-amber-500 shadow-md shadow-amber-500/10 scale-[1.005]'
                                                             : 'bg-white dark:bg-slate-900/80 border-slate-200/80 dark:border-slate-800/80 hover:border-amber-400/50 dark:hover:border-amber-600/50 hover:bg-amber-50/20 dark:hover:bg-slate-850 shadow-xs'
@@ -209,7 +218,7 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                                                         </div>
 
                                                         <div>
-                                                            <div className="font-black text-slate-800 dark:text-white text-base flex items-center gap-2">
+                                                            <div className="font-black text-slate-800 dark:text-white text-sm sm:text-base flex items-center gap-2">
                                                                 <span>{b.name}</span>
                                                                 {reqJuz === studentJuz && (
                                                                     <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold">
@@ -242,14 +251,14 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                                     </div>
 
                                     {/* Soft bottom gradient fade */}
-                                    <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-10 bg-gradient-to-t from-slate-100 via-slate-100/60 to-transparent dark:from-slate-900/90 dark:via-slate-900/40 dark:to-transparent rounded-b-2xl z-10" />
+                                    <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-slate-100 via-slate-100/60 to-transparent dark:from-slate-900/90 dark:via-slate-900/40 dark:to-transparent rounded-b-2xl z-10" />
                                 </div>
                             )}
                         </div>
 
                         {/* Theoretical Tajweed Card */}
                         {selectedBranch && (
-                            <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/40 transition-all">
+                            <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/40 transition-all">
                                 {isTajweedEligible ? (
                                     <label className="flex items-start gap-3 cursor-pointer select-none">
                                         <input
@@ -290,39 +299,39 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                             </svg>
                             <span>تنبيه: يُفضّل استخدام جهاز الحاسب الآلي (كمبيوتر أو لابتوب) لتقييم الاختبار بسلاسة.</span>
                         </div>
+                    </div>
 
-                        {/* Action Buttons */}
-                        <div className="flex gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                            <button
-                                type="button"
-                                onClick={onClose}
-                                disabled={isSubmitting}
-                                className="flex-1 px-5 py-3.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-2xl font-bold transition-colors disabled:opacity-50"
-                            >
-                                إلغاء
-                            </button>
-                            <button
-                                type="submit"
-                                disabled={isSubmitting || !selectedBranchId}
-                                className="flex-[2] px-6 py-3.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white rounded-2xl font-black text-base shadow-lg shadow-amber-600/25 transition-all active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 flex items-center justify-center gap-2"
-                            >
-                                {isSubmitting ? (
-                                    <>
-                                        <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-                                        <span>جاري إنشاء الاختبار...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <span>إنشاء ومتابعة الاختبار</span>
-                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                                        </svg>
-                                    </>
-                                )}
-                            </button>
-                        </div>
-                    </form>
-                </div>
+                    {/* Action Buttons (Sticky / Shrink-0) */}
+                    <div className="shrink-0 p-3.5 sm:p-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-sm flex gap-3">
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            disabled={isSubmitting}
+                            className="flex-1 px-4 py-3 sm:py-3.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-2xl font-bold text-sm sm:text-base transition-colors disabled:opacity-50"
+                        >
+                            إلغاء
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={isSubmitting || !selectedBranchId}
+                            className="flex-[2] px-5 py-3 sm:py-3.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white rounded-2xl font-black text-sm sm:text-base shadow-lg shadow-amber-600/25 transition-all active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 flex items-center justify-center gap-2"
+                        >
+                            {isSubmitting ? (
+                                <>
+                                    <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                                    <span>جاري إنشاء الاختبار...</span>
+                                </>
+                            ) : (
+                                <>
+                                    <span>إنشاء ومتابعة الاختبار</span>
+                                    <svg className="w-4 h-4 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                                    </svg>
+                                </>
+                            )}
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     );
