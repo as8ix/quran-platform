@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body { background: #0f172a; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 30px; }
+  .wrapper { display: flex; gap: 24px; align-items: stretch; max-width: 950px; width: 100%; }
+  
+  /* Buttons Panel */
+  .panel { background: #1e293b; border-radius: 24px; padding: 22px; width: 340px; border: 1.5px solid #334155; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5); display: flex; flex-direction: column; justify-content: space-between; }
+  .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .panel-title { font-size: 14px; font-weight: 900; color: white; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 18px; border-radius: 10px; }
+  .dot-rose { background: #f43f5e; }
+  .dot-sky { background: #0ea5e9; }
+  
+  .btn-eval { width: 100%; padding: 12px 14px; border-radius: 16px; border: 2px solid; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; font-weight: 800; }
+  .btn-eval .left { display: flex; align-items: center; gap: 10px; }
+  .key-num { font-size: 11px; padding: 2px 7px; border-radius: 6px; font-weight: 900; font-family: monospace; background: white; border: 1px solid #cbd5e1; }
+  .name { font-size: 13.5px; font-weight: 900; }
+  .deduct { font-size: 11.5px; padding: 3px 9px; border-radius: 8px; font-weight: 900; background: white; }
+  
+  .btn-tanbeeh { border-color: rgba(244,63,94,0.3); background: rgba(244,63,94,0.1); color: #fda4af; }
+  .btn-tanbeeh .key-num { color: #881337; }
+  .btn-tanbeeh .deduct { color: #e11d48; }
+
+  .btn-fath { border-color: rgba(225,29,72,0.5); background: rgba(225,29,72,0.2); color: #fecdd3; }
+  .btn-fath .key-num { color: #881337; }
+  .btn-fath .deduct { color: #be123c; }
+
+  .btn-jaly { border-color: rgba(14,165,233,0.3); background: rgba(14,165,233,0.1); color: #7dd3fc; }
+  .btn-jaly .key-num { color: #0369a1; }
+  .btn-jaly .deduct { color: #0284c7; }
+
+  .btn-khafy { border-color: rgba(148,163,184,0.3); background: rgba(148,163,184,0.1); color: #cbd5e1; }
+  .btn-khafy .key-num { color: #334155; }
+  .btn-khafy .deduct { color: #475569; }
+
+  .btn-undo { width: 100%; padding: 11px; border-radius: 14px; background: rgba(244,63,94,0.15); border: 1px solid rgba(244,63,94,0.3); color: #fda4af; font-size: 12.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+
+  /* Error Record Log Panel (Left) */
+  .log-panel { flex: 1; background: #1e293b; border-radius: 24px; padding: 22px; border: 1.5px solid #334155; display: flex; flex-direction: column; justify-content: space-between; }
+  .log-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #334155; padding-bottom: 14px; margin-bottom: 14px; }
+  .log-title { font-size: 15px; font-weight: 900; color: white; display: flex; align-items: center; gap: 8px; }
+  .deduction-pills { display: flex; gap: 8px; }
+  .d-pill { font-size: 11.5px; font-weight: 800; padding: 4px 10px; border-radius: 10px; display: flex; align-items: center; gap: 6px; }
+  .d-rose { background: rgba(244,63,94,0.15); color: #fda4af; border: 1px solid rgba(244,63,94,0.3); }
+  .d-sky { background: rgba(14,165,233,0.15); color: #7dd3fc; border: 1px solid rgba(14,165,233,0.3); }
+
+  .errors-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .err-card { background: #0f172a; border: 1px solid #334155; border-radius: 14px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .err-name { font-size: 12.5px; font-weight: 800; color: #f1f5f9; }
+  .err-cost { font-size: 11px; color: #fb7185; font-weight: 700; margin-top: 2px; }
+  .err-del { width: 26px; height: 26px; border-radius: 8px; background: rgba(244,63,94,0.15); color: #fda4af; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+
+  /* Keyboard Legend Bar */
+  .hotkeys-bar { background: #0f172a; border-radius: 14px; padding: 12px 16px; border: 1px solid #334155; }
+  .hotkeys-title { font-size: 11.5px; font-weight: 800; color: #94a3b8; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .keys-list { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: #cbd5e1; font-weight: 700; }
+  kbd { background: #334155; color: white; padding: 2px 7px; border-radius: 6px; border: 1px solid #475569; font-family: monospace; font-size: 11px; font-weight: 900; margin-left: 4px; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <!-- Right Buttons Panel -->
+  <div class="panel">
+    <div>
+      <div class="panel-header">
+        <div class="panel-title"><span class="dot dot-rose"></span> أخطاء الحفظ</div>
+        <span style="font-size:10px; color:#94a3b8; font-weight:700;">اختصار (1، 2)</span>
+      </div>
+      <div class="btn-eval btn-tanbeeh">
+        <div class="left"><span class="key-num">1</span><span class="name">تنبيه</span></div>
+        <span class="deduct">-0.5 درجة</span>
+      </div>
+      <div class="btn-eval btn-fath">
+        <div class="left"><span class="key-num">2</span><span class="name">فتح (رد)</span></div>
+        <span class="deduct">-1.0 درجة</span>
+      </div>
+
+      <div class="panel-header" style="margin-top: 14px;">
+        <div class="panel-title"><span class="dot dot-sky"></span> أخطاء التجويد</div>
+        <span style="font-size:10px; color:#94a3b8; font-weight:700;">اختصار (3، 4)</span>
+      </div>
+      <div class="btn-eval btn-jaly">
+        <div class="left"><span class="key-num">3</span><span class="name">لحن جلي</span></div>
+        <span class="deduct">-0.25 درجة</span>
+      </div>
+      <div class="btn-eval btn-khafy">
+        <div class="left"><span class="key-num">4</span><span class="name">لحن خفي</span></div>
+        <span class="deduct">-0.25 درجة</span>
+      </div>
+    </div>
+
+    <div class="btn-undo">
+      <span>↺</span>
+      <span>تراجع عن آخر خطأ (Backspace)</span>
+    </div>
+  </div>
+
+  <!-- Left: Real Error Record Log & Keyboard Hotkeys -->
+  <div class="log-panel">
+    <div>
+      <div class="log-top">
+        <div class="log-title">📋 سجل أخطاء السؤال الحالي (مباشر)</div>
+        <div class="deduction-pills">
+          <div class="d-pill d-rose">خصم الحفظ: <strong>1.5 درجة</strong></div>
+          <div class="d-pill d-sky">خصم التجويد: <strong>0.50 درجة</strong></div>
+        </div>
+      </div>
+
+      <div class="errors-grid">
+        <div class="err-card">
+          <div>
+            <div class="err-name">تنبيه (حفظ)</div>
+            <div class="err-cost">خصم 0.5 درجة</div>
+          </div>
+          <div class="err-del">✕</div>
+        </div>
+        <div class="err-card">
+          <div>
+            <div class="err-name">فتح وردّ (حفظ)</div>
+            <div class="err-cost">خصم 1.0 درجة</div>
+          </div>
+          <div class="err-del">✕</div>
+        </div>
+        <div class="err-card">
+          <div>
+            <div class="err-name">لحن جلي (تجويد)</div>
+            <div class="err-cost" style="color:#7dd3fc;">خصم 0.25 درجة</div>
+          </div>
+          <div class="err-del">✕</div>
+        </div>
+        <div class="err-card">
+          <div>
+            <div class="err-name">لحن خفي (تجويد)</div>
+            <div class="err-cost" style="color:#7dd3fc;">خصم 0.25 درجة</div>
+          </div>
+          <div class="err-del">✕</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hotkeys-bar">
+      <div class="hotkeys-title">⌨️ شريط اختصارات لوحة المفاتيح الفائقة السرعة:</div>
+      <div class="keys-list">
+        <div><kbd>1</kbd> تنبيه (-0.5)</div>
+        <div><kbd>2</kbd> فتح (-1.0)</div>
+        <div><kbd>3</kbd> لحن جلي (-0.25)</div>
+        <div><kbd>4</kbd> لحن خفي (-0.25)</div>
+        <div><kbd>Backspace</kbd> تراجع عن الخطأ</div>
+        <div><kbd>Enter</kbd> تقفيل السؤال</div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

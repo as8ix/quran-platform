@@ -115,12 +115,23 @@ export async function POST(request, { params }) {
         const startJuz = Math.max(1, 31 - juzNum);
         const endJuz = 30;
 
-        let startPage = JUZ_PAGES[startJuz - 1].startPage;
-        // In 25-juz branch: strictly starts at Surah Al-Ma'idah (page 106).
-        // Pages 102 to 105 belong to Surah An-Nisaa and must not enter the exam!
-        if (juzNum === 25) {
-            startPage = 106;
-        }
+        // Branch boundaries: exact start page and minimum allowed Surah ID
+        const BRANCH_BOUNDARIES = {
+            1:  { minSurahId: 78, startPage: 582 }, // الفرع 1: النبأ (ص 582)
+            2:  { minSurahId: 67, startPage: 562 }, // الفرع 2: الملك (ص 562)
+            3:  { minSurahId: 58, startPage: 542 }, // الفرع 3: المجادلة (ص 542)
+            5:  { minSurahId: 46, startPage: 502 }, // الفرع 4: الأحقاف (ص 502)
+            8:  { minSurahId: 36, startPage: 440 }, // الفرع 5: يس من بدايتها (ص 440)
+            10: { minSurahId: 30, startPage: 404 }, // الفرع 6: الروم من بدايتها آية 1 (ص 404) - استبعاد العنكبوت وما قبلها
+            13: { minSurahId: 23, startPage: 342 }, // الفرع 7: المؤمنون (ص 342)
+            15: { minSurahId: 19, startPage: 305 }, // الفرع 8: مريم (ص 305) - استبعاد الكهف وما قبلها
+            20: { minSurahId: 10, startPage: 208 }, // الفرع 9: يونس (ص 208) - استبعاد التوبة وما قبلها
+            25: { minSurahId: 5,  startPage: 106 }, // الفرع 10: المائدة (ص 106) - استبعاد النساء وما قبلها
+            30: { minSurahId: 1,  startPage: 1 }    // الفرع 11: القرآن كاملاً (ص 1)
+        };
+
+        const boundary = BRANCH_BOUNDARIES[juzNum];
+        let startPage = boundary?.startPage || JUZ_PAGES[startJuz - 1].startPage;
 
         // Exclude pages > 600 from question starts (Surahs 103-114 like Al-Ikhlas, Al-Falaq, An-Nas are trivial for exam starts)
         const effectiveMaxStartPage = Math.min(600, JUZ_PAGES[endJuz - 1].endPage);
@@ -140,8 +151,8 @@ export async function POST(request, { params }) {
                 // Strictly disallow starting in trivial surahs 103 to 114 (Al-Asr to An-Nas)
                 if (sId >= 103) continue;
 
-                // For 25-juz branch: strictly disallow starting in Surah An-Nisaa or earlier
-                if (juzNum === 25 && sId <= 4) continue;
+                // Strictly disallow surahs before the allowed boundary of the branch
+                if (boundary && sId < boundary.minSurahId) continue;
 
                 const totalAyahs = getSurahAyahCount(sId);
                 if (!totalAyahs) continue;

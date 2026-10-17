@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body { background: #0f172a; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 30px; }
+  .card { background: white; border-radius: 24px; padding: 28px; width: 680px; box-shadow: 0 25px 50px rgba(0,0,0,0.5); }
+  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #f1f5f9; padding-bottom: 14px; margin-bottom: 20px; }
+  .header h3 { font-size: 18px; font-weight: 900; color: #0f172a; display: flex; align-items: center; gap: 8px; }
+  .score-badge { background: #e0f2fe; color: #0369a1; padding: 4px 14px; border-radius: 10px; font-weight: 900; font-size: 13px; }
+  
+  .q-box { background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 18px; margin-bottom: 16px; }
+  .q-title { font-size: 14px; font-weight: 800; color: #0f172a; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  .q-topic { font-size: 11px; color: #64748b; font-weight: 700; margin-bottom: 12px; }
+  .score-selector { display: flex; gap: 8px; align-items: center; }
+  .score-label { font-size: 12px; font-weight: 800; color: #475569; margin-left: 8px; }
+  .score-btn { padding: 6px 14px; border-radius: 10px; font-size: 12px; font-weight: 900; border: 1.5px solid #cbd5e1; background: white; color: #475569; cursor: pointer; }
+  .score-btn.selected { background: #059669; color: white; border-color: #059669; }
+  
+  .footer-btn { width: 100%; background: linear-gradient(135deg, #059669 0%, #047857 100%); color: white; padding: 14px; border-radius: 14px; font-size: 14px; font-weight: 900; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 12px rgba(5,150,105,0.3); }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="header">
+    <h3><span>📜</span> محطة التجويد النظري (الأسئلة الشفهية)</h3>
+    <span class="score-badge">الدرجة الكلية: 5.0 درجات</span>
+  </div>
+
+  <div class="q-box">
+    <div class="q-title"><span>1.</span> ما هي أحكام النون الساكنة والتنوين؟ وما حروف الإظهار الحلقي؟</div>
+    <div class="q-topic">الباب: أحكام النون الساكنة والتنوين • المستوى الأول</div>
+    <div class="score-selector">
+      <span class="score-label">درجة إجابة الطالب:</span>
+      <div class="score-btn">0 (إخفاق)</div>
+      <div class="score-btn">1.0</div>
+      <div class="score-btn">2.0</div>
+      <div class="score-btn selected">2.5 (إجابة كاملة) ✓</div>
+    </div>
+  </div>
+
+  <div class="q-box">
+    <div class="q-title"><span>2.</span> عرّف المد المتصل ومقدار مده لحفص عن عاصم، مع ذكر مثال.</div>
+    <div class="q-topic">الباب: أحكام المدود • المستوى الأول</div>
+    <div class="score-selector">
+      <span class="score-label">درجة إجابة الطالب:</span>
+      <div class="score-btn">0</div>
+      <div class="score-btn">1.0</div>
+      <div class="score-btn">2.0</div>
+      <div class="score-btn selected">2.5 (إجابة كاملة) ✓</div>
+    </div>
+  </div>
+
+  <button class="footer-btn">
+    <span>حفظ درجات التجويد النظري واعتماد النتيجة</span>
+    <span>✓</span>
+  </button>
+</div>
+</body>
+</html>

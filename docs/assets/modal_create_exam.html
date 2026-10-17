@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body { background: #0b1329; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+  .modal { background: #ffffff; width: 680px; border-radius: 28px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); overflow: hidden; border: 1px solid #e2e8f0; }
+  .header { background: linear-gradient(135deg, #065f46 0%, #047857 100%); color: white; padding: 24px 28px; position: relative; }
+  .header h2 { font-size: 20px; font-weight: 900; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+  .header p { font-size: 13px; color: #a7f3d0; }
+  .body { padding: 28px; background: #fafafa; }
+  .field { margin-bottom: 20px; }
+  .label { display: block; font-size: 13px; font-weight: 800; color: #1e293b; margin-bottom: 8px; }
+  .select-box { width: 100%; padding: 12px 16px; border-radius: 14px; border: 2px solid #e2e8f0; background: #ffffff; font-size: 14px; font-weight: 700; color: #0f172a; display: flex; justify-content: space-between; align-items: center; }
+  .grid-branches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }
+  .branch-chip { padding: 12px 10px; border-radius: 14px; border: 2px solid #e2e8f0; background: white; text-align: center; cursor: pointer; transition: all 0.2s; }
+  .branch-chip.active { border-color: #059669; background: #ecfdf5; box-shadow: 0 0 0 3px rgba(5,150,105,0.15); }
+  .branch-title { font-weight: 900; font-size: 13px; color: #065f46; margin-bottom: 2px; }
+  .branch-sub { font-size: 11px; color: #64748b; font-weight: 600; }
+  .weights-box { background: #f0fdf4; border: 1.5px solid #a7f3d0; border-radius: 16px; padding: 14px 18px; margin-top: 20px; }
+  .weights-title { font-size: 12.5px; font-weight: 900; color: #065f46; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .weights-pills { display: flex; gap: 10px; }
+  .pill { background: white; border: 1px solid #86efac; border-radius: 10px; padding: 6px 12px; font-size: 12px; font-weight: 800; color: #047857; }
+  .footer { padding: 20px 28px; background: white; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+  .btn-submit { background: linear-gradient(135deg, #059669 0%, #047857 100%); color: white; padding: 12px 28px; border-radius: 14px; font-weight: 900; font-size: 14px; border: none; box-shadow: 0 4px 12px rgba(5,150,105,0.3); display: flex; align-items: center; gap: 8px; }
+  .btn-cancel { background: #f1f5f9; color: #64748b; padding: 12px 20px; border-radius: 14px; font-weight: 800; font-size: 13px; border: none; }
+  .badge-callout { position: absolute; background: #f59e0b; color: white; font-weight: 900; font-size: 12px; padding: 3px 10px; border-radius: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+</style>
+</head>
+<body>
+<div class="modal">
+  <div class="header">
+    <h2><span>📖</span> إنشاء اختبار قرآني جديد</h2>
+    <p>قم باختيار الطالب والفرع المطلوب، وسيتولى النظام توزيع الدرجات وتوليد مواضع الآيات آلياً</p>
+  </div>
+  <div class="body">
+    <div class="field">
+      <label class="label">1. اختر الطالب المرشح للاختبار:</label>
+      <div class="select-box">
+        <span>👤 عبد الرحمن أحمد الفيفي (حلقة الإمام الشاطبي)</span>
+        <span style="color:#94a3b8">▼</span>
+      </div>
+    </div>
+    <div class="field">
+      <label class="label">2. حدد فرع الاختبار:</label>
+      <div class="grid-branches">
+        <div class="branch-chip">
+          <div class="branch-title">الفرع 1 (جزء عم)</div>
+          <div class="branch-sub">5 أسئلة • 7 أسطر</div>
+        </div>
+        <div class="branch-chip">
+          <div class="branch-title">الفرع 2 (جزآن)</div>
+          <div class="branch-sub">5 أسئلة • 7 أسطر</div>
+        </div>
+        <div class="branch-chip active">
+          <div class="branch-title">الفرع 5 (8 أجزاء) ✓</div>
+          <div class="branch-sub">8 أسئلة • 10 أسطر</div>
+        </div>
+      </div>
+    </div>
+    <div class="weights-box">
+      <div class="weights-title">⚖️ التوزيع المعتمد للدرجات لهذا الفرع (تلقائي):</div>
+      <div class="weights-pills">
+        <div class="pill">الحفظ: 80%</div>
+        <div class="pill">تجويد تطبيقي: 15%</div>
+        <div class="pill">تجويد نظري: 5% (سؤالان)</div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <button class="btn-cancel">إلغاء</button>
+    <button class="btn-submit">
+      <span>توليد أسئلة الاختبار وبدء التحكيم</span>
+      <span>←</span>
+    </button>
+  </div>
+</div>
+</body>
+</html>
