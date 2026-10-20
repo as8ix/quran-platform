@@ -175,9 +175,6 @@ export async function POST(request, { params }) {
                         if (totalAyahs <= 15 && aNum > 1) continue;
                         if (sId >= 78 && totalAyahs <= 25 && aNum > 1) continue;
 
-                        // Prevent starting too close to the end of a surah
-                        if (totalAyahs > 5 && aNum > totalAyahs - 3) continue;
-
                         // Score candidates:
                         // Top of page (lines 1-3) is favored for clean mid-surah testing
                         let score = 4;
@@ -233,6 +230,15 @@ export async function POST(request, { params }) {
                         break;
                     }
 
+                    // If we reached the end of the surah and have enough lines (at least 4-5 lines),
+                    // allow finishing gracefully right at the last ayah of the surah!
+                    const isLastAyahOfSurah = (currentAyah >= getSurahAyahCount(currentSurah));
+                    if (isLastAyahOfSurah && accumulatedLines >= Math.max(4, linesPerQuestion - 2)) {
+                        endSurah = currentSurah;
+                        endAyah = currentAyah;
+                        break;
+                    }
+
                     currentAyah++;
                     if (currentAyah > getSurahAyahCount(currentSurah)) {
                         currentSurah++;
@@ -252,8 +258,10 @@ export async function POST(request, { params }) {
                     continue;
                 }
 
-                // 2. Must reach required lines
-                if (accumulatedLines < linesPerQuestion) {
+                // 2. Must reach required lines OR finish at the end of the surah (with at least 4-5 lines)
+                const isEndOfSurah = (endSurah === cand.surahId && endAyah === getSurahAyahCount(cand.surahId));
+                const minRequiredLines = isEndOfSurah ? Math.max(4, linesPerQuestion - 2) : linesPerQuestion;
+                if (accumulatedLines < minRequiredLines) {
                     continue;
                 }
 

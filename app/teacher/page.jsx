@@ -1028,19 +1028,33 @@ export default function TeacherDashboard() {
 
 
                 {/* Recent recordings section */}
-                <div className="premium-glass p-6 sm:p-8 rounded-[3rem] shadow-xl border border-white/20 dark:border-slate-800/50 mb-10 transition-all relative overflow-hidden group">
+                <div 
+                    onClick={() => {
+                        if (!isSessionsExpanded) {
+                            setIsSessionsExpanded(true);
+                        }
+                    }}
+                    className={`premium-glass p-6 sm:p-8 rounded-[3rem] shadow-xl border border-white/20 dark:border-slate-800/50 mb-10 transition-all relative overflow-hidden group ${!isSessionsExpanded ? 'cursor-pointer hover:border-emerald-500/30' : ''}`}
+                >
                     <div
-                        onClick={() => setIsSessionsExpanded(!isSessionsExpanded)}
-                        className="flex items-center justify-between cursor-pointer select-none mb-2"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setIsSessionsExpanded(!isSessionsExpanded);
+                        }}
+                        className="flex items-center justify-between cursor-pointer select-none -m-3 p-3 sm:-m-4 sm:p-4 rounded-3xl hover:bg-white/5 dark:hover:bg-slate-900/30 transition-colors"
                     >
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 pointer-events-none">
                             <span className="flex h-3.5 w-3.5 relative">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                                 <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
                             </span>
                             <h2 className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white">آخر عمليات الرصد لطلابك</h2>
                         </div>
-                        <div className="flex items-center gap-3">
+
+                        {/* المساحة الفاضية بالنص لتسهيل النقر */}
+                        <div className="flex-1 self-stretch min-h-[36px] cursor-pointer" />
+
+                        <div className="flex items-center gap-3 pointer-events-none">
                             <span className="text-[10px] font-black text-slate-400 dark:text-slate-500 bg-slate-100/50 dark:bg-slate-900/50 px-3 py-1 rounded-full border border-white/10 dark:border-slate-800 animate-pulse-slow">
                                 تحديث مباشر
                             </span>
