@@ -67,6 +67,9 @@ export default function TeacherPointsPage() {
     const isProcessingRef = useRef(false);
     const successAudioRef = useRef(null);
     const [showFamilyModal, setShowFamilyModal] = useState(false);
+    const [showMultiStudentModal, setShowMultiStudentModal] = useState(false);
+    const [selectedStudentIds, setSelectedStudentIds] = useState([]);
+    const [multiStudentSearch, setMultiStudentSearch] = useState('');
     const [isLogOpen, setIsLogOpen] = useState(false);
 
     // Preload audio for faster feedback
@@ -487,6 +490,62 @@ export default function TeacherPointsPage() {
         }
     };
 
+    const handleAwardMultiStudentPoints = async () => {
+        if (selectedStudentIds.length === 0) {
+            toast.error('يرجى اختيار طالب واحد على الأقل');
+            return;
+        }
+        const finalAmount = mode === 'deduct' ? -Math.abs(pointsData.amount) : Math.abs(pointsData.amount);
+
+        // Optimistic entries for all selected students
+        const optimisticEntries = selectedStudentIds.map(sid => {
+            const st = students.find(s => s.id === sid);
+            return {
+                student: { name: st?.name || 'طالب' },
+                amount: finalAmount,
+                category: pointsData.category,
+                reason: pointsData.reason,
+                createdAt: new Date().toISOString(),
+                isOptimistic: true
+            };
+        });
+        setPointsLog(prev => [...optimisticEntries, ...(Array.isArray(prev) ? prev : [])]);
+        setShowMultiStudentModal(false);
+        setSelectedStudentIds([]);
+        setMultiStudentSearch('');
+
+        let successCount = 0;
+        let failCount = 0;
+        await Promise.all(selectedStudentIds.map(async (sid) => {
+            try {
+                const res = await fetch('/api/points', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        studentId: sid,
+                        ...pointsData,
+                        amount: finalAmount
+                    })
+                });
+                if (res.ok) successCount++;
+                else failCount++;
+            } catch { failCount++; }
+        }));
+
+        // Remove optimistic entries
+        setPointsLog(prev => Array.isArray(prev) ? prev.filter(l => !optimisticEntries.includes(l)) : []);
+
+        if (successCount > 0) {
+            if (mode === 'deduct') {
+                toast.error(`تم خصم ${Math.abs(finalAmount)} نقطة من ${successCount} طالب`, { icon: '📉' });
+            } else {
+                toast.success(`تم رصد ${pointsData.amount} نقطة لـ ${successCount} طالب`);
+            }
+        }
+        if (failCount > 0) toast.error(`فشل رصد نقاط ${failCount} طالب`);
+        fetchTestData(false);
+    };
+
     const handleDeletePoint = async (pointId) => {
         if (!confirm('هل أنت متأكد من حذف هذه النقاط؟')) return;
         
@@ -615,6 +674,14 @@ export default function TeacherPointsPage() {
                         >
                             <span className="text-2xl">👥</span>
                             تقييم مجموعة بالكامل
+                        </button>
+                        <button 
+                            onClick={() => isPointsEnabled && setShowMultiStudentModal(true)}
+                            disabled={!isPointsEnabled}
+                            className={`flex items-center gap-3 px-8 py-4 rounded-2xl font-black transition-all shadow-xl active:scale-95 ${!isPointsEnabled ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-sky-500 text-white shadow-sky-200'}`}
+                        >
+                            <span className="text-2xl">🎯</span>
+                            تقييم فردي متعدد
                         </button>
                     </div>
                 </div>
@@ -854,6 +921,160 @@ export default function TeacherPointsPage() {
                                 ))}
                             </div>
                         )}
+                    </div>
+                </div>
+            )}
+
+            {/* Modal: تقييم فردي متعدد */}
+            {showMultiStudentModal && (
+                <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+                    <div className="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-[2rem] p-8 shadow-2xl relative flex flex-col max-h-[90vh]">
+                        <button 
+                            onClick={() => { setShowMultiStudentModal(false); setSelectedStudentIds([]); setMultiStudentSearch(''); }}
+                            className="absolute top-6 left-6 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                        >
+                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+
+                        <div className="text-center mb-6">
+                            <div className="w-20 h-20 bg-sky-100 dark:bg-sky-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <span className="text-4xl">🎯</span>
+                            </div>
+                            <h2 className="text-2xl font-black text-slate-800 dark:text-white">تقييم فردي متعدد</h2>
+                            <p className="text-slate-500 dark:text-slate-400 mt-2">
+                                اختر الطلاب الذين تريد {mode === 'deduct' ? 'خصم' : 'رصد'}{' '}
+                                <span className={`font-black ${mode === 'deduct' ? 'text-rose-600 dark:text-rose-400' : 'text-sky-600 dark:text-sky-400'}`}>{pointsData.amount} نقطة</span>
+                                {' '}لهم — <span className="font-bold">{pointsData.reason}</span>
+                            </p>
+                        </div>
+
+                        {/* Search */}
+                        <div className="relative mb-4">
+                            <input
+                                type="text"
+                                placeholder="ابحث باسم الطالب..."
+                                value={multiStudentSearch}
+                                onChange={e => setMultiStudentSearch(e.target.value)}
+                                className="w-full px-5 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-2xl font-bold text-slate-800 dark:text-white outline-none focus:border-sky-400 transition-all"
+                            />
+                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg">🔍</span>
+                        </div>
+
+                        {/* Select all / deselect all bar */}
+                        {(() => {
+                            const filtered = students.filter(s =>
+                                !multiStudentSearch.trim() || s.name.toLowerCase().includes(multiStudentSearch.toLowerCase())
+                            );
+                            const allSelected = filtered.length > 0 && filtered.every(s => selectedStudentIds.includes(s.id));
+                            return (
+                                <div className="mb-3 flex items-center justify-between gap-2 flex-wrap">
+                                    <div className="flex items-center gap-2">
+                                        {selectedStudentIds.length > 0 && (
+                                            <span className={`px-4 py-1.5 rounded-full text-sm font-black text-white ${mode === 'deduct' ? 'bg-rose-500' : 'bg-sky-500'}`}>
+                                                {selectedStudentIds.length} طالب محدد
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={() => {
+                                                if (allSelected) {
+                                                    setSelectedStudentIds(prev => prev.filter(id => !filtered.some(s => s.id === id)));
+                                                } else {
+                                                    const newIds = filtered.map(s => s.id);
+                                                    setSelectedStudentIds(prev => [...new Set([...prev, ...newIds])]);
+                                                }
+                                            }}
+                                            className={`text-xs font-black px-4 py-1.5 rounded-full border-2 transition-all active:scale-95 ${
+                                                allSelected
+                                                    ? 'border-rose-400 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20'
+                                                    : (mode === 'deduct'
+                                                        ? 'border-rose-400 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20'
+                                                        : 'border-sky-400 text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-900/20')
+                                            }`}
+                                        >
+                                            {allSelected ? '✕ إلغاء تحديد الكل' : '✓ تحديد الكل'}
+                                        </button>
+                                        {selectedStudentIds.length > 0 && (
+                                            <button
+                                                onClick={() => setSelectedStudentIds([])}
+                                                className="text-xs text-slate-400 hover:text-rose-500 font-bold transition-colors"
+                                            >مسح</button>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })()}
+
+                        {/* Students list */}
+                        <div className="overflow-y-auto flex-1 custom-scrollbar">
+                            {students.length === 0 ? (
+                                <div className="text-center py-8 text-slate-400 font-bold">لا يوجد طلاب مسجلون</div>
+                            ) : (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1">
+                                    {students
+                                        .filter(s => !multiStudentSearch.trim() || s.name.toLowerCase().includes(multiStudentSearch.toLowerCase()))
+                                        .map(student => {
+                                            const selected = selectedStudentIds.includes(student.id);
+                                            return (
+                                                <button
+                                                    key={student.id}
+                                                    onClick={() => setSelectedStudentIds(prev =>
+                                                        selected ? prev.filter(id => id !== student.id) : [...prev, student.id]
+                                                    )}
+                                                    className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all text-right ${
+                                                        selected
+                                                            ? (mode === 'deduct'
+                                                                ? 'bg-rose-50 dark:bg-rose-900/30 border-rose-500 shadow-md'
+                                                                : 'bg-sky-50 dark:bg-sky-900/30 border-sky-500 shadow-md')
+                                                            : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:border-sky-300'
+                                                    }`}
+                                                >
+                                                    <div className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-lg font-black transition-all ${
+                                                        selected
+                                                            ? (mode === 'deduct' ? 'bg-rose-500 text-white' : 'bg-sky-500 text-white')
+                                                            : 'bg-white dark:bg-slate-700 text-slate-400'
+                                                    }`}>
+                                                        {selected ? '✓' : student.name.charAt(0)}
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <p className="font-black text-sm text-slate-800 dark:text-white truncate">{student.name}</p>
+                                                        {student.family?.name && (
+                                                            <p className="text-xs text-slate-400 font-bold truncate">{student.family.name}</p>
+                                                        )}
+                                                    </div>
+                                                    {selected && (
+                                                        <span className={`text-xs font-black shrink-0 ${ mode === 'deduct' ? 'text-rose-600' : 'text-sky-600' }`}>
+                                                            {mode === 'deduct' ? '-' : '+'}{pointsData.amount}
+                                                        </span>
+                                                    )}
+                                                </button>
+                                            );
+                                        })
+                                    }
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Confirm button */}
+                        <div className="mt-6 pt-6 border-t border-slate-100 dark:border-slate-800">
+                            <button
+                                onClick={handleAwardMultiStudentPoints}
+                                disabled={selectedStudentIds.length === 0}
+                                className={`w-full py-4 rounded-2xl font-black text-white text-lg transition-all ${
+                                    selectedStudentIds.length === 0
+                                        ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed'
+                                        : (mode === 'deduct'
+                                            ? 'bg-rose-500 hover:bg-rose-600 shadow-lg shadow-rose-200 active:scale-95'
+                                            : 'bg-sky-500 hover:bg-sky-600 shadow-lg shadow-sky-200 active:scale-95')
+                                }`}
+                            >
+                                {selectedStudentIds.length === 0
+                                    ? 'اختر طالباً على الأقل'
+                                    : `${mode === 'deduct' ? 'خصم' : 'رصد'} ${pointsData.amount} نقطة لـ ${selectedStudentIds.length} طالب`
+                                }
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}

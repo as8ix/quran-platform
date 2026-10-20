@@ -140,6 +140,14 @@ export async function POST(request, { params }) {
         const totalPages = Math.max(1, effectiveMaxStartPage - startPage + 1);
         const pagesPerQuestion = totalPages / questionsCount;
 
+        let surahStartCount = 0;
+        // In Juz Amma (juzNum === 1), up to ~50-60% can be surah starts because surahs are short.
+        // In larger branches (juzNum > 1), at most 1 question (or ~25%) should start at Ayah 1,
+        // ensuring the majority of questions test mid-surah memorization.
+        const maxSurahStarts = juzNum === 1 
+            ? Math.min(3, Math.ceil(questionsCount * 0.6)) 
+            : Math.max(1, Math.floor(questionsCount * 0.25));
+
         for (let i = 0; i < questionsCount; i++) {
             const segStartPage = Math.round(startPage + i * pagesPerQuestion);
             const segEndPage = Math.round(startPage + (i + 1) * pagesPerQuestion - 1);
@@ -162,15 +170,26 @@ export async function POST(request, { params }) {
                     if (!pos) continue;
 
                     if (pos.p >= segStartPage && pos.p <= segEndPage) {
-                        // Prevent starting near the end of a surah
-                        if (totalAyahs <= 5 && aNum > 1) continue;
+                        // Rule: In short surahs (<= 15 ayahs, or in Juz Amma sId >= 78 for surahs with <= 25 ayahs),
+                        // questions must NEVER start mid-surah (can only start at Ayah 1).
+                        if (totalAyahs <= 15 && aNum > 1) continue;
+                        if (sId >= 78 && totalAyahs <= 25 && aNum > 1) continue;
+
+                        // Prevent starting too close to the end of a surah
                         if (totalAyahs > 5 && aNum > totalAyahs - 3) continue;
 
-                        // Score candidates: Ayah 1 or top of page preferred
+                        // Score candidates:
+                        // Top of page (lines 1-3) is favored for clean mid-surah testing
                         let score = 4;
-                        if (aNum === 1) score = 10;
-                        else if (pos.s <= 3) score = 8;
-                        else if (pos.s <= 6) score = 6;
+                        if (aNum === 1) {
+                            score = 6;
+                        } else if (pos.s === 1) {
+                            score = 10; // Top line of page - ideal for mid-surah questions
+                        } else if (pos.s <= 3) {
+                            score = 8;  // Top 3 lines of page
+                        } else if (pos.s <= 6) {
+                            score = 5;
+                        }
 
                         candidates.push({ surahId: sId, ayahNum: aNum, pos, score });
                     }
@@ -179,11 +198,21 @@ export async function POST(request, { params }) {
 
             if (candidates.length === 0) continue;
 
+            // If we've already used our quota of surah-opening questions,
+            // prioritize mid-surah candidates if available in this segment
+            let pool = candidates;
+            if (surahStartCount >= maxSurahStarts) {
+                const midSurahCandidates = candidates.filter(c => c.ayahNum > 1);
+                if (midSurahCandidates.length > 0) {
+                    pool = midSurahCandidates;
+                }
+            }
+
             // Randomize selection weighted by score
-            candidates.sort((a, b) => (Math.random() * b.score) - (Math.random() * a.score));
+            pool.sort((a, b) => (Math.random() * b.score) - (Math.random() * a.score));
 
             let chosen = null;
-            for (const cand of candidates) {
+            for (const cand of pool) {
                 const startPos = cand.pos;
                 let currentSurah = cand.surahId;
                 let currentAyah = cand.ayahNum;
@@ -243,6 +272,9 @@ export async function POST(request, { params }) {
             }
 
             if (chosen) {
+                if (chosen.startAyah === 1) {
+                    surahStartCount++;
+                }
                 questions.push(chosen);
             }
         }
