@@ -130,6 +130,11 @@ export default function NotificationDetails() {
                                 <h1 className="text-2xl md:text-4xl font-black text-slate-800 dark:text-white leading-tight tracking-tight">
                                     {notification.title}
                                 </h1>
+                                {notification.senderName && (
+                                    <div className="mt-2 text-xs md:text-sm font-bold text-slate-500 dark:text-slate-400">
+                                        بواسطة: <span className="text-slate-700 dark:text-slate-200">{notification.senderRole === 'TEACHER' ? `المعلم ${notification.senderName}` : notification.senderName}</span>
+                                    </div>
+                                )}
                             </div>
                             <span className="text-xs md:text-sm text-slate-400 dark:text-slate-500 font-bold whitespace-nowrap bg-slate-50 dark:bg-slate-800/50 px-3 py-1 rounded-lg">
                                 {new Date(notification.createdAt).toLocaleDateString('ar-SA', {
@@ -227,7 +232,11 @@ export default function NotificationDetails() {
                     </div>
 
                     <div className="bg-slate-50 dark:bg-slate-900/50 p-5 border-t border-slate-100 dark:border-slate-800 text-center text-xs md:text-sm text-slate-400 dark:text-slate-500 font-bold">
-                        {notification.senderRole ? `جهة الإصدار: ${notification.senderRole === 'SUPERVISOR' ? 'الإدارة العامة' : 'المعلم المشرف'}` : 'نظام التنبيهات الآمن'}
+                        {notification.senderName
+                            ? `جهة الإصدار: ${notification.senderRole === 'TEACHER' ? `المعلم ${notification.senderName}` : notification.senderRole === 'SUPERVISOR' ? `الإدارة (${notification.senderName})` : notification.senderName}`
+                            : notification.senderRole 
+                                ? `جهة الإصدار: ${notification.senderRole === 'SUPERVISOR' ? 'الإدارة العامة' : 'المعلم المشرف'}` 
+                                : 'نظام التنبيهات الآمن'}
                     </div>
                 </div>
             </main>

@@ -115,6 +115,11 @@ export default function NotificationsPage() {
                                         }`}>
                                             {n.type === 'WARNING' ? '⚠️ تنبيه' : n.type === 'PROPOSAL' ? '💡 مقترح' : '📢 إشعار'}
                                         </span>
+                                        {n.senderName && (
+                                            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                                                {n.senderRole === 'TEACHER' ? `المعلم: ${n.senderName}` : n.senderName}
+                                            </span>
+                                        )}
                                         {!n.isRead && (
                                             <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
                                         )}

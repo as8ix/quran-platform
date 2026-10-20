@@ -24,6 +24,7 @@ export default function ViewKhayrukumCertificateModal({ isOpen, onClose, certifi
                         </h2>
                         <p className="text-slate-500 dark:text-slate-400 mt-1 font-bold text-sm">
                             بتقدير {certificate.grade}% - بتاريخ {String(certificate.examDate).split('T')[0]}
+                            {certificate.teacher?.name && ` • المعلم: ${certificate.teacher.name}`}
                         </p>
                     </div>
                     <button onClick={onClose} className="p-3 bg-white dark:bg-slate-800 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 rounded-2xl hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-all shadow-sm">
@@ -57,7 +58,7 @@ export default function ViewKhayrukumCertificateModal({ isOpen, onClose, certifi
                             </p>
                             <div className="mb-6 py-2.5 px-4 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800/60 rounded-2xl text-amber-800 dark:text-amber-300 text-sm font-bold flex items-center justify-center gap-2">
                                 <span>📎</span>
-                                <span>اطلب من المعلم إرفاق الشهادة</span>
+                                <span>{certificate.teacher?.name ? `اطلب من المعلم (${certificate.teacher.name}) إرفاق الشهادة` : 'اطلب من المعلم إرفاق الشهادة'}</span>
                             </div>
                             <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-around">
                                 <div>
@@ -75,6 +76,11 @@ export default function ViewKhayrukumCertificateModal({ isOpen, onClose, certifi
                                     <div className="text-base font-black text-sky-600 dark:text-sky-400">فرع {certificate.branchNumber}</div>
                                 </div>
                             </div>
+                            {certificate.teacher?.name && (
+                                <div className="mt-4 text-xs font-bold text-slate-500 dark:text-slate-400">
+                                    المعلم المشرف: <span className="text-slate-800 dark:text-slate-200 font-black">{certificate.teacher.name}</span>
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>

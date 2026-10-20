@@ -426,6 +426,9 @@ export default function StudentProgressPage() {
                                                             <div className="inline-flex flex-wrap justify-center sm:justify-start gap-2 mb-3">
                                                                 <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">التقدير: {cert.grade}%</span>
                                                                 <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">التاريخ: {cert.examDate ? String(cert.examDate).split('T')[0] : 'غير محدد'}</span>
+                                                                {cert.teacher?.name && (
+                                                                    <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">المعلم: {cert.teacher.name}</span>
+                                                                )}
                                                             </div>
                                                             <p className="text-sm font-medium text-slate-500 dark:text-slate-400">اضغط لعرض الشهادة وتفاصيل الاختبار</p>
                                                         </div>

@@ -46,7 +46,25 @@ export async function GET(request) {
             }
         });
 
-        return NextResponse.json(notifications);
+        // Collect senderIds to fetch sender names
+        const senderIds = [...new Set(notifications.map(n => n.senderId).filter(Boolean))];
+        let sendersMap = {};
+        if (senderIds.length > 0) {
+            const senders = await prisma.user.findMany({
+                where: { id: { in: senderIds } },
+                select: { id: true, name: true, role: true }
+            });
+            senders.forEach(s => {
+                sendersMap[s.id] = s;
+            });
+        }
+
+        const notificationsWithSender = notifications.map(n => ({
+            ...n,
+            senderName: n.senderId && sendersMap[n.senderId] ? sendersMap[n.senderId].name : null
+        }));
+
+        return NextResponse.json(notificationsWithSender);
     } catch (error) {
         console.error('API Notifications GET Error:', error);
         return NextResponse.json({ error: error.message }, { status: 500 });

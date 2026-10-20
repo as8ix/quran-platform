@@ -58,9 +58,18 @@ export async function POST(request) {
 
     // 2. Create Notification for the student
     const certTitleStr = title ? title : `الفرع رقم ${branchNumber}`;
+    let teacherName = '';
+    if (teacherId) {
+      const teacher = await prisma.user.findUnique({
+        where: { id: parseInt(teacherId) },
+        select: { name: true }
+      });
+      if (teacher?.name) teacherName = teacher.name;
+    }
+    const teacherSuffix = teacherName ? ` بواسطة المعلم ${teacherName}` : '';
     const notificationMsg = fileUrl 
-      ? `مبارك لك! تم رفع شهادة خيركم لاجتيازك (${certTitleStr}) بتقدير ${grade}%.`
-      : `مبارك لك! تم اعتماد وتوثيق اجتيازك (${certTitleStr}) في اختبارات خيركم بتقدير ${grade}%.`;
+      ? `مبارك لك! تم رفع شهادة خيركم لاجتيازك (${certTitleStr}) بتقدير ${grade}%${teacherSuffix}.`
+      : `مبارك لك! تم اعتماد وتوثيق اجتيازك (${certTitleStr}) في اختبارات خيركم بتقدير ${grade}%${teacherSuffix}.`;
 
     await prisma.notification.create({
       data: {
