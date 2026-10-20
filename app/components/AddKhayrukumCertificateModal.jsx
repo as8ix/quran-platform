@@ -15,8 +15,9 @@ export default function AddKhayrukumCertificateModal({ isOpen, onClose, onSucces
     const [branchNumber, setBranchNumber] = useState(editingCertificate?.branchNumber || '');
     const [examType, setExamType] = useState(editingCertificate?.examType || 'حضوري');
     const [examDate, setExamDate] = useState(editingCertificate?.examDate ? new Date(editingCertificate.examDate).toISOString().split('T')[0] : '');
-    const [grade, setGrade] = useState(editingCertificate?.grade || '');
+    const [grade, setGrade] = useState(editingCertificate?.grade !== undefined ? editingCertificate.grade : '');
     const [file, setFile] = useState(null);
+    const [removeExistingFile, setRemoveExistingFile] = useState(false);
     const [loading, setLoading] = useState(false);
     const fileInputRef = useRef(null);
 
@@ -33,6 +34,7 @@ export default function AddKhayrukumCertificateModal({ isOpen, onClose, onSucces
                 return;
             }
             setFile(selectedFile);
+            setRemoveExistingFile(false);
         }
     };
 
@@ -71,18 +73,20 @@ export default function AddKhayrukumCertificateModal({ isOpen, onClose, onSucces
     const handleSubmit = async (e) => {
         e.preventDefault();
         
-        if (!branchNumber || !examType || !examDate || !grade || (!file && !editingCertificate)) {
-            toast.error('الرجاء تعبئة جميع الحقول وإرفاق الشهادة');
+        if (!branchNumber || !examType || !examDate || grade === undefined || grade === '') {
+            toast.error('الرجاء تعبئة جميع الحقول المطلوبة (الفرع، نوع الاختبار، التاريخ، الدرجة)');
             return;
         }
 
         setLoading(true);
         try {
-            let fileUrl = editingCertificate?.fileUrl;
+            let fileUrl = editingCertificate?.fileUrl || '';
             
             if (file) {
                 toast.loading('جاري رفع الملف...', { id: 'upload' });
                 fileUrl = await uploadFile(file);
+            } else if (removeExistingFile) {
+                fileUrl = '';
             }
             
             toast.loading('جاري حفظ البيانات...', { id: 'upload' });
@@ -113,7 +117,7 @@ export default function AddKhayrukumCertificateModal({ isOpen, onClose, onSucces
             if (editingCertificate) {
                 toast.success('تم تحديث الشهادة بنجاح!', { id: 'upload' });
             } else {
-                toast.success('تم حفظ الشهادة وإشعار الطالب!', { id: 'upload' });
+                toast.success('تم حفظ الشهادة بنجاح!', { id: 'upload' });
             }
             
             // Reset state
@@ -123,6 +127,7 @@ export default function AddKhayrukumCertificateModal({ isOpen, onClose, onSucces
             setExamDate('');
             setGrade('');
             setFile(null);
+            setRemoveExistingFile(false);
 
             const resultData = await res.json();
             if (onSuccess && resultData.certificate) {
@@ -253,12 +258,31 @@ export default function AddKhayrukumCertificateModal({ isOpen, onClose, onSucces
 
                     {/* File Upload */}
                     <div>
-                        <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">ملف الشهادة (صورة أو PDF)</label>
+                        <div className="flex items-center justify-between mb-2">
+                            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">
+                                ملف الشهادة <span className="text-xs font-normal text-slate-400 dark:text-slate-500">(اختياري)</span>
+                            </label>
+                            {(file || (editingCertificate?.fileUrl && !removeExistingFile)) && (
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setFile(null);
+                                        if (fileInputRef.current) fileInputRef.current.value = '';
+                                        if (editingCertificate?.fileUrl) setRemoveExistingFile(true);
+                                    }}
+                                    className="text-xs font-bold text-rose-500 hover:text-rose-600 dark:text-rose-400 transition-colors flex items-center gap-1 hover:underline"
+                                >
+                                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                    إزالة الملف
+                                </button>
+                            )}
+                        </div>
                         <div 
                             onClick={() => fileInputRef.current?.click()}
                             className={`w-full border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-colors
                                 ${file ? 'border-sky-500 bg-sky-50 dark:bg-sky-900/20' : 
-                                  editingCertificate?.fileUrl ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' : 
+                                  (editingCertificate?.fileUrl && !removeExistingFile) ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' : 
                                   'border-slate-300 dark:border-slate-700 hover:border-sky-400 hover:bg-slate-50 dark:hover:bg-slate-800'}
                             `}
                         >
@@ -275,17 +299,17 @@ export default function AddKhayrukumCertificateModal({ isOpen, onClose, onSucces
                                     <span className="font-bold text-sm block truncate px-4">{file.name}</span>
                                     <span className="text-xs opacity-75 mt-1">اضغط للتغيير</span>
                                 </div>
-                            ) : editingCertificate?.fileUrl ? (
+                            ) : (editingCertificate?.fileUrl && !removeExistingFile) ? (
                                 <div className="text-emerald-600 dark:text-emerald-400">
                                     <svg className="w-8 h-8 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                                     <span className="font-bold text-sm block px-4">الشهادة الحالية مرفوعة ومحفوظة</span>
-                                    <span className="text-xs opacity-75 mt-1 text-slate-500 block">اضغط هنا فقط إذا أردت استبدالها بشهادة جديدة</span>
+                                    <span className="text-xs opacity-75 mt-1 text-slate-500 block">اضغط لتغيير الملف، أو "إزالة الملف" للحفظ بدون مرفق</span>
                                 </div>
                             ) : (
                                 <div className="text-slate-500 dark:text-slate-400">
-                                    <svg className="w-8 h-8 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
-                                    <span className="font-bold text-sm block">اضغط لاختيار ملف</span>
-                                    <span className="text-xs text-slate-400 mt-2 block">الحجم الأقصى: 5MB (PDF أو صور)</span>
+                                    <svg className="w-8 h-8 mx-auto mb-2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                                    <span className="font-bold text-sm block">اضغط لاختيار ملف الشهادة (اختياري)</span>
+                                    <span className="text-xs text-slate-400 mt-2 block">يمكنك حفظ الشهادة بدون ملف، أو إرفاق PDF أو صورة (حد أقصى 5MB)</span>
                                 </div>
                             )}
                         </div>

@@ -38,11 +38,11 @@ export async function POST(request) {
     const data = await request.json();
     const { studentId, teacherId, title, branchNumber, examType, examDate, grade, fileUrl } = data;
 
-    if (!studentId || !branchNumber || !examDate || !grade || !fileUrl) {
-      return NextResponse.json({ error: 'جميع الحقول المطلوبة يجب تعبئتها' }, { status: 400 });
+    if (!studentId || !branchNumber || !examDate || grade === undefined || grade === null || grade === '') {
+      return NextResponse.json({ error: 'جميع الحقول المطلوبة (الفرع، نوع الاختبار، التاريخ، الدرجة) يجب تعبئتها' }, { status: 400 });
     }
 
-    // 1. Create Certificate
+    // 1. Create Certificate (fileUrl is optional)
     const certificate = await prisma.khayrukumCertificate.create({
       data: {
         studentId: parseInt(studentId),
@@ -52,17 +52,21 @@ export async function POST(request) {
         examType: examType || 'حضوري',
         examDate: new Date(examDate),
         grade: parseFloat(grade),
-        fileUrl,
+        fileUrl: fileUrl || '',
       }
     });
 
     // 2. Create Notification for the student
     const certTitleStr = title ? title : `الفرع رقم ${branchNumber}`;
+    const notificationMsg = fileUrl 
+      ? `مبارك لك! تم رفع شهادة خيركم لاجتيازك (${certTitleStr}) بتقدير ${grade}%.`
+      : `مبارك لك! تم اعتماد وتوثيق اجتيازك (${certTitleStr}) في اختبارات خيركم بتقدير ${grade}%.`;
+
     await prisma.notification.create({
       data: {
         studentId: parseInt(studentId),
         title: 'شهادة جديدة! 🎉',
-        message: `مبارك لك! تم رفع شهادة خيركم لاجتيازك (${certTitleStr}) بتقدير ${grade}%.`,
+        message: notificationMsg,
         type: 'CERTIFICATE',
         senderId: teacherId ? parseInt(teacherId) : null,
         senderRole: 'TEACHER',

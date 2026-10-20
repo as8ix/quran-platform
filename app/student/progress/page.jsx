@@ -16,6 +16,8 @@ export default function StudentProgressPage() {
     const [currentCertIndex, setCurrentCertIndex] = useState(0);
     const [loading, setLoading] = useState(true);
     const [isPrinting, setIsPrinting] = useState(false);
+    const [murajaahSurah, setMurajaahSurah] = useState('');
+    const [showBranchesInfo, setShowBranchesInfo] = useState(false);
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
@@ -27,16 +29,33 @@ export default function StudentProgressPage() {
 
     const fetchData = async (id) => {
         try {
-            const [studentRes, certsRes, planRes] = await Promise.all([
+            const [studentRes, certsRes, planRes, sessionsRes] = await Promise.all([
                 fetch(`/api/students?id=${id}&full=true`),
                 fetch(`/api/certificates?studentId=${id}`),
-                fetch(`/api/students/plan?studentId=${id}`)
+                fetch(`/api/students/plan?studentId=${id}`),
+                fetch(`/api/sessions?studentId=${id}`)
             ]);
+
+            if (sessionsRes && sessionsRes.ok) {
+                const sessionsData = await sessionsRes.json();
+                if (Array.isArray(sessionsData)) {
+                    const sorted = [...sessionsData].sort((a, b) => new Date(b.date) - new Date(a.date));
+                    const latestM = sorted.find(s => s.murajaahToSurah);
+                    if (latestM?.murajaahToSurah) {
+                        setMurajaahSurah(latestM.murajaahToSurah);
+                    }
+                }
+            }
 
             if (studentRes.ok) {
                 const data = await studentRes.json();
                 const myData = Array.isArray(data) ? data.find(s => s.id === id || s.id === parseInt(id)) : data;
-                if (myData && !myData.error) setStudent(myData);
+                if (myData && !myData.error) {
+                    setStudent(myData);
+                    if (myData.murajaahToSurah) {
+                        setMurajaahSurah(prev => prev || myData.murajaahToSurah);
+                    }
+                }
             }
             if (certsRes.ok) {
                 const certsData = await certsRes.json();
@@ -69,6 +88,11 @@ export default function StudentProgressPage() {
     }
 
     const isKhatim = student.juzCount === 30;
+
+    const cleanSurahName = (name) => {
+        if (!name) return '';
+        return name.toString().replace(/^سورة\s+/, '').trim();
+    };
 
     const getSurahName = (id) => quranData.find(s => s.id === id)?.name || 'غير معروف';
     const getDayName = (dateObj) => new Intl.DateTimeFormat('ar-SA', { weekday: 'long' }).format(dateObj);
@@ -149,7 +173,7 @@ export default function StudentProgressPage() {
                                         {isKhatim ? (
                                             <span className="text-amber-600">كامل القرآن</span>
                                         ) : (
-                                            <>سورة <span className="text-emerald-600 dark:text-emerald-500">{student.hifzProgress || 'الفاتحة'}</span></>
+                                            <>سورة <span className="text-emerald-600 dark:text-emerald-500">{cleanSurahName(student.hifzProgress) || 'الفاتحة'}</span></>
                                         )}
                                     </div>
                                 </div>
@@ -168,7 +192,7 @@ export default function StudentProgressPage() {
                                         {isKhatim ? (
                                             <span className="text-amber-600">كامل القرآن</span>
                                         ) : (
-                                            <>سورة <span className="text-amber-600 dark:text-amber-500">{student.reviewProgress || 'الناس'}</span></>
+                                            <>سورة <span className="text-amber-600 dark:text-amber-500">{cleanSurahName(murajaahSurah || student.murajaahToSurah) || 'الناس'}</span></>
                                         )}
                                     </div>
                                 </div>
@@ -220,7 +244,7 @@ export default function StudentProgressPage() {
                     <div className="mb-10">
                         <div className="bg-white dark:bg-slate-900 rounded-[3rem] p-6 sm:p-8 shadow-xl border border-slate-200 dark:border-slate-800 relative overflow-hidden">
                             <div className="absolute top-0 left-0 w-64 h-64 bg-emerald-500/5 blur-[100px] pointer-events-none rounded-full"></div>
-                            <div className="flex justify-between items-center mb-8 relative z-10">
+                            <div className="flex justify-between items-center mb-6 relative z-10">
                                 <div className="flex items-center gap-3">
                                     <span className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xl shadow-inner border border-slate-200 dark:border-slate-700">📜</span>
                                     <div>
@@ -228,7 +252,93 @@ export default function StudentProgressPage() {
                                         <p className="text-xs text-slate-500 font-bold mt-1">تتبع تقدمك للوصول إلى ختم القرآن الكريم</p>
                                     </div>
                                 </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowBranchesInfo(true)}
+                                    className="w-10 h-10 rounded-2xl border flex items-center justify-center transition-all shadow-sm bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-700 text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 active:scale-95"
+                                    title="دليل دلالات ألوان الفروع"
+                                    aria-label="دليل دلالات ألوان الفروع"
+                                >
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                </button>
                             </div>
+
+                            {/* Pop-up Modal */}
+                            {showBranchesInfo && (
+                                <div 
+                                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150" 
+                                    onClick={() => setShowBranchesInfo(false)}
+                                >
+                                    <div 
+                                        className="bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-7 max-w-md w-full relative z-10 animate-in zoom-in-95 duration-150 text-right" 
+                                        dir="rtl"
+                                        onClick={(e) => e.stopPropagation()}
+                                    >
+                                        <div className="flex items-center justify-between mb-5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                    </svg>
+                                                </div>
+                                                <div>
+                                                    <h4 className="text-base font-black text-slate-800 dark:text-white leading-tight">دليل ألوان مسار الفروع</h4>
+                                                    <p className="text-[11px] text-slate-400 font-bold mt-0.5">توضيح دلالة كل لون في مسار خيركم</p>
+                                                </div>
+                                            </div>
+                                            <button 
+                                                type="button"
+                                                onClick={() => setShowBranchesInfo(false)}
+                                                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 flex items-center justify-center text-xs font-bold transition-colors"
+                                            >
+                                                ✕
+                                            </button>
+                                        </div>
+
+                                        <div className="space-y-3">
+                                            <div className="flex items-center gap-3.5 p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/50 rounded-2xl">
+                                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white font-black flex items-center justify-center text-sm shrink-0 shadow-md shadow-emerald-500/20 border-2 border-emerald-200 dark:border-emerald-700">
+                                                    ✓
+                                                </div>
+                                                <div>
+                                                    <span className="font-black text-emerald-800 dark:text-emerald-300 block text-xs sm:text-sm">الأخضر (مجتاز)</span>
+                                                    <span className="text-[11px] text-emerald-700/80 dark:text-emerald-400 font-medium leading-snug block mt-0.5">تم اجتياز اختبار الفرع بنجاح واعتماد الشهادة.</span>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-3.5 p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 rounded-2xl">
+                                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950 font-black flex items-center justify-center text-sm shrink-0 shadow-md shadow-amber-500/20 border-2 border-white dark:border-slate-800">
+                                                    ★
+                                                </div>
+                                                <div>
+                                                    <span className="font-black text-amber-800 dark:text-amber-300 block text-xs sm:text-sm">الذهبي (متاح للاختبار)</span>
+                                                    <span className="text-[11px] text-amber-700/80 dark:text-amber-400 font-medium leading-snug block mt-0.5">أتممت مقدار الحفظ المطلوب ومؤهل للاختبار في هذا الفرع.</span>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-3.5 p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl">
+                                                <div className="w-10 h-10 rounded-full bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-600 text-slate-400 font-black flex items-center justify-center text-sm shrink-0">
+                                                    •
+                                                </div>
+                                                <div>
+                                                    <span className="font-black text-slate-700 dark:text-slate-300 block text-xs sm:text-sm">العادي (متبقي)</span>
+                                                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium leading-snug block mt-0.5">فرع قادم لم يكتمل مقدار حفظه المطلوب بعد.</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowBranchesInfo(false)}
+                                            className="w-full mt-5 py-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs transition-colors"
+                                        >
+                                            إغلاق
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
 
                             <div className="relative pt-4 pb-6 overflow-x-auto pb-scrollbar" dir="ltr">
                                 <div className="min-w-[1000px] flex justify-between relative px-6 mx-auto">

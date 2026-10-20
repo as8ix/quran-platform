@@ -259,13 +259,20 @@ function TeacherStudentCertificatesModal({ isOpen, onClose, student, certificate
                                     <p className="text-xs font-bold text-slate-500">التاريخ: {String(cert.examDate).split('T')[0]}</p>
                                 </div>
                                 <div className="flex gap-2">
-                                    <button 
-                                        onClick={() => window.open(cert.fileUrl, '_blank')}
-                                        className="flex-1 py-2 bg-sky-100 dark:bg-sky-900/30 text-sky-700 dark:text-sky-400 font-bold rounded-xl text-sm hover:bg-sky-200 dark:hover:bg-sky-900/50 transition-colors flex justify-center items-center gap-2"
-                                    >
-                                        فتح الشهادة
-                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                    </button>
+                                    {cert.fileUrl ? (
+                                        <button 
+                                            onClick={() => window.open(cert.fileUrl, '_blank')}
+                                            className="flex-1 py-2 bg-sky-100 dark:bg-sky-900/30 text-sky-700 dark:text-sky-400 font-bold rounded-xl text-sm hover:bg-sky-200 dark:hover:bg-sky-900/50 transition-colors flex justify-center items-center gap-2"
+                                        >
+                                            فتح الشهادة
+                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                        </button>
+                                    ) : (
+                                        <div className="flex-1 py-2 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-bold rounded-xl text-xs flex justify-center items-center gap-1.5 border border-slate-200/50 dark:border-slate-700/50 select-none">
+                                            <span>🎖️</span>
+                                            موثقة بدون مرفق
+                                        </div>
+                                    )}
                                     <button 
                                         onClick={() => onEditClick(cert)}
                                         className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-emerald-600 rounded-xl hover:bg-emerald-50 transition-colors border border-slate-200 dark:border-slate-700"

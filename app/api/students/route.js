@@ -333,16 +333,26 @@ export async function GET(request) {
                     include: {
                         halaqa: { select: { id: true, name: true, logo: true } }
                     }
+                },
+                sessions: {
+                    where: { murajaahToSurah: { not: null } },
+                    orderBy: { date: 'desc' },
+                    take: 1,
+                    select: { murajaahToSurah: true, murajaahFromSurah: true }
                 }
             } : undefined,
             orderBy: { name: 'asc' }
         });
 
-        // Remove passwords if full data is requested
+        // Remove passwords if full data is requested and attach latest murajaahToSurah
         if (isFull) {
             students = students.map(student => {
-                const { password, ...rest } = student;
-                return rest;
+                const { password, sessions, ...rest } = student;
+                const latestMurajaah = sessions?.[0]?.murajaahToSurah || null;
+                return {
+                    ...rest,
+                    murajaahToSurah: latestMurajaah
+                };
             });
         }
 

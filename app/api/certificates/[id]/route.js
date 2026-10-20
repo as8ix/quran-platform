@@ -20,8 +20,8 @@ export async function PATCH(request, context) {
       grade: parseFloat(grade),
     };
 
-    if (fileUrl) {
-      updateData.fileUrl = fileUrl;
+    if (fileUrl !== undefined) {
+      updateData.fileUrl = fileUrl || '';
     }
 
     const updatedCertificate = await prisma.khayrukumCertificate.update({
