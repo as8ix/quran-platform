@@ -140,13 +140,14 @@ export async function POST(request, { params }) {
         const totalPages = Math.max(1, effectiveMaxStartPage - startPage + 1);
         const pagesPerQuestion = totalPages / questionsCount;
 
-        let surahStartCount = 0;
-        // In Juz Amma (juzNum === 1), up to ~50-60% can be surah starts because surahs are short.
-        // In larger branches (juzNum > 1), at most 1 question (or ~25%) should start at Ayah 1,
-        // ensuring the majority of questions test mid-surah memorization.
-        const maxSurahStarts = juzNum === 1 
-            ? Math.min(3, Math.ceil(questionsCount * 0.6)) 
-            : Math.max(1, Math.floor(questionsCount * 0.25));
+        // Track question types dynamically across the exam to guarantee rich diversity
+        const typesUsed = { start: 0, mid: 0, end: 0 };
+        // Ensure no single type dominates the exam (e.g. for 5 questions: max 2 starts, max 3 mid, max 2 ends)
+        const maxPerType = {
+            start: Math.max(1, Math.floor(questionsCount * 0.4)), // max 2 of 5
+            mid: Math.max(1, Math.ceil(questionsCount * 0.6)),    // max 3 of 5
+            end: Math.max(1, Math.floor(questionsCount * 0.4))     // max 2 of 5
+        };
 
         for (let i = 0; i < questionsCount; i++) {
             const segStartPage = Math.round(startPage + i * pagesPerQuestion);
@@ -175,41 +176,49 @@ export async function POST(request, { params }) {
                         if (totalAyahs <= 15 && aNum > 1) continue;
                         if (sId >= 78 && totalAyahs <= 25 && aNum > 1) continue;
 
-                        // Score candidates:
+                        // Base scoring:
                         // Top of page (lines 1-3) is favored for clean mid-surah testing
                         let score = 4;
                         if (aNum === 1) {
-                            score = 6;
+                            score = 7;
                         } else if (pos.s === 1) {
-                            score = 10; // Top line of page - ideal for mid-surah questions
+                            score = 10; // Top line of page
                         } else if (pos.s <= 3) {
                             score = 8;  // Top 3 lines of page
                         } else if (pos.s <= 6) {
                             score = 5;
                         }
 
-                        candidates.push({ surahId: sId, ayahNum: aNum, pos, score });
+                        // Diversity weighting:
+                        // Boost types that haven't appeared yet in this exam
+                        if (aNum === 1) {
+                            if (typesUsed.start === 0) {
+                                score += 3;
+                            } else if (typesUsed.start >= maxPerType.start) {
+                                score -= 8;
+                            }
+                        } else {
+                            if (typesUsed.mid === 0) {
+                                score += 3;
+                            } else if (typesUsed.mid >= maxPerType.mid) {
+                                score -= 5;
+                            }
+                        }
+
+                        candidates.push({ surahId: sId, ayahNum: aNum, pos, score: Math.max(1, score) });
                     }
                 }
             }
 
             if (candidates.length === 0) continue;
 
-            // If we've already used our quota of surah-opening questions,
-            // prioritize mid-surah candidates if available in this segment
-            let pool = candidates;
-            if (surahStartCount >= maxSurahStarts) {
-                const midSurahCandidates = candidates.filter(c => c.ayahNum > 1);
-                if (midSurahCandidates.length > 0) {
-                    pool = midSurahCandidates;
-                }
-            }
-
             // Randomize selection weighted by score
-            pool.sort((a, b) => (Math.random() * b.score) - (Math.random() * a.score));
+            candidates.sort((a, b) => (Math.random() * b.score) - (Math.random() * a.score));
 
             let chosen = null;
-            for (const cand of pool) {
+            let fallbackChosen = null;
+
+            for (const cand of candidates) {
                 const startPos = cand.pos;
                 let currentSurah = cand.surahId;
                 let currentAyah = cand.ayahNum;
@@ -225,6 +234,21 @@ export async function POST(request, { params }) {
 
                     accumulatedLines = calculateLines(startPos.p, startPos.s, endPos.p, endPos.e);
                     if (accumulatedLines >= linesPerQuestion) {
+                        const totalInSurah = getSurahAyahCount(currentSurah);
+                        const remainingInSurah = totalInSurah - currentAyah;
+
+                        // Rule: If only 1 or 2 ayahs remain to finish the entire surah,
+                        // NEVER leave them hanging! Always include them to finish the surah.
+                        if (remainingInSurah > 0 && remainingInSurah <= 2) {
+                            const lastAyahPos = exactAyahMap[currentSurah]?.[totalInSurah];
+                            if (lastAyahPos) {
+                                endSurah = currentSurah;
+                                endAyah = totalInSurah;
+                                endPos = lastAyahPos;
+                                break;
+                            }
+                        }
+
                         endSurah = currentSurah;
                         endAyah = currentAyah;
                         break;
@@ -265,7 +289,9 @@ export async function POST(request, { params }) {
                     continue;
                 }
 
-                chosen = {
+                const candType = (cand.ayahNum === 1) ? 'start' : (isEndOfSurah ? 'end' : 'mid');
+
+                const candidateResult = {
                     examId: exam.id,
                     order: i + 1,
                     surahId: cand.surahId,
@@ -274,16 +300,27 @@ export async function POST(request, { params }) {
                     endAyah: endAyah,
                     startPage: startPos.p,
                     endPage: endPos.p,
-                    isAnswered: false
+                    isAnswered: false,
+                    type: candType
                 };
-                break;
+
+                // Pick this candidate if its type hasn't exceeded the maximum allowed cap
+                if (typesUsed[candType] < maxPerType[candType]) {
+                    chosen = candidateResult;
+                    break;
+                } else if (!fallbackChosen) {
+                    fallbackChosen = candidateResult;
+                }
+            }
+
+            if (!chosen && fallbackChosen) {
+                chosen = fallbackChosen;
             }
 
             if (chosen) {
-                if (chosen.startAyah === 1) {
-                    surahStartCount++;
-                }
-                questions.push(chosen);
+                typesUsed[chosen.type]++;
+                const { type, ...questionData } = chosen;
+                questions.push(questionData);
             }
         }
 
