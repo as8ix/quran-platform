@@ -5,14 +5,14 @@ import { getSurahPages, getPageForAyah } from '../utils/quranUtils';
 import { quranData } from '../data/quranData';
 
 const SURAH_NAMES = [
-  "الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف", "الأنفال", "التوبة", "يونس",
-  "هود", "يوسف", "الرعد", "إبراهيم", "الحجر", "النحل", "الإسراء", "الكهف", "مريم", "طه",
-  "الأنبياء", "الحج", "المؤمنون", "النور", "الفرقان", "الشعراء", "النمل", "القصص", "العنكبوت", "الروم",
-  "لقمان", "السجدة", "الأحزاب", "سبأ", "فاطر", "يس", "الصافات", "ص", "الزمر", "غافر",
-  "فصلت", "الشورى", "الزخرف", "الدخان", "الجاثية", "الأحقاف", "محمد", "الفتح", "الحجرات", "ق",
-  "الذاريات", "الطور", "النجم", "القمر", "الرحمن", "الواقعة", "الحديد", "المجادلة", "الحشر", "الممتحنة",
-  "الصف", "الجمعة", "المنافقون", "التغابن", "الطلاق", "التحريم", "الملك", "القلم", "الحاقة", "المعارج",
-  "نوح", "الجن", "المزمل", "المدثر"
+    "الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف", "الأنفال", "التوبة", "يونس",
+    "هود", "يوسف", "الرعد", "إبراهيم", "الحجر", "النحل", "الإسراء", "الكهف", "مريم", "طه",
+    "الأنبياء", "الحج", "المؤمنون", "النور", "الفرقان", "الشعراء", "النمل", "القصص", "العنكبوت", "الروم",
+    "لقمان", "السجدة", "الأحزاب", "سبأ", "فاطر", "يس", "الصافات", "ص", "الزمر", "غافر",
+    "فصلت", "الشورى", "الزخرف", "الدخان", "الجاثية", "الأحقاف", "محمد", "الفتح", "الحجرات", "ق",
+    "الذاريات", "الطور", "النجم", "القمر", "الرحمن", "الواقعة", "الحديد", "المجادلة", "الحشر", "الممتحنة",
+    "الصف", "الجمعة", "المنافقون", "التغابن", "الطلاق", "التحريم", "الملك", "القلم", "الحاقة", "المعارج",
+    "نوح", "الجن", "المزمل", "المدثر"
 ];
 
 // Range Helper Functions
@@ -120,8 +120,8 @@ function SinglePageView({ pageData, pageNum, wordMarks, savedMistakes = [], hand
         }
     }
 
-    const pageBgColor = hasAssigned 
-        ? (mode === 'HIFZ' ? (isDarkMode ? 'bg-[#0B2C24]/80' : 'bg-emerald-100') : mode === 'MURAJAAH' ? (isDarkMode ? 'bg-[#1A1F36]/80' : 'bg-indigo-100') : mode === 'MINOR_MURAJAAH' ? (isDarkMode ? 'bg-[#152336]/80' : 'bg-blue-100') : mode?.startsWith('STATION_') ? (isDarkMode ? 'bg-[#1e1b4b]/80' : 'bg-indigo-50') : '') 
+    const pageBgColor = hasAssigned
+        ? (mode === 'HIFZ' ? (isDarkMode ? 'bg-[#0B2C24]/80' : 'bg-emerald-100') : mode === 'MURAJAAH' ? (isDarkMode ? 'bg-[#1A1F36]/80' : 'bg-indigo-100') : mode === 'MINOR_MURAJAAH' ? (isDarkMode ? 'bg-[#152336]/80' : 'bg-blue-100') : mode?.startsWith('STATION_') ? (isDarkMode ? 'bg-[#1e1b4b]/80' : 'bg-indigo-50') : '')
         : '';
 
     return (
@@ -142,25 +142,45 @@ function SinglePageView({ pageData, pageNum, wordMarks, savedMistakes = [], hand
                         const isHeaderActive = isSurahHeaderInRange(surahNum, normRange, hifzLimitRange);
 
                         return (
-                            <div 
-                                key={idx} 
-                                className={`my-1 py-1 px-3 text-center rounded-xl border shrink-0 flex items-center justify-center transition-all ${
-                                    isHeaderActive
-                                        ? 'bg-gradient-to-r from-[#1c3a2f] via-[#0f281f] to-[#1c3a2f] text-white border-[#059669]/40 shadow-sm'
-                                        : (isDarkMode ? 'bg-[#1A1A1A] border-[#2A2A2A] text-[#a38d68] opacity-80' : 'bg-[#f4efe4]/30 border-transparent text-[#2d2210]/60 opacity-60')
-                                }`}
+                            <div
+                                key={idx}
+                                className="my-1 shrink-0 flex items-center justify-center select-none"
                             >
-                                <span 
-                                    style={{ 
-                                        fontFamily: 'QPC-Surah-Name-V2, serif',
-                                        fontSize: 'clamp(2.1rem, 8vw, 3.4rem)',
-                                        lineHeight: '1.1',
-                                        color: isHeaderActive ? '#ffffff' : (isDarkMode ? '#a38d68' : '#cbd5e1')
+                                {/* Islamic Ornamental Surah Header - Image Based */}
+                                <div
+                                    className="relative w-full flex items-center justify-center"
+                                    style={{
+                                        height: 'clamp(56px, 14vw, 78px)',
+                                        backgroundImage: 'url(/images/surah-header.png)',
+                                        backgroundSize: '100% 100%',
+                                        backgroundRepeat: 'no-repeat',
+                                        backgroundPosition: 'center',
+                                        opacity: isHeaderActive ? 1 : 0.5,
+                                        filter: isDarkMode
+                                            ? (isHeaderActive ? 'brightness(0.7) sepia(0.3) saturate(1.2)' : 'brightness(0.35) sepia(0.2)')
+                                            : (isHeaderActive ? 'none' : 'grayscale(0.4)'),
+                                        transition: 'opacity 0.3s, filter 0.3s',
                                     }}
-                                    title={`سورة ${surahNameArabic}`}
                                 >
-                                    {surahLigature}
-                                </span>
+                                    <span
+                                        style={{
+                                            fontFamily: 'QPC-Surah-Name-V2, serif',
+                                            fontSize: 'clamp(2rem, 8vw, 3.2rem)',
+                                            lineHeight: '1.1',
+                                            color: isHeaderActive
+                                                ? (isDarkMode ? '#000000ff' : '#4a3a14')
+                                                : (isDarkMode ? '#000000ff' : '#000000ff'),
+                                            textShadow: isDarkMode
+                                                ? '0 1px 4px rgba(0,0,0,0.7)'
+                                                : 'none',
+                                            position: 'relative',
+                                            zIndex: 1,
+                                        }}
+                                        title={`سورة ${surahNameArabic}`}
+                                    >
+                                        {surahLigature}
+                                    </span>
+                                </div>
                             </div>
                         );
                     }
@@ -183,16 +203,15 @@ function SinglePageView({ pageData, pageNum, wordMarks, savedMistakes = [], hand
                         const isBasmallahActive = isSurahHeaderInRange(basmallahSurah, normRange, hifzLimitRange);
 
                         return (
-                            <div 
-                                key={idx} 
-                                className={`text-center py-0.5 my-0.5 shrink-0 select-none flex items-center justify-center transition-all ${
-                                    isBasmallahActive 
-                                        ? (isDarkMode ? 'text-[#E8E0D5]' : 'text-[#2d2210]') 
-                                        : (isDarkMode ? 'text-[#E8E0D5]/40 opacity-60' : 'text-[#2d2210]/40 opacity-60')
-                                }`}
-                                style={{ 
+                            <div
+                                key={idx}
+                                className={`text-center py-0.5 my-0.5 shrink-0 select-none flex items-center justify-center transition-all ${isBasmallahActive
+                                    ? (isDarkMode ? 'text-[#E8E0D5]' : 'text-[#2d2210]')
+                                    : (isDarkMode ? 'text-[#E8E0D5]/40 opacity-60' : 'text-[#2d2210]/40 opacity-60')
+                                    }`}
+                                style={{
                                     fontFamily: 'QPC-Common, serif',
-                                    fontSize: 'clamp(1.3rem, 4.8vw, 2.2rem)',
+                                    fontSize: 'clamp(1.8rem, 6.5vw, 2.8rem)',
                                     lineHeight: '1.1'
                                 }}
                                 title="بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ"
@@ -203,12 +222,12 @@ function SinglePageView({ pageData, pageNum, wordMarks, savedMistakes = [], hand
                     }
 
                     return (
-                        <div 
-                            key={idx} 
+                        <div
+                            key={idx}
                             className={`w-full flex-1 flex items-center px-0.5 my-0 ${isDarkMode ? 'text-[#E8E0D5]' : 'text-slate-900'} whitespace-nowrap ${line.isCentered ? 'justify-center gap-1' : 'justify-between'}`}
-                            style={{ 
-                                fontFamily: fontName, 
-                                fontSize: 'clamp(1.15rem, 4.9vw, 2.2rem)', 
+                            style={{
+                                fontFamily: fontName,
+                                fontSize: 'clamp(1.15rem, 4.9vw, 2.2rem)',
                                 direction: 'rtl',
                                 lineHeight: '1.35',
                                 wordSpacing: '-0.5px'
@@ -229,10 +248,10 @@ function SinglePageView({ pageData, pageNum, wordMarks, savedMistakes = [], hand
                                 if (markObj) {
                                     mark = markObj.status;
                                 } else if (savedMistakes && savedMistakes.length > 0) {
-                                    const saved = savedMistakes.find(m => 
+                                    const saved = savedMistakes.find(m =>
                                         m.pageNumber === pageNum &&
-                                        m.surahNumber === Number(word.surah) && 
-                                        m.ayahNumber === Number(word.ayah) && 
+                                        m.surahNumber === Number(word.surah) &&
+                                        m.ayahNumber === Number(word.ayah) &&
                                         m.wordIndex === Number(word.word)
                                     );
                                     if (saved) {
@@ -258,17 +277,17 @@ function SinglePageView({ pageData, pageNum, wordMarks, savedMistakes = [], hand
                                     bgClass = 'bg-amber-300 text-amber-950 font-bold rounded ring-1 ring-amber-400 px-0.5 shadow-sm animate-pulse';
                                 } else if (mark === 'ALERT' && isOldMistake) {
                                     // تنبيه قديم (من قاعدة البيانات)
-                                    bgClass = isDarkMode 
-                                         ? 'bg-amber-600/20 text-amber-200 rounded ring-1 ring-amber-700/30 px-0.5 border-b-2 border-dotted border-amber-600' 
-                                         : 'bg-amber-200/30 text-amber-900 rounded ring-1 ring-amber-300/30 px-0.5 border-b-2 border-dotted border-amber-400';
+                                    bgClass = isDarkMode
+                                        ? 'bg-amber-600/20 text-amber-200 rounded ring-1 ring-amber-700/30 px-0.5 border-b-2 border-dotted border-amber-600'
+                                        : 'bg-amber-200/30 text-amber-900 rounded ring-1 ring-amber-300/30 px-0.5 border-b-2 border-dotted border-amber-400';
                                 } else if (mark === 'ERROR' && !isOldMistake) {
                                     // خطأ جديد (جلسة حالية)
                                     bgClass = 'bg-rose-500 text-white font-bold rounded ring-1 ring-rose-600 px-0.5 shadow-sm';
                                 } else if (mark === 'ERROR' && isOldMistake) {
                                     // خطأ قديم (من قاعدة البيانات)
-                                    bgClass = isDarkMode 
-                                         ? 'bg-rose-800/20 text-rose-300 rounded ring-1 ring-rose-700/30 px-0.5 border-b-2 border-dotted border-rose-600' 
-                                         : 'bg-rose-200/30 text-rose-900 rounded ring-1 ring-rose-300/30 px-0.5 border-b-2 border-dotted border-rose-400';
+                                    bgClass = isDarkMode
+                                        ? 'bg-rose-800/20 text-rose-300 rounded ring-1 ring-rose-700/30 px-0.5 border-b-2 border-dotted border-rose-600'
+                                        : 'bg-rose-200/30 text-rose-900 rounded ring-1 ring-rose-300/30 px-0.5 border-b-2 border-dotted border-rose-400';
                                 }
 
                                 return (
@@ -393,7 +412,7 @@ export default function InteractiveMushafModal({
         if (isAnimating.current) return;
         setIsSwiping(false);
         const threshold = getThreshold();
-        
+
         let canGoPrev = currentPage > 1;
         let canGoNext = currentPage < 604;
 
@@ -401,7 +420,7 @@ export default function InteractiveMushafModal({
             canGoPrev = canGoPrev && currentPage > hifzMinPage;
             canGoNext = canGoNext && currentPage < hifzMaxPage;
         }
-        
+
         if (isNavLocked && dynamicRange?.fromPage && dynamicRange?.toPage) {
             canGoPrev = canGoPrev && currentPage > dynamicRange.fromPage;
             canGoNext = canGoNext && currentPage < dynamicRange.toPage;
@@ -442,7 +461,7 @@ export default function InteractiveMushafModal({
             canGoPrev = canGoPrev && currentPage > hifzMinPage;
             canGoNext = canGoNext && currentPage < hifzMaxPage;
         }
-        
+
         if (isNavLocked && dynamicRange?.fromPage && dynamicRange?.toPage) {
             canGoPrev = canGoPrev && currentPage > dynamicRange.fromPage;
             canGoNext = canGoNext && currentPage < dynamicRange.toPage;
@@ -613,7 +632,7 @@ export default function InteractiveMushafModal({
 
     const handleEndSymbolClick = (word, e, pageNum) => {
         if (e) e.stopPropagation();
-        
+
         const wS = Number(word.surah);
         const wA = Number(word.ayah);
         const originalNorm = getNormalizedRange(assignedRange);
@@ -625,7 +644,7 @@ export default function InteractiveMushafModal({
 
         setDynamicRange(prev => {
             if (!prev) return prev;
-            
+
             // 1. Toggle / Revert if clicking the currently selected toAyah
             if (wS === prev.toSurah && wA === prev.toAyah) {
                 if (originalNorm && (prev.toSurah !== originalNorm.toSurah || prev.toAyah !== originalNorm.toAyah || prev.toPage !== originalNorm.toPage)) {
@@ -711,9 +730,9 @@ export default function InteractiveMushafModal({
         setWordMarks(prev => {
             const currentObj = prev[wordId];
             const currentStatus = currentObj ? currentObj.status : null;
-            
+
             const updated = { ...prev };
-            
+
             let nextStatus;
             if (!currentStatus || currentStatus === 'CLEARED') {
                 nextStatus = 'ALERT';
@@ -722,13 +741,13 @@ export default function InteractiveMushafModal({
             } else if (currentStatus === 'ERROR') {
                 nextStatus = oldMark ? 'CLEARED' : null;
             }
-            
+
             if (nextStatus) {
                 updated[wordId] = { status: nextStatus, pageNum, word };
             } else {
                 delete updated[wordId];
             }
-            
+
             return updated;
         });
     };
@@ -747,14 +766,14 @@ export default function InteractiveMushafModal({
             setIsSwiping(false);
             const width = containerRef.current ? containerRef.current.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 400);
             setDragOffset(width);
-            
+
             setTimeout(() => {
                 setIsSwiping(true);
                 setDragOffset(0);
                 const nextPage = currentPage + 1;
                 setCurrentPage(nextPage);
                 setPagesVisited(prev => new Set([...prev, nextPage]));
-                
+
                 setTimeout(() => {
                     setIsSwiping(false);
                     isAnimating.current = false;
@@ -773,14 +792,14 @@ export default function InteractiveMushafModal({
             setIsSwiping(false);
             const width = containerRef.current ? containerRef.current.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 400);
             setDragOffset(-width);
-            
+
             setTimeout(() => {
                 setIsSwiping(true);
                 setDragOffset(0);
                 const prevPage = currentPage - 1;
                 setCurrentPage(prevPage);
                 setPagesVisited(prev => new Set([...prev, prevPage]));
-                
+
                 setTimeout(() => {
                     setIsSwiping(false);
                     isAnimating.current = false;
@@ -871,7 +890,7 @@ export default function InteractiveMushafModal({
                         );
                     }
                 });
-                
+
                 await Promise.all(promises);
             } catch (err) {
                 console.error("Failed to save mistakes:", err);
@@ -901,12 +920,12 @@ export default function InteractiveMushafModal({
         <div className={`fixed inset-0 z-50 flex flex-col justify-between overflow-hidden rtl font-noto select-none ${isDarkMode ? 'bg-[#121212]' : 'bg-[#fffefc]'}`} dir="rtl">
             {/* Header / Top Control Bar (Sleek Stacked Design) */}
             <div className={`px-3 py-2 sm:px-5 sm:py-3 flex flex-col gap-2 shadow-md shrink-0 z-20 transition-all duration-300 ease-in-out overflow-hidden ${isDarkMode ? 'bg-[#1A1A1A] border-b border-[#2A2A2A]' : 'bg-slate-900'} ${showChrome ? 'max-h-48 opacity-100' : 'max-h-0 opacity-0 !py-0 !border-transparent shadow-none'}`}>
-                
+
                 {/* Top Row: Utilities & Title */}
                 <div className="flex items-center justify-between w-full">
                     {/* Right side (RTL): Utilities */}
                     <div className="flex items-center gap-2 shrink-0">
-                        <button 
+                        <button
                             onClick={onClose}
                             className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-colors font-bold text-xs"
                             title="إغلاق"
@@ -924,7 +943,7 @@ export default function InteractiveMushafModal({
 
                     {/* Center Title (Flexible) */}
                     <span className="font-bold text-sm sm:text-base text-white text-center flex-1 px-2 line-clamp-1">{studentName}</span>
-                    
+
                     {/* Invisible spacer for perfect centering of title */}
                     <div className="w-[72px] shrink-0"></div>
                 </div>
@@ -943,16 +962,15 @@ export default function InteractiveMushafModal({
                     </div>
 
                     {/* Mode Badge (Read-only Indicator) */}
-                    <div 
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-black transition-all flex items-center gap-1 cursor-default ${
-                            mode === 'HIFZ' 
-                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' 
-                                : mode === 'MURAJAAH'
+                    <div
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-black transition-all flex items-center gap-1 cursor-default ${mode === 'HIFZ'
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                            : mode === 'MURAJAAH'
                                 ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
                                 : mode === 'MINOR_MURAJAAH'
-                                ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
-                                : 'bg-slate-500/20 text-slate-300 border border-slate-500/30'
-                        }`}
+                                    ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+                                    : 'bg-slate-500/20 text-slate-300 border border-slate-500/30'
+                            }`}
                     >
                         {mode === 'HIFZ' ? '📖 حفظ' : mode === 'MURAJAAH' ? '🔄 مراجعة كبرى' : '🔁 مراجعة صغرى'}
                     </div>
@@ -962,11 +980,10 @@ export default function InteractiveMushafModal({
                         <button
                             type="button"
                             onClick={() => setIsNavLocked(!isNavLocked)}
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-black transition-all flex items-center gap-1 ${
-                                isNavLocked
-                                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30'
-                                    : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
-                            }`}
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-black transition-all flex items-center gap-1 ${isNavLocked
+                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30'
+                                : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
+                                }`}
                             title={isNavLocked ? "انقر لفتح التصفح" : "انقر لقفل التصفح"}
                         >
                             {isNavLocked ? '🔒 تصفح مغلق' : '🔓 تصفح مفتوح'}
@@ -975,7 +992,7 @@ export default function InteractiveMushafModal({
 
                     {/* Active Range Display Badge */}
                     {rangeLabel && (
-                        <div 
+                        <div
                             className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800/80 text-amber-200 border border-amber-500/30 flex items-center gap-1 shadow-sm"
                             title="المقدار الحالي للتسميع"
                         >
@@ -1020,7 +1037,7 @@ export default function InteractiveMushafModal({
             </div>
 
             {/* Real Book Page Carousel Viewport Container (Ayah App Style) */}
-            <div 
+            <div
                 ref={containerRef}
                 onClick={() => setShowChrome(!showChrome)}
                 onTouchStart={handleTouchStart}
@@ -1051,18 +1068,42 @@ export default function InteractiveMushafModal({
                         <>
                             <div className="flex-1 relative w-full h-full overflow-hidden">
                                 {/* Next Page (Page + 1 towards An-Nas): Positioned 100% to the LEFT (-100%) */}
-                            {nextPageData && (
-                                <div 
-                                    className="absolute inset-0 w-full h-full flex flex-col justify-between border-r border-[#e8dfcf]/60 shadow-[-10px_0_30px_rgba(0,0,0,0.05)]"
+                                {nextPageData && (
+                                    <div
+                                        className="absolute inset-0 w-full h-full flex flex-col justify-between border-r border-[#e8dfcf]/60 shadow-[-10px_0_30px_rgba(0,0,0,0.05)]"
+                                        style={{
+                                            transform: `translateX(calc(-100% + ${dragOffset}px))`,
+                                            transition: transitionStyle,
+                                            willChange: 'transform'
+                                        }}
+                                    >
+                                        <SinglePageView
+                                            pageData={nextPageData}
+                                            pageNum={currentPage + 1}
+                                            wordMarks={wordMarks}
+                                            savedMistakes={savedMistakes}
+                                            handleWordClick={handleWordClick}
+                                            handleEndSymbolClick={handleEndSymbolClick}
+                                            dynamicRange={dynamicRange}
+                                            hifzLimitRange={hifzLimitRange}
+                                            mode={mode}
+                                            isDarkMode={isDarkMode}
+                                        />
+                                    </div>
+                                )}
+
+                                {/* Active Current Page: Positioned in CENTER (0px) */}
+                                <div
+                                    className={`absolute inset-0 w-full h-full flex flex-col justify-between ${isDarkMode ? '' : 'shadow-[0_0_20px_rgba(0,0,0,0.03)]'}`}
                                     style={{
-                                        transform: `translateX(calc(-100% + ${dragOffset}px))`,
+                                        transform: `translateX(${dragOffset}px)`,
                                         transition: transitionStyle,
                                         willChange: 'transform'
                                     }}
                                 >
-                                    <SinglePageView 
-                                        pageData={nextPageData} 
-                                        pageNum={currentPage + 1}
+                                    <SinglePageView
+                                        pageData={pageData}
+                                        pageNum={currentPage}
                                         wordMarks={wordMarks}
                                         savedMistakes={savedMistakes}
                                         handleWordClick={handleWordClick}
@@ -1072,57 +1113,33 @@ export default function InteractiveMushafModal({
                                         mode={mode}
                                         isDarkMode={isDarkMode}
                                     />
-                                </div>
-                            )}
 
-                            {/* Active Current Page: Positioned in CENTER (0px) */}
-                            <div 
-                                className={`absolute inset-0 w-full h-full flex flex-col justify-between ${isDarkMode ? '' : 'shadow-[0_0_20px_rgba(0,0,0,0.03)]'}`}
-                                style={{
-                                    transform: `translateX(${dragOffset}px)`,
-                                    transition: transitionStyle,
-                                    willChange: 'transform'
-                                }}
-                            >
-                                <SinglePageView 
-                                    pageData={pageData} 
-                                    pageNum={currentPage} 
-                                    wordMarks={wordMarks} 
-                                    savedMistakes={savedMistakes}
-                                    handleWordClick={handleWordClick}
-                                    handleEndSymbolClick={handleEndSymbolClick}
-                                    dynamicRange={dynamicRange}
-                                    hifzLimitRange={hifzLimitRange}
-                                    mode={mode}
-                                    isDarkMode={isDarkMode}
-                                />
-                                
-                            </div>
-
-                            {/* Prev Page (Page - 1 towards Al-Baqarah): Positioned 100% to the RIGHT (+100%) */}
-                            {prevPageData && (
-                                <div 
-                                    className="absolute inset-0 w-full h-full flex flex-col justify-between border-l border-[#e8dfcf]/60 shadow-[10px_0_30px_rgba(0,0,0,0.05)]"
-                                    style={{
-                                        transform: `translateX(calc(100% + ${dragOffset}px))`,
-                                        transition: transitionStyle,
-                                        willChange: 'transform'
-                                    }}
-                                >
-                                    <SinglePageView 
-                                        pageData={prevPageData} 
-                                        pageNum={currentPage - 1}
-                                        wordMarks={wordMarks}
-                                        savedMistakes={savedMistakes}
-                                        handleWordClick={handleWordClick}
-                                        handleEndSymbolClick={handleEndSymbolClick}
-                                        dynamicRange={dynamicRange}
-                                        hifzLimitRange={hifzLimitRange}
-                                        mode={mode}
-                                        isDarkMode={isDarkMode}
-                                    />
                                 </div>
-                            )}
+
+                                {/* Prev Page (Page - 1 towards Al-Baqarah): Positioned 100% to the RIGHT (+100%) */}
+                                {prevPageData && (
+                                    <div
+                                        className="absolute inset-0 w-full h-full flex flex-col justify-between border-l border-[#e8dfcf]/60 shadow-[10px_0_30px_rgba(0,0,0,0.05)]"
+                                        style={{
+                                            transform: `translateX(calc(100% + ${dragOffset}px))`,
+                                            transition: transitionStyle,
+                                            willChange: 'transform'
+                                        }}
+                                    >
+                                        <SinglePageView
+                                            pageData={prevPageData}
+                                            pageNum={currentPage - 1}
+                                            wordMarks={wordMarks}
+                                            savedMistakes={savedMistakes}
+                                            handleWordClick={handleWordClick}
+                                            handleEndSymbolClick={handleEndSymbolClick}
+                                            dynamicRange={dynamicRange}
+                                            hifzLimitRange={hifzLimitRange}
+                                            mode={mode}
+                                            isDarkMode={isDarkMode}
+                                        />
+                                    </div>
+                                )}
                             </div>
 
                             {/* Expand Range Buttons (Moved from floating over text) */}
@@ -1132,16 +1149,16 @@ export default function InteractiveMushafModal({
                                 const hifzTotalAyahs = hifzSurah?.ayahs;
 
                                 const canExpandPrevHifz = !isHifz || (
-                                    hifzSurahPages && 
-                                    currentPage > hifzMinPage && 
+                                    hifzSurahPages &&
+                                    currentPage > hifzMinPage &&
                                     (dynamicRange?.fromPage > hifzMinPage)
                                 );
 
                                 const showExpandPrev = isNavLocked && dynamicRange?.fromPage === currentPage && currentPage > 1 && canExpandPrevHifz;
 
                                 const canExpandNextHifz = !isHifz || (
-                                    hifzSurahPages && 
-                                    currentPage < hifzMaxPage && 
+                                    hifzSurahPages &&
+                                    currentPage < hifzMaxPage &&
                                     (dynamicRange?.toPage < hifzMaxPage) &&
                                     (!hifzTotalAyahs || (dynamicRange?.toAyah < hifzTotalAyahs))
                                 );
@@ -1158,8 +1175,8 @@ export default function InteractiveMushafModal({
                                     <div className="shrink-0 flex justify-center items-center px-4 w-full gap-3 pt-2 z-30 flex-wrap">
                                         {showExpandPrev && (
                                             <button
-                                                onClick={(e) => { 
-                                                    e.stopPropagation(); 
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
                                                     if (isHifz && hifzSurahPages && currentPage <= hifzMinPage) return;
                                                     const targetPage = currentPage - 1;
                                                     const prevPData = allPagesCache?.[targetPage] || allPagesCache?.[String(targetPage)];
@@ -1200,12 +1217,12 @@ export default function InteractiveMushafModal({
                                                     }
 
                                                     const updated = {
-                                                        ...dynamicRange, 
-                                                        fromPage: Math.min(dynamicRange.fromPage, targetPage), 
-                                                        fromSurah: newFromSurah, 
+                                                        ...dynamicRange,
+                                                        fromPage: Math.min(dynamicRange.fromPage, targetPage),
+                                                        fromSurah: newFromSurah,
                                                         fromAyah: newFromAyah
                                                     };
-                                                    setDynamicRange(updated); 
+                                                    setDynamicRange(updated);
                                                     setCurrentPage(targetPage);
                                                     setPagesVisited(prev => new Set([...prev, targetPage]));
                                                     onRangeChange?.({
@@ -1220,8 +1237,8 @@ export default function InteractiveMushafModal({
                                         )}
                                         {showShrinkPrev && (
                                             <button
-                                                onClick={(e) => { 
-                                                    e.stopPropagation(); 
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
                                                     const targetPage = currentPage + 1;
                                                     const targetPData = allPagesCache?.[targetPage] || allPagesCache?.[String(targetPage)];
                                                     let newFromAyah = dynamicRange?.fromAyah;
@@ -1265,8 +1282,8 @@ export default function InteractiveMushafModal({
                                         )}
                                         {showShrinkNext && (
                                             <button
-                                                onClick={(e) => { 
-                                                    e.stopPropagation(); 
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
                                                     const targetPage = currentPage - 1;
                                                     const targetPData = allPagesCache?.[targetPage] || allPagesCache?.[String(targetPage)];
                                                     let newToAyah = dynamicRange?.toAyah;
@@ -1310,8 +1327,8 @@ export default function InteractiveMushafModal({
                                         )}
                                         {showExpandNext && (
                                             <button
-                                                onClick={(e) => { 
-                                                    e.stopPropagation(); 
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
                                                     if (isHifz && hifzSurahPages && currentPage >= hifzMaxPage) return;
                                                     const targetPage = currentPage + 1;
                                                     const nextPData = allPagesCache?.[targetPage] || allPagesCache?.[String(targetPage)];
@@ -1354,12 +1371,12 @@ export default function InteractiveMushafModal({
                                                     }
 
                                                     const updated = {
-                                                        ...dynamicRange, 
-                                                        toPage: Math.max(dynamicRange.toPage, targetPage), 
-                                                        toSurah: newToSurah, 
+                                                        ...dynamicRange,
+                                                        toPage: Math.max(dynamicRange.toPage, targetPage),
+                                                        toSurah: newToSurah,
                                                         toAyah: newToAyah
                                                     };
-                                                    setDynamicRange(updated); 
+                                                    setDynamicRange(updated);
                                                     setCurrentPage(targetPage);
                                                     setPagesVisited(prev => new Set([...prev, targetPage]));
                                                     onRangeChange?.({
@@ -1423,8 +1440,8 @@ export default function InteractiveMushafModal({
                                 {/* Right Side: Switch to Hifz */}
                                 <div className="flex-1 flex justify-start">
                                     {onModeToggle && mode !== 'HIFZ' ? (
-                                        <button 
-                                            onClick={(e) => { e.stopPropagation(); onModeToggle('HIFZ'); }} 
+                                        <button
+                                            onClick={(e) => { e.stopPropagation(); onModeToggle('HIFZ'); }}
                                             className={`flex items-center gap-1 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl transition-all shadow-sm border ${isDarkMode ? 'bg-[#0B2C24]/80 text-[#34d399] border-[#0B2C24] hover:bg-[#0B2C24]' : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'}`}
                                         >
                                             <span className="text-[11px] sm:text-xs font-black">🌱 للحفظ</span>
@@ -1433,21 +1450,21 @@ export default function InteractiveMushafModal({
                                 </div>
 
                                 {/* Center: Navigation Pill */}
-                                <div 
+                                <div
                                     className={`flex items-center p-1.5 rounded-full shadow-md border shrink-0 mx-2 ${isDarkMode ? 'bg-[#1A1A1A] border-[#2A2A2A]' : 'bg-white border-slate-200'}`}
                                     onClick={(e) => e.stopPropagation()}
                                 >
                                     <button
                                         onClick={handlePrevPage}
                                         disabled={
-                                            currentPage <= 1 || 
-                                            (mode === 'HIFZ' && hifzSurahPages && currentPage <= hifzMinPage) || 
+                                            currentPage <= 1 ||
+                                            (mode === 'HIFZ' && hifzSurahPages && currentPage <= hifzMinPage) ||
                                             (isNavLocked && dynamicRange?.fromPage && currentPage <= dynamicRange.fromPage)
                                         }
                                         className={`w-10 h-10 flex items-center justify-center rounded-full transition-colors disabled:opacity-30 ${isDarkMode ? 'text-slate-300 hover:bg-[#2A2A2A]' : 'text-slate-700 hover:bg-slate-100'}`}
                                         title="الصفحة السابقة"
                                     >
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
                                     </button>
                                     <div className={`px-2 sm:px-4 font-bold text-[13px] sm:text-sm select-none ${isDarkMode ? 'text-[#E8E0D5]' : 'text-slate-800'}`}>
                                         {currentPage}
@@ -1455,22 +1472,22 @@ export default function InteractiveMushafModal({
                                     <button
                                         onClick={handleNextPage}
                                         disabled={
-                                            currentPage >= 604 || 
-                                            (mode === 'HIFZ' && hifzSurahPages && currentPage >= hifzMaxPage) || 
+                                            currentPage >= 604 ||
+                                            (mode === 'HIFZ' && hifzSurahPages && currentPage >= hifzMaxPage) ||
                                             (isNavLocked && dynamicRange?.toPage && currentPage >= dynamicRange.toPage)
                                         }
                                         className={`w-10 h-10 flex items-center justify-center rounded-full transition-colors disabled:opacity-30 ${isDarkMode ? 'text-slate-300 hover:bg-[#2A2A2A]' : 'text-slate-700 hover:bg-slate-100'}`}
                                         title="الصفحة التالية"
                                     >
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
                                     </button>
                                 </div>
 
                                 {/* Left Side: Switch to Murajaah or Stations */}
                                 <div className="flex-1 flex justify-end items-center gap-1 sm:gap-2">
                                     {onModeToggle && mode === 'HIFZ' && hasMurajaah ? (
-                                        <button 
-                                            onClick={(e) => { e.stopPropagation(); onModeToggle('MURAJAAH_ANY'); }} 
+                                        <button
+                                            onClick={(e) => { e.stopPropagation(); onModeToggle('MURAJAAH_ANY'); }}
                                             className={`flex items-center gap-1 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl transition-all shadow-sm border ${isDarkMode ? 'bg-[#1A1F36]/80 text-[#818cf8] border-[#1A1F36] hover:bg-[#1A1F36]' : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'}`}
                                         >
                                             <span className="text-[11px] sm:text-xs font-black">للمراجعة 🔄</span>
@@ -1484,7 +1501,7 @@ export default function InteractiveMushafModal({
                                             >
                                                 <span>➕</span> <span className="hidden sm:inline">محطة</span>
                                             </button>
-                                            
+
                                             {/* Render Extra Stations */}
                                             {extraStations.map((st, idx) => (
                                                 <button
@@ -1506,25 +1523,25 @@ export default function InteractiveMushafModal({
 
             {/* Floating Bottom Action Bar (Sleek Centered Design) */}
             <div className={`bg-slate-900 border-t border-slate-800 p-2.5 sm:p-3 flex items-center justify-center gap-4 shrink-0 z-20 transition-all duration-300 ease-in-out overflow-hidden ${showChrome ? 'max-h-32 opacity-100' : 'max-h-0 opacity-0 !py-0 !border-transparent shadow-none'}`}>
-                 
-                 {/* Delete Button (Minimal Icon) */}
-                 <button
+
+                {/* Delete Button (Minimal Icon) */}
+                <button
                     onClick={handleClearAll}
                     disabled={Object.keys(wordMarks).length === 0}
                     className="w-10 h-10 sm:w-11 sm:h-11 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-rose-400 rounded-full flex items-center justify-center transition-colors border border-slate-700 shadow-md shrink-0"
                     title="مسح جميع الأخطاء"
-                 >
-                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-                 </button>
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /></svg>
+                </button>
 
-                 {/* Approve Button */}
-                 <button
-                     onClick={() => handleSaveSession(false)}
-                     className="px-6 py-2.5 sm:px-8 sm:py-3 bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 text-white font-black text-sm sm:text-base rounded-full shadow-xl transition-all flex items-center justify-center gap-2 active:scale-95"
-                 >
-                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                     <span>اعتماد التسميع ({errorsCount} أخطاء)</span>
-                 </button>
+                {/* Approve Button */}
+                <button
+                    onClick={() => handleSaveSession(false)}
+                    className="px-6 py-2.5 sm:px-8 sm:py-3 bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 text-white font-black text-sm sm:text-base rounded-full shadow-xl transition-all flex items-center justify-center gap-2 active:scale-95"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                    <span>اعتماد التسميع ({errorsCount} أخطاء)</span>
+                </button>
 
             </div>
         </div>
