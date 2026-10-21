@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80">
+  <defs>
+    <style>
+      .pat {
+        fill: none;
+        stroke: #34d399;
+        stroke-width: 0.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        opacity: 0.22;
+      }
+      .pat-accent {
+        fill: #10b981;
+        fill-opacity: 0.04;
+        stroke: #6ee7b7;
+        stroke-width: 0.8;
+      }
+    </style>
+  </defs>
+  
+  <!-- Outer Grid & Squares -->
+  <rect x="0" y="0" width="80" height="80" fill="none" class="pat" opacity="0.1" />
+
+  <!-- Center 8-pointed Star (Rub el Hizb style) -->
+  <g transform="translate(40, 40)">
+    <rect x="-13" y="-13" width="26" height="26" class="pat pat-accent" />
+    <rect x="-13" y="-13" width="26" height="26" transform="rotate(45)" class="pat pat-accent" />
+    <circle cx="0" cy="0" r="4" class="pat" />
+    <line x1="0" y1="-18.4" x2="0" y2="-40" class="pat" />
+    <line x1="0" y1="18.4" x2="0" y2="40" class="pat" />
+    <line x1="-18.4" y1="0" x2="-40" y2="0" class="pat" />
+    <line x1="18.4" y1="0" x2="40" y2="0" class="pat" />
+  </g>
+
+  <!-- Corner 1/4 Stars -->
+  <g transform="translate(0, 0)">
+    <rect x="-13" y="-13" width="26" height="26" class="pat pat-accent" />
+    <rect x="-13" y="-13" width="26" height="26" transform="rotate(45)" class="pat pat-accent" />
+    <circle cx="0" cy="0" r="4" class="pat" />
+  </g>
+
+  <g transform="translate(80, 0)">
+    <rect x="-13" y="-13" width="26" height="26" class="pat pat-accent" />
+    <rect x="-13" y="-13" width="26" height="26" transform="rotate(45)" class="pat pat-accent" />
+    <circle cx="0" cy="0" r="4" class="pat" />
+  </g>
+
+  <g transform="translate(0, 80)">
+    <rect x="-13" y="-13" width="26" height="26" class="pat pat-accent" />
+    <rect x="-13" y="-13" width="26" height="26" transform="rotate(45)" class="pat pat-accent" />
+    <circle cx="0" cy="0" r="4" class="pat" />
+  </g>
+
+  <g transform="translate(80, 80)">
+    <rect x="-13" y="-13" width="26" height="26" class="pat pat-accent" />
+    <rect x="-13" y="-13" width="26" height="26" transform="rotate(45)" class="pat pat-accent" />
+    <circle cx="0" cy="0" r="4" class="pat" />
+  </g>
+
+  <!-- Interlocking geometric lines between stars -->
+  <line x1="18.4" y1="0" x2="40" y2="21.6" class="pat" />
+  <line x1="61.6" y1="0" x2="40" y2="21.6" class="pat" />
+
+  <line x1="18.4" y1="80" x2="40" y2="58.4" class="pat" />
+  <line x1="61.6" y1="80" x2="40" y2="58.4" class="pat" />
+
+  <line x1="0" y1="18.4" x2="21.6" y2="40" class="pat" />
+  <line x1="0" y1="61.6" x2="21.6" y2="40" class="pat" />
+
+  <line x1="80" y1="18.4" x2="58.4" y2="40" class="pat" />
+  <line x1="80" y1="61.6" x2="58.4" y2="40" class="pat" />
+</svg>

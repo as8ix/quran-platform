@@ -831,6 +831,12 @@ export default function TeacherDashboard() {
 
     return (
         <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] font-noto rtl transition-colors duration-300 relative overflow-hidden" dir="rtl">
+            {/* Islamic Background Pattern Overlay */}
+            <div 
+                className="fixed inset-0 pointer-events-none z-0 islamic-bg-pattern" 
+                aria-hidden="true"
+            />
+
             {/* Premium Edge Glows */}
             <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden opacity-60 dark:opacity-80">
                 <div className="premium-glow-emerald"></div>

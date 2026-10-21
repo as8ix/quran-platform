@@ -54,6 +54,50 @@
     direction: rtl;
     transition-property: background-color, color, border-color;
     transition-duration: 300ms;
+    position: relative;
+  }
+
+  /* Islamic geometric pattern background overlay - using exact pattern */
+  .islamic-bg-pattern {
+    background-image: url('/images/islamic-pattern-bg.jpg');
+    background-repeat: repeat;
+    background-size: 320px 320px;
+    mix-blend-mode: multiply;
+    opacity: 0.16;
+  }
+
+  .dark .islamic-bg-pattern,
+  html.dark .islamic-bg-pattern {
+    background-image: url('/images/islamic-pattern-bg-dark.jpg');
+    mix-blend-mode: screen;
+    opacity: 0.12;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: url('/images/islamic-pattern-bg.jpg');
+    background-repeat: repeat;
+    background-size: 320px 320px;
+    mix-blend-mode: multiply;
+    opacity: 0.16;
+  }
+
+  .dark body::before,
+  html.dark body::before {
+    background-image: url('/images/islamic-pattern-bg-dark.jpg');
+    mix-blend-mode: screen;
+    opacity: 0.12;
+    filter: none;
+  }
+
+  /* Ensure all content sits above the pattern */
+  body > * {
+    position: relative;
+    z-index: 1;
   }
 
   /* ===== Global Button UX ===== */
