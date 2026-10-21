@@ -8,8 +8,17 @@ export async function GET(request, { params }) {
         const exam = await prisma.quranExam.findUnique({
             where: { id: parseInt(id) },
             include: {
-                student: true,
+                student: {
+                    include: {
+                        halaqa: {
+                            include: {
+                                mosque: true
+                            }
+                        }
+                    }
+                },
                 examiner: true,
+                branch: true,
                 questions: {
                     include: {
                         errors: true

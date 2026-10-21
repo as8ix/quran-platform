@@ -8,6 +8,7 @@ import LoadingScreen from '../../../../components/LoadingScreen';
 import BackButton from '../../../../components/BackButton';
 import { quranData } from '../../../../data/quranData';
 import { formatExamResultMessage, copyToClipboard, openWhatsAppShare, getExamGradeInfo } from '../../../../utils/examMessage';
+import MoeenExamCertificateModal from '../../../../components/MoeenExamCertificateModal';
 
 export default function EvaluateExamPage() {
     const { id } = useParams();
@@ -19,6 +20,7 @@ export default function EvaluateExamPage() {
     const [finalizing, setFinalizing] = useState(false);
     const [confirmModal, setConfirmModal] = useState(null);
     const [copied, setCopied] = useState(false);
+    const [showCertificateModal, setShowCertificateModal] = useState(false);
     const fetchedRef = useRef(false);
 
     useEffect(() => {
@@ -274,6 +276,23 @@ export default function EvaluateExamPage() {
                                 </div>
                             </div>
 
+                            {/* View / Print Official Moeen Certificate (مؤجل مبدئياً) */}
+                            {/* 
+                            <div className="max-w-xl mx-auto mb-6">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCertificateModal(true)}
+                                    className="w-full py-4 px-6 bg-gradient-to-r from-[#b38428] via-[#cfa842] to-[#b38428] hover:from-[#9c711d] hover:to-[#9c711d] text-white rounded-2xl font-black text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-xl shadow-amber-500/20 hover:shadow-amber-500/30 transition-all active:scale-98 cursor-pointer"
+                                >
+                                    <span className="text-xl">📜</span>
+                                    <span>عرض وطباعة شهادة الإتمام والاجتياز (A4)</span>
+                                    <span className="text-[11px] font-bold bg-white/20 px-2 py-0.5 rounded-full hidden sm:inline">
+                                        معتمدة مع باركود QR
+                                    </span>
+                                </button>
+                            </div>
+                            */}
+
                             <button
                                 onClick={() => router.push('/teacher/exams')}
                                 className="px-8 py-3.5 bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-2xl font-bold shadow-lg transition-all active:scale-95"
@@ -461,6 +480,15 @@ export default function EvaluateExamPage() {
                     </div>
                 </div>
             )}
+
+            {/* Certificate Modal (مؤجل مبدئياً) */}
+            {/* 
+            <MoeenExamCertificateModal
+                isOpen={showCertificateModal}
+                onClose={() => setShowCertificateModal(false)}
+                exam={exam}
+            />
+            */}
         </div>
     );
 }

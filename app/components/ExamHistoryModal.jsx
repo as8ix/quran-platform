@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { formatExamResultMessage, copyToClipboard } from '../utils/examMessage';
+import MoeenExamCertificateModal from './MoeenExamCertificateModal';
 
 export default function ExamHistoryModal({ isOpen, onClose, student, exams, onDeleteExam }) {
     const router = useRouter();
     const [deletingId, setDeletingId] = useState(null);
     const [examToDelete, setExamToDelete] = useState(null);
     const [copiedExamId, setCopiedExamId] = useState(null);
+    const [selectedCertExam, setSelectedCertExam] = useState(null);
     
     if (!isOpen) return null;
 
@@ -163,7 +165,20 @@ export default function ExamHistoryModal({ isOpen, onClose, student, exams, onDe
                                                         </>
                                                     )}
                                                 </button>
+                                             )}
+                                            {/* Certificate button (مؤجل مبدئياً) */}
+                                            {/* 
+                                            {exam.status === 'APPROVED' && (
+                                                <button
+                                                    onClick={() => setSelectedCertExam({ ...exam, student })}
+                                                    className="py-2 px-3 sm:px-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 border bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800"
+                                                    title="عرض وطباعة شهادة الإتمام والاجتياز"
+                                                >
+                                                    <span>📜</span>
+                                                    <span>الشهادة</span>
+                                                </button>
                                             )}
+                                            */}
                                             <button
                                                 onClick={() => router.push(`/teacher/exams/${exam.id}/evaluate`)}
                                                 className="flex-1 sm:flex-none px-5 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-xl font-bold transition-transform active:scale-95 text-xs sm:text-sm shrink-0 text-center"
@@ -231,6 +246,15 @@ export default function ExamHistoryModal({ isOpen, onClose, student, exams, onDe
                     </div>
                 </div>
             )}
+
+            {/* Certificate Modal (مؤجل مبدئياً) */}
+            {/* 
+            <MoeenExamCertificateModal
+                isOpen={Boolean(selectedCertExam)}
+                onClose={() => setSelectedCertExam(null)}
+                exam={selectedCertExam}
+            />
+            */}
         </>
     );
 }

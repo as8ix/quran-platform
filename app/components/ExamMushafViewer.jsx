@@ -53,6 +53,14 @@ function isWordInRange(word, normRange) {
     return false;
 }
 
+function isSurahHeaderInRange(surahNum, normRange) {
+    if (!surahNum || !normRange) return true;
+    const sNum = Number(surahNum);
+    const { fromSurah, toSurah } = normRange;
+    if (sNum < fromSurah || sNum > toSurah) return false;
+    return true;
+}
+
 function SinglePageView({ pageData, pageNum, dynamicRange, isDarkMode = false }) {
     if (!pageData) return <div className="flex-1" />;
     const fontName = `QPC-V2-P${pageNum}`;
@@ -96,34 +104,79 @@ function SinglePageView({ pageData, pageNum, dynamicRange, isDarkMode = false })
                         const surahNum = line.surahNumber || (pageData.surahNumber ? pageData.surahNumber : 1);
                         const surahLigature = `surah${String(surahNum).padStart(3, '0')}`;
                         const surahNameArabic = line.surahName || SURAH_NAMES[surahNum - 1] || '';
+                        const isHeaderActive = isSurahHeaderInRange(surahNum, normRange);
                         
                         return (
                             <div 
                                 key={`l-${lIdx}`} 
-                                className={`my-1 py-1 px-3 text-center rounded-xl border shrink-0 flex items-center justify-center transition-all ${isDarkMode ? 'bg-[#1A1A1A] border-[#2A2A2A] text-[#a38d68] opacity-80' : 'bg-[#f4efe4]/30 border-transparent text-[#2d2210]/60 opacity-60'}`}
+                                className="w-full my-0.5 shrink-0 flex items-center justify-center select-none"
                             >
-                                <span 
-                                    style={{ 
-                                        fontFamily: 'QPC-Surah-Name-V2, serif',
-                                        fontSize: 'clamp(1.5rem, 2.1vw, 2.25rem)',
-                                        lineHeight: '1.1'
+                                {/* Islamic Ornamental Surah Header Frame - Compact 1-line proportion */}
+                                <div
+                                    className="relative w-full flex items-center justify-center"
+                                    style={{
+                                        height: 'clamp(32px, 4.2vw, 42px)',
+                                        backgroundImage: 'url(/images/surah-header.png)',
+                                        backgroundSize: '100% 100%',
+                                        backgroundRepeat: 'no-repeat',
+                                        backgroundPosition: 'center',
+                                        opacity: isHeaderActive ? 1 : 0.45,
+                                        filter: isDarkMode
+                                            ? (isHeaderActive ? 'brightness(0.75) sepia(0.3) saturate(1.2)' : 'brightness(0.35) sepia(0.2)')
+                                            : (isHeaderActive ? 'none' : 'grayscale(0.4)'),
+                                        transition: 'opacity 0.3s, filter 0.3s',
                                     }}
-                                    title={`سورة ${surahNameArabic}`}
                                 >
-                                    {surahLigature}
-                                </span>
+                                    <span 
+                                        style={{ 
+                                            fontFamily: 'QPC-Surah-Name-V2, serif',
+                                            fontSize: 'clamp(1.65rem, 2.3vw, 2.15rem)',
+                                            lineHeight: '1',
+                                            color: isDarkMode ? '#000000ff' : '#4a3a14',
+                                            textShadow: isDarkMode ? '0 1px 2px rgba(0,0,0,0.6)' : 'none',
+                                            position: 'relative',
+                                            zIndex: 1,
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                        }}
+                                        title={`سورة ${surahNameArabic}`}
+                                    >
+                                        {surahLigature}
+                                    </span>
+                                </div>
                             </div>
                         );
                     }
 
                     if (line.lineType === 'basmallah') {
+                        let basmallahSurah = line.surahNumber;
+                        if (!basmallahSurah && pageData.lines) {
+                            for (let i = lIdx + 1; i < pageData.lines.length; i++) {
+                                const nextL = pageData.lines[i];
+                                if (nextL.surahNumber) {
+                                    basmallahSurah = nextL.surahNumber;
+                                    break;
+                                }
+                                if (nextL.words && nextL.words.length > 0 && nextL.words[0].surah) {
+                                    basmallahSurah = nextL.words[0].surah;
+                                    break;
+                                }
+                            }
+                        }
+                        const isBasmallahActive = isSurahHeaderInRange(basmallahSurah, normRange);
+
                         return (
                             <div 
                                 key={`l-${lIdx}`} 
-                                className={`text-center py-0.5 my-0.5 shrink-0 select-none flex items-center justify-center transition-all ${isDarkMode ? 'text-[#E8E0D5]/40 opacity-60' : 'text-[#2d2210]/40 opacity-60'}`}
+                                className={`text-center py-0 my-0.5 shrink-0 select-none flex items-center justify-center transition-all ${
+                                    isBasmallahActive
+                                        ? (isDarkMode ? 'text-[#E8E0D5]' : 'text-[#2d2210]')
+                                        : (isDarkMode ? 'text-[#E8E0D5]/40 opacity-50' : 'text-[#2d2210]/40 opacity-50')
+                                }`}
                                 style={{ 
                                     fontFamily: 'QPC-Common, serif',
-                                    fontSize: 'clamp(0.9rem, 1.2vw, 1.3rem)',
+                                    fontSize: 'clamp(1.15rem, 1.6vw, 1.55rem)',
                                     lineHeight: '1.1'
                                 }}
                                 title="بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ"
@@ -228,6 +281,19 @@ export default function ExamMushafViewer({
                 }
 
                 // Inject fonts
+                if (!document.getElementById('font-style-surah-name-v2')) {
+                    const surahNameFontTag = document.createElement('style');
+                    surahNameFontTag.id = 'font-style-surah-name-v2';
+                    surahNameFontTag.innerHTML = `@font-face { font-family: 'QPC-Surah-Name-V2'; src: url('/fonts/qpc-v2/surah-name-v2.woff2') format('woff2'); font-display: swap; }`;
+                    document.head.appendChild(surahNameFontTag);
+                }
+                if (!document.getElementById('font-style-qpc-common')) {
+                    const commonFontTag = document.createElement('style');
+                    commonFontTag.id = 'font-style-qpc-common';
+                    commonFontTag.innerHTML = `@font-face { font-family: 'QPC-Common'; src: url('/fonts/qpc-v2/QPC-Common.woff2') format('woff2'); font-display: swap; }`;
+                    document.head.appendChild(commonFontTag);
+                }
+
                 pagesToFetch.forEach(p => {
                     const fontName = `QPC-V2-P${p}`;
                     const fontUrl = `/fonts/qpc-v2/p${p}.ttf`;

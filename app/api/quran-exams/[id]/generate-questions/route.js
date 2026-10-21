@@ -35,6 +35,15 @@ const JUZ_PAGES = [
     { juz: 30, startPage: 582, endPage: 604 },
 ];
 
+// Surahs starting with disjointed letters (الحروف المقطعة)
+// E.g. 28 (القصص - طسم), 38 (ص - ص), 36 (يس - يس), 20 (طه), 19 (مريم - كهيعص), 2 (البقرة - الم)
+const DISCONNECTED_LETTERS_SURAHS = new Set([
+    2, 3, 7, 10, 11, 12, 13, 14, 15, 19, 20, 26, 27, 28, 29, 30, 31, 32, 36, 38, 40, 41, 42, 43, 44, 45, 46, 50, 68
+]);
+
+// Surahs starting with consecutive oaths (سور فواتح الأقسام المتتابعة)
+const OATH_OPENING_SURAHS = new Set([37, 51, 77, 79, 89, 91, 100]);
+
 // Helper to get number of ayahs in a surah
 const getSurahAyahCount = (surahId) => {
     return Object.keys(exactAyahMap[surahId] || {}).length;
@@ -140,13 +149,20 @@ export async function POST(request, { params }) {
         const totalPages = Math.max(1, effectiveMaxStartPage - startPage + 1);
         const pagesPerQuestion = totalPages / questionsCount;
 
-        // Track question types dynamically across the exam to guarantee rich diversity
-        const typesUsed = { start: 0, mid: 0, end: 0 };
-        // Ensure no single type dominates the exam (e.g. for 5 questions: max 2 starts, max 3 mid, max 2 ends)
+        // Balanced Quran Exam Quotas:
+        // Ensures genuine diversity: mid-page (~40%), bottom/cross-page (~20%), page-top (~25%), surah-start (~25%)
         const maxPerType = {
-            start: Math.max(1, Math.floor(questionsCount * 0.4)), // max 2 of 5
-            mid: Math.max(1, Math.ceil(questionsCount * 0.6)),    // max 3 of 5
-            end: Math.max(1, Math.floor(questionsCount * 0.4))     // max 2 of 5
+            surah_start: Math.max(1, Math.round(questionsCount * 0.25)),
+            page_top: Math.max(1, Math.round(questionsCount * 0.25)),
+            page_mid: Math.max(1, Math.round(questionsCount * 0.40)),
+            page_bottom: Math.max(1, Math.round(questionsCount * 0.20))
+        };
+
+        const typesUsed = {
+            surah_start: 0,
+            page_top: 0,
+            page_mid: 0,
+            page_bottom: 0
         };
 
         for (let i = 0; i < questionsCount; i++) {
@@ -171,41 +187,54 @@ export async function POST(request, { params }) {
                     if (!pos) continue;
 
                     if (pos.p >= segStartPage && pos.p <= segEndPage) {
-                        // Rule: In short surahs (<= 15 ayahs, or in Juz Amma sId >= 78 for surahs with <= 25 ayahs),
-                        // questions must NEVER start mid-surah (can only start at Ayah 1).
-                        if (totalAyahs <= 15 && aNum > 1) continue;
-                        if (sId >= 78 && totalAyahs <= 25 && aNum > 1) continue;
+                        // Rule 1: Short surahs (<= 20 ayahs) must ALWAYS start at Ayah 1
+                        if (totalAyahs <= 20 && aNum > 1) continue;
 
-                        // Base scoring:
-                        // Top of page (lines 1-3) is favored for clean mid-surah testing
-                        let score = 4;
-                        if (aNum === 1) {
-                            score = 7;
-                        } else if (pos.s === 1) {
-                            score = 10; // Top line of page
-                        } else if (pos.s <= 3) {
-                            score = 8;  // Top 3 lines of page
-                        } else if (pos.s <= 6) {
-                            score = 5;
-                        }
+                        // Rule 2: In Surahs with Disconnected Letters (طسم، ص، يس، الم، حم، كهيعص، طه...)
+                        // NEVER skip the opening letter and start at Ayah 2, 3, 4, or 5!
+                        if (DISCONNECTED_LETTERS_SURAHS.has(sId) && aNum > 1 && aNum <= 5) continue;
 
-                        // Diversity weighting:
-                        // Boost types that haven't appeared yet in this exam
+                        // Rule 3: In Surahs with consecutive opening oaths (الصافات، الذاريات، المرسلات، النازعات...)
+                        // NEVER break the opening oath sequence! Must start from Ayah 1 or after oath conclusions.
+                        if (OATH_OPENING_SURAHS.has(sId) && aNum > 1 && aNum <= 6) continue;
+
+                        // Rule 4: UNIVERSAL RULE FOR ALL 114 SURAHS:
+                        // A Quran exam question must NEVER start from Ayah 2 or Ayah 3!
+                        // - Either start from the very beginning of the surah (Ayah 1),
+                        // - Or start from a genuine mid-surah position (Ayah 4 or higher).
+                        if (aNum === 2 || aNum === 3) continue;
+
+                        // Categorize position on page
+                        let pType = 'page_mid';
                         if (aNum === 1) {
-                            if (typesUsed.start === 0) {
-                                score += 3;
-                            } else if (typesUsed.start >= maxPerType.start) {
-                                score -= 8;
-                            }
+                            pType = 'surah_start';
+                        } else if (pos.s >= 1 && pos.s <= 3) {
+                            pType = 'page_top';
+                        } else if (pos.s >= 4 && pos.s <= 9) {
+                            pType = 'page_mid';
                         } else {
-                            if (typesUsed.mid === 0) {
-                                score += 3;
-                            } else if (typesUsed.mid >= maxPerType.mid) {
-                                score -= 5;
+                            pType = 'page_bottom'; // Lines 10-14, tests cross-page continuation
+                        }
+
+                        // Balanced scoring based on remaining quotas
+                        const remQuota = maxPerType[pType] - typesUsed[pType];
+                        let score = 4.0;
+                        if (remQuota <= 0) {
+                            score = 0.5; // Heavy penalty if this type already fulfilled its quota
+                        } else {
+                            // Prioritize mid-page and bottom-page to prevent repetitive page tops and surah starts
+                            if (pType === 'page_mid') {
+                                score = 12.0 + remQuota * 2.5;
+                            } else if (pType === 'page_bottom') {
+                                score = 10.0 + remQuota * 2.0;
+                            } else if (pType === 'page_top') {
+                                score = 8.0 + remQuota * 1.5;
+                            } else { // surah_start
+                                score = 6.0 + remQuota;
                             }
                         }
 
-                        candidates.push({ surahId: sId, ayahNum: aNum, pos, score: Math.max(1, score) });
+                        candidates.push({ surahId: sId, ayahNum: aNum, pos, pType, score: Math.max(0.5, score) });
                     }
                 }
             }
@@ -228,12 +257,32 @@ export async function POST(request, { params }) {
                 let accumulatedLines = 0;
                 let crossSurah = false;
 
+                let prevSurah = null;
+                let prevAyah = null;
+                let prevPos = null;
+                let prevLines = 0;
+
                 while (accumulatedLines < linesPerQuestion) {
                     endPos = exactAyahMap[currentSurah]?.[currentAyah];
                     if (!endPos) break;
 
                     accumulatedLines = calculateLines(startPos.p, startPos.s, endPos.p, endPos.e);
                     if (accumulatedLines >= linesPerQuestion) {
+                        // Check overshoot: If previous ayah was already close enough (within 1-2 lines of target)
+                        // and adding this current ayah caused a larger overshoot (e.g. 13 lines instead of 10),
+                        // choose the previous ayah to respect linesPerQuestion closely!
+                        if (prevAyah && prevLines >= Math.max(4, linesPerQuestion - 2)) {
+                            const overshoot = accumulatedLines - linesPerQuestion;
+                            const undershoot = linesPerQuestion - prevLines;
+                            if (overshoot > undershoot) {
+                                endSurah = prevSurah;
+                                endAyah = prevAyah;
+                                endPos = prevPos;
+                                accumulatedLines = prevLines;
+                                break;
+                            }
+                        }
+
                         const totalInSurah = getSurahAyahCount(currentSurah);
                         const remainingInSurah = totalInSurah - currentAyah;
 
@@ -263,6 +312,11 @@ export async function POST(request, { params }) {
                         break;
                     }
 
+                    prevSurah = currentSurah;
+                    prevAyah = currentAyah;
+                    prevPos = endPos;
+                    prevLines = accumulatedLines;
+
                     currentAyah++;
                     if (currentAyah > getSurahAyahCount(currentSurah)) {
                         currentSurah++;
@@ -289,7 +343,7 @@ export async function POST(request, { params }) {
                     continue;
                 }
 
-                const candType = (cand.ayahNum === 1) ? 'start' : (isEndOfSurah ? 'end' : 'mid');
+                const candType = cand.pType;
 
                 const candidateResult = {
                     examId: exam.id,

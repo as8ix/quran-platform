@@ -316,7 +316,7 @@ export default function QuestionEvaluatePage() {
                 handleAddError('TAJWEED', 0.25, 'لحن جلي');
             } else if (e.key === '4') {
                 e.preventDefault();
-                handleAddError('TAJWEED', 0.25, 'لحن خفي');
+                handleAddError('TAJWEED', 0.15, 'لحن خفي');
             } else if (e.key === 'Backspace' || e.key === 'Delete' || ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z'))) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -536,14 +536,14 @@ export default function QuestionEvaluatePage() {
                                     <span className="text-xs bg-white dark:bg-slate-800 px-2.5 py-1 rounded-lg shadow-xs font-black text-sky-600 dark:text-sky-400">-0.25 درجة</span>
                                 </button>
                                 <button
-                                    onClick={() => handleAddError('TAJWEED', 0.25, 'لحن خفي')}
+                                    onClick={() => handleAddError('TAJWEED', 0.15, 'لحن خفي')}
                                     className="w-full p-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all flex items-center justify-between text-slate-700 dark:text-slate-300 font-bold active:scale-98 shadow-xs"
                                 >
                                     <div className="flex items-center gap-2.5">
                                         <span className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono border border-slate-200/50 dark:border-slate-700/50 font-bold">4</span>
                                         <span className="text-sm font-black">لحن خفي</span>
                                     </div>
-                                    <span className="text-xs bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg shadow-xs font-black text-slate-700 dark:text-slate-300">-0.25 درجة</span>
+                                    <span className="text-xs bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg shadow-xs font-black text-slate-700 dark:text-slate-300">-0.15 درجة</span>
                                 </button>
                             </div>
                         </div>
@@ -676,7 +676,7 @@ export default function QuestionEvaluatePage() {
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">1</kbd> تنبيه (-0.5)</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">2</kbd> فتح (-1.0)</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">3</kbd> لحن جلي (-0.25)</span>
-                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">4</kbd> لحن خفي (-0.25)</span>
+                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">4</kbd> لحن خفي (-0.15)</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">⌫ Backspace</kbd> تراجع عن الخطأ</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">Enter أو ←</kbd> تقفيل والانتقال للتالي</span>
                     </div>
@@ -717,10 +717,10 @@ export default function QuestionEvaluatePage() {
                                 لحن جلي (-0.25)
                             </button>
                             <button
-                                onClick={() => handleAddError('TAJWEED', 0.25, `لحن خفي | في كلمة: ${popover.text}`)}
+                                onClick={() => handleAddError('TAJWEED', 0.15, `لحن خفي | في كلمة: ${popover.text}`)}
                                 className="py-2 bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300 rounded-lg font-bold text-sm hover:bg-slate-200 transition-colors"
                             >
-                                لحن خفي (-0.25)
+                                لحن خفي (-0.15)
                             </button>
                         </div>
                     </div>
