@@ -2711,8 +2711,8 @@ export default function StudentDetailsPage() {
                                             <button type="button" onClick={calPrevMonth} className="w-8 h-8 rounded-xl bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-all font-bold outline-none focus:outline-none">{'←'}</button>
                                         </div>
                                         <div className="grid grid-cols-7 gap-1 text-center mb-1">
-                                            {["ح", "ن", "ث", "ر", "خ", "ج", "س"].map((wd, i) => (
-                                                <span key={i} className="text-[10px] font-black text-slate-400 py-1">{wd}</span>
+                                            {["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"].map((wd, i) => (
+                                                <span key={i} className="text-[9px] sm:text-[10px] font-black text-slate-400 dark:text-slate-500 py-1 truncate">{wd}</span>
                                             ))}
                                         </div>
                                         <div className="grid grid-cols-7 gap-1">

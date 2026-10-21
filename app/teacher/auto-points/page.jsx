@@ -826,8 +826,8 @@ export default function AutoPointsPage() {
 
                                                 {/* Week Days Header */}
                                                 <div className="grid grid-cols-7 gap-1 text-center">
-                                                    {['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'].map((wd, i) => (
-                                                        <span key={i} className="text-[10px] font-black text-slate-400 py-1">{wd}</span>
+                                                    {["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"].map((wd, i) => (
+                                                        <span key={i} className="text-[9px] sm:text-[10px] font-black text-slate-400 py-1 truncate">{wd}</span>
                                                     ))}
                                                 </div>
 
@@ -1016,7 +1016,9 @@ export default function AutoPointsPage() {
                                             </div>
                                             {/* Week Days Header */}
                                             <div className="grid grid-cols-7 gap-1 text-center">
-                                                {['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'].map((wd, i) => <span key={i} className="text-[10px] font-black text-slate-400 py-1">{wd}</span>)}
+                                                {["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"].map((wd, i) => (
+                                                    <span key={i} className="text-[9px] sm:text-[10px] font-black text-slate-400 py-1 truncate">{wd}</span>
+                                                ))}
                                             </div>
                                             {/* Days Grid */}
                                             <div className="grid grid-cols-7 gap-1">
