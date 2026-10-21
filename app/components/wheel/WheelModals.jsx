@@ -3,6 +3,7 @@
 import Confetti from 'react-confetti';
 import { useWindowSize } from 'react-use';
 import { useEffect, useState } from 'react';
+import CustomDatePicker from '../CustomDatePicker';
 
 // Winner Modal
 export function WinnerModal({ winner, onKeep, onRemove }) {
@@ -167,18 +168,19 @@ export function PurposeModal({ onSelect }) {
                             <span className={`text-slate-300 dark:text-slate-600 ${selectedType === 'attendance' ? 'group-hover:text-indigo-400' : 'group-hover:text-emerald-400'}`}>←</span>
                         </button>
 
-                        <div className="relative pt-4 border-t border-slate-100 dark:border-slate-800">
+                        <div className="relative pt-4 border-t border-slate-100 dark:border-slate-800 text-right">
                             <label className="block text-right text-sm font-bold text-slate-600 dark:text-slate-400 mb-2">أو اختر تاريخ محدد:</label>
-                            <div className="flex gap-2">
-                                <input
-                                    type="date"
-                                    value={customDate}
-                                    onChange={(e) => setCustomDate(e.target.value)}
-                                    className={`flex-1 bg-slate-50 dark:bg-slate-950 border-2 border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 outline-none font-bold text-slate-700 dark:text-slate-200 text-left ${selectedType === 'attendance' ? 'focus:border-indigo-500' : 'focus:border-emerald-500'}`}
-                                />
+                            <div className="flex items-center gap-2">
+                                <div className="flex-1 text-right">
+                                    <CustomDatePicker
+                                        value={customDate}
+                                        onChange={(val) => setCustomDate(val)}
+                                        fullWidth={true}
+                                    />
+                                </div>
                                 <button
                                     onClick={() => onSelect({ type: selectedType, date: customDate })}
-                                    className={`px-6 text-white rounded-xl font-black transition-colors ${selectedType === 'attendance' ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+                                    className={`px-6 py-3.5 text-white rounded-2xl font-black transition-all active:scale-95 shadow-md ${selectedType === 'attendance' ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-200 dark:shadow-none' : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200 dark:shadow-none'}`}
                                 >
                                     اختيار
                                 </button>
