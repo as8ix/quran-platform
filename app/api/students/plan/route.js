@@ -288,9 +288,8 @@ export async function POST(request) {
         }
 
         if (action === 'generate_review_only') {
-            const { startDate, days, direction } = body;
+            const { startDate, days, startSurahId, startAyah } = body;
             const targetDays = parseInt(days) || 30;
-            const isBackward = false; // ALWAYS forward: البقرة → الناس
 
             const student = await prisma.student.findUnique({
                 where: { id: targetStudentId },
@@ -302,26 +301,27 @@ export async function POST(request) {
             }
 
             const parseReviewPlan = (str) => {
-                if (!str) return 0;
-                const cleanStr = str.trim();
-                if (cleanStr.includes('وجهين') || cleanStr.includes('2 وجه')) return 2;
-                if (cleanStr.includes('وجه') || cleanStr === '.') return 1;
-                if (cleanStr.includes('نصف جزء')) return 10;
-                if (cleanStr.includes('جزء')) return 20;
-                const match = cleanStr.match(/\d+/);
-                if (match) return parseInt(match[0]);
-                return 0;
+                if (!str) return 10;
+                const plan = str.trim();
+                const arabicToEn = (s) => s.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+                const match = plan.match(/([\d\u0660-\u0669]+(\.[\d\u0660-\u0669]+)?)/);
+
+                if (match) return parseFloat(arabicToEn(match[0]));
+
+                if (plan === 'جزء' || plan === 'الجزء') return 20;
+                if (plan === 'جزئين' || plan === 'الجزئين') return 40;
+                if (plan.includes('ثلاث')) return 60;
+                if (plan.includes('نصف جزء')) return 10;
+                if (plan.includes('ربع جزء')) return 5;
+                if (plan.includes('نصف صفحة') || plan.includes('نصف وجه')) return 0.5;
+                if (plan.includes('صفحتين') || plan.includes('وجهين')) return 2;
+                if (plan.includes('صفحة') || plan.includes('وجه')) return 1;
+                if (plan.includes('نصف')) return 10;
+                if (plan.includes('ربع')) return 5;
+                return 10;
             };
 
-            const numDailyReview = parseReviewPlan(student.reviewPlan);
-            if (numDailyReview <= 0) {
-                return NextResponse.json({ error: 'عذراً، يجب تحديد مقدار المراجعة اليومية للطالب في ملفه أولاً لتوليد الخطة.' }, { status: 400 });
-            }
-
-            // Clear old plan (Disabled to allow appending)
-            // await prisma.studyPlanEntry.deleteMany({
-            //     where: { studentId: targetStudentId }
-            // });
+            const numDailyReview = parseReviewPlan(student.reviewPlan) || 10;
 
             const allowedPlanDays = [0, 1, 2, 3]; // Sun, Mon, Tue, Wed
             let currentDate = new Date(startDate || new Date());
@@ -339,82 +339,72 @@ export async function POST(request) {
                 return d;
             };
 
-            const getSurahEndPage = (sId) => {
-                const nextS = quranData.find(s => s.id === sId + 1);
-                return nextS ? nextS.startPage - 1 : 604;
-            };
-
-            const pool = [];
-            
-            // Khatim pool: always full Quran forward (البقرة to الناس, excluding Fatiha)
-            // Pages 2-604 in ascending order
-            for (let sId = 2; sId <= 114; sId++) {
-                const surahData = quranData.find(s => s.id === sId);
-                if (!surahData) continue;
-                const surahEnd = sId < 114 ? (quranData.find(nxt => nxt.id === sId + 1)?.startPage - 1) : 604;
-                for (let p = surahData.startPage; p <= surahEnd; p++) {
-                    pool.push(p);
-                }
+            // Full Mushaf review pool: Pages 2 to 604 (ordered forward descending towards An-Nas)
+            const allReviewPages = [];
+            for (let p = 2; p <= 604; p++) {
+                allReviewPages.push(p);
             }
 
-            if (pool.length === 0) {
-                return NextResponse.json({ error: 'الطالب ليس لديه حفظ سابق لمراجعته.' }, { status: 400 });
-            }
-
-            const uniquePool = [...new Set(pool)];
-            
-            const surahsInPool = quranData.filter(s => {
-                const endPage = s.id < 114 ? quranData.find(nxt => nxt.id === s.id + 1).startPage - 1 : 604;
-                return uniquePool.some(p => p >= s.startPage && p <= endPage);
-            });
-
-            if (isBackward) {
-                surahsInPool.sort((a, b) => b.id - a.id);
-            } else {
-                surahsInPool.sort((a, b) => a.id - b.id);
-            }
-
-            const orderedPages = [];
-            for (const surah of surahsInPool) {
-                const endPage = surah.id < 114 ? quranData.find(nxt => nxt.id === surah.id + 1).startPage - 1 : 604;
-                const pagesForSurah = uniquePool.filter(p => p >= surah.startPage && p <= endPage);
-                pagesForSurah.sort((a, b) => a - b); // ALWAYS forward inside Surah
-                orderedPages.push(...pagesForSurah);
-            }
-
-            const uniqueOrderedPages = [...new Set(orderedPages)];
-
+            // Determine starting page
             let reviewPointer = 0;
-            const lastSession = await prisma.session.findFirst({
-                where: { studentId: targetStudentId },
-                orderBy: { date: 'desc' }
-            });
+            const targetSId = parseInt(startSurahId) || 2;
+            const targetA = parseInt(startAyah) || 1;
 
-            if (lastSession) {
-                let lastSurahName = lastSession.murajaahToSurah || lastSession.hifzSurah;
-                let lastAyah = lastSession.murajaahToAyah || lastSession.hifzToAyah;
-                
-                if (lastSurahName && lastAyah) {
-                    const lastSurahObj = quranData.find(s => s.name === lastSurahName);
-                    if (lastSurahObj) {
-                        const surahId = lastSurahObj.id;
-                        let lastPage = null;
-                        for (let p = 1; p <= 604; p++) {
-                            const pData = pageAyahMap[p.toString()]?.[surahId.toString()];
-                            if (pData) {
-                                const start = (typeof pData === 'object') ? pData.start : pData;
-                                const end = (typeof pData === 'object') ? pData.end : pData;
-                                if (lastAyah >= start && lastAyah <= end) {
-                                    lastPage = p;
-                                    break;
+            if (targetSId && targetSId >= 2 && targetSId <= 114) {
+                let startPage = null;
+                for (let p = 2; p <= 604; p++) {
+                    const pData = pageAyahMap[p.toString()]?.[targetSId.toString()];
+                    if (pData) {
+                        const start = (typeof pData === 'object') ? pData.start : pData;
+                        const end = (typeof pData === 'object') ? pData.end : pData;
+                        if (targetA >= start && targetA <= end) {
+                            startPage = p;
+                            break;
+                        }
+                    }
+                }
+                if (!startPage) {
+                    const sObj = quranData.find(s => s.id === targetSId);
+                    if (sObj) startPage = Math.max(2, sObj.startPage);
+                }
+                if (startPage) {
+                    const idx = allReviewPages.indexOf(startPage);
+                    if (idx !== -1) {
+                        reviewPointer = idx;
+                    }
+                }
+            } else {
+                const lastSession = await prisma.session.findFirst({
+                    where: { studentId: targetStudentId },
+                    orderBy: { date: 'desc' }
+                });
+
+                if (lastSession) {
+                    let lastSurahName = lastSession.murajaahToSurah || lastSession.hifzSurah;
+                    let lastAyah = lastSession.murajaahToAyah || lastSession.hifzToAyah;
+                    
+                    if (lastSurahName && lastAyah) {
+                        const lastSurahObj = quranData.find(s => s.name === lastSurahName);
+                        if (lastSurahObj) {
+                            const surahId = lastSurahObj.id;
+                            let lastPage = null;
+                            for (let p = 2; p <= 604; p++) {
+                                const pData = pageAyahMap[p.toString()]?.[surahId.toString()];
+                                if (pData) {
+                                    const start = (typeof pData === 'object') ? pData.start : pData;
+                                    const end = (typeof pData === 'object') ? pData.end : pData;
+                                    if (lastAyah >= start && lastAyah <= end) {
+                                        lastPage = p;
+                                        break;
+                                    }
                                 }
                             }
-                        }
-                        
-                        if (lastPage) {
-                            const idx = uniqueOrderedPages.findIndex(p => p > lastPage);
-                            if (idx !== -1) {
-                                reviewPointer = idx;
+                            
+                            if (lastPage) {
+                                const idx = allReviewPages.indexOf(lastPage);
+                                if (idx !== -1) {
+                                    reviewPointer = (idx + 1) % allReviewPages.length;
+                                }
                             }
                         }
                     }
@@ -426,78 +416,80 @@ export async function POST(request) {
             for (let i = 0; i < targetDays; i++) {
                 currentDate = getNextActiveDate(currentDate);
 
-                const reviewPages = [];
-                let added = 0;
-                let loops = 0;
-                const targetReviewCount = Math.min(Math.round(numDailyReview), uniqueOrderedPages.length);
-                while (added < targetReviewCount && loops < uniqueOrderedPages.length) {
-                    const pIdx = (reviewPointer + loops) % uniqueOrderedPages.length;
-                    reviewPages.push(uniqueOrderedPages[pIdx]);
-                    added++;
-                    loops++;
+                // Collect pages for this day
+                const pagesForDay = [];
+                const targetCount = Math.round(numDailyReview) || 10;
+                for (let step = 0; step < targetCount; step++) {
+                    const page = allReviewPages[reviewPointer];
+                    pagesForDay.push(page);
+                    reviewPointer = (reviewPointer + 1) % allReviewPages.length;
                 }
-                reviewPointer = (reviewPointer + added) % uniqueOrderedPages.length;
 
-                reviewPages.sort((a, b) => a - b);
-
-                const groups = [];
-                let currentGrp = [reviewPages[0]];
-                for (let j = 1; j < reviewPages.length; j++) {
-                    const curr = reviewPages[j];
-                    const prev = reviewPages[j - 1];
-                    if (Math.abs(curr - prev) <= 5) { // Allow small gaps to merge chunks smoothly
-                        if (curr !== prev) currentGrp.push(curr);
+                // If pages wrap from 604 to 2, group them into continuous chunks
+                const chunks = [];
+                let currentChunk = [pagesForDay[0]];
+                for (let j = 1; j < pagesForDay.length; j++) {
+                    const curr = pagesForDay[j];
+                    const prev = pagesForDay[j - 1];
+                    if (curr === prev + 1) {
+                        currentChunk.push(curr);
                     } else {
-                        groups.push(currentGrp);
-                        currentGrp = [curr];
+                        chunks.push(currentChunk);
+                        currentChunk = [curr];
                     }
                 }
-                if (currentGrp.length > 0 && currentGrp[0] !== undefined) {
-                    groups.push(currentGrp);
+                if (currentChunk.length > 0) {
+                    chunks.push(currentChunk);
                 }
 
-                for (const grp of groups) {
-                    const fromPage = grp[0];
-                    const toPage = grp[grp.length - 1];
-                    let startSurahId = 114;
-                    let endSurahId = 1;
-                    
-                    const fromMapping = Object.keys(pageAyahMap[fromPage.toString()] || {});
-                    const toMapping = Object.keys(pageAyahMap[toPage.toString()] || {});
-                    
-                    if (fromMapping.length > 0) {
-                        const sIds = fromMapping.filter(k => k !== 'totalWeight' && !isNaN(parseInt(k))).map(k => parseInt(k));
-                        if (sIds.length > 0) startSurahId = Math.min(...sIds);
-                    }
-                    if (toMapping.length > 0) {
-                        const sIds = toMapping.filter(k => k !== 'totalWeight' && !isNaN(parseInt(k))).map(k => parseInt(k));
-                        if (sIds.length > 0) endSurahId = Math.max(...sIds);
-                    }
+                for (const chunk of chunks) {
+                    const fromPage = chunk[0];
+                    const toPage = chunk[chunk.length - 1];
+
+                    const fromMap = pageAyahMap[fromPage.toString()] || {};
+                    const toMap = pageAyahMap[toPage.toString()] || {};
+
+                    const sIdsFrom = Object.keys(fromMap)
+                        .filter(k => k !== 'totalWeight' && !isNaN(parseInt(k)))
+                        .map(k => parseInt(k))
+                        .sort((a, b) => a - b);
+                    const sIdsTo = Object.keys(toMap)
+                        .filter(k => k !== 'totalWeight' && !isNaN(parseInt(k)))
+                        .map(k => parseInt(k))
+                        .sort((a, b) => a - b);
+
+                    const entryStartSurah = sIdsFrom.length > 0 ? sIdsFrom[0] : 2;
+                    const entryEndSurah = sIdsTo.length > 0 ? sIdsTo[sIdsTo.length - 1] : entryStartSurah;
 
                     let actualFromAyah = 1;
-                    if (startSurahId && pageAyahMap[fromPage.toString()] && pageAyahMap[fromPage.toString()][startSurahId.toString()]) {
-                        const pData = pageAyahMap[fromPage.toString()][startSurahId.toString()];
-                        actualFromAyah = typeof pData === 'object' ? pData.start : 1;
+                    if (fromMap[entryStartSurah.toString()]) {
+                        const pData = fromMap[entryStartSurah.toString()];
+                        actualFromAyah = (typeof pData === 'object' ? pData.start : pData) || 1;
+                    }
+
+                    // If first day and first entry and custom startAyah was specified for this surah
+                    if (entriesToCreate.length === 0 && targetA > 1 && entryStartSurah === targetSId) {
+                        actualFromAyah = Math.max(actualFromAyah, targetA);
                     }
 
                     let actualToAyah = 1;
-                    if (endSurahId && pageAyahMap[toPage.toString()] && pageAyahMap[toPage.toString()][endSurahId.toString()]) {
-                        const pData = pageAyahMap[toPage.toString()][endSurahId.toString()];
-                        actualToAyah = typeof pData === 'object' ? pData.end : pData;
+                    if (toMap[entryEndSurah.toString()]) {
+                        const pData = toMap[entryEndSurah.toString()];
+                        actualToAyah = (typeof pData === 'object' ? pData.end : pData) || 1;
                     }
 
                     entriesToCreate.push({
                         studentId: targetStudentId,
                         date: new Date(currentDate),
                         type: 'MURAJAAH',
-                        surahId: startSurahId,
-                        toSurahId: endSurahId,
+                        surahId: entryStartSurah,
+                        toSurahId: entryEndSurah,
                         fromAyah: actualFromAyah,
                         toAyah: actualToAyah,
                         isCompleted: false
                     });
                 }
-                
+
                 currentDate.setDate(currentDate.getDate() + 1);
             }
 
@@ -525,9 +517,11 @@ export async function POST(request) {
                 return NextResponse.json({ error: 'الطالب غير موجود' }, { status: 404 });
             }
 
-            const startSId = parseInt(startSurahId) || student.currentHifzSurahId || 114;
-            // Use the student's exact last memorized ayah if starting dynamically
-            const startA = parseInt(startAyah) || student.currentHifzAyah || 1;
+            // Hifz starting point is ALWAYS derived from the student's actual current memorization in the platform
+            const hifzStartSId = student.currentHifzSurahId || 114;
+            const hifzStartA = student.currentHifzAyah || 1;
+            const startSId = hifzStartSId;
+            const startA = hifzStartA;
             const endSId = parseInt(endSurahId) || 1;
             const endA = parseInt(endAyah) || 1;
             
@@ -743,9 +737,8 @@ export async function POST(request) {
             // unique pages
             const uniquePool = [...new Set(pool)];
             
-            // Use reviewDirection from request, default to backward
-            let reviewDir = body.reviewDirection || 'backward';
-            const isReviewBackward = reviewDir === 'backward';
+            // Review is ALWAYS forward descending from highest memorized surah towards An-Nas
+            const isReviewBackward = false;
 
             let uniqueOrderedPages = []; // Will store { surahId, page }
             const rebuildReviewPool = () => {
@@ -754,11 +747,8 @@ export async function POST(request) {
                     return uniquePool.some(p => p >= s.startPage && p <= endPage);
                 });
 
-                if (isReviewBackward) {
-                    surahsInPool.sort((a, b) => b.id - a.id);
-                } else {
-                    surahsInPool.sort((a, b) => a.id - b.id);
-                }
+                // Always sort from highest memorized surah (lowest ID, e.g. 58) to An-Nas (114)
+                surahsInPool.sort((a, b) => a.id - b.id);
 
                 const orderedPages = [];
                 for (const surah of surahsInPool) {
@@ -777,15 +767,40 @@ export async function POST(request) {
             rebuildReviewPool();
 
             let reviewPointer = 0;
-            const alignReviewPointer = () => {
-                if (!resetReviewToNas && lastReviewPage !== null && lastReviewSurahId !== null) {
-                    const idx = uniqueOrderedPages.findIndex(p => p.page === lastReviewPage && p.surahId === lastReviewSurahId);
-                    if (idx !== -1) {
-                        reviewPointer = (idx + 1) % uniqueOrderedPages.length;
+            const reviewStartSId = parseInt(body.startSurahId || body.reviewStartSurahId);
+            const reviewStartA = parseInt(body.startAyah || body.reviewStartAyah) || 1;
+
+            if (reviewStartSId) {
+                let foundPage = null;
+                for (const pObj of uniqueOrderedPages) {
+                    if (pObj.surahId === reviewStartSId) {
+                        const pData = pageAyahMap[pObj.page.toString()]?.[reviewStartSId.toString()];
+                        if (pData) {
+                            const s = (typeof pData === 'object') ? pData.start : pData;
+                            const e = (typeof pData === 'object') ? pData.end : pData;
+                            if (reviewStartA >= s && reviewStartA <= e) {
+                                foundPage = pObj.page;
+                                break;
+                            }
+                        }
                     }
                 }
+                const idx = uniqueOrderedPages.findIndex(p => p.surahId === reviewStartSId && (foundPage ? p.page === foundPage : true));
+                if (idx !== -1) {
+                    reviewPointer = idx;
+                }
+            } else if (!resetReviewToNas && lastReviewPage !== null && lastReviewSurahId !== null) {
+                const idx = uniqueOrderedPages.findIndex(p => p.page === lastReviewPage && p.surahId === lastReviewSurahId);
+                if (idx !== -1) {
+                    reviewPointer = (idx + 1) % uniqueOrderedPages.length;
+                }
+            }
+
+            const alignReviewPointer = () => {
+                if (uniqueOrderedPages.length > 0 && reviewPointer >= uniqueOrderedPages.length) {
+                    reviewPointer = 0;
+                }
             };
-            alignReviewPointer();
 
             const getReviewEntriesForDate = (dateToUse) => {
                 if (numDailyReview <= 0 || uniqueOrderedPages.length === 0) {
@@ -1053,6 +1068,19 @@ export async function POST(request) {
                 });
             } else {
                 console.log(`[generate] entriesToCreate is EMPTY! dayIdx=${dayIdx}, groupedDays=${groupedDays.length}, targetDays=${targetDays}, numDailyPages=${numDailyPages}`);
+            }
+
+            // Sync student's current memorization starting position in their profile
+            try {
+                await prisma.student.update({
+                    where: { id: targetStudentId },
+                    data: {
+                        currentHifzSurahId: startSId,
+                        currentHifzAyah: startA
+                    }
+                });
+            } catch (studentUpdateErr) {
+                console.error('Failed to sync student current hifz position:', studentUpdateErr);
             }
 
             return NextResponse.json({

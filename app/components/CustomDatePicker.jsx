@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 const G_MONTHS_AR = [
     'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
@@ -18,8 +19,13 @@ export default function CustomDatePicker({
     className = ''
 }) {
     const [showCalendar, setShowCalendar] = useState(false);
-    const [dropUp, setDropUp] = useState(false);
+    const [mounted, setMounted] = useState(false);
+    const [coords, setCoords] = useState({ top: 0, right: 0, dropUp: false });
     const containerRef = useRef(null);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
     // Parse value to ensure YYYY-MM-DD
     const parseDateValue = (v) => {
@@ -52,39 +58,43 @@ export default function CustomDatePicker({
         }
     }, [value]);
 
+    const updatePosition = () => {
+        if (!containerRef.current) return;
+        const rect = containerRef.current.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const shouldDropUp = spaceBelow < 340 && rect.top > 340;
+        setCoords({
+            top: shouldDropUp ? rect.top - 8 : rect.bottom + 8,
+            right: window.innerWidth - rect.right,
+            dropUp: shouldDropUp
+        });
+    };
+
+    useEffect(() => {
+        if (showCalendar) {
+            updatePosition();
+            window.addEventListener('resize', updatePosition);
+            window.addEventListener('scroll', updatePosition, true);
+        }
+        return () => {
+            window.removeEventListener('resize', updatePosition);
+            window.removeEventListener('scroll', updatePosition, true);
+        };
+    }, [showCalendar]);
+
     // Handle outside click & escape key
     useEffect(() => {
-        const handleClickOutside = (event) => {
-            if (containerRef.current && !containerRef.current.contains(event.target)) {
-                setShowCalendar(false);
-            }
-        };
         const handleKeyDown = (event) => {
             if (event.key === 'Escape') {
                 setShowCalendar(false);
             }
         };
         if (showCalendar) {
-            document.addEventListener('mousedown', handleClickOutside);
             document.addEventListener('keydown', handleKeyDown);
         }
         return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
             document.removeEventListener('keydown', handleKeyDown);
         };
-    }, [showCalendar]);
-
-    // Auto flip (dropUp) if space below is limited
-    useEffect(() => {
-        if (showCalendar && containerRef.current) {
-            const rect = containerRef.current.getBoundingClientRect();
-            const spaceBelow = window.innerHeight - rect.bottom;
-            if (spaceBelow < 320 && rect.top > 320) {
-                setDropUp(true);
-            } else {
-                setDropUp(false);
-            }
-        }
     }, [showCalendar]);
 
     const prevMonth = () => {
@@ -162,7 +172,7 @@ export default function CustomDatePicker({
     return (
         <div
             ref={containerRef}
-            className={`relative ${fullWidth ? 'w-full block' : 'inline-block'} text-right ${showCalendar ? 'z-[60]' : 'z-10'}`}
+            className={`relative ${fullWidth ? 'w-full block' : 'inline-block'} text-right`}
             dir="rtl"
         >
             {/* Trigger Button */}
@@ -232,77 +242,102 @@ export default function CustomDatePicker({
                 )}
             </div>
 
-            {/* Calendar Popover */}
-            {showCalendar && !disabled && (
-                <div
-                    className={`absolute ${
-                        dropUp ? 'bottom-full mb-2' : 'top-full mt-2'
-                    } right-0 w-[290px] sm:w-[310px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl shadow-indigo-950/20 dark:shadow-black/70 p-4 z-[70] backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150 select-none`}
-                    dir="rtl"
-                >
-                    <div className="flex flex-col gap-3">
-                        {/* Month navigation */}
-                        <div className="flex justify-between items-center px-1">
-                            <button
-                                type="button"
-                                onClick={(e) => { e.preventDefault(); e.stopPropagation(); prevMonth(); }}
-                                className="w-8 h-8 rounded-xl bg-slate-50 dark:bg-slate-700/60 hover:bg-slate-100 dark:hover:bg-slate-600 flex items-center justify-center text-slate-600 dark:text-white transition-all cursor-pointer font-bold text-xs"
-                            >
-                                →
-                            </button>
-                            <span className="font-black text-slate-800 dark:text-white text-sm">
-                                {G_MONTHS_AR[calMonth]} {calYear}
-                            </span>
-                            <button
-                                type="button"
-                                onClick={(e) => { e.preventDefault(); e.stopPropagation(); nextMonth(); }}
-                                className="w-8 h-8 rounded-xl bg-slate-50 dark:bg-slate-700/60 hover:bg-slate-100 dark:hover:bg-slate-600 flex items-center justify-center text-slate-600 dark:text-white transition-all cursor-pointer font-bold text-xs"
-                            >
-                                ←
-                            </button>
-                        </div>
+            {/* Portal-rendered Calendar: Immune to overflow:hidden and clipping */}
+            {mounted && showCalendar && !disabled && createPortal(
+                <div className="fixed inset-0 z-[999999] flex items-center justify-center pointer-events-none" dir="rtl">
+                    {/* Backdrop for closing & mobile focus */}
+                    <div
+                        className="fixed inset-0 bg-black/50 sm:bg-black/10 backdrop-blur-sm sm:backdrop-blur-none pointer-events-auto transition-opacity"
+                        onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setShowCalendar(false);
+                        }}
+                    />
 
-                        {/* Weekday headers */}
-                        <div className="grid grid-cols-7 gap-1 text-center">
-                            {["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"].map((wd, i) => (
-                                <span key={i} className="text-[9px] sm:text-[10px] font-black text-slate-400 py-1 truncate">
-                                    {wd}
+                    {/* Popover Card */}
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        style={
+                            typeof window !== 'undefined' && window.innerWidth >= 640
+                                ? {
+                                      position: 'fixed',
+                                      top: coords.dropUp ? undefined : `${coords.top}px`,
+                                      bottom: coords.dropUp ? `${window.innerHeight - coords.top}px` : undefined,
+                                      right: `${Math.max(16, coords.right)}px`,
+                                      pointerEvents: 'auto'
+                                  }
+                                : {
+                                      pointerEvents: 'auto'
+                                  }
+                        }
+                        className="fixed inset-x-4 top-1/2 -translate-y-1/2 sm:translate-y-0 sm:bottom-auto w-auto sm:w-[310px] max-w-[340px] mx-auto sm:mx-0 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl shadow-indigo-950/40 dark:shadow-black/80 p-4 select-none animate-in fade-in zoom-in-95 duration-150"
+                    >
+                        <div className="flex flex-col gap-3">
+                            {/* Month navigation */}
+                            <div className="flex justify-between items-center px-1">
+                                <button
+                                    type="button"
+                                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); prevMonth(); }}
+                                    className="w-8 h-8 rounded-xl bg-slate-50 dark:bg-slate-700/60 hover:bg-slate-100 dark:hover:bg-slate-600 flex items-center justify-center text-slate-600 dark:text-white transition-all cursor-pointer font-bold text-xs"
+                                >
+                                    →
+                                </button>
+                                <span className="font-black text-slate-800 dark:text-white text-sm">
+                                    {G_MONTHS_AR[calMonth]} {calYear}
                                 </span>
-                            ))}
-                        </div>
+                                <button
+                                    type="button"
+                                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); nextMonth(); }}
+                                    className="w-8 h-8 rounded-xl bg-slate-50 dark:bg-slate-700/60 hover:bg-slate-100 dark:hover:bg-slate-600 flex items-center justify-center text-slate-600 dark:text-white transition-all cursor-pointer font-bold text-xs"
+                                >
+                                    ←
+                                </button>
+                            </div>
 
-                        {/* Days Grid */}
-                        <div className="grid grid-cols-7 gap-1">
-                            {generateCalendarDays(calYear, calMonth).map((d, idx) => {
-                                const cellDateStr = `${d.year}-${String(d.month + 1).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
-                                const isSelected = parsed && parsed.dateStr === cellDateStr;
+                            {/* Weekday headers */}
+                            <div className="grid grid-cols-7 gap-1 text-center">
+                                {['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'].map((wd, i) => (
+                                    <span key={i} className="text-[10px] font-black text-slate-400 py-1">
+                                        {wd}
+                                    </span>
+                                ))}
+                            </div>
 
-                                return (
-                                    <button
-                                        key={idx}
-                                        type="button"
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            e.stopPropagation();
-                                            handleDayClick(d);
-                                        }}
-                                        className={`h-8 w-8 sm:h-9 sm:w-9 rounded-xl flex items-center justify-center text-xs font-bold transition-all relative cursor-pointer ${
-                                            !d.isCurrentMonth
-                                                ? 'text-slate-300 dark:text-slate-600 hover:bg-slate-50/50 dark:hover:bg-slate-700/30'
-                                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
-                                        } ${
-                                            isSelected
-                                                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/30 z-10 hover:bg-emerald-700 hover:text-white !font-black'
-                                                : ''
-                                        }`}
-                                    >
-                                        {d.day}
-                                    </button>
-                                );
-                            })}
+                            {/* Days Grid */}
+                            <div className="grid grid-cols-7 gap-1">
+                                {generateCalendarDays(calYear, calMonth).map((d, idx) => {
+                                    const cellDateStr = `${d.year}-${String(d.month + 1).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+                                    const isSelected = parsed && parsed.dateStr === cellDateStr;
+
+                                    return (
+                                        <button
+                                            key={idx}
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                handleDayClick(d);
+                                            }}
+                                            className={`h-8 w-8 sm:h-9 sm:w-9 rounded-xl flex items-center justify-center text-xs font-bold transition-all relative cursor-pointer ${
+                                                !d.isCurrentMonth
+                                                    ? 'text-slate-300 dark:text-slate-600 hover:bg-slate-50/50 dark:hover:bg-slate-700/30'
+                                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                            } ${
+                                                isSelected
+                                                    ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/30 z-10 hover:bg-emerald-700 hover:text-white !font-black'
+                                                    : ''
+                                            }`}
+                                        >
+                                            {d.day}
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
         </div>
     );

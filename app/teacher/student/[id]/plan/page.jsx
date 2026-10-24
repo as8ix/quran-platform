@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { formatHijri } from '../../../../utils/dateUtils';
@@ -17,6 +17,45 @@ import CustomDatePicker from '../../../../components/CustomDatePicker';
 const getFirstName = (name) => {
     if (!name) return '';
     return name.split(' ')[0];
+};
+
+// Helper to get surahs the student has actually COMPLETED for Review (strictly what they've finished)
+const getStudentCompletedReviewSurahs = (student) => {
+    if (!student) return quranData;
+    if (student.juzCount >= 30 || (student.hifzProgress || '').includes('خاتم') || (student.currentHifzSurahId && student.currentHifzSurahId <= 1)) {
+        return quranData;
+    }
+
+    // Authoritative current surah the student is memorizing
+    let currentSurahId = student.currentHifzSurahId || 114;
+
+    // Check hifzProgress text if currentHifzSurahId is default 114 or not set
+    const prog = (student.hifzProgress || '').trim();
+    if (prog && currentSurahId === 114) {
+        if (prog.includes('خاتم')) return quranData;
+        const matched = quranData.find(s => prog.includes(s.name) || s.name.includes(prog));
+        if (matched) currentSurahId = matched.id;
+        else if (prog.includes('قد سمع') || prog.includes('المجادلة')) currentSurahId = 58;
+        else if (prog.includes('الحشر')) currentSurahId = 59;
+        else if (prog.includes('الممتحنة')) currentSurahId = 60;
+        else if (prog.includes('الصف')) currentSurahId = 61;
+        else if (prog.includes('الجمعة')) currentSurahId = 62;
+        else if (prog.includes('المنافقون')) currentSurahId = 63;
+        else if (prog.includes('التغابن')) currentSurahId = 64;
+        else if (prog.includes('الطلاق')) currentSurahId = 65;
+        else if (prog.includes('التحريم')) currentSurahId = 66;
+        else if (prog.includes('تبارك') || prog.includes('الملك')) currentSurahId = 67;
+        else if (prog.includes('عم') || prog.includes('النبأ')) currentSurahId = 78;
+        else if (prog.includes('الذاريات')) currentSurahId = 51;
+    }
+
+    // The student is currently memorizing currentSurahId (e.g. 59 Al-Hashr).
+    // They have NOT completed currentSurahId yet.
+    // Therefore, completed surahs for review begin from (currentSurahId + 1) down to 114 (An-Nas)!
+    const startReviewSurahId = Math.min(114, currentSurahId + 1);
+
+    const filtered = quranData.filter(s => s.id >= startReviewSurahId && s.id <= 114);
+    return filtered.length > 0 ? filtered : [quranData[113]];
 };
 
 export default function StudentQuranPlanPage() {
@@ -67,6 +106,22 @@ export default function StudentQuranPlanPage() {
     // Direction states
     const [hifzDirection, setHifzDirection] = useState('backward');
     const [reviewDirection, setReviewDirection] = useState('forward');
+
+    // Surahs the student completed for Review (strictly what they've finished)
+    const reviewReachedSurahs = useMemo(() => {
+        return getStudentCompletedReviewSurahs(student);
+    }, [student]);
+
+    // Ensure startSurahId stays valid within completed review surahs
+    useEffect(() => {
+        if (reviewReachedSurahs && reviewReachedSurahs.length > 0) {
+            const exists = reviewReachedSurahs.some(s => s.id === startSurahId);
+            if (!exists) {
+                setStartSurahId(reviewReachedSurahs[0].id);
+                setStartAyah(1);
+            }
+        }
+    }, [reviewReachedSurahs, isKhatimPlan]);
 
     // Operations states
     const [generating, setGenerating] = useState(false);
@@ -162,10 +217,12 @@ export default function StudentQuranPlanPage() {
                 const students = await res.json();
                 found = Array.isArray(students) ? students[0] : students;
                 setStudent(found);
-                if (found && found.currentHifzSurahId) {
-                    setStartSurahId(found.currentHifzSurahId);
-                }
                 if (found) {
+                    const completed = getStudentCompletedReviewSurahs(found);
+                    if (completed && completed.length > 0) {
+                        setStartSurahId(completed[0].id);
+                        setStartAyah(1);
+                    }
                     setDailyPages(found.dailyTargetPages?.toString() || '1.0');
                     setDailyReview(found.reviewPlan || '0');
 
@@ -187,12 +244,6 @@ export default function StudentQuranPlanPage() {
                 const latestDate = new Date(sorted[0].date);
                 latestDate.setDate(latestDate.getDate() + 1);
                 setStartDate(latestDate.toISOString().split('T')[0]);
-
-                const lastHifz = sorted.find(e => e.type === 'HIFZ');
-                if (lastHifz) {
-                    setStartSurahId(lastHifz.toSurahId || lastHifz.surahId);
-                    setStartAyah(lastHifz.toAyah ? lastHifz.toAyah + 1 : 1);
-                }
             } else if (data) {
                 setPlanEntries(data);
             }
@@ -232,8 +283,10 @@ export default function StudentQuranPlanPage() {
                 action: isKhatimPlan ? 'generate_review_only' : 'generate',
                 studentId: id,
                 startDate: startDate,
-                direction: hifzDirection, // 'forward' or 'backward'
-                reviewDirection: reviewDirection // 'forward' or 'backward'
+                startSurahId: parseInt(startSurahId) || (isKhatimPlan ? 2 : 114),
+                startAyah: parseInt(startAyah) || 1,
+                direction: isKhatimPlan ? 'forward' : hifzDirection,
+                reviewDirection: 'forward'
             };
 
             if (isKhatimPlan) {
@@ -1014,8 +1067,8 @@ export default function StudentQuranPlanPage() {
                             </h2>
 
                             {planEntries.length === 0 && !generating && (
-                                <div className="mt-4 p-5 bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 border border-indigo-100 dark:border-indigo-800/50 rounded-2xl shadow-sm relative overflow-hidden">
-                                    <div className="absolute top-0 right-0 p-4 opacity-10">
+                                <div className="mt-4 p-5 bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 border border-indigo-100 dark:border-indigo-800/50 rounded-2xl shadow-sm relative">
+                                    <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
                                         <span className="text-6xl">⚙️</span>
                                     </div>
 
@@ -1027,33 +1080,162 @@ export default function StudentQuranPlanPage() {
                                         {/* Plan Type Selector */}
                                         <div className="flex gap-2 p-1 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
                                             <button
-                                                onClick={() => setIsKhatimPlan(false)}
+                                                type="button"
+                                                onClick={() => {
+                                                    setIsKhatimPlan(false);
+                                                    if (!reviewReachedSurahs.some(s => s.id === startSurahId)) {
+                                                        setStartSurahId(reviewReachedSurahs[0]?.id || 114);
+                                                        setStartAyah(1);
+                                                    }
+                                                }}
                                                 className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${!isKhatimPlan ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
                                             >
                                                 حفظ ومراجعة
                                             </button>
                                             <button
-                                                onClick={() => setIsKhatimPlan(true)}
+                                                type="button"
+                                                onClick={() => {
+                                                    setIsKhatimPlan(true);
+                                                    if (!reviewReachedSurahs.some(s => s.id === startSurahId)) {
+                                                        setStartSurahId(reviewReachedSurahs[0]?.id || 114);
+                                                        setStartAyah(1);
+                                                    }
+                                                }}
                                                 className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${isKhatimPlan ? 'bg-purple-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
                                             >
                                                 مراجعة فقط
                                             </button>
                                         </div>
 
-                                        {/* Options based on type */}
+                                        {/* موضع الانطلاق وسورة البداية لخطة الحفظ والمراجعة */}
+                                        {!isKhatimPlan && (
+                                            <div className="space-y-2.5">
+                                                {/* تنبيه انطلاق الحفظ التلقائي */}
+                                                <div className="flex items-center justify-between p-2.5 bg-emerald-50/80 dark:bg-emerald-950/40 rounded-xl border border-emerald-200/60 dark:border-emerald-800/50">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="text-xs">🌱</span>
+                                                        <span className="text-[10px] font-black text-emerald-800 dark:text-emerald-300">انطلاق الحفظ الجديد (تلقائي):</span>
+                                                    </div>
+                                                    <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-300 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-lg border border-emerald-200 dark:border-emerald-800 shadow-xs flex items-center gap-1">
+                                                        <span>{quranData.find(s => s.id === (student?.currentHifzSurahId || 114))?.name || 'سورة الناس'}</span>
+                                                        <span>(آية {student?.currentHifzAyah || 1})</span>
+                                                        <span>⬆️</span>
+                                                    </span>
+                                                </div>
+
+                                                {/* موضع انطلاق المراجعة */}
+                                                <div className="p-3 bg-white/75 dark:bg-slate-800/75 rounded-xl border border-indigo-100 dark:border-indigo-900/40 shadow-sm space-y-2.5">
+                                                    <div className="flex items-center justify-between">
+                                                        <label className="text-[11px] font-black text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                                                            <span>🔄</span> موضع انطلاق المراجعة (سورة البداية والآية)
+                                                        </label>
+                                                        <span className="text-[9px] font-bold text-slate-400">نقطة انطلاق المراجعة</span>
+                                                    </div>
+
+                                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                                        <div className="sm:col-span-2">
+                                                            <CustomSurahSelect
+                                                                value={String(startSurahId || reviewReachedSurahs[0]?.id || 114)}
+                                                                onChange={(sId) => {
+                                                                    setStartSurahId(parseInt(sId));
+                                                                    setStartAyah(1);
+                                                                }}
+                                                                surahs={reviewReachedSurahs}
+                                                                fullWidth={true}
+                                                                compact={true}
+                                                                placeholder="اختر سورة بداية المراجعة..."
+                                                            />
+                                                        </div>
+                                                        <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900/60 px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                                                            <span className="text-[10px] font-bold text-slate-400 shrink-0">من الآية</span>
+                                                            <input
+                                                                type="number"
+                                                                min="1"
+                                                                max={quranData.find(s => s.id === (startSurahId || reviewReachedSurahs[0]?.id || 114))?.ayahs || 286}
+                                                                value={startAyah || 1}
+                                                                onChange={(e) => setStartAyah(parseInt(e.target.value) || 1)}
+                                                                className="w-full text-xs font-bold border-0 bg-transparent text-slate-800 dark:text-white focus:outline-none text-center"
+                                                            />
+                                                        </div>
+                                                    </div>
+
+                                                    {/* مسار المراجعة */}
+                                                    <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-700/50">
+                                                        <span className="text-[10px] font-bold text-slate-500">مسار المراجعة:</span>
+                                                        <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-900/40 px-2 py-0.5 rounded-lg flex items-center gap-1">
+                                                            <span>من أعلى محفوظ نزولاً إلى الناس (ترتيب المصحف)</span>
+                                                            <span>⬇️</span>
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Options based on type (مراجعة فقط) */}
                                         {isKhatimPlan && (
-                                            <div className="space-y-3 p-3 bg-white/50 dark:bg-slate-800/50 rounded-xl border border-purple-50 dark:border-purple-900/30">
-                                                <div className="flex flex-col gap-1">
-                                                    <label className="text-[10px] font-bold text-purple-600">مدة خطة المراجعة (بالأيام)</label>
-                                                    <input
-                                                        type="number"
-                                                        min="1"
-                                                        max="365"
-                                                        placeholder="مثال: 30"
-                                                        value={khatimPlanDays || ''}
-                                                        onChange={(e) => setKhatimPlanDays(parseInt(e.target.value))}
-                                                        className="text-xs p-2 rounded-lg border border-purple-200 dark:border-purple-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500"
-                                                    />
+                                            <div className="space-y-3">
+                                                {/* موضع انطلاق المراجعة وسورة البداية */}
+                                                <div className="p-3 bg-purple-50/60 dark:bg-purple-950/30 rounded-xl border border-purple-100 dark:border-purple-900/40 shadow-sm space-y-2.5">
+                                                    <div className="flex items-center justify-between">
+                                                        <label className="text-[11px] font-black text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
+                                                            <span>📖</span> موضع انطلاق المراجعة (سورة البداية والآية)
+                                                        </label>
+                                                        <span className="text-[9px] font-bold text-purple-400">نقطة انطلاق المراجعة</span>
+                                                    </div>
+
+                                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                                        <div className="sm:col-span-2">
+                                                            <CustomSurahSelect
+                                                                value={String(startSurahId || reviewReachedSurahs[0]?.id || 114)}
+                                                                onChange={(sId) => {
+                                                                    setStartSurahId(parseInt(sId));
+                                                                    setStartAyah(1);
+                                                                }}
+                                                                surahs={reviewReachedSurahs}
+                                                                fullWidth={true}
+                                                                compact={true}
+                                                                placeholder="اختر سورة البداية..."
+                                                            />
+                                                        </div>
+                                                        <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900/80 px-2 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800">
+                                                            <span className="text-[10px] font-bold text-slate-400 shrink-0">من الآية</span>
+                                                            <input
+                                                                type="number"
+                                                                min="1"
+                                                                max={quranData.find(s => s.id === (startSurahId || reviewReachedSurahs[0]?.id || 114))?.ayahs || 286}
+                                                                value={startAyah || 1}
+                                                                onChange={(e) => setStartAyah(parseInt(e.target.value) || 1)}
+                                                                className="w-full text-xs font-bold border-0 bg-transparent text-slate-800 dark:text-white focus:outline-none text-center"
+                                                            />
+                                                        </div>
+                                                    </div>
+
+                                                    {/* مسار واتجاه المراجعة */}
+                                                    <div className="flex items-center justify-between pt-1.5 border-t border-purple-100 dark:border-purple-900/30">
+                                                        <span className="text-[10px] font-bold text-slate-500">مسار المراجعة:</span>
+                                                        <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 bg-purple-100/70 dark:bg-purple-900/50 px-2 py-0.5 rounded-lg flex items-center gap-1">
+                                                            <span>نزولاً إلى الناس (ترتيب المصحف)</span>
+                                                            <span>⬇️</span>
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                                <div className="p-3 bg-white/50 dark:bg-slate-800/50 rounded-xl border border-purple-50 dark:border-purple-900/30">
+                                                    <div className="flex flex-col gap-1">
+                                                        <label className="text-[10px] font-bold text-purple-600">مدة خطة المراجعة (بالأيام)</label>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            max="365"
+                                                            placeholder="مثال: 30"
+                                                            value={isNaN(khatimPlanDays) || khatimPlanDays === '' ? '' : khatimPlanDays}
+                                                            onChange={(e) => {
+                                                                const val = e.target.value === '' ? '' : parseInt(e.target.value);
+                                                                setKhatimPlanDays(isNaN(val) ? '' : val);
+                                                            }}
+                                                            className="text-xs p-2 rounded-lg border border-purple-200 dark:border-purple-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                                        />
+                                                    </div>
                                                 </div>
                                             </div>
                                         )}
@@ -1069,29 +1251,35 @@ export default function StudentQuranPlanPage() {
                                         </div>
 
                                         {!isKhatimPlan && (
-                                            <div className="flex gap-2">
-                                                <div className="flex flex-col gap-1 flex-1">
-                                                    <label className="text-[10px] font-bold text-slate-500">عدد الأيام المتوقع للخطة</label>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <div className="flex flex-col gap-1 min-w-0">
+                                                    <label className="text-[10px] font-bold text-slate-500 truncate">عدد أيام الخطة</label>
                                                     <input
                                                         type="number"
                                                         min="1"
-                                                        value={planDays}
-                                                        onChange={(e) => setPlanDays(parseInt(e.target.value))}
-                                                        className="text-xs p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                        value={isNaN(planDays) || planDays === '' ? '' : planDays}
+                                                        onChange={(e) => {
+                                                            const val = e.target.value === '' ? '' : parseInt(e.target.value);
+                                                            setPlanDays(isNaN(val) ? '' : val);
+                                                        }}
+                                                        className="w-full text-xs p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-center font-bold"
                                                     />
                                                 </div>
-                                                <div className="flex flex-col gap-1 flex-1">
-                                                    <label className="text-[10px] font-bold text-slate-500">تاريخ الانتهاء المتوقع</label>
-                                                    <input
-                                                        type="date"
-                                                        disabled
-                                                        value={projectedEndDate}
-                                                        className="text-xs p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-400 cursor-not-allowed font-medium"
-                                                    />
+                                                <div className="flex flex-col gap-1 min-w-0">
+                                                    <label className="text-[10px] font-bold text-slate-500 truncate">تاريخ الانتهاء المتوقع</label>
+                                                    <div 
+                                                        title={projectedEndDate || ''}
+                                                        className="w-full text-xs p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-bold text-center truncate flex items-center justify-center min-h-[34px] select-all cursor-default"
+                                                    >
+                                                        {projectedEndDate ? (
+                                                            <span className="truncate">{projectedEndDate}</span>
+                                                        ) : (
+                                                            <span className="text-slate-400 font-normal">—</span>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             </div>
                                         )}
-
 
                                         {!isKhatimPlan && (
                                             <div className="flex items-center gap-2 mt-2">
@@ -1103,12 +1291,13 @@ export default function StudentQuranPlanPage() {
                                                     className="w-4 h-4 text-indigo-600 bg-slate-100 border-slate-300 rounded focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:ring-offset-slate-800 focus:ring-2 dark:bg-slate-700 dark:border-slate-600 cursor-pointer"
                                                 />
                                                 <label htmlFor="resetReview" className="text-[10px] font-bold text-slate-600 dark:text-slate-400 cursor-pointer select-none">
-                                                    إعادة تعيين مسار المراجعة للبدء من سورة الناس (تجاهل الإنجاز السابق)
+                                                    إعادة تعيين دورة المراجعة للبدء من أول المحفوظ (أعلى سورة محفوظة)
                                                 </label>
                                             </div>
                                         )}
 
                                         <button
+                                            type="button"
                                             onClick={handleGeneratePlan}
                                             disabled={generating || (isKhatimPlan && !khatimPlanDays)}
                                             className={`w-full py-3 rounded-xl text-white text-sm font-bold shadow-lg transition-all ${!isKhatimPlan ? 'bg-indigo-600 hover:bg-indigo-700 hover:shadow-indigo-500/30' : 'bg-purple-600 hover:bg-purple-700 hover:shadow-purple-500/30'} disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2`}
