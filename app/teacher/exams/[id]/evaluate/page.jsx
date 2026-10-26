@@ -21,6 +21,9 @@ export default function EvaluateExamPage() {
     const [confirmModal, setConfirmModal] = useState(null);
     const [copied, setCopied] = useState(false);
     const [showCertificateModal, setShowCertificateModal] = useState(false);
+    const [addingQuestion, setAddingQuestion] = useState(false);
+    const [showChangeCountModal, setShowChangeCountModal] = useState(false);
+    const [newTargetCount, setNewTargetCount] = useState(5);
     const fetchedRef = useRef(false);
 
     useEffect(() => {
@@ -132,6 +135,70 @@ export default function EvaluateExamPage() {
             }
         } catch (err) {
             console.error(err);
+            toast.error('خطأ في الاتصال بالخادم');
+        } finally {
+            setGenerating(false);
+        }
+    };
+
+    const handleAddExtraQuestion = async () => {
+        setAddingQuestion(true);
+        try {
+            const res = await fetch(`/api/quran-exams/${id}/generate-questions`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ addOne: true })
+            });
+            if (res.ok) {
+                const updatedQuestions = await res.json();
+                setExam(prev => ({
+                    ...prev,
+                    questions: updatedQuestions,
+                    questionsCount: updatedQuestions.length
+                }));
+                toast.success(`تمت إضافة موضع جديد بنجاح! أصبح عدد المواضع (${updatedQuestions.length}) 🎯`);
+            } else {
+                const errData = await res.json().catch(() => ({}));
+                toast.error(errData.error || 'تعذر إضافة موضع إضافي');
+            }
+        } catch (e) {
+            console.error(e);
+            toast.error('خطأ في الاتصال بالخادم');
+        } finally {
+            setAddingQuestion(false);
+        }
+    };
+
+    const handleApplyCustomCount = async () => {
+        if (!newTargetCount || newTargetCount < 1) {
+            toast.error('يرجى تحديد عدد مواضع صحيح');
+            return;
+        }
+        setShowChangeCountModal(false);
+        setGenerating(true);
+        try {
+            const res = await fetch(`/api/quran-exams/${id}/generate-questions`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    regenerate: true,
+                    questionsCount: newTargetCount
+                })
+            });
+            if (res.ok) {
+                const updatedQuestions = await res.json();
+                setExam(prev => ({
+                    ...prev,
+                    questions: updatedQuestions,
+                    questionsCount: updatedQuestions.length
+                }));
+                toast.success(`تم تحديث الاختبار وتوليد ${updatedQuestions.length} مواضع بنجاح ✨`);
+            } else {
+                const errData = await res.json().catch(() => ({}));
+                toast.error(errData.error || 'فشل تحديث عدد المواضع');
+            }
+        } catch (e) {
+            console.error(e);
             toast.error('خطأ في الاتصال بالخادم');
         } finally {
             setGenerating(false);
@@ -322,7 +389,7 @@ export default function EvaluateExamPage() {
                         </p>
 
                         {/* Specs Pills */}
-                        <div className="flex flex-wrap justify-center gap-3 mb-10">
+                        <div className="flex flex-wrap justify-center items-center gap-2.5 sm:gap-3 mb-10">
                             <span className="bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 px-4 py-2 rounded-2xl text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
                                 <svg className="w-4 h-4 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
@@ -333,7 +400,7 @@ export default function EvaluateExamPage() {
                                 <svg className="w-4 h-4 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" />
                                 </svg>
-                                <span>أسئلة الحفظ: {totalCount} أسئلة</span>
+                                <span>أسئلة الحفظ: {totalCount} مواضع</span>
                             </span>
                             <span className="bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 px-4 py-2 rounded-2xl text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
                                 <svg className="w-4 h-4 text-sky-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -344,6 +411,36 @@ export default function EvaluateExamPage() {
                             <span className="bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 px-4 py-2 rounded-2xl text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
                                 <span>التجويد النظري: {exam.tajweedTheoWeight > 0 ? 'سؤالان (5 درجات)' : 'معفي'}</span>
                             </span>
+
+                            {/* Quick Add Extra Question Button */}
+                            {exam.status !== 'APPROVED' && (
+                                <button
+                                    type="button"
+                                    onClick={handleAddExtraQuestion}
+                                    disabled={addingQuestion}
+                                    className="px-3.5 py-2 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-300/70 dark:border-amber-700/70 text-xs sm:text-sm font-black transition-all flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
+                                    title="إضافة موضع (سؤال) جديد للاختبار"
+                                >
+                                    <span className="text-base leading-none">+</span>
+                                    <span>{addingQuestion ? 'جاري الإضافة...' : 'إضافة موضع إضافي'}</span>
+                                </button>
+                            )}
+
+                            {/* Adjust Total Questions if not started */}
+                            {exam.status !== 'APPROVED' && answeredCount === 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setNewTargetCount(totalCount || exam.questionsCount || 5);
+                                        setShowChangeCountModal(true);
+                                    }}
+                                    className="px-3 py-2 rounded-2xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 active:scale-95"
+                                    title="تعديل ورفع عدد مواضع الاختبار"
+                                >
+                                    <svg className="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                    <span>تعديل عدد المواضع</span>
+                                </button>
+                            )}
                         </div>
 
                         {/* Progress Bar if partially completed */}
@@ -440,7 +537,100 @@ export default function EvaluateExamPage() {
                 )}
             </main>
 
-            {/* Custom Confirmation Modal (No Native Alerts) */}
+            {/* Custom Change Count Modal */}
+            {showChangeCountModal && (
+                <div 
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 font-noto"
+                    dir="rtl"
+                    onClick={() => setShowChangeCountModal(false)}
+                >
+                    <div 
+                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4 animate-in zoom-in-95 duration-150 text-right"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                            <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                                <span className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center font-black">#</span>
+                                <span>تعديل ورفع عدد المواضع</span>
+                            </h3>
+                            <button
+                                onClick={() => setShowChangeCountModal(false)}
+                                className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
+                            حدد عدد الأسئلة (المواضع) المراد توليدها لاختبار الطالب في هذا الفرع:
+                        </p>
+
+                        <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-950 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <button
+                                type="button"
+                                onClick={() => setNewTargetCount(prev => Math.max(1, prev - 1))}
+                                disabled={newTargetCount <= 1}
+                                className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-black text-lg hover:bg-slate-100 disabled:opacity-30"
+                            >
+                                -
+                            </button>
+
+                            <div className="text-center">
+                                <div className="text-2xl font-black text-slate-900 dark:text-white font-mono">
+                                    {newTargetCount}
+                                </div>
+                                <div className="text-[11px] font-bold text-slate-400">
+                                    {newTargetCount === 1 ? 'موضع واحد' : newTargetCount === 2 ? 'موضعان' : newTargetCount <= 10 ? 'مواضع' : 'موضعاً'}
+                                </div>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => setNewTargetCount(prev => Math.min(40, prev + 1))}
+                                disabled={newTargetCount >= 40}
+                                className="w-10 h-10 rounded-xl bg-amber-500 text-white font-black text-lg hover:bg-amber-600 disabled:opacity-30"
+                            >
+                                +
+                            </button>
+                        </div>
+
+                        {/* Quick presets */}
+                        <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                            {[5, 7, 8, 10, 12, 15, 20].map(cnt => (
+                                <button
+                                    key={cnt}
+                                    type="button"
+                                    onClick={() => setNewTargetCount(cnt)}
+                                    className={`text-xs px-2.5 py-1 rounded-xl font-bold border transition-colors ${
+                                        newTargetCount === cnt
+                                            ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                                            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-400'
+                                    }`}
+                                >
+                                    {cnt} مواضع
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="flex gap-2.5 pt-3">
+                            <button
+                                type="button"
+                                onClick={() => setShowChangeCountModal(false)}
+                                className="flex-1 py-3 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-sm"
+                            >
+                                إلغاء
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleApplyCustomCount}
+                                className="flex-[2] py-3 px-4 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-black text-sm shadow-lg shadow-amber-500/20 active:scale-95"
+                            >
+                                تطبيق وتوليد الأسئلة
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
             {confirmModal && (
                 <div 
                     className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"

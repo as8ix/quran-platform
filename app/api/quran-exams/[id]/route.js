@@ -49,6 +49,9 @@ export async function PATCH(request, { params }) {
         if (typeof body.tajweedTheoScore === 'number') {
             updateData.tajweedTheoScore = Number(body.tajweedTheoScore.toFixed(2));
         }
+        if (typeof body.questionsCount === 'number' && body.questionsCount > 0) {
+            updateData.questionsCount = parseInt(body.questionsCount);
+        }
         if (body.rulesSnapshot) {
             updateData.rulesSnapshot = body.rulesSnapshot;
         }

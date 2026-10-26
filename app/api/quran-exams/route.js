@@ -33,6 +33,20 @@ export async function POST(request) {
             return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
         }
 
+        try {
+            const mosqueId = Number(request.headers.get('x-mosque-id')) || 1;
+            const { canAccessFeature } = await import('@/app/lib/subscription');
+            const allowed = await canAccessFeature(prisma, mosqueId, 'allowsExams');
+            if (!allowed) {
+                return NextResponse.json(
+                    { error: 'نظام الاختبارات القرآنية متاح حصرياً للباقة الاحترافية. يرجى ترقية الباقة للاستفادة من الميزة 👑' },
+                    { status: 403 }
+                );
+            }
+        } catch (_) {
+            // Subscription module optional / fallback if not present
+        }
+
         // Fetch branch details to snapshot them
         const branch = await prisma.quranExamBranch.findUnique({
             where: { id: parseInt(branchId) }
@@ -53,6 +67,11 @@ export async function POST(request) {
         // Select 2 random theoretical tajweed questions from official bank
         const tajweedQuestions = shouldIncludeTajweed ? getRandomTajweedQuestions(branch.name, 2) : [];
 
+        const requestedQuestionsCount = body.questionsCount ? parseInt(body.questionsCount) : null;
+        const questionsCount = (requestedQuestionsCount && requestedQuestionsCount > 0)
+            ? requestedQuestionsCount
+            : branch.questionsCount;
+
         const newExam = await prisma.quranExam.create({
             data: {
                 studentId: parseInt(studentId),
@@ -60,7 +79,7 @@ export async function POST(request) {
                 branchId: parseInt(branchId),
                 status: 'DRAFT',
                 branchName: branch.name,
-                questionsCount: branch.questionsCount,
+                questionsCount: questionsCount,
                 linesPerQuestion: branch.linesPerQuestion,
                 hifzScoreWeight: hifzWeight,
                 tajweedAppWeight: tajweedAppWeight,

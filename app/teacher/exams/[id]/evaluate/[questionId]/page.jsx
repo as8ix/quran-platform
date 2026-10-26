@@ -20,6 +20,35 @@ export default function QuestionEvaluatePage() {
 
     // For submitting
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isAddingQuestion, setIsAddingQuestion] = useState(false);
+
+    const handleAddExtraQuestion = async () => {
+        setIsAddingQuestion(true);
+        try {
+            const res = await fetch(`/api/quran-exams/${id}/generate-questions`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ addOne: true })
+            });
+            if (res.ok) {
+                const updatedQuestions = await res.json();
+                setExam(prev => ({
+                    ...prev,
+                    questions: updatedQuestions,
+                    questionsCount: updatedQuestions.length
+                }));
+                toast.success(`تمت إضافة الموضع (${updatedQuestions.length}) بنجاح! 🎯`);
+            } else {
+                const data = await res.json().catch(() => ({}));
+                toast.error(data.error || 'تعذر إضافة موضع إضافي');
+            }
+        } catch (e) {
+            console.error(e);
+            toast.error('خطأ في الاتصال بالخادم');
+        } finally {
+            setIsAddingQuestion(false);
+        }
+    };
 
     // For word touch popover
     const [popover, setPopover] = useState(null);
@@ -471,6 +500,18 @@ export default function QuestionEvaluatePage() {
                                 </button>
                             );
                         })}
+
+                        {/* Add extra question button */}
+                        <button
+                            type="button"
+                            onClick={handleAddExtraQuestion}
+                            disabled={isAddingQuestion}
+                            className="h-9 px-3 rounded-xl font-black text-xs shrink-0 transition-all flex items-center justify-center gap-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-dashed border-amber-400 dark:border-amber-600 active:scale-95 disabled:opacity-50"
+                            title="إضافة موضع (سؤال) جديد للاختبار"
+                        >
+                            <span className="text-sm font-black">+</span>
+                            <span>{isAddingQuestion ? 'جاري الإضافة...' : 'موضع إضافي'}</span>
+                        </button>
                     </div>
                 </div>
 

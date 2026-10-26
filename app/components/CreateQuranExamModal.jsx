@@ -25,6 +25,7 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
     const [branches, setBranches] = useState([]);
     const [loadingBranches, setLoadingBranches] = useState(true);
     const [selectedBranchId, setSelectedBranchId] = useState('');
+    const [questionsCount, setQuestionsCount] = useState(5);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [includeTajweedTheo, setIncludeTajweedTheo] = useState(true);
 
@@ -51,11 +52,10 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                         const req = getBranchRequiredJuz(b.name);
                         return studentJuz > 0 ? req <= studentJuz : true;
                     });
-                    if (eligible.length > 0) {
-                        // Pick the highest eligible branch as default
-                        setSelectedBranchId(eligible[eligible.length - 1].id.toString());
-                    } else if (data.length > 0) {
-                        setSelectedBranchId(data[0].id.toString());
+                    const targetBranch = eligible.length > 0 ? eligible[eligible.length - 1] : (data[0] || null);
+                    if (targetBranch) {
+                        setSelectedBranchId(targetBranch.id.toString());
+                        setQuestionsCount(targetBranch.questionsCount || 5);
                     }
                 } else {
                     toast.error('فشل تحميل الفروع');
@@ -99,6 +99,7 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                     studentId: student.id,
                     examinerId: teacher.id,
                     branchId: parseInt(selectedBranchId),
+                    questionsCount: parseInt(questionsCount) || 5,
                     includeTajweedTheo: isTajweedEligible ? includeTajweedTheo : false,
                 }),
             });
@@ -198,7 +199,10 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                                             return (
                                                 <div
                                                     key={b.id}
-                                                    onClick={() => setSelectedBranchId(b.id.toString())}
+                                                    onClick={() => {
+                                                        setSelectedBranchId(b.id.toString());
+                                                        setQuestionsCount(b.questionsCount || 5);
+                                                    }}
                                                     className={`p-3 sm:p-3.5 rounded-xl cursor-pointer transition-all border text-right relative flex items-center justify-between gap-3 ${
                                                         isSelected
                                                             ? 'bg-amber-500/15 dark:bg-amber-500/20 border-2 border-amber-500 shadow-md shadow-amber-500/10 scale-[1.005]'
@@ -255,6 +259,112 @@ export default function CreateQuranExamModal({ isOpen, onClose, onSuccess, stude
                                 </div>
                             )}
                         </div>
+
+                        {/* Questions Count Customization Section */}
+                        {selectedBranch && (
+                            <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 shadow-xs space-y-3.5">
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2.5">
+                                        <div className="w-8 h-8 rounded-xl bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center font-black text-sm">
+                                            #
+                                        </div>
+                                        <div>
+                                            <label className="text-sm font-black text-slate-800 dark:text-white block">
+                                                عدد أسئلة الاختبار (المواضع)
+                                            </label>
+                                            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                                                العدد المعتمد للفرع هو {selectedBranch.questionsCount} مواضع
+                                            </span>
+                                        </div>
+                                    </div>
+                                    
+                                    {questionsCount > selectedBranch.questionsCount ? (
+                                        <span className="text-xs font-black px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-800/50 flex items-center gap-1 shadow-xs">
+                                            <span>+{questionsCount - selectedBranch.questionsCount} إضافية</span>
+                                            <span>⚡</span>
+                                        </span>
+                                    ) : questionsCount === selectedBranch.questionsCount ? (
+                                        <span className="text-xs font-bold px-2.5 py-1 rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                                            العدد المعتمد
+                                        </span>
+                                    ) : (
+                                        <span className="text-xs font-bold px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                                            أقل من المعتمد
+                                        </span>
+                                    )}
+                                </div>
+
+                                {/* Stepper Control */}
+                                <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900/60 p-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/60">
+                                    <button
+                                        type="button"
+                                        onClick={() => setQuestionsCount(prev => Math.max(1, prev - 1))}
+                                        disabled={questionsCount <= 1}
+                                        className="w-11 h-11 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-black text-xl hover:bg-slate-100 dark:hover:bg-slate-750 transition-all flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed shadow-xs active:scale-95"
+                                        title="إنقاص موضع"
+                                    >
+                                        -
+                                    </button>
+
+                                    <div className="text-center">
+                                        <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+                                            {questionsCount}
+                                        </div>
+                                        <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                                            {questionsCount === 1 ? 'موضع واحد' : questionsCount === 2 ? 'موضعان' : questionsCount <= 10 ? 'مواضع' : 'موضعاً'}
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setQuestionsCount(prev => Math.min(40, prev + 1))}
+                                        disabled={questionsCount >= 40}
+                                        className="w-11 h-11 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black text-xl hover:from-amber-600 hover:to-orange-600 transition-all flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed shadow-md shadow-amber-500/20 active:scale-95"
+                                        title="رفع عدد المواضع (+1)"
+                                    >
+                                        +
+                                    </button>
+                                </div>
+
+                                {/* Quick Presets */}
+                                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                                    <span className="text-[11px] font-bold text-slate-400 ml-1">خيارات سريعة:</span>
+                                    
+                                    <button
+                                        type="button"
+                                        onClick={() => setQuestionsCount(selectedBranch.questionsCount)}
+                                        className={`text-xs px-2.5 py-1 rounded-xl font-bold transition-all border ${
+                                            questionsCount === selectedBranch.questionsCount
+                                                ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                                                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-400'
+                                        }`}
+                                    >
+                                        المعتمد ({selectedBranch.questionsCount})
+                                    </button>
+
+                                    {[
+                                        selectedBranch.questionsCount + 2,
+                                        selectedBranch.questionsCount + 5,
+                                        selectedBranch.questionsCount <= 8 ? 10 : null,
+                                        selectedBranch.questionsCount < 15 ? 15 : null,
+                                        selectedBranch.questionsCount < 20 ? 20 : null,
+                                    ].filter((val, idx, arr) => val && val <= 40 && arr.indexOf(val) === idx && val !== selectedBranch.questionsCount).map(val => (
+                                        <button
+                                            key={val}
+                                            type="button"
+                                            onClick={() => setQuestionsCount(val)}
+                                            className={`text-xs px-2.5 py-1 rounded-xl font-bold transition-all border ${
+                                                questionsCount === val
+                                                    ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                                                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-400'
+                                            }`}
+                                        >
+                                            {val} مواضع
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
 
                         {/* Theoretical Tajweed Card */}
                         {selectedBranch && (
