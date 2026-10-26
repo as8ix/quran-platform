@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTheme } from '../components/ThemeProvider';
 import LoadingScreen from '../components/LoadingScreen';
@@ -26,6 +26,7 @@ function LoginForm() {
     const [checkingAuth, setCheckingAuth] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [nfcAutoLoggingIn, setNfcAutoLoggingIn] = useState(false);
+    const passwordInputRef = useRef(null);
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
@@ -262,7 +263,12 @@ function LoginForm() {
                                     type="text"
                                     value={username}
                                     onChange={(e) => setUsername(e.target.value)}
-                                    onKeyDown={(e) => { if (e.key === 'Enter') handleLogin(e); }}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            passwordInputRef.current?.focus();
+                                        }
+                                    }}
                                     className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900 border-2 border-slate-100 dark:border-slate-700 rounded-2xl focus:border-emerald-500 outline-none transition-all dark:text-white font-bold"
                                     placeholder="أدخل اسم المستخدم"
                                 />
@@ -273,10 +279,16 @@ function LoginForm() {
                                     كلمة المرور
                                 </label>
                                 <input
+                                    ref={passwordInputRef}
                                     type="password"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
-                                    onKeyDown={(e) => { if (e.key === 'Enter') handleLogin(e); }}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            handleLogin(e);
+                                        }
+                                    }}
                                     className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900 border-2 border-slate-100 dark:border-slate-700 rounded-2xl focus:border-emerald-500 outline-none transition-all dark:text-white font-bold"
                                     placeholder="أدخل كلمة المرور"
                                 />

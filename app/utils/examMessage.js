@@ -12,8 +12,10 @@ export function getExamGradeInfo(score, maxScore) {
 }
 
 export function formatExamResultMessage(exam, studentName) {
-    const sName = studentName || exam?.student?.name || 'الطالب';
-    const branch = exam?.branchName || exam?.branch?.name || '';
+    const rawName = studentName || exam?.student?.name || 'الطالب';
+    const sName = String(rawName).trim();
+    const rawBranch = exam?.branchName || exam?.branch?.name || '';
+    const branch = String(rawBranch).trim();
     const maxScore = (exam?.hifzScoreWeight ?? 80) + (exam?.tajweedAppWeight ?? 20) + (exam?.tajweedTheoWeight ?? 0);
     const finalScore = exam?.finalScore ?? 0;
     const grade = getExamGradeInfo(finalScore, maxScore);
@@ -21,24 +23,26 @@ export function formatExamResultMessage(exam, studentName) {
     const hasTheo = (exam?.tajweedTheoWeight || 0) > 0;
 
     let dateStr = '';
-    if (exam?.createdAt) {
+    const dateToFormat = exam?.createdAt ? new Date(exam.createdAt) : new Date();
+    try {
+        dateStr = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric'
+        }).format(dateToFormat);
+    } catch {
         try {
-            dateStr = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
+            dateStr = dateToFormat.toLocaleDateString('ar-SA-u-ca-islamic', {
                 day: 'numeric',
                 month: 'long',
                 year: 'numeric'
-            }).format(new Date(exam.createdAt));
+            });
         } catch {
-            try {
-                dateStr = new Date(exam.createdAt).toLocaleDateString('ar-SA-u-ca-islamic', {
-                    day: 'numeric',
-                    month: 'long',
-                    year: 'numeric'
-                });
-            } catch {
-                dateStr = '';
-            }
+            dateStr = '';
         }
+    }
+    if (dateStr && !dateStr.includes('هـ')) {
+        dateStr += ' هـ';
     }
 
     let headerGreeting = '';
@@ -50,10 +54,10 @@ export function formatExamResultMessage(exam, studentName) {
 
     let msg = `السلام عليكم ورحمة الله وبركاته\n\n` +
         `${headerGreeting}\n\n` +
-        ` *النتيجة العامة:*\n` +
+        `*النتيجة العامة:*\n` +
         `• *الدرجة النهائية:* ${finalScore}\n` +
         `• *التقدير:* ${grade.cleanText}\n\n` +
-        ` *تفصيل الدرجات:*\n` +
+        `*تفصيل الدرجات:*\n` +
         `• درجات الحفظ والتلاوة: ${exam?.hifzScore ?? exam?.hifzScoreWeight} من ${exam?.hifzScoreWeight || 80}\n` +
         `• درجات التجويد العملي: ${exam?.tajweedAppScore ?? exam?.tajweedAppWeight} من ${exam?.tajweedAppWeight || 20}\n`;
 
@@ -66,8 +70,8 @@ export function formatExamResultMessage(exam, studentName) {
     }
 
     const closingPrayer = grade.passed
-        ? 'نسأل الله العلي القدير أن يجعله من أهل القرآن الكريم الذين هم أهل الله وخاصته، وأن ينفع به نفسه ووالديه والإسلام والمسلمين.'
-        : 'نسأل الله العلي القدير أن يوفقه ويسدده في قادم الاختبارات، وأن يثبت القرآن في صدره وينفع به.';
+        ? 'نسأل الله العلي القدير أن يجعلك من أهل القرآن الكريم الذين هم أهل الله وخاصته، وأن ينفع بك نفسك ووالديك والإسلام والمسلمين.'
+        : 'نسأل الله العلي القدير أن يوفقك ويسددك في قادم الاختبارات، وأن يثبت القرآن في صدرك وينفع بك.';
 
     msg += `\n${closingPrayer}`;
 

@@ -9,6 +9,7 @@ import BackButton from '../../../../components/BackButton';
 import { quranData } from '../../../../data/quranData';
 import { formatExamResultMessage, copyToClipboard, openWhatsAppShare, getExamGradeInfo } from '../../../../utils/examMessage';
 import MoeenExamCertificateModal from '../../../../components/MoeenExamCertificateModal';
+import { calculateQuestionScores } from '../../../../utils/khayrukumBranches';
 
 export default function EvaluateExamPage() {
     const { id } = useParams();
@@ -80,6 +81,7 @@ export default function EvaluateExamPage() {
     if (!exam) return null;
 
     const teacherName = user ? `أهلًا ${user.name.split(' ')[0]} 👋` : 'أهلًا 👋';
+    const scoreInfo = calculateQuestionScores(exam);
 
     const getSurahName = (sid) => quranData.find(s => s.id === sid)?.name || '';
 
@@ -410,6 +412,9 @@ export default function EvaluateExamPage() {
                             </span>
                             <span className="bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 px-4 py-2 rounded-2xl text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
                                 <span>التجويد النظري: {exam.tajweedTheoWeight > 0 ? 'سؤالان (5 درجات)' : 'معفي'}</span>
+                            </span>
+                            <span className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 px-4 py-2 rounded-2xl text-sm font-black text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                                <span>🎯 درجة الموضع الواحد: {scoreInfo.questionScore} درجة</span>
                             </span>
 
                             {/* Quick Add Extra Question Button */}

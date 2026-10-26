@@ -79,3 +79,69 @@ export const getAlmostEligibleBranch = (currentSurahId, certificates = []) => {
     
     return null;
 };
+
+/**
+ * Returns scoring configuration for a given branch based on official Khayrukum rules
+ * @param {string|number} branchNameOrNumber
+ * @returns {{ hifzWeight: number, tajweedAppWeight: number, tajweedTheoWeight: number, voiceWeight: number, readingPool: number }}
+ */
+export const getBranchScoringWeights = (branchNameOrNumber) => {
+    let num = typeof branchNameOrNumber === 'number' ? branchNameOrNumber : null;
+    if (!num && typeof branchNameOrNumber === 'string') {
+        const found = KHAYRUKUM_BRANCHES.find(b => 
+            branchNameOrNumber.includes(b.label) || 
+            branchNameOrNumber.includes(b.parts)
+        );
+        if (found) num = found.number;
+        else if (branchNameOrNumber.includes('الأول') || branchNameOrNumber.includes('واحد')) num = 1;
+        else if (branchNameOrNumber.includes('الثاني') || branchNameOrNumber.includes('جزآن') || branchNameOrNumber.includes('جزءان')) num = 2;
+        else if (branchNameOrNumber.includes('الثالث')) num = 3;
+        else if (branchNameOrNumber.includes('الرابع')) num = 4;
+        else if (branchNameOrNumber.includes('الخامس')) num = 5;
+        else if (branchNameOrNumber.includes('السادس')) num = 6;
+        else if (branchNameOrNumber.includes('السابع')) num = 7;
+        else if (branchNameOrNumber.includes('الثامن')) num = 8;
+        else if (branchNameOrNumber.includes('التاسع')) num = 9;
+        else if (branchNameOrNumber.includes('العاشر')) num = 10;
+        else if (branchNameOrNumber.includes('الحادي عشر') || branchNameOrNumber.includes('كامل')) num = 11;
+    }
+
+    if (num === 1 || num === 2) {
+        return { hifzWeight: 80, tajweedAppWeight: 20, tajweedTheoWeight: 0, voiceWeight: 0, readingPool: 100 };
+    }
+    if (num >= 3 && num <= 5) {
+        return { hifzWeight: 80, tajweedAppWeight: 15, tajweedTheoWeight: 5, voiceWeight: 0, readingPool: 95 };
+    }
+    if (num >= 6) {
+        return { hifzWeight: 75, tajweedAppWeight: 15, tajweedTheoWeight: 5, voiceWeight: 5, readingPool: 90 };
+    }
+    return { hifzWeight: 80, tajweedAppWeight: 20, tajweedTheoWeight: 0, voiceWeight: 0, readingPool: 100 };
+};
+
+/**
+ * Calculates per-question max scores dynamically based on actual question count
+ * @param {object} exam
+ * @param {number} questionsCount
+ */
+export const calculateQuestionScores = (exam, questionsCount = null) => {
+    const totalQ = questionsCount || exam?.questions?.length || exam?.questionsCount || 1;
+    const weights = getBranchScoringWeights(exam?.branchName || exam?.branch?.name);
+    
+    const hifzWeight = exam?.hifzScoreWeight ?? weights.hifzWeight;
+    const tajweedAppWeight = exam?.tajweedAppWeight ?? weights.tajweedAppWeight;
+    const readingPool = hifzWeight + tajweedAppWeight;
+
+    const rawQuestionScore = readingPool / totalQ;
+    const questionScore = Number((readingPool / totalQ).toFixed(2));
+    const hifzMax = Number((hifzWeight / totalQ).toFixed(2));
+    const tajweedMax = Number((tajweedAppWeight / totalQ).toFixed(2));
+
+    return {
+        totalQuestions: totalQ,
+        readingPool,
+        rawQuestionScore,
+        questionScore, // E.g. 20, 19, 11.88, 9, 6, 3 (or dynamically calculated if count changed)
+        hifzMax,
+        tajweedMax
+    };
+};

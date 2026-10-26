@@ -1,5 +1,6 @@
 import { prisma } from '../../../../lib/prisma';
 import { NextResponse } from 'next/server';
+import { getBranchScoringWeights } from '../../../../utils/khayrukumBranches';
 
 export async function POST(request, { params }) {
     const { id } = await params;
@@ -30,25 +31,47 @@ export async function POST(request, { params }) {
             // body is optional (e.g. when called without body)
         }
 
-        const hifzWeight = exam.hifzScoreWeight ?? 80;
-        const tajweedAppWeight = exam.tajweedAppWeight ?? 15;
-        const tajweedTheoWeight = exam.tajweedTheoWeight ?? (exam.branchName?.includes('واحد') || exam.branchName?.includes('جزآن') ? 0 : 5);
+        const totalQuestions = exam.questions.length || 1;
+        const weights = getBranchScoringWeights(exam.branchName || exam.branch?.name);
 
-        let hifzDeductions = 0;
-        let tajweedAppDeductions = 0;
+        const hifzWeight = exam.hifzScoreWeight ?? weights.hifzWeight;
+        const tajweedAppWeight = exam.tajweedAppWeight ?? weights.tajweedAppWeight;
+        const tajweedTheoWeight = exam.tajweedTheoWeight ?? weights.tajweedTheoWeight;
+
+        const questionHifzMax = hifzWeight / totalQuestions;
+        const questionTajweedMax = tajweedAppWeight / totalQuestions;
+        const questionTotalMax = questionHifzMax + questionTajweedMax;
+
+        let totalHifzScore = 0;
+        let totalTajweedScore = 0;
 
         exam.questions.forEach(q => {
+            let qHifzDeduct = 0;
+            let qTajweedDeduct = 0;
+            let didNotAnswer = false;
+
             q.errors.forEach(err => {
+                if (err.notes && (err.notes.includes('لم يجب') || err.notes.includes('تجاوز الموضع') || err.notes.includes('تجاوز السؤال'))) {
+                    didNotAnswer = true;
+                }
                 if (err.errorType === 'HIFZ') {
-                    hifzDeductions += err.deduction;
+                    qHifzDeduct += err.deduction;
                 } else if (err.errorType === 'TAJWEED') {
-                    tajweedAppDeductions += err.deduction;
+                    qTajweedDeduct += err.deduction;
                 }
             });
+
+            // 1) التجويد العملي: يخصم منه فقط إذا رُصدت أخطاء تجويدية (لحن جلي أو خفي) ولا يتأثر بتجاوز السؤال
+            const qTajweedScore = Math.max(0, questionTajweedMax - qTajweedDeduct);
+            totalTajweedScore += qTajweedScore;
+
+            // 2) الحفظ: إذا تم تجاوز السؤال، يُحسم حفظ الموضع كاملاً (0)، وإلا يُحسم بمقدار أخطاء الحفظ
+            const qHifzScore = didNotAnswer ? 0 : Math.max(0, questionHifzMax - qHifzDeduct);
+            totalHifzScore += qHifzScore;
         });
 
-        const hifzScore = Math.max(0, hifzWeight - hifzDeductions);
-        const tajweedAppScore = Math.max(0, tajweedAppWeight - tajweedAppDeductions);
+        const hifzScore = Math.max(0, Math.min(hifzWeight, totalHifzScore));
+        const tajweedAppScore = Math.max(0, Math.min(tajweedAppWeight, totalTajweedScore));
 
         // Theoretical score: use passed score if provided, else max possible (if no deductions)
         let tajweedTheoScore = 0;
