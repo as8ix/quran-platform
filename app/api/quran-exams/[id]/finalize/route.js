@@ -61,8 +61,8 @@ export async function POST(request, { params }) {
                 }
             });
 
-            // 1) التجويد العملي: يخصم منه فقط إذا رُصدت أخطاء تجويدية (لحن جلي أو خفي) ولا يتأثر بتجاوز السؤال
-            const qTajweedScore = Math.max(0, questionTajweedMax - qTajweedDeduct);
+            // 1) التجويد العملي: إذا تم تجاوز السؤال يُحسم تجويده بالكامل (0)، وإلا يُحسم بمقدار أخطاء التجويد
+            const qTajweedScore = didNotAnswer ? 0 : Math.max(0, questionTajweedMax - qTajweedDeduct);
             totalTajweedScore += qTajweedScore;
 
             // 2) الحفظ: إذا تم تجاوز السؤال، يُحسم حفظ الموضع كاملاً (0)، وإلا يُحسم بمقدار أخطاء الحفظ
