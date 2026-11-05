@@ -668,7 +668,7 @@ export default function QuestionEvaluatePage() {
                                     <span className="text-xs sm:text-sm font-black">لم يجب / تجاوز السؤال</span>
                                 </div>
                                 <span className="text-xs bg-white dark:bg-slate-800 px-2 py-0.5 rounded-lg shadow-xs font-black text-red-600 dark:text-red-400">
-                                    -{questionHifzMax} درجة حفظ
+                                    -{questionHifzMax} حفظ
                                 </span>
                             </button>
                         </div>
@@ -901,9 +901,9 @@ export default function QuestionEvaluatePage() {
                                 تجاوز هذا الموضع
                             </h3>
                             <p className="text-sm text-slate-500 dark:text-slate-400 font-bold mt-2 leading-relaxed">
-                                هل تود تجاوز هذا السؤال وحسم درجة حفظه ({questionHifzMax} درجة)؟
+                                سيُحسم <span className="text-red-600 dark:text-red-400">{questionHifzMax} درجة</span> (الحفظ فقط) من إجمالي {questionScore} درجة للموضع.
                                 <span className="block text-xs text-emerald-600 dark:text-emerald-400 font-bold mt-2 bg-emerald-50 dark:bg-emerald-950/40 py-1.5 px-2.5 rounded-xl border border-emerald-200/60 dark:border-emerald-800/40">
-                                    ✓ درجة التجويد العملي لن تتأثر وستبقى كاملة
+                                    ✓ درجة التجويد ({questionTajweedMax} درجة) لن تُحسم وتبقى للطالب
                                 </span>
                             </p>
                         </div>
