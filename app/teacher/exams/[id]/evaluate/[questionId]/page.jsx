@@ -107,7 +107,7 @@ export default function QuestionEvaluatePage() {
     }, [id, questionId, router]);
 
     // Strict forward-only question switcher (Locking current question permanently)
-    const lockAndGoToNext = (targetIndex) => {
+    const lockAndGoToNext = (targetIndex, silent = false) => {
         if (!exam || !exam.questions) return;
         if (targetIndex <= currentIndex) {
             toast.error('الأسئلة السابقة مقفلة نهائياً ولا يمكن الرجوع إليها 🔒');
@@ -139,7 +139,9 @@ export default function QuestionEvaluatePage() {
         setErrors(nextQ.errors || []);
         setPopover(null);
 
-        toast.success(`تم تقفيل السؤال (${question.order}) نهائياً والانتقال للتالي 🔒`, { duration: 2500 });
+        if (!silent) {
+            toast.success(`تم تقفيل السؤال (${question.order}) نهائياً والانتقال للتالي 🔒`, { duration: 2500 });
+        }
         // Update URL quietly without triggering full Next.js page re-render
         window.history.replaceState(null, '', `/teacher/exams/${id}/evaluate/${nextQ.id}`);
 
@@ -177,12 +179,12 @@ export default function QuestionEvaluatePage() {
     const confirmSkipQuestion = async () => {
         setShowSkipModal(false);
         const needed = Number(Math.max(0, questionHifzMax - hifzDeductions).toFixed(2));
-        await handleAddError('HIFZ', needed, 'لم يجب الطالب على الموضع (تجاوز السؤال - حسم الحفظ)');
-        toast.error(`تم تجاوز السؤال وحسم درجة حفظه (${questionHifzMax} درجة) والانتقال للتالي ⏭️`, { duration: 3000 });
-        handleNextOrFinish();
+        await handleAddError('HIFZ', needed, 'لم يجب الطالب على الموضع (تجاوز السؤال - حسم الحفظ)', true);
+        toast.error(`تم تجاوز السؤال وحسم درجة حفظه (${questionHifzMax} درجة) ⏭️`, { duration: 2500 });
+        handleNextOrFinish(true);
     };
 
-    const handleAddError = async (type, deduction, notes) => {
+    const handleAddError = async (type, deduction, notes, silent = false) => {
         if (!exam || !question) return;
         if (isExhausted && !notes?.includes('لم يجب') && !notes?.includes('تجاوز')) {
             toast.error(`تم استنفاد كامل درجة هذا السؤال (${questionScore} درجة) 🔒`);
@@ -222,7 +224,9 @@ export default function QuestionEvaluatePage() {
                     };
                     return { ...prev, questions: updated };
                 });
-                toast.success(`تم تسجيل: ${notes.split('|')[0] || notes}`);
+                if (!silent) {
+                    toast.success(`تم تسجيل: ${notes.split('|')[0] || notes}`);
+                }
             } else {
                 toast.error('فشل في حفظ الخطأ');
                 setErrors(prev => prev.filter(e => e.id !== tempId));
@@ -268,12 +272,12 @@ export default function QuestionEvaluatePage() {
     };
 
     // Navigation / Finalize Handler
-    const handleNextOrFinish = async () => {
+    const handleNextOrFinish = async (silent = false) => {
         if (!exam || !question) return;
 
         if (currentIndex < exam.questions.length - 1) {
             // Lock current question and advance immediately
-            lockAndGoToNext(currentIndex + 1);
+            lockAndGoToNext(currentIndex + 1, silent);
         } else if (exam.tajweedTheoWeight > 0 && (exam.tajweedTheoScore === null || exam.tajweedTheoScore === undefined)) {
             // Last question & has Theoretical Tajweed and NOT answered yet -> lock and navigate to Tajweed station
             setIsSubmitting(true);
