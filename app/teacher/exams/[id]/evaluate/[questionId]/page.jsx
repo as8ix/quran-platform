@@ -385,7 +385,7 @@ export default function QuestionEvaluatePage() {
                 toast.error('الأسئلة السابقة مقفلة نهائياً ولا يمكن الرجوع إليها 🔒');
             } else if (e.key === '1') {
                 e.preventDefault();
-                handleAddError('HIFZ', 0.15, 'تنبيه');
+                handleAddError('HIFZ', 0.25, 'تنبيه');
             } else if (e.key === '2') {
                 e.preventDefault();
                 handleAddError('HIFZ', 1.0, 'فتح');
@@ -580,14 +580,14 @@ export default function QuestionEvaluatePage() {
                             </div>
                             <div className="flex flex-col gap-2.5">
                                 <button
-                                    onClick={() => handleAddError('HIFZ', 0.15, 'تنبيه')}
+                                    onClick={() => handleAddError('HIFZ', 0.25, 'تنبيه')}
                                     className="w-full p-3 rounded-2xl border-2 border-rose-100 dark:border-rose-900/40 bg-rose-50/60 dark:bg-rose-950/20 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-all flex items-center justify-between text-rose-700 dark:text-rose-400 font-bold active:scale-98 shadow-xs"
                                 >
                                     <div className="flex items-center gap-2.5">
                                         <span className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono border border-slate-200/50 dark:border-slate-700/50 font-bold">1</span>
                                         <span className="text-sm font-black">تنبيه</span>
                                     </div>
-                                    <span className="text-xs bg-white dark:bg-slate-800 px-2.5 py-1 rounded-lg shadow-xs font-black text-rose-600 dark:text-rose-400">-0.15 درجة</span>
+                                    <span className="text-xs bg-white dark:bg-slate-800 px-2.5 py-1 rounded-lg shadow-xs font-black text-rose-600 dark:text-rose-400">-0.25 درجة</span>
                                 </button>
                                 <button
                                     onClick={() => handleAddError('HIFZ', 1.0, 'فتح')}
@@ -823,7 +823,7 @@ export default function QuestionEvaluatePage() {
                     {/* Quick Keyboard Shortcuts Legend Bar (Desktop only, hidden on mobile) */}
                     <div className="hidden md:flex p-3 bg-slate-100/70 dark:bg-slate-900/40 rounded-2xl border border-slate-200/60 dark:border-slate-800 text-[11px] font-bold text-slate-500 flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
                         <span>⌨️ اختصارات لوحة المفاتيح:</span>
-                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">1</kbd> تنبيه (-0.15)</span>
+                        <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">1</kbd> تنبيه (-0.25)</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">2</kbd> فتح (-1.0)</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">3</kbd> لحن جلي (-0.25)</span>
                         <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-slate-800 rounded border shadow-xs">4</kbd> لحن خفي (-0.15)</span>
@@ -856,10 +856,10 @@ export default function QuestionEvaluatePage() {
                                 فتح (-1.0)
                             </button>
                             <button
-                                onClick={() => handleAddError('HIFZ', 0.15, `تنبيه | في كلمة: ${popover.text}`)}
+                                onClick={() => handleAddError('HIFZ', 0.25, `تنبيه | في كلمة: ${popover.text}`)}
                                 className="py-2 bg-rose-50 text-rose-600 dark:bg-rose-900/10 dark:text-rose-300 rounded-lg font-bold text-sm hover:bg-rose-100 transition-colors border border-rose-100 dark:border-rose-900/30"
                             >
-                                تنبيه (-0.15)
+                                تنبيه (-0.25)
                             </button>
                             <button
                                 onClick={() => handleAddError('TAJWEED', 0.25, `لحن جلي | في كلمة: ${popover.text}`)}
