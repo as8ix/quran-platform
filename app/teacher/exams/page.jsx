@@ -14,6 +14,7 @@ export default function ExamsPage() {
     const [students, setStudents] = useState([]);
     const [teacherHalaqas, setTeacherHalaqas] = useState([]);
     const [selectedHalaqaId, setSelectedHalaqaId] = useState('all');
+    const [studentScope, setStudentScope] = useState('all'); // 'all' | 'my' | 'other'
     const [searchQuery, setSearchQuery] = useState('');
     const [loading, setLoading] = useState(true);
     const [user, setUser] = useState(null);
@@ -46,12 +47,21 @@ export default function ExamsPage() {
             .catch(console.error);
     }, []);
 
+    const myHalaqaIdSet = useMemo(() => {
+        return new Set(teacherHalaqas.map(h => h.id));
+    }, [teacherHalaqas]);
+
+    const isStudentMine = (student) => {
+        if (student.isMerged) return false;
+        return myHalaqaIdSet.has(student.halaqaId);
+    };
+
     useEffect(() => {
         const fetchStudents = async () => {
             if (!user) return;
             setLoading(true);
             try {
-                // Fetch teacher's own halaqas (excluding merged ones)
+                // 1. Fetch teacher's own halaqas
                 const halaqasRes = await fetch(`/api/halaqas?teacherId=${user.id}`);
                 let myHalaqas = [];
                 if (halaqasRes.ok) {
@@ -59,40 +69,84 @@ export default function ExamsPage() {
                     setTeacherHalaqas(myHalaqas);
                 }
 
-                // Collect IDs of halaqas owned directly by this teacher
                 const myHalaqaIds = new Set(myHalaqas.map(h => h.id));
-                const currentTeacherHalaqaId = myHalaqas.length > 0 ? myHalaqas[0].id : null;
 
-                let url = `/api/students?teacherId=${user.id}&excludeMerged=true`;
-                if (currentTeacherHalaqaId) {
-                    url += `&halaqaId=${currentTeacherHalaqaId}`;
+                // 2. Fetch direct students belonging to this teacher
+                let directStudents = [];
+                try {
+                    const response = await fetch(`/api/students?teacherId=${user.id}&excludeMerged=true`);
+                    if (response.ok) {
+                        const data = await response.json();
+                        directStudents = Array.isArray(data)
+                            ? data.filter(s => myHalaqaIds.size === 0 || myHalaqaIds.has(s.halaqaId))
+                            : [];
+                    }
+                } catch (e) {
+                    console.error('Error fetching direct students:', e);
                 }
 
-                const response = await fetch(url);
-                const data = await response.json();
+                // 3. Fetch merged students from all halaqas of this teacher
+                let mergedStudentsList = [];
+                for (const h of myHalaqas) {
+                    try {
+                        const mergedRes = await fetch(`/api/halaqas/${h.id}/merged-students`, { cache: 'no-store' });
+                        if (mergedRes.ok) {
+                            const mergedData = await mergedRes.json();
+                            if (mergedData.mergedHalaqas && Array.isArray(mergedData.mergedHalaqas)) {
+                                mergedData.mergedHalaqas.forEach(mh => {
+                                    if (Array.isArray(mh.students)) {
+                                        mh.students.forEach(st => {
+                                            mergedStudentsList.push({
+                                                ...st,
+                                                isMerged: true,
+                                                halaqa: st.halaqa || { id: mh.id, name: mh.name }
+                                            });
+                                        });
+                                    }
+                                });
+                            }
+                        }
+                    } catch (e) {
+                        console.error(`Error fetching merged students for halaqa ${h.id}:`, e);
+                    }
+                }
 
-                // Double protection: strictly ensure only students belonging to teacher's halaqas are present
-                const directStudents = Array.isArray(data)
-                    ? data.filter(s => myHalaqaIds.size === 0 || myHalaqaIds.has(s.halaqaId))
-                    : [];
+                // Combine without duplicates
+                const directStudentIds = new Set(directStudents.map(s => s.id));
+                const uniqueMergedStudents = mergedStudentsList.filter(s => !directStudentIds.has(s.id));
 
-                setStudents(directStudents);
+                const allCombined = [
+                    ...directStudents.map(s => ({ ...s, isMerged: false })),
+                    ...uniqueMergedStudents.map(s => ({ ...s, isMerged: true }))
+                ];
 
-                // Fetch exams for these direct students
-                const examsPromises = directStudents.map(s => 
-                    fetch(`/api/quran-exams?studentId=${s.id}`)
-                        .then(res => res.json())
-                        .catch(() => [])
-                );
-                const examsResults = await Promise.all(examsPromises);
-                
-                const examsMap = {};
-                directStudents.forEach((s, i) => {
-                    examsMap[s.id] = Array.isArray(examsResults[i]) ? examsResults[i] : [];
-                });
-                setExams(examsMap);
+                setStudents(allCombined);
+
+                // 4. Batch fetch exams for all students
+                if (allCombined.length > 0) {
+                    try {
+                        const idsString = allCombined.map(s => s.id).join(',');
+                        const examsRes = await fetch(`/api/quran-exams?studentIds=${idsString}`);
+                        if (examsRes.ok) {
+                            const examsData = await examsRes.json();
+                            const examsMap = {};
+                            allCombined.forEach(s => { examsMap[s.id] = []; });
+                            if (Array.isArray(examsData)) {
+                                examsData.forEach(ex => {
+                                    if (!examsMap[ex.studentId]) examsMap[ex.studentId] = [];
+                                    examsMap[ex.studentId].push(ex);
+                                });
+                            }
+                            setExams(examsMap);
+                        }
+                    } catch (e) {
+                        console.error('Error fetching batch exams:', e);
+                    }
+                } else {
+                    setExams({});
+                }
             } catch (error) {
-                console.error("Error fetching students:", error);
+                console.error("Error in fetchStudents:", error);
                 toast.error("فشل تحميل قائمة الطلاب");
             } finally {
                 setLoading(false);
@@ -101,15 +155,34 @@ export default function ExamsPage() {
         fetchStudents();
     }, [user]);
 
+    const counts = useMemo(() => {
+        const myCount = students.filter(s => isStudentMine(s)).length;
+        const otherCount = students.filter(s => !isStudentMine(s)).length;
+        return {
+            all: students.length,
+            my: myCount,
+            other: otherCount,
+        };
+    }, [students, myHalaqaIdSet]);
+
     const displayedStudents = useMemo(() => {
         return students.filter(student => {
+            // Scope filter: all | my | other
+            const isMine = isStudentMine(student);
+            if (studentScope === 'my' && !isMine) return false;
+            if (studentScope === 'other' && isMine) return false;
+
+            // Halaqa dropdown filter (if teacher has multiple halaqas)
             const matchesHalaqa = selectedHalaqaId === 'all' || student.halaqaId === parseInt(selectedHalaqaId);
+            
+            // Search query filter
             const matchesSearch = !searchQuery.trim() || student.name.toLowerCase().includes(searchQuery.trim().toLowerCase());
+            
             return matchesHalaqa && matchesSearch;
         });
-    }, [students, selectedHalaqaId, searchQuery]);
+    }, [students, selectedHalaqaId, searchQuery, studentScope, myHalaqaIdSet]);
 
-    if (loading) return <LoadingScreen message="جاري تحميل الطلاب..." />;
+    if (loading) return <LoadingScreen message="جاري تحميل الطلاب والاختبارات..." />;
 
     if (subscription && subscription.plan !== 'PRO') {
         return (
@@ -165,47 +238,107 @@ export default function ExamsPage() {
                             اختبارات الأجزاء
                         </h1>
                         <p className="text-slate-500 dark:text-slate-400 mt-2 text-sm md:text-base">
-                            اختر الطالب لبدء أو استعراض اختبارات الأجزاء
+                            اختر الطالب لبدء أو استعراض اختبارات الأجزاء القرآنية (يشمل طلاب حلقتك والحلقات المدموجة)
                         </p>
                     </div>
 
                     {/* Filter and Search Bar */}
-                    <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                        {/* Search Input */}
-                        <div className="relative flex-1">
-                            <input
-                                type="text"
-                                placeholder="بحث عن اسم الطالب..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl py-3 pr-11 pl-4 text-sm font-bold text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all shadow-sm"
-                            />
-                            <svg className="w-5 h-5 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                            </svg>
+                    <div className="flex flex-col gap-4 pt-2">
+                        {/* Scope Tabs: الكل - طلابي - طلاب الحلقات الأخرى */}
+                        <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700/60 w-fit">
+                            <button
+                                type="button"
+                                onClick={() => setStudentScope('all')}
+                                className={`px-4 py-2 rounded-xl text-xs md:text-sm font-black transition-all flex items-center gap-1.5 ${
+                                    studentScope === 'all'
+                                        ? 'bg-amber-600 text-white shadow-md shadow-amber-500/20'
+                                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                }`}
+                            >
+                                <span>الكل</span>
+                                <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                    studentScope === 'all' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                                }`}>
+                                    {counts.all}
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setStudentScope('my')}
+                                className={`px-4 py-2 rounded-xl text-xs md:text-sm font-black transition-all flex items-center gap-1.5 ${
+                                    studentScope === 'my'
+                                        ? 'bg-amber-600 text-white shadow-md shadow-amber-500/20'
+                                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                }`}
+                            >
+                                <span>طلابي</span>
+                                <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                    studentScope === 'my' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                                }`}>
+                                    {counts.my}
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setStudentScope('other')}
+                                className={`px-4 py-2 rounded-xl text-xs md:text-sm font-black transition-all flex items-center gap-1.5 ${
+                                    studentScope === 'other'
+                                        ? 'bg-amber-600 text-white shadow-md shadow-amber-500/20'
+                                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                }`}
+                            >
+                                <span>طلاب الحلقات الأخرى</span>
+                                <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                    studentScope === 'other' ? 'bg-white/20 text-white' : 'bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300'
+                                }`}>
+                                    {counts.other}
+                                </span>
+                            </button>
                         </div>
 
-                        {/* Multi-Halaqa selector if teacher has more than one halaqa */}
-                        {teacherHalaqas.length > 1 && (
-                            <div className="sm:w-60">
-                                <select
-                                    value={selectedHalaqaId}
-                                    onChange={(e) => setSelectedHalaqaId(e.target.value)}
-                                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl py-3 px-4 text-sm font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all shadow-sm cursor-pointer"
-                                >
-                                    <option value="all">جميع حلقاتك ({teacherHalaqas.length})</option>
-                                    {teacherHalaqas.map(h => (
-                                        <option key={h.id} value={h.id}>{h.name}</option>
-                                    ))}
-                                </select>
+                        {/* Search and Multi-Halaqa selector */}
+                        <div className="flex flex-col sm:flex-row gap-3">
+                            {/* Search Input */}
+                            <div className="relative flex-1">
+                                <input
+                                    type="text"
+                                    placeholder="بحث عن اسم الطالب..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl py-3 pr-11 pl-4 text-sm font-bold text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all shadow-sm"
+                                />
+                                <svg className="w-5 h-5 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                </svg>
                             </div>
-                        )}
+
+                            {/* Multi-Halaqa selector if teacher has more than one halaqa */}
+                            {teacherHalaqas.length > 1 && (
+                                <div className="sm:w-60">
+                                    <select
+                                        value={selectedHalaqaId}
+                                        onChange={(e) => setSelectedHalaqaId(e.target.value)}
+                                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl py-3 px-4 text-sm font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all shadow-sm cursor-pointer"
+                                    >
+                                        <option value="all">جميع حلقاتك ({teacherHalaqas.length})</option>
+                                        {teacherHalaqas.map(h => (
+                                            <option key={h.id} value={h.id}>{h.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
 
                 <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden">
                     <div className="p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center">
-                        <h2 className="text-xl font-black text-slate-800 dark:text-white">قائمة الطلاب</h2>
+                        <div className="flex items-center gap-2">
+                            <h2 className="text-xl font-black text-slate-800 dark:text-white">قائمة الطلاب</h2>
+                            <span className="text-xs font-bold text-slate-400">
+                                ({studentScope === 'all' ? 'الكل' : studentScope === 'my' ? 'طلابي فقط' : 'طلاب الحلقات الأخرى'})
+                            </span>
+                        </div>
                         <span className="bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400 font-bold px-3 py-1 rounded-full text-sm">
                             {displayedStudents.length} طالب
                         </span>
@@ -215,30 +348,56 @@ export default function ExamsPage() {
                         <div className="p-12 text-center">
                             <span className="text-5xl block mb-3">👥</span>
                             <h3 className="text-lg font-black text-slate-700 dark:text-slate-200 mb-1">
-                                {searchQuery.trim() ? 'لا توجد نتائج مطابقة للبحث' : 'لا يوجد طلاب مسجلون'}
+                                {searchQuery.trim()
+                                    ? 'لا توجد نتائج مطابقة للبحث'
+                                    : studentScope === 'other'
+                                        ? 'لا يوجد طلاب مدموجون من حلقات أخرى حالياً'
+                                        : studentScope === 'my'
+                                            ? 'لا يوجد طلاب مسجلون في حلقتك'
+                                            : 'لم يتم العثور على أي طلاب'}
                             </h3>
                             <p className="text-sm text-slate-400">
-                                {searchQuery.trim() ? 'جرب البحث باسم آخر' : 'لم يتم العثور على طلاب في الحلقة'}
+                                {searchQuery.trim()
+                                    ? 'جرب البحث باسم آخر'
+                                    : studentScope === 'other'
+                                        ? 'عند دمج حلقات أخرى مع حلقتك ستظهر أسماؤهم هنا لاختبارهم مباشرة'
+                                        : 'تأكد من تسجيل الطلاب وتعيينهم في الحلقة'}
                             </p>
                         </div>
                     ) : (
                         <div className="divide-y divide-slate-100 dark:divide-slate-800">
                             {displayedStudents.map((student) => {
                                 const studentExams = exams[student.id] || [];
+                                const isMine = isStudentMine(student);
                                 return (
                                     <div key={student.id} className="p-4 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                                         <div className="flex items-center gap-4">
-                                            <div className="w-12 h-12 bg-amber-50 dark:bg-amber-900/30 rounded-full flex items-center justify-center text-xl text-amber-600 font-black shrink-0">
+                                            <div className={`w-12 h-12 rounded-full flex items-center justify-center text-xl font-black shrink-0 ${
+                                                isMine 
+                                                    ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-600'
+                                                    : 'bg-purple-50 dark:bg-purple-900/30 text-purple-600'
+                                            }`}>
                                                 {student.name.charAt(0)}
                                             </div>
                                             <div>
-                                                <h3 className="text-lg font-black text-slate-800 dark:text-slate-200">{student.name}</h3>
-                                                <div className="flex items-center gap-3 mt-1.5 flex-wrap">
-                                                    <p className="text-xs text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 rounded-md">
+                                                <h3 className="text-lg font-black text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                                                    <span>{student.name}</span>
+                                                    {!isMine && (
+                                                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                                                            حلقة أخرى (مدموجة)
+                                                        </span>
+                                                    )}
+                                                </h3>
+                                                <div className="flex items-center gap-2.5 mt-1.5 flex-wrap">
+                                                    <span className="text-xs text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 rounded-md">
                                                         محفوظات: {student.juzCount || 0} جزء
-                                                    </p>
-                                                    {student.halaqa?.name && teacherHalaqas.length > 1 && (
-                                                        <span className="text-xs text-slate-500 dark:text-slate-400 font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                                                    </span>
+                                                    {student.halaqa?.name && (
+                                                        <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
+                                                            isMine
+                                                                ? 'text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800'
+                                                                : 'text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 border border-purple-200/50'
+                                                        }`}>
                                                             {student.halaqa.name}
                                                         </span>
                                                     )}

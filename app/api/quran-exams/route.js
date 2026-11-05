@@ -5,10 +5,16 @@ import { getBranchTajweedLevel, getRandomTajweedQuestions } from '../../data/kha
 export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const studentId = searchParams.get('studentId');
+    const studentIdsParam = searchParams.get('studentIds');
 
     try {
         const where = {};
-        if (studentId) where.studentId = parseInt(studentId);
+        if (studentIdsParam) {
+            const ids = studentIdsParam.split(',').map(id => parseInt(id.trim())).filter(n => !isNaN(n));
+            where.studentId = { in: ids };
+        } else if (studentId) {
+            where.studentId = parseInt(studentId);
+        }
 
         const exams = await prisma.quranExam.findMany({
             where,
