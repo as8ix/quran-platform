@@ -162,8 +162,8 @@ export default function QuestionEvaluatePage() {
     const isSkipped = errors.some(e => e.notes && (e.notes.includes('لم يجب') || e.notes.includes('تجاوز الموضع') || e.notes.includes('تجاوز السؤال')));
     const isExhausted = isSkipped || (hifzDeductions >= questionHifzMax && tajweedDeductions >= questionTajweedMax);
     const remainingHifz = isSkipped ? 0 : Number(Math.max(0, questionHifzMax - hifzDeductions).toFixed(2));
-    const remainingTajweed = isSkipped ? 0 : Number(Math.max(0, questionTajweedMax - tajweedDeductions).toFixed(2));
-    const remainingScore = isSkipped ? 0 : Number((remainingHifz + remainingTajweed).toFixed(2));
+    const remainingTajweed = Number(Math.max(0, questionTajweedMax - tajweedDeductions).toFixed(2));
+    const remainingScore = Number((remainingHifz + remainingTajweed).toFixed(2));
 
     const handleStudentDidNotAnswer = () => {
         if (!exam || !question) return;
@@ -176,20 +176,9 @@ export default function QuestionEvaluatePage() {
 
     const confirmSkipQuestion = async () => {
         setShowSkipModal(false);
-        const neededHifz = Number(Math.max(0, questionHifzMax - hifzDeductions).toFixed(2));
-        const neededTajweed = Number(Math.max(0, questionTajweedMax - tajweedDeductions).toFixed(2));
-
-        if (neededHifz > 0) {
-            await handleAddError('HIFZ', neededHifz, 'لم يجب الطالب على الموضع (تجاوز السؤال)');
-        }
-        if (neededTajweed > 0) {
-            await handleAddError('TAJWEED', neededTajweed, 'حسم تجويد الموضع (تجاوز السؤال)');
-        }
-        if (neededHifz === 0 && neededTajweed === 0 && !isSkipped) {
-            await handleAddError('HIFZ', 0, 'لم يجب الطالب على الموضع (تجاوز السؤال)');
-        }
-
-        toast.error(`تم تجاوز السؤال وحسم درجته بالكامل (${questionScore} درجة) والانتقال للتالي ⏭️`, { duration: 3000 });
+        const needed = Number(Math.max(0, questionHifzMax - hifzDeductions).toFixed(2));
+        await handleAddError('HIFZ', needed, 'لم يجب الطالب على الموضع (تجاوز السؤال - حسم الحفظ)');
+        toast.error(`تم تجاوز السؤال وحسم درجة حفظه (${questionHifzMax} درجة) والانتقال للتالي ⏭️`, { duration: 3000 });
         handleNextOrFinish();
     };
 
@@ -675,7 +664,7 @@ export default function QuestionEvaluatePage() {
                                     <span className="text-xs sm:text-sm font-black">لم يجب / تجاوز السؤال</span>
                                 </div>
                                 <span className="text-xs bg-white dark:bg-slate-800 px-2 py-0.5 rounded-lg shadow-xs font-black text-red-600 dark:text-red-400">
-                                    -{questionScore} درجة
+                                    -{questionHifzMax} درجة حفظ
                                 </span>
                             </button>
                         </div>
@@ -908,7 +897,10 @@ export default function QuestionEvaluatePage() {
                                 تجاوز هذا الموضع
                             </h3>
                             <p className="text-sm text-slate-500 dark:text-slate-400 font-bold mt-2 leading-relaxed">
-                                هل تود تجاوز هذا السؤال وحسم درجته بالكامل ({questionScore} درجة)؟
+                                هل تود تجاوز هذا السؤال وحسم درجة حفظه ({questionHifzMax} درجة)؟
+                                <span className="block text-xs text-emerald-600 dark:text-emerald-400 font-bold mt-2 bg-emerald-50 dark:bg-emerald-950/40 py-1.5 px-2.5 rounded-xl border border-emerald-200/60 dark:border-emerald-800/40">
+                                    ✓ درجة التجويد العملي لن تتأثر وستبقى كاملة
+                                </span>
                             </p>
                         </div>
                         <div className="flex gap-2.5 pt-2">
@@ -924,7 +916,7 @@ export default function QuestionEvaluatePage() {
                                 onClick={confirmSkipQuestion}
                                 className="flex-1 py-3 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-sm shadow-lg shadow-red-600/25 transition-all active:scale-95 flex items-center justify-center gap-1.5"
                             >
-                                <span>تأكيد الحسم (-{questionScore})</span>
+                                <span>تأكيد الحسم (-{questionHifzMax})</span>
                             </button>
                         </div>
                     </div>
