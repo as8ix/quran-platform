@@ -74,8 +74,12 @@ export default function StudentDetailsPage() {
     const [showMushafModal, setShowMushafModal] = useState(false);
     const [mushafMode, setMushafMode] = useState('HIFZ');
     const skipAutoCalcRef = useRef({ HIFZ: false, MAJOR: false, MINOR: false, SYNC: false });
+    const pendingMushafMistakesRef = useRef({});
 
-    const handleMushafConfirm = (data) => {
+    const handleMushafConfirm = (data, options = {}) => {
+        if (data.mistakesPayload) {
+            pendingMushafMistakesRef.current[data.mode] = data.mistakesPayload;
+        }
         if (data.mode === 'HIFZ') {
             skipAutoCalcRef.current.HIFZ = true;
             skipAutoCalcRef.current.SYNC = true;
@@ -108,17 +112,18 @@ export default function StudentDetailsPage() {
         } else if (data.mode === 'MURAJAAH') {
             skipAutoCalcRef.current.MAJOR = true;
             skipAutoCalcRef.current.SYNC = true;
+            userEditedMurajaahRef.current = true;
             setTimeout(() => { skipAutoCalcRef.current.SYNC = false; }, 500);
             setErrorsCount(data.errorsCount);
             setAlertsCount(data.alertsCount);
             setCleanPagesCount(data.cleanPagesCount);
             if (data.newFromSurah && data.newFromAyah) {
-                setMFromSurah(data.newFromSurah);
-                setMFromAyah(data.newFromAyah);
+                setMFromSurah(Number(data.newFromSurah));
+                setMFromAyah(Number(data.newFromAyah));
             }
             if (data.newToSurah && data.newToAyah) {
-                setMToSurah(data.newToSurah);
-                setMToAyah(data.newToAyah);
+                setMToSurah(Number(data.newToSurah));
+                setMToAyah(Number(data.newToAyah));
             }
         } else if (data.mode === 'MINOR_MURAJAAH') {
             skipAutoCalcRef.current.MINOR = true;
@@ -128,12 +133,12 @@ export default function StudentDetailsPage() {
             setMinorAlerts(data.alertsCount);
             setMinorCleanPages(data.cleanPagesCount);
             if (data.newFromSurah && data.newFromAyah) {
-                setMinorMFromSurah(data.newFromSurah);
-                setMinorMFromAyah(data.newFromAyah);
+                setMinorMFromSurah(Number(data.newFromSurah));
+                setMinorMFromAyah(Number(data.newFromAyah));
             }
             if (data.newToSurah && data.newToAyah) {
-                setMinorMToSurah(data.newToSurah);
-                setMinorMToAyah(data.newToAyah);
+                setMinorMToSurah(Number(data.newToSurah));
+                setMinorMToAyah(Number(data.newToAyah));
             }
         } else if (data.mode?.startsWith('STATION_')) {
             const stId = Number(data.mode.replace('STATION_', ''));
@@ -151,7 +156,9 @@ export default function StudentDetailsPage() {
                 return st;
             }));
         }
-        setShowMushafModal(false);
+        if (!options?.keepOpen) {
+            setShowMushafModal(false);
+        }
     };
     const [deleting, setDeleting] = useState(false);
     const [activeEvent, setActiveEvent] = useState(null);
@@ -161,6 +168,7 @@ export default function StudentDetailsPage() {
     const [isSessionActive, setIsSessionActive] = useState(false);
     const isLoadedFromPlanRef = useRef(false);
     const userEditedAyahRef = useRef(false);
+    const userEditedMurajaahRef = useRef(false);
     const [showCancelModal, setShowCancelModal] = useState(false);
     const getLocalDatetime = (dateStr = null) => {
         const now = dateStr ? new Date(dateStr) : new Date();
@@ -230,13 +238,19 @@ export default function StudentDetailsPage() {
 
     const currentHifzSurah = useMemo(() => {
         if (editingSessionData?.hifzSurah) {
-            return quranData.find(s => s.name === editingSessionData.hifzSurah);
+            return quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(editingSessionData.hifzSurah));
         }
         if (manualHifzSurahId) {
-            return quranData.find(s => s.id === manualHifzSurahId);
+            return quranData.find(s => s.id === Number(manualHifzSurahId));
+        }
+        if (student?.hifzProgress) {
+            const byName = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(student.hifzProgress));
+            if (byName && (!student?.currentHifzSurahId || student.currentHifzSurahId === 114 || student.currentHifzSurahId === 1 || byName.id === student.currentHifzSurahId)) {
+                return byName;
+            }
         }
         return quranData.find(s => s.id === (student?.currentHifzSurahId || 114));
-    }, [student?.currentHifzSurahId, editingSessionData, manualHifzSurahId]);
+    }, [student?.currentHifzSurahId, student?.hifzProgress, editingSessionData, manualHifzSurahId]);
 
     const allowedPages = getSurahPages(currentHifzSurah?.id || 114);
     const latestHifzSurahId = useMemo(() => {
@@ -660,9 +674,124 @@ export default function StudentDetailsPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [student, history, loading]);
 
+    const computeHifzSmartPosition = (overrideSurahId = null) => {
+        if (!student) return null;
+
+        const sortedHistory = [...(history || [])].sort((a, b) => {
+            const dateDiff = new Date(b.date) - new Date(a.date);
+            if (dateDiff !== 0) return dateDiff;
+            return (b.id || 0) - (a.id || 0);
+        });
+
+        const hifzHistory = sortedHistory.filter(s => s.hifzSurah && (s.hifzToAyah || s.hifzToPage));
+        const latestH = hifzHistory[0];
+        const target = parseTarget(student.dailyTargetPages);
+
+        // 1. Resolve which Surah the student is currently memorizing
+        let hStartSId = overrideSurahId || student.currentHifzSurahId || 114;
+        if (!overrideSurahId && student.hifzProgress) {
+            const byName = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(student.hifzProgress));
+            if (byName && (!student.currentHifzSurahId || student.currentHifzSurahId === 114 || student.currentHifzSurahId === 1 || byName.id === student.currentHifzSurahId)) {
+                hStartSId = byName.id;
+            }
+        }
+
+        let hStartPage = student.currentHifzPage ? Number(student.currentHifzPage) : null;
+        let hStartAyah = student.currentHifzAyah ? Number(student.currentHifzAyah) : null;
+        let resolvedFromHistory = false;
+
+        // 2. Check latest Hifz session in history to see exact ayah/page reached
+        if (latestH) {
+            const lastSurah = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(latestH.hifzSurah));
+            if (lastSurah) {
+                const isFinished = latestH.isFinishedSurah || (Number(latestH.hifzToAyah) >= Number(lastSurah.ayahs));
+                const historyNextSurahId = isFinished ? Math.max(1, lastSurah.id - 1) : lastSurah.id;
+
+                // Check if student profile was manually edited AFTER latestH was recorded
+                const profileManuallyEditedAfterSession = (
+                    student.updatedAt &&
+                    latestH.date &&
+                    (new Date(student.updatedAt).getTime() > new Date(latestH.date).getTime() + 10000) &&
+                    (hStartPage || (hStartAyah && hStartAyah > 1))
+                );
+
+                if (hStartSId === historyNextSurahId && !profileManuallyEditedAfterSession) {
+                    resolvedFromHistory = true;
+                    if (isFinished) {
+                        const nextSurah = quranData.find(s => s.id === hStartSId);
+                        hStartPage = nextSurah?.startPage || 1;
+                        hStartAyah = 1;
+                    } else {
+                        const lastToAyah = Number(latestH.hifzToAyah) || 1;
+                        const nextAyah = Math.min(lastSurah.ayahs, lastToAyah + 1);
+                        hStartAyah = nextAyah;
+                        hStartPage = getPageForAyah(hStartSId, nextAyah) || Number(latestH.hifzToPage) || lastSurah.startPage || 1;
+                    }
+                }
+            }
+        }
+
+        // 3. If not resolved from history, resolve from student.currentHifzPage / student.currentHifzAyah
+        const surahObj = quranData.find(s => s.id === hStartSId);
+        const surahPages = getSurahPages(hStartSId);
+
+        if (!resolvedFromHistory) {
+            if (hStartAyah && hStartAyah > 1) {
+                hStartPage = getPageForAyah(hStartSId, hStartAyah) || hStartPage || surahObj?.startPage || 1;
+            } else if (hStartPage && surahPages.includes(hStartPage)) {
+                const pData = pageAyahMap[hStartPage]?.[hStartSId];
+                const pStart = (typeof pData === 'object') ? pData.start : 1;
+                const pEnd = (typeof pData === 'object') ? pData.end : (pData || 1);
+                if (!hStartAyah || hStartAyah < pStart || hStartAyah > pEnd) {
+                    hStartAyah = pStart;
+                }
+            } else {
+                hStartPage = surahObj?.startPage || surahPages[0] || 1;
+                hStartAyah = 1;
+            }
+        }
+
+        if (!surahPages.includes(hStartPage)) {
+            hStartPage = getPageForAyah(hStartSId, hStartAyah || 1) || surahPages[0] || 1;
+        }
+        if (!hStartAyah) hStartAyah = 1;
+
+        // 4. Calculate target ToPage and ToAyah based on student's dailyTargetPages
+        const nextPageData = pageAyahMap[hStartPage]?.[hStartSId];
+        const nextStartAyahOfPage = (typeof nextPageData === 'object') ? nextPageData.start : 1;
+        const nextEndAyahOfPage = (typeof nextPageData === 'object') ? nextPageData.end : (nextPageData || surahObj?.ayahs || 1);
+        const nextMidAyahOfPage = Math.floor(nextStartAyahOfPage + (nextEndAyahOfPage - nextStartAyahOfPage) / 2);
+
+        let hToPage = hStartPage;
+        let hToAyah = nextEndAyahOfPage;
+
+        if (target <= 0.5) {
+            hToPage = hStartPage;
+            if (hStartAyah <= nextStartAyahOfPage + 1) {
+                hToAyah = Math.max(hStartAyah, nextMidAyahOfPage);
+            } else {
+                hToAyah = nextEndAyahOfPage;
+            }
+        } else {
+            let potentialToPage = hStartPage + (Math.ceil(target) - 1);
+            const lastPageOfSurah = surahPages[surahPages.length - 1] || hStartPage;
+            if (potentialToPage > lastPageOfSurah) potentialToPage = lastPageOfSurah;
+            hToPage = potentialToPage;
+            const endPageData = pageAyahMap[potentialToPage]?.[hStartSId];
+            hToAyah = (typeof endPageData === 'object' ? endPageData.end : endPageData) || surahObj?.ayahs || 1;
+        }
+
+        return {
+            hStartSId,
+            hStartPage,
+            hStartAyah,
+            hToPage,
+            hToAyah
+        };
+    };
+
     const applySmartDefaults = () => {
         if (loading || !student || !history) return;
-
 
         // Sort history by date desc, then by ID desc for stability
         const sortedHistory = [...history].sort((a, b) => {
@@ -672,83 +801,12 @@ export default function StudentDetailsPage() {
         });
 
         // 1. HIFZ SMART DEFAULTS (Reverse Surah Direction 114 -> 1, Forward within Surah)
-        const hifzHistory = sortedHistory.filter(s => s.hifzSurah && s.hifzToPage);
-        const latestH = hifzHistory[0];
-        const target = parseTarget(student.dailyTargetPages);
-
-        let hStartSId = student.currentHifzSurahId || 114;
-        let hStartPage = student.currentHifzPage;
-        let hStartAyah = student.currentHifzAyah;
-        let foundHistory = false;
-
-        // Only fallback to history to compute page/ayah if student.currentHifzPage is not set 
-        // AND the history's expected next surah matches the student's current surah
-        if (!hStartPage && latestH) {
-            const lastSurah = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(latestH.hifzSurah));
-            if (lastSurah) {
-                const isFinished = latestH.isFinishedSurah || (Number(latestH.hifzToAyah) >= Number(lastSurah.ayahs));
-                let historyNextSurahId = isFinished ? Math.max(1, lastSurah.id - 1) : lastSurah.id;
-
-                if (hStartSId === historyNextSurahId) {
-                    foundHistory = true;
-                    if (isFinished) {
-                        const nextSurah = quranData.find(s => s.id === hStartSId);
-                        hStartPage = nextSurah?.startPage || 1;
-                        hStartAyah = 1;
-                    } else {
-                        const lastToPage = Number(latestH.hifzToPage);
-                        const lastToAyah = Number(latestH.hifzToAyah);
-                        const pageData = pageAyahMap[lastToPage]?.[hStartSId];
-                        const endAyahOfPage = (typeof pageData === 'object') ? pageData.end : pageData;
-
-                        if (lastToAyah >= endAyahOfPage) {
-                            hStartPage = lastToPage + 1;
-                            const nextPData = pageAyahMap[hStartPage]?.[hStartSId];
-                            hStartAyah = (typeof nextPData === 'object') ? nextPData.start : 1;
-                        } else {
-                            hStartPage = lastToPage;
-                            hStartAyah = lastToAyah + 1;
-                        }
-                    }
-                }
-            }
-        }
-
-        if (!hStartPage && !foundHistory) {
-            // Fallback to the start of the surah
-            const surah = quranData.find(s => s.id === hStartSId);
-            if (surah) {
-                hStartPage = surah.startPage || 1;
-                hStartAyah = 1;
-            }
-        }
-
-        // Apply predicted values
-        const allowedPages = getSurahPages(hStartSId);
-        if (allowedPages.includes(hStartPage)) {
-            setHifzFromPage(hStartPage);
-            setHifzFromAyah(hStartAyah);
-
-            const nextPageData = pageAyahMap[hStartPage]?.[hStartSId];
-            const nextStartAyahOfPage = (typeof nextPageData === 'object') ? nextPageData.start : 1;
-            const nextEndAyahOfPage = (typeof nextPageData === 'object') ? nextPageData.end : nextPageData;
-            const nextMidAyahOfPage = Math.floor(nextStartAyahOfPage + (nextEndAyahOfPage - nextStartAyahOfPage) / 2);
-
-            if (target <= 0.5) {
-                setHifzToPage(hStartPage);
-                if (hStartAyah <= nextStartAyahOfPage + 1) {
-                    setHifzToAyah(nextMidAyahOfPage);
-                } else {
-                    setHifzToAyah(nextEndAyahOfPage);
-                }
-            } else {
-                let potentialToPage = hStartPage + (Math.ceil(target) - 1);
-                const lastPageOfSurah = allowedPages[allowedPages.length - 1];
-                if (potentialToPage > lastPageOfSurah) potentialToPage = lastPageOfSurah;
-                setHifzToPage(potentialToPage);
-                const endPageData = pageAyahMap[potentialToPage]?.[hStartSId];
-                setHifzToAyah((typeof endPageData === 'object' ? endPageData.end : endPageData) || 1);
-            }
+        const smartHifz = computeHifzSmartPosition();
+        if (smartHifz) {
+            setHifzFromPage(smartHifz.hStartPage);
+            setHifzFromAyah(smartHifz.hStartAyah);
+            setHifzToPage(smartHifz.hToPage);
+            setHifzToAyah(smartHifz.hToAyah);
         }
 
         // 2. MURAJAAH SMART DEFAULTS (Forward only)
@@ -775,7 +833,10 @@ export default function StudentDetailsPage() {
             targetPages = remainingPages;
         }
 
-        let startSId = reviewableSurahs.length > 0 ? reviewableSurahs[0].id : 1;
+        const firstFinishedSurahId = isKhatim
+            ? 1
+            : (quranData.find(s => s.id > student.currentHifzSurahId)?.id || student.currentHifzSurahId || 1);
+        let startSId = firstFinishedSurahId;
         let startA = 1;
 
         if (murajaahHistory.length > 0) {
@@ -807,7 +868,7 @@ export default function StudentDetailsPage() {
 
         // Loop back to the start of reviewable portion if we exceed An-Nas (114)
         if (startSId > 114) {
-            startSId = reviewableSurahs.length > 0 ? reviewableSurahs[0].id : 1;
+            startSId = firstFinishedSurahId;
             startA = 1;
             console.log('Cycle completed! Looping back to:', startSId);
         }
@@ -973,7 +1034,12 @@ export default function StudentDetailsPage() {
 
     // Live Smart Calculation for Murajaah
     useEffect(() => {
-        if (!student || !isSessionActive || editingSessionId || isLoadedFromPlanRef.current || skipAutoCalcRef.current.SYNC) return;
+        if (!isSessionActive) {
+            userEditedMurajaahRef.current = false;
+            userEditedAyahRef.current = false;
+            return;
+        }
+        if (!student || editingSessionId || isLoadedFromPlanRef.current || userEditedMurajaahRef.current || skipAutoCalcRef.current.SYNC) return;
 
         const sId = Number(mFromSurah);
         const aNum = Number(mFromAyah) || 1;
@@ -1085,6 +1151,8 @@ export default function StudentDetailsPage() {
         // 1. Major Murajaah
         if (skipAutoCalcRef.current.MAJOR) {
             skipAutoCalcRef.current.MAJOR = false;
+            const maxMajor = parseFloat(pagesCount) || 0;
+            setCleanPagesCount(prev => Math.min(parseFloat(prev) || 0, maxMajor));
         } else {
             const majorClean = Math.max(0, (parseFloat(pagesCount) || 0) - (parseInt(errorsCount) || 0) - (parseInt(alertsCount) || 0));
             setCleanPagesCount(majorClean);
@@ -1093,53 +1161,59 @@ export default function StudentDetailsPage() {
         // 2. Minor Murajaah
         if (skipAutoCalcRef.current.MINOR) {
             skipAutoCalcRef.current.MINOR = false;
+            const maxMinor = parseFloat(minorPagesCount) || 0;
+            setMinorCleanPages(prev => Math.min(parseFloat(prev) || 0, maxMinor));
         } else {
             const minorClean = Math.max(0, (parseFloat(minorPagesCount) || 0) - (parseInt(minorErrors) || 0) - (parseInt(minorAlerts) || 0));
             setMinorCleanPages(minorClean);
         }
 
         // 3. Hifz
+        let hifzDoneVal = 0;
+        if (hifzToPage && hifzFromPage && currentHifzSurah) {
+            const startSId = currentHifzSurah.id;
+            const startA = Math.min(parseInt(hifzFromAyah), parseInt(hifzToAyah));
+            const endA = Math.max(parseInt(hifzFromAyah), parseInt(hifzToAyah));
+            const startP = Math.min(parseInt(hifzFromPage), parseInt(hifzToPage));
+            const endP = Math.max(parseInt(hifzFromPage), parseInt(hifzToPage));
+
+            for (let p = startP; p <= endP; p++) {
+                const pageDataObj = pageAyahMap[p];
+                if (!pageDataObj || !pageDataObj[String(startSId)]) continue;
+
+                const sData = pageDataObj[String(startSId)];
+                const sStart = Number((typeof sData === 'object') ? sData.start : sData);
+                const sEnd = Number((typeof sData === 'object') ? sData.end : sData);
+                const sWeight = (typeof sData === 'object' && sData.weight) ? sData.weight : (sEnd - sStart + 1);
+
+                const totalWeightOnPage = pageDataObj.totalWeight || Object.values(pageDataObj).reduce((sum, d) => {
+                    if (typeof d === 'object' && d !== null && 'start' in d && 'end' in d) {
+                        return sum + (Number(d.end) - Number(d.start) + 1);
+                    }
+                    return sum;
+                }, 0) || (sEnd - sStart + 1);
+
+                const actualFrom = Math.max(startA, sStart);
+                const actualTo = Math.min(endA, sEnd);
+
+                if (actualFrom <= actualTo) {
+                    const recitedCount = (actualTo - actualFrom + 1);
+                    const totalInS = (sEnd - sStart + 1);
+                    const surahShareOfPage = (sWeight / totalWeightOnPage);
+                    hifzDoneVal += (recitedCount / totalInS) * surahShareOfPage;
+                }
+            }
+            hifzDoneVal = Number(hifzDoneVal.toFixed(1));
+        }
+
         if (skipAutoCalcRef.current.HIFZ) {
             skipAutoCalcRef.current.HIFZ = false;
-        } else {
-            let hifzDoneVal = 0;
-            if (hifzToPage && hifzFromPage && currentHifzSurah) {
-                const startSId = currentHifzSurah.id;
-                const startA = Math.min(parseInt(hifzFromAyah), parseInt(hifzToAyah));
-                const endA = Math.max(parseInt(hifzFromAyah), parseInt(hifzToAyah));
-                const startP = Math.min(parseInt(hifzFromPage), parseInt(hifzToPage));
-                const endP = Math.max(parseInt(hifzFromPage), parseInt(hifzToPage));
-
-                for (let p = startP; p <= endP; p++) {
-                    const pageDataObj = pageAyahMap[p];
-                    if (!pageDataObj || !pageDataObj[String(startSId)]) continue;
-
-                    const sData = pageDataObj[String(startSId)];
-                    const sStart = Number((typeof sData === 'object') ? sData.start : sData);
-                    const sEnd = Number((typeof sData === 'object') ? sData.end : sData);
-                    const sWeight = (typeof sData === 'object' && sData.weight) ? sData.weight : (sEnd - sStart + 1);
-
-                    const totalWeightOnPage = pageDataObj.totalWeight || Object.values(pageDataObj).reduce((sum, d) => {
-                        if (typeof d === 'object' && d !== null && 'start' in d && 'end' in d) {
-                            return sum + (Number(d.end) - Number(d.start) + 1);
-                        }
-                        return sum;
-                    }, 0) || (sEnd - sStart + 1);
-
-                    const actualFrom = Math.max(startA, sStart);
-                    const actualTo = Math.min(endA, sEnd);
-
-                    if (actualFrom <= actualTo) {
-                        const recitedCount = (actualTo - actualFrom + 1);
-                        const totalInS = (sEnd - sStart + 1);
-                        const surahShareOfPage = (sWeight / totalWeightOnPage);
-                        hifzDoneVal += (recitedCount / totalInS) * surahShareOfPage;
-                    }
-                }
-                hifzDoneVal = Number(hifzDoneVal.toFixed(1));
-                const hifzClean = Math.max(0, hifzDoneVal - (parseInt(hifzErrors) || 0) - (parseInt(hifzAlerts) || 0));
-                setHifzCleanPages(hifzClean);
+            if (hifzDoneVal > 0) {
+                setHifzCleanPages(prev => Math.min(parseFloat(prev) || 0, hifzDoneVal));
             }
+        } else if (hifzToPage && hifzFromPage && currentHifzSurah) {
+            const hifzClean = Math.max(0, hifzDoneVal - (parseInt(hifzErrors) || 0) - (parseInt(hifzAlerts) || 0));
+            setHifzCleanPages(hifzClean);
         }
 
     }, [pagesCount, errorsCount, alertsCount, minorPagesCount, minorErrors, minorAlerts, hifzToPage, hifzFromPage, hifzFromAyah, hifzToAyah, hifzErrors, hifzAlerts, isSessionActive, editingSessionId, currentHifzSurah]);
@@ -1384,6 +1458,79 @@ export default function StudentDetailsPage() {
             });
 
             if (response.ok) {
+                // Persist any pending Interactive Mushaf mistakes now that the session is actually saved
+                const pendingMistakePayloads = Object.entries(pendingMushafMistakesRef.current).filter(([modeKey]) => {
+                    if (modeKey === 'HIFZ') return includesHifz && !isKhatim && !isQuranicDay;
+                    if (modeKey === 'MURAJAAH') return includesReview && (murajaahType === 'MAJOR' || murajaahType === 'BOTH');
+                    if (modeKey === 'MINOR_MURAJAAH') return includesReview && (murajaahType === 'MINOR' || murajaahType === 'BOTH');
+                    if (modeKey.startsWith('STATION_')) return includesReview && extraStations.some(st => `STATION_${st.id}` === modeKey);
+                    return true;
+                });
+
+                if (pendingMistakePayloads.length > 0) {
+                    try {
+                        const incrementedRanges = new Set();
+                        for (const [, payload] of pendingMistakePayloads) {
+                            const rangeKey = `${payload.studentId}:${payload.fromPage}-${payload.toPage}`;
+                            if (!incrementedRanges.has(rangeKey) && payload.fromPage && payload.toPage) {
+                                incrementedRanges.add(rangeKey);
+                                await fetch('/api/mistakes', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        action: 'INCREMENT_PASSES',
+                                        studentId: payload.studentId,
+                                        fromPage: payload.fromPage,
+                                        toPage: payload.toPage
+                                    })
+                                });
+                            }
+
+                            const promises = [];
+                            Object.values(payload.activeWordMarks || {}).forEach(mark => {
+                                if (mark.status === 'CLEARED') {
+                                    promises.push(
+                                        fetch('/api/mistakes', {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({
+                                                action: 'DELETE',
+                                                studentId: payload.studentId,
+                                                teacherId: payload.teacherId,
+                                                pageNumber: mark.pageNum,
+                                                surahNumber: mark.word.surah,
+                                                ayahNumber: mark.word.ayah,
+                                                wordIndex: mark.word.word
+                                            })
+                                        })
+                                    );
+                                } else if (mark.status === 'ERROR' || mark.status === 'ALERT') {
+                                    promises.push(
+                                        fetch('/api/mistakes', {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({
+                                                action: 'UPSERT',
+                                                studentId: payload.studentId,
+                                                teacherId: payload.teacherId,
+                                                pageNumber: mark.pageNum,
+                                                surahNumber: mark.word.surah,
+                                                ayahNumber: mark.word.ayah,
+                                                wordIndex: mark.word.word,
+                                                type: mark.status === 'ERROR' ? 'MISTAKE' : 'ALERT'
+                                            })
+                                        })
+                                    );
+                                }
+                            });
+                            await Promise.all(promises);
+                        }
+                    } catch (err) {
+                        console.error('Failed to save mushaf mistakes:', err);
+                    }
+                    pendingMushafMistakesRef.current = {};
+                }
+
                 // Auto points logic
                 if (!editingSessionId && student?.halaqaId) {
                     try {
@@ -1560,18 +1707,25 @@ export default function StudentDetailsPage() {
         if (isKhatim) return true;
 
         // For non-Khatim students:
-        // In the 114 -> 1 path, higher IDs are finished surahs
-        return s.id > student.currentHifzSurahId;
+        // Include finished surahs, current Hifz surah, and any surah explicitly selected via the Mushaf
+        return (
+            s.id >= student.currentHifzSurahId ||
+            s.id === Number(mFromSurah) ||
+            s.id === Number(mToSurah) ||
+            s.id === Number(minorMFromSurah) ||
+            s.id === Number(minorMToSurah) ||
+            extraStations.some(st => s.id === Number(st.fromSurah) || s.id === Number(st.toSurah))
+        );
     });
 
     // Validating Murajaah Selection State
     useEffect(() => {
         if (reviewableSurahs.length > 0) {
             // If current selection is not in list, default to first item
-            const isFromValid = reviewableSurahs.some(s => s.id === mFromSurah);
-            const isToValid = reviewableSurahs.some(s => s.id === mToSurah);
-            const isMinorFromValid = reviewableSurahs.some(s => s.id === minorMFromSurah);
-            const isMinorToValid = reviewableSurahs.some(s => s.id === minorMToSurah);
+            const isFromValid = reviewableSurahs.some(s => s.id === Number(mFromSurah));
+            const isToValid = reviewableSurahs.some(s => s.id === Number(mToSurah));
+            const isMinorFromValid = reviewableSurahs.some(s => s.id === Number(minorMFromSurah));
+            const isMinorToValid = reviewableSurahs.some(s => s.id === Number(minorMToSurah));
 
             if (!isFromValid) {
                 setMFromSurah(reviewableSurahs[0].id);
@@ -3204,6 +3358,7 @@ export default function StudentDetailsPage() {
                         <div className="modal-footer flex gap-4">
                             <button
                                 onClick={() => {
+                                    pendingMushafMistakesRef.current = {};
                                     setIsSessionActive(false);
                                     isLoadedFromPlanRef.current = false;
                                     setSessionType(null);
@@ -3406,45 +3561,69 @@ export default function StudentDetailsPage() {
             <InteractiveMushafModal
                 isOpen={showMushafModal}
                 onClose={() => setShowMushafModal(false)}
+                sessionActive={isSessionActive}
                 mode={mushafMode}
                 extraStations={extraStations}
-                hasMurajaah={sessionType === 'MURAJAAH' || sessionType === 'BOTH'}
-                onModeToggle={(() => {
-                    const modes = [];
-                    if (sessionType === 'HIFZ' || sessionType === 'BOTH') modes.push('HIFZ');
-                    if (sessionType === 'MURAJAAH' || sessionType === 'BOTH') {
-                        if (murajaahType === 'MAJOR' || murajaahType === 'BOTH') modes.push('MURAJAAH');
-                        if (murajaahType === 'MINOR' || murajaahType === 'BOTH') modes.push('MINOR_MURAJAAH');
-                        extraStations.forEach(st => modes.push(`STATION_${st.id}`));
+                hasMurajaah={sessionType === 'MURAJAAH' || sessionType === 'BOTH' || !isQuranicDaySession}
+                hasHifz={!isKhatim && !isQuranicDaySession}
+                onModeToggle={(targetMode) => {
+                    if (targetMode === 'STATION_NEW') {
+                        const newId = Date.now();
+                        const defS = currentHifzSurah?.id || 1;
+                        const defA = currentHifzSurah?.ayahs || 1;
+                        if (sessionType === 'HIFZ') setSessionType('BOTH');
+                        setExtraStations(prev => [...prev, { id: newId, fromSurah: defS, fromAyah: 1, toSurah: defS, toAyah: defA, errors: 0, alerts: 0, cleanPages: 0 }]);
+                        setMushafMode(`STATION_${newId}`);
+                        return;
                     }
-                    modes.push('STATION_NEW');
-                    if (modes.length <= 1) return undefined;
-                    return (targetMode) => {
-                        if (targetMode === 'STATION_NEW') {
-                            const newId = Date.now();
-                            const defS = currentHifzSurah?.id || 1;
-                            const defA = currentHifzSurah?.ayahs || 1;
-                            setExtraStations(prev => [...prev, { id: newId, fromSurah: defS, fromAyah: 1, toSurah: defS, toAyah: defA, errors: 0, alerts: 0, cleanPages: 0 }]);
-                            setMushafMode(`STATION_${newId}`);
-                            return;
+                    if (targetMode === 'HIFZ') {
+                        if (sessionType === 'MURAJAAH') {
+                            setSessionType('BOTH');
+                        } else if (!sessionType) {
+                            setSessionType('HIFZ');
                         }
-                        if (targetMode && modes.includes(targetMode)) {
-                            setMushafMode(targetMode);
-                        } else if (targetMode === 'MURAJAAH_ANY') {
-                            if (modes.includes('MURAJAAH')) setMushafMode('MURAJAAH');
-                            else if (modes.includes('MINOR_MURAJAAH')) setMushafMode('MINOR_MURAJAAH');
-                        } else {
-                            const currentIndex = modes.indexOf(mushafMode);
-                            const nextIndex = (currentIndex + 1) % modes.length;
-                            setMushafMode(modes[nextIndex]);
+                        if (!userEditedAyahRef.current) {
+                            const hifzPlanEntry = todayPlan?.find(e => e.type === 'HIFZ' && !e.isCompleted);
+                            if (isLoadedFromPlanRef.current && hifzPlanEntry) {
+                                const pFrom = getPageForAyah(hifzPlanEntry.surahId, hifzPlanEntry.fromAyah) || 1;
+                                const pTo = getPageForAyah(hifzPlanEntry.surahId, hifzPlanEntry.toAyah) || pFrom;
+                                setManualHifzSurahId(hifzPlanEntry.surahId);
+                                setHifzFromAyah(hifzPlanEntry.fromAyah);
+                                setHifzToAyah(hifzPlanEntry.toAyah);
+                                setHifzFromPage(pFrom);
+                                setHifzToPage(pTo);
+                            } else {
+                                const smartHifz = computeHifzSmartPosition(manualHifzSurahId);
+                                if (smartHifz) {
+                                    setManualHifzSurahId(smartHifz.hStartSId);
+                                    setHifzFromPage(smartHifz.hStartPage);
+                                    setHifzFromAyah(smartHifz.hStartAyah);
+                                    setHifzToPage(smartHifz.hToPage);
+                                    setHifzToAyah(smartHifz.hToAyah);
+                                }
+                            }
                         }
-                    };
-                })()}
+                        setMushafMode('HIFZ');
+                        return;
+                    }
+                    if (targetMode === 'MURAJAAH_ANY') {
+                        if (sessionType === 'HIFZ') {
+                            setSessionType('BOTH');
+                        }
+                        if (murajaahType === 'MINOR') setMushafMode('MINOR_MURAJAAH');
+                        else setMushafMode('MURAJAAH');
+                        return;
+                    }
+                    if (targetMode) {
+                        setMushafMode(targetMode);
+                    }
+                }}
                 onConfirmSession={handleMushafConfirm}
                 onRangeChange={(range) => {
                     if (range.mode === 'HIFZ') {
                         skipAutoCalcRef.current.HIFZ = true;
                         skipAutoCalcRef.current.SYNC = true;
+                        userEditedAyahRef.current = true;
                         setTimeout(() => { skipAutoCalcRef.current.SYNC = false; }, 500);
                         if (range.toAyah !== undefined) setHifzToAyah(range.toAyah);
                         if (range.toPage !== undefined) setHifzToPage(range.toPage);
@@ -3453,28 +3632,38 @@ export default function StudentDetailsPage() {
                     } else if (range.mode === 'MURAJAAH') {
                         skipAutoCalcRef.current.MAJOR = true;
                         skipAutoCalcRef.current.SYNC = true;
+                        userEditedMurajaahRef.current = true;
                         setTimeout(() => { skipAutoCalcRef.current.SYNC = false; }, 500);
-                        if (range.toAyah !== undefined) setMToAyah(range.toAyah);
-                        if (range.toSurah !== undefined) setMToSurah(range.toSurah);
-                        if (range.fromAyah !== undefined) setMFromAyah(range.fromAyah);
-                        if (range.fromSurah !== undefined) setMFromSurah(range.fromSurah);
+                        if (range.toAyah !== undefined) setMToAyah(Number(range.toAyah));
+                        if (range.toSurah !== undefined) setMToSurah(Number(range.toSurah));
+                        if (range.fromAyah !== undefined) setMFromAyah(Number(range.fromAyah));
+                        if (range.fromSurah !== undefined) setMFromSurah(Number(range.fromSurah));
                     } else if (range.mode === 'MINOR_MURAJAAH') {
                         skipAutoCalcRef.current.MINOR = true;
                         skipAutoCalcRef.current.SYNC = true;
                         setTimeout(() => { skipAutoCalcRef.current.SYNC = false; }, 500);
-                        if (range.toAyah !== undefined) setMinorMToAyah(range.toAyah);
-                        if (range.toSurah !== undefined) setMinorMToSurah(range.toSurah);
-                        if (range.fromAyah !== undefined) setMinorMFromAyah(range.fromAyah);
-                        if (range.fromSurah !== undefined) setMinorMFromSurah(range.fromSurah);
+                        if (range.toAyah !== undefined) setMinorMToAyah(Number(range.toAyah));
+                        if (range.toSurah !== undefined) setMinorMToSurah(Number(range.toSurah));
+                        if (range.fromAyah !== undefined) setMinorMFromAyah(Number(range.fromAyah));
+                        if (range.fromSurah !== undefined) setMinorMFromSurah(Number(range.fromSurah));
+                    } else if (range.mode?.startsWith('STATION_')) {
+                        const stId = Number(range.mode.replace('STATION_', ''));
+                        setExtraStations(prev => prev.map(st => st.id === stId ? {
+                            ...st,
+                            ...(range.fromSurah !== undefined ? { fromSurah: Number(range.fromSurah) } : {}),
+                            ...(range.fromAyah !== undefined ? { fromAyah: Number(range.fromAyah) } : {}),
+                            ...(range.toSurah !== undefined ? { toSurah: Number(range.toSurah) } : {}),
+                            ...(range.toAyah !== undefined ? { toAyah: Number(range.toAyah) } : {})
+                        } : st));
                     }
                 }}
                 initialPage={
                     mushafMode === 'MURAJAAH'
-                        ? (Math.floor(getExactPosition(Number(mFromSurah) || 1, Number(mFromAyah) || 1, false)) || 1)
+                        ? (getPageForAyah(Number(mFromSurah) || 1, Number(mFromAyah) || 1) || 1)
                         : mushafMode === 'MINOR_MURAJAAH'
-                            ? (Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1)
+                            ? (getPageForAyah(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1) || 1)
                             : mushafMode?.startsWith('STATION_') 
-                                ? (Math.floor(getExactPosition(extraStations.find(s => s.id == mushafMode.replace('STATION_', ''))?.fromSurah || 1, extraStations.find(s => s.id == mushafMode.replace('STATION_', ''))?.fromAyah || 1, false)) || 1)
+                                ? (getPageForAyah(extraStations.find(s => s.id == mushafMode.replace('STATION_', ''))?.fromSurah || 1, extraStations.find(s => s.id == mushafMode.replace('STATION_', ''))?.fromAyah || 1) || 1)
                                 : (parseInt(hifzFromPage) || student?.currentHifzPage || 1)
                 }
                 assignedRange={
@@ -3484,8 +3673,8 @@ export default function StudentDetailsPage() {
                             toSurah: parseInt(mToSurah) || 1,
                             fromAyah: parseInt(mFromAyah) || 1,
                             toAyah: parseInt(mToAyah) || 1,
-                            fromPage: Math.floor(getExactPosition(Number(mFromSurah) || 1, Number(mFromAyah) || 1, false)) || 1,
-                            toPage: Math.floor(getExactPosition(Number(mToSurah) || 1, Number(mToAyah) || 1, true)) || 1
+                            fromPage: getPageForAyah(Number(mFromSurah) || 1, Number(mFromAyah) || 1) || 1,
+                            toPage: getPageForAyah(Number(mToSurah) || 1, Number(mToAyah) || 1) || 1
                         }
                         : mushafMode === 'MINOR_MURAJAAH'
                             ? {
@@ -3493,8 +3682,8 @@ export default function StudentDetailsPage() {
                                 toSurah: parseInt(minorMToSurah) || 1,
                                 fromAyah: parseInt(minorMFromAyah) || 1,
                                 toAyah: parseInt(minorMToAyah) || 1,
-                                fromPage: Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1,
-                                toPage: Math.floor(getExactPosition(Number(minorMToSurah) || 1, Number(minorMToAyah) || 1, true)) || 1
+                                fromPage: getPageForAyah(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1) || 1,
+                                toPage: getPageForAyah(Number(minorMToSurah) || 1, Number(minorMToAyah) || 1) || 1
                             }
                             : mushafMode?.startsWith('STATION_')
                                 ? (() => { 
@@ -3504,8 +3693,8 @@ export default function StudentDetailsPage() {
                                         toSurah: parseInt(st.toSurah) || 1,
                                         fromAyah: parseInt(st.fromAyah) || 1, 
                                         toAyah: parseInt(st.toAyah) || 1,
-                                        fromPage: Math.floor(getExactPosition(Number(st.fromSurah) || 1, Number(st.fromAyah) || 1, false)) || 1, 
-                                        toPage: Math.floor(getExactPosition(Number(st.toSurah) || 1, Number(st.toAyah) || 1, true)) || 1 
+                                        fromPage: getPageForAyah(Number(st.fromSurah) || 1, Number(st.fromAyah) || 1) || 1, 
+                                        toPage: getPageForAyah(Number(st.toSurah) || 1, Number(st.toAyah) || 1) || 1 
                                     } : null; 
                                 })()
                                 : {
@@ -3519,11 +3708,11 @@ export default function StudentDetailsPage() {
                 }
                 assignedStartPage={
                     mushafMode === 'MURAJAAH'
-                        ? (Math.floor(getExactPosition(Number(mFromSurah) || 1, Number(mFromAyah) || 1, false)) || 1)
+                        ? (getPageForAyah(Number(mFromSurah) || 1, Number(mFromAyah) || 1) || 1)
                         : mushafMode === 'MINOR_MURAJAAH'
-                            ? (Math.floor(getExactPosition(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1, false)) || 1)
+                            ? (getPageForAyah(Number(minorMFromSurah) || 1, Number(minorMFromAyah) || 1) || 1)
                             : mushafMode?.startsWith('STATION_') 
-                                ? (Math.floor(getExactPosition(extraStations.find(s => s.id == mushafMode.replace('STATION_', ''))?.fromSurah || 1, extraStations.find(s => s.id == mushafMode.replace('STATION_', ''))?.fromAyah || 1, false)) || 1)
+                                ? (getPageForAyah(extraStations.find(s => s.id == mushafMode.replace('STATION_', ''))?.fromSurah || 1, extraStations.find(s => s.id == mushafMode.replace('STATION_', ''))?.fromAyah || 1) || 1)
                                 : (parseInt(hifzFromPage) || student?.currentHifzPage || 1)
                 }
                 studentId={studentId}

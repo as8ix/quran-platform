@@ -1,19 +1,10 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { getSurahPages, getPageForAyah } from '../utils/quranUtils';
+import { getSurahPages, getPageForAyah, getExactPosition } from '../utils/quranUtils';
 import { quranData } from '../data/quranData';
 
-const SURAH_NAMES = [
-    "الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف", "الأنفال", "التوبة", "يونس",
-    "هود", "يوسف", "الرعد", "إبراهيم", "الحجر", "النحل", "الإسراء", "الكهف", "مريم", "طه",
-    "الأنبياء", "الحج", "المؤمنون", "النور", "الفرقان", "الشعراء", "النمل", "القصص", "العنكبوت", "الروم",
-    "لقمان", "السجدة", "الأحزاب", "سبأ", "فاطر", "يس", "الصافات", "ص", "الزمر", "غافر",
-    "فصلت", "الشورى", "الزخرف", "الدخان", "الجاثية", "الأحقاف", "محمد", "الفتح", "الحجرات", "ق",
-    "الذاريات", "الطور", "النجم", "القمر", "الرحمن", "الواقعة", "الحديد", "المجادلة", "الحشر", "الممتحنة",
-    "الصف", "الجمعة", "المنافقون", "التغابن", "الطلاق", "التحريم", "الملك", "القلم", "الحاقة", "المعارج",
-    "نوح", "الجن", "المزمل", "المدثر"
-];
+const SURAH_NAMES = quranData.map(s => s.name);
 
 // Range Helper Functions
 function getNormalizedRange(range) {
@@ -23,8 +14,8 @@ function getNormalizedRange(range) {
     let tS = Number(range.toSurah || range.fromSurah);
     let tA = Number(range.toAyah || 999);
 
-    const fromP = getPageForAyah(fS, fA) || range.fromPage || 1;
-    const toP = getPageForAyah(tS, tA) || range.toPage || fromP;
+    const fromP = Number(range.fromPage) || getPageForAyah(fS, fA) || 1;
+    const toP = Number(range.toPage) || getPageForAyah(tS, tA) || fromP;
 
     if (fS > tS || (fS === tS && fA > tA)) {
         return {
@@ -68,6 +59,16 @@ function isWordInRange(word, normRange, hifzNormRange = null) {
     }
 
     return true;
+}
+
+function isMarkInRange(markObj, normRange, hifzNormRange = null) {
+    if (!markObj || !markObj.word) return false;
+    if (normRange && normRange.fromPage && normRange.toPage && markObj.pageNum) {
+        if (markObj.pageNum < normRange.fromPage || markObj.pageNum > normRange.toPage) {
+            return false;
+        }
+    }
+    return isWordInRange(markObj.word, normRange, hifzNormRange);
 }
 
 function isSurahHeaderInRange(surahNum, normRange, hifzNormRange = null) {
@@ -240,7 +241,7 @@ function SinglePageView({ pageData, pageNum, wordMarks, savedMistakes = [], hand
                                 // If not active, we still show it but maybe slightly dimmer so they can read context
                                 const inactiveClass = wordActive ? '' : 'opacity-40';
 
-                                const markObj = wordMarks[word.id];
+                                const markObj = wordActive ? wordMarks[word.id] : null;
                                 let mark = null;
                                 let isOldMistake = false;
                                 let oldMistakeId = null;
@@ -336,11 +337,16 @@ export default function InteractiveMushafModal({
     onModeToggle, // Optional callback to switch mode in parent
     onRangeChange, // Real-time callback to sync range changes with the page outside
     assignedStartPage, // The exact start page for the current assigned mode
-    hasMurajaah = true // Whether this student has murajaah available
+    hasMurajaah = true, // Whether this student has murajaah available
+    hasHifz = true, // Whether this student has hifz available
+    sessionActive = true // Tracks whether the parent evaluation session is still active
 }) {
     const [currentPage, setCurrentPage] = useState(initialPage);
     const [pageData, setPageData] = useState(null);
     const [wordMarks, setWordMarks] = useState({});
+    const [markHistory, setMarkHistory] = useState([]);
+    const [confirmClearAll, setConfirmClearAll] = useState(false);
+    const clearConfirmTimerRef = useRef(null);
     const [savedMistakes, setSavedMistakes] = useState([]); // Mistakes from DB
     const [loading, setLoading] = useState(false);
     const [isDarkMode, setIsDarkMode] = useState(false);
@@ -350,7 +356,12 @@ export default function InteractiveMushafModal({
     const [pagesVisited, setPagesVisited] = useState(new Set([initialPage]));
     const [isNavLocked, setIsNavLocked] = useState(true);
     const [dynamicRange, setDynamicRange] = useState(null);
+    const [originalRange, setOriginalRange] = useState(null);
     const [unlockedPages, setUnlockedPages] = useState(new Set());
+    const wasOpenRef = useRef(false);
+    const prevModeRef = useRef(mode);
+    const draftsByModeRef = useRef({});
+    const prevStudentIdRef = useRef(studentId);
 
     // Carousel Slider State & Gestures (Live finger-following & smooth physics)
     const [dragOffset, setDragOffset] = useState(0);
@@ -361,10 +372,14 @@ export default function InteractiveMushafModal({
     const sliderPageRef = useRef(currentPage); // always holds latest value for touch/mouse up handlers
 
     useEffect(() => {
-        if (isNavLocked && assignedStartPage) {
-            setCurrentPage(assignedStartPage);
+        if (isNavLocked && dynamicRange?.fromPage && dynamicRange?.toPage) {
+            setCurrentPage(prev => {
+                if (prev < dynamicRange.fromPage) return dynamicRange.fromPage;
+                if (prev > dynamicRange.toPage) return dynamicRange.toPage;
+                return prev;
+            });
         }
-    }, [isNavLocked, assignedStartPage]);
+    }, [isNavLocked]);
 
     // Keep sliderPage in sync when currentPage changes from other controls (prev/next buttons, swipe)
     useEffect(() => {
@@ -478,19 +493,83 @@ export default function InteractiveMushafModal({
         mouseStartX.current = null;
     };
 
-    // Reset marks, visited pages, and set initial page whenever modal is opened
+    // Clear session drafts when parent evaluation session ends or student changes
     useEffect(() => {
-        if (isOpen) {
-            setCurrentPage(initialPage);
+        if (!sessionActive || prevStudentIdRef.current !== studentId) {
+            draftsByModeRef.current = {};
+            prevStudentIdRef.current = studentId;
             setWordMarks({});
-            setSavedMistakes([]);
-            setPagesVisited(new Set([initialPage]));
-            setIsNavLocked(true);
-            setDynamicRange(getNormalizedRange(assignedRange));
-            setUnlockedPages(new Set());
+            setMarkHistory([]);
+            setConfirmClearAll(false);
+        }
+    }, [sessionActive, studentId]);
 
-            // Fetch saved mistakes from DB for this student
-            if (studentId) {
+    // Continuously persist active mode state into draftsByModeRef while open
+    useEffect(() => {
+        if (!isOpen || !wasOpenRef.current || prevModeRef.current !== mode) return;
+        draftsByModeRef.current[mode] = {
+            wordMarks,
+            markHistory,
+            currentPage,
+            dynamicRange,
+            originalRange,
+            pagesVisited
+        };
+    }, [isOpen, mode, wordMarks, markHistory, currentPage, dynamicRange, originalRange, pagesVisited]);
+
+    // Restore draft or initialize when modal is opened or mode is switched
+    useEffect(() => {
+        if (!isOpen) {
+            wasOpenRef.current = false;
+            setConfirmClearAll(false);
+            return;
+        }
+
+        const isJustOpened = !wasOpenRef.current;
+        const isModeChanged = prevModeRef.current !== mode;
+
+        if (isJustOpened || isModeChanged) {
+            wasOpenRef.current = true;
+            prevModeRef.current = mode;
+            setConfirmClearAll(false);
+
+            const norm = getNormalizedRange(assignedRange);
+            const hifzNorm = getNormalizedRange(hifzLimitRange);
+            const savedDraft = draftsByModeRef.current[mode];
+            const targetInitialPage = norm?.fromPage || initialPage;
+
+            if (savedDraft && Object.keys(savedDraft.wordMarks || {}).length > 0) {
+                const prunedMarks = {};
+                Object.entries(savedDraft.wordMarks || {}).forEach(([k, markObj]) => {
+                    if (isMarkInRange(markObj, norm, hifzNorm)) {
+                        prunedMarks[k] = markObj;
+                    }
+                });
+                const clampedPage = (norm?.fromPage && norm?.toPage)
+                    ? Math.max(norm.fromPage, Math.min(norm.toPage, savedDraft.currentPage || targetInitialPage))
+                    : (savedDraft.currentPage || targetInitialPage);
+
+                setWordMarks(prunedMarks);
+                setMarkHistory(savedDraft.markHistory || []);
+                setCurrentPage(clampedPage);
+                setPagesVisited(savedDraft.pagesVisited || new Set([clampedPage]));
+                setIsNavLocked(true);
+                setDynamicRange(norm);
+                setOriginalRange(savedDraft.originalRange || norm);
+                setUnlockedPages(new Set());
+            } else {
+                setWordMarks({});
+                setMarkHistory([]);
+                setCurrentPage(targetInitialPage);
+                setPagesVisited(new Set([targetInitialPage]));
+                setIsNavLocked(true);
+                setDynamicRange(norm);
+                setOriginalRange(norm);
+                setUnlockedPages(new Set());
+            }
+
+            // Fetch saved mistakes from DB for this student when opening
+            if (isJustOpened && studentId) {
                 fetch(`/api/mistakes?studentId=${studentId}`)
                     .then(res => res.ok ? res.json() : [])
                     .then(data => {
@@ -501,7 +580,7 @@ export default function InteractiveMushafModal({
                     .catch(err => console.error('Failed to fetch saved mistakes:', err));
             }
         }
-    }, [isOpen, initialPage, assignedRange, studentId]);
+    }, [isOpen, mode, initialPage, assignedRange, hifzLimitRange, studentId]);
 
     // Inject dynamic font-face for QPC V2 font per page & Nastaleeq for Basmallah
     useEffect(() => {
@@ -623,9 +702,34 @@ export default function InteractiveMushafModal({
 
     if (!isOpen) return null;
 
+    const hifzNormRange = getNormalizedRange(hifzLimitRange);
+
+    const pruneMarksForRange = (rangeToUse) => {
+        if (!rangeToUse) return;
+        setWordMarks(prev => {
+            let changed = false;
+            const next = {};
+            for (const [k, markObj] of Object.entries(prev)) {
+                if (isMarkInRange(markObj, rangeToUse, hifzNormRange)) {
+                    next[k] = markObj;
+                } else {
+                    changed = true;
+                }
+            }
+            return changed ? next : prev;
+        });
+        setMarkHistory(prev => prev.filter(item => {
+            if (item.type === 'WORD') {
+                return isMarkInRange(item, rangeToUse, hifzNormRange);
+            }
+            return true;
+        }));
+    };
+
     let alertsCount = 0;
     let errorsCount = 0;
     Object.values(wordMarks).forEach(markObj => {
+        if (!isMarkInRange(markObj, dynamicRange, hifzNormRange)) return;
         if (markObj.status === 'ALERT') alertsCount++;
         if (markObj.status === 'ERROR') errorsCount++;
     });
@@ -635,124 +739,189 @@ export default function InteractiveMushafModal({
 
         const wS = Number(word.surah);
         const wA = Number(word.ayah);
-        const originalNorm = getNormalizedRange(assignedRange);
+        const originalNorm = originalRange || getNormalizedRange(assignedRange);
 
         if (mode === 'HIFZ' && hifzSurahPages) {
             if (wS !== Number(hifzSurahId)) return;
             if (pageNum < hifzMinPage || pageNum > hifzMaxPage) return;
         }
 
-        setDynamicRange(prev => {
-            if (!prev) return prev;
+        if (!dynamicRange) return;
+        const prev = dynamicRange;
 
-            // 1. Toggle / Revert if clicking the currently selected toAyah
-            if (wS === prev.toSurah && wA === prev.toAyah) {
-                if (originalNorm && (prev.toSurah !== originalNorm.toSurah || prev.toAyah !== originalNorm.toAyah || prev.toPage !== originalNorm.toPage)) {
-                    if (currentPage > originalNorm.toPage) {
-                        setCurrentPage(originalNorm.toPage);
-                    }
-                    const reverted = {
-                        ...prev,
-                        toSurah: originalNorm.toSurah,
-                        toAyah: originalNorm.toAyah,
-                        toPage: originalNorm.toPage
-                    };
-                    onRangeChange?.({
-                        mode,
-                        ...reverted
-                    });
-                    return reverted;
+        // 1. Toggle / Revert if clicking the currently selected toAyah
+        if (wS === prev.toSurah && wA === prev.toAyah) {
+            if (originalNorm && (prev.toSurah !== originalNorm.toSurah || prev.toAyah !== originalNorm.toAyah || prev.toPage !== originalNorm.toPage)) {
+                if (currentPage > originalNorm.toPage) {
+                    setCurrentPage(originalNorm.toPage);
                 }
-            }
-
-            // 2. Toggle / Revert if clicking the currently selected fromAyah
-            if (wS === prev.fromSurah && wA === prev.fromAyah) {
-                if (originalNorm && (prev.fromSurah !== originalNorm.fromSurah || prev.fromAyah !== originalNorm.fromAyah || prev.fromPage !== originalNorm.fromPage)) {
-                    if (currentPage < originalNorm.fromPage) {
-                        setCurrentPage(originalNorm.fromPage);
-                    }
-                    const reverted = {
-                        ...prev,
-                        fromSurah: originalNorm.fromSurah,
-                        fromAyah: originalNorm.fromAyah,
-                        fromPage: originalNorm.fromPage
-                    };
-                    onRangeChange?.({
-                        mode,
-                        ...reverted
-                    });
-                    return reverted;
-                }
-            }
-
-            // 3. Backward expansion: clicked ayah is before fromAyah
-            if (wS < prev.fromSurah || (wS === prev.fromSurah && wA < prev.fromAyah)) {
-                const targetPage = getPageForAyah(wS, wA) || Math.min(prev.fromPage, pageNum);
-                const updated = {
+                const reverted = {
                     ...prev,
-                    fromSurah: wS,
-                    fromAyah: wA,
-                    fromPage: targetPage
+                    toSurah: originalNorm.toSurah,
+                    toAyah: originalNorm.toAyah,
+                    toPage: originalNorm.toPage
                 };
+                setDynamicRange(reverted);
+                pruneMarksForRange(reverted);
                 onRangeChange?.({
                     mode,
-                    ...updated
+                    ...reverted
                 });
-                return updated;
+                return;
             }
+        }
 
-            // 4. In all other cases (wA >= prev.fromAyah):
-            // The clicked ayah becomes the NEW toAyah (shrinks or expands!)
-            const targetPage = getPageForAyah(wS, wA) || pageNum;
-            if (currentPage > targetPage) {
-                setCurrentPage(targetPage);
+        // 2. Toggle / Revert if clicking the currently selected fromAyah
+        if (wS === prev.fromSurah && wA === prev.fromAyah) {
+            if (originalNorm && (prev.fromSurah !== originalNorm.fromSurah || prev.fromAyah !== originalNorm.fromAyah || prev.fromPage !== originalNorm.fromPage)) {
+                if (currentPage < originalNorm.fromPage) {
+                    setCurrentPage(originalNorm.fromPage);
+                }
+                const reverted = {
+                    ...prev,
+                    fromSurah: originalNorm.fromSurah,
+                    fromAyah: originalNorm.fromAyah,
+                    fromPage: originalNorm.fromPage
+                };
+                setDynamicRange(reverted);
+                pruneMarksForRange(reverted);
+                onRangeChange?.({
+                    mode,
+                    ...reverted
+                });
+                return;
             }
+        }
 
+        // 3. Backward expansion: clicked ayah is before fromAyah
+        if (wS < prev.fromSurah || (wS === prev.fromSurah && wA < prev.fromAyah)) {
+            const targetPage = pageNum || getPageForAyah(wS, wA) || Math.min(prev.fromPage, pageNum);
             const updated = {
                 ...prev,
-                toSurah: wS,
-                toAyah: wA,
-                toPage: targetPage
+                fromSurah: wS,
+                fromAyah: wA,
+                fromPage: Math.min(prev.fromPage, targetPage)
             };
-
+            setDynamicRange(updated);
+            pruneMarksForRange(updated);
             onRangeChange?.({
                 mode,
                 ...updated
             });
-            return updated;
+            return;
+        }
+
+        // 4. In all other cases (wA >= prev.fromAyah):
+        // The clicked ayah becomes the NEW toAyah (shrinks or expands!)
+        const targetPage = pageNum || getPageForAyah(wS, wA);
+        if (currentPage > targetPage) {
+            setCurrentPage(targetPage);
+        }
+
+        const updated = {
+            ...prev,
+            toSurah: wS,
+            toAyah: wA,
+            toPage: Math.max(prev.fromPage, targetPage)
+        };
+
+        setDynamicRange(updated);
+        pruneMarksForRange(updated);
+        onRangeChange?.({
+            mode,
+            ...updated
         });
     };
 
     const handleWordClick = (word, e, pageNum, wordActive, oldMark = null) => {
         if (e) e.stopPropagation();
+        if (!wordActive) return;
 
+        setConfirmClearAll(false);
         const wordId = word.id;
-        setWordMarks(prev => {
-            const currentObj = prev[wordId];
-            const currentStatus = currentObj ? currentObj.status : null;
+        const currentObj = wordMarks[wordId];
+        const currentStatus = currentObj ? currentObj.status : null;
 
-            const updated = { ...prev };
+        let nextStatus;
+        if (!currentStatus || currentStatus === 'CLEARED') {
+            nextStatus = 'ALERT';
+        } else if (currentStatus === 'ALERT') {
+            nextStatus = 'ERROR';
+        } else if (currentStatus === 'ERROR') {
+            nextStatus = oldMark ? 'CLEARED' : null;
+        }
 
-            let nextStatus;
-            if (!currentStatus || currentStatus === 'CLEARED') {
-                nextStatus = 'ALERT';
-            } else if (currentStatus === 'ALERT') {
-                nextStatus = 'ERROR';
-            } else if (currentStatus === 'ERROR') {
-                nextStatus = oldMark ? 'CLEARED' : null;
+        const updated = { ...wordMarks };
+        if (nextStatus) {
+            updated[wordId] = { status: nextStatus, pageNum, word };
+        } else {
+            delete updated[wordId];
+        }
+
+        // Track marked words by order of interaction; Undo always clears the word directly to normal
+        setMarkHistory(prevHistory => {
+            const filtered = prevHistory.filter(item => !(item.type === 'WORD' && item.wordId === wordId));
+            if (!nextStatus || nextStatus === 'CLEARED') {
+                return filtered;
             }
-
-            if (nextStatus) {
-                updated[wordId] = { status: nextStatus, pageNum, word };
-            } else {
-                delete updated[wordId];
-            }
-
-            return updated;
+            return [...filtered.slice(-29), { type: 'WORD', wordId, pageNum, word, oldMark }];
         });
+
+        setWordMarks(updated);
     };
 
-    const handleClearAll = () => {
+    const handleUndo = (e) => {
+        if (e) e.stopPropagation();
+        setConfirmClearAll(false);
+        if (markHistory.length === 0) return;
+
+        const lastEntry = markHistory[markHistory.length - 1];
+        setMarkHistory(prev => prev.slice(0, -1));
+
+        if (lastEntry.type === 'CLEAR_ALL') {
+            setWordMarks(lastEntry.marks || {});
+            return;
+        }
+
+        if (lastEntry.type === 'WORD') {
+            setWordMarks(prev => {
+                const next = { ...prev };
+                if (lastEntry.oldMark) {
+                    next[lastEntry.wordId] = {
+                        status: 'CLEARED',
+                        pageNum: lastEntry.pageNum,
+                        word: lastEntry.word
+                    };
+                } else {
+                    delete next[lastEntry.wordId];
+                }
+                return next;
+            });
+            return;
+        }
+
+        // Fallback for any legacy snapshot entry
+        if (lastEntry.marks) {
+            setWordMarks(lastEntry.marks);
+        }
+    };
+
+    const handleClearAll = (e) => {
+        if (e) e.stopPropagation();
+        if (Object.keys(wordMarks).length === 0) return;
+
+        if (!confirmClearAll) {
+            setConfirmClearAll(true);
+            if (clearConfirmTimerRef.current) clearTimeout(clearConfirmTimerRef.current);
+            clearConfirmTimerRef.current = setTimeout(() => {
+                setConfirmClearAll(false);
+            }, 3500);
+            return;
+        }
+
+        if (clearConfirmTimerRef.current) clearTimeout(clearConfirmTimerRef.current);
+        setConfirmClearAll(false);
+        setMarkHistory(h => [...h.slice(-29), { type: 'CLEAR_ALL', marks: wordMarks }]);
         setWordMarks({});
     };
 
@@ -808,112 +977,97 @@ export default function InteractiveMushafModal({
         }
     };
 
-    // 1. Calculate the total assigned pages based on fromPage and toPage in dynamicRange.
+    // 1. Calculate the total assigned pages matching the exact calculation in student page
     let totalAssignedPages = 1;
-    if (dynamicRange?.fromPage && dynamicRange?.toPage) {
+    if (dynamicRange?.fromSurah && dynamicRange?.toSurah && dynamicRange?.fromAyah && dynamicRange?.toAyah && mode !== 'HIFZ') {
+        const startPos = getExactPosition(Number(dynamicRange.fromSurah), Number(dynamicRange.fromAyah), false);
+        const endPos = getExactPosition(Number(dynamicRange.toSurah), Number(dynamicRange.toAyah), true);
+        if (startPos !== null && endPos !== null) {
+            let val = Math.abs((endPos || 0) - (startPos || 0));
+            if (isNaN(val)) val = 0;
+            if (val === 0 && (Number(dynamicRange.fromSurah) !== Number(dynamicRange.toSurah) || Number(dynamicRange.fromAyah) !== Number(dynamicRange.toAyah))) {
+                val = 0.5;
+            }
+            totalAssignedPages = Math.ceil(val * 2) / 2;
+        }
+    } else if (dynamicRange?.fromPage && dynamicRange?.toPage) {
         totalAssignedPages = (dynamicRange.toPage - dynamicRange.fromPage) + 1;
         if (totalAssignedPages < 1) totalAssignedPages = 1;
     }
 
-    // 2. Determine unclean pages by looking at wordMarks
+    // 2. Determine unclean pages by looking at wordMarks within active dynamicRange
     const uncleanPagesSet = new Set();
     Object.values(wordMarks).forEach(markObj => {
+        if (!isMarkInRange(markObj, dynamicRange, hifzNormRange)) return;
         if (markObj.status === 'ERROR' || markObj.status === 'ALERT') {
-            if (dynamicRange?.fromPage && dynamicRange?.toPage) {
-                if (markObj.pageNum >= dynamicRange.fromPage && markObj.pageNum <= dynamicRange.toPage) {
-                    uncleanPagesSet.add(markObj.pageNum);
-                }
-            } else {
-                uncleanPagesSet.add(markObj.pageNum);
-            }
+            uncleanPagesSet.add(markObj.pageNum);
         }
     });
 
     // 3. Calculate cleanPagesCount intelligently
     const cleanPagesCount = Math.max(0, totalAssignedPages - uncleanPagesSet.size);
 
-    const handleSaveSession = async (perfectMatch = false) => {
+    const handleSaveSession = (perfectMatch = false, keepOpen = false) => {
         const finalErrors = perfectMatch ? 0 : errorsCount;
         const finalAlerts = perfectMatch ? 0 : alertsCount;
         const finalCleanPages = perfectMatch ? totalAssignedPages : cleanPagesCount;
 
-        // Process mistakes
-        if (studentId && teacherId && dynamicRange?.fromPage && dynamicRange?.toPage) {
-            try {
-                // 1. Increment passes for all active mistakes in this page range
-                await fetch('/api/mistakes', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        action: 'INCREMENT_PASSES',
-                        studentId,
-                        fromPage: dynamicRange.fromPage,
-                        toPage: dynamicRange.toPage
-                    })
-                });
-
-                // 2. Handle updated / new mistakes
-                const promises = [];
-                Object.values(wordMarks).forEach(mark => {
-                    if (mark.status === 'CLEARED') {
-                        promises.push(
-                            fetch('/api/mistakes', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                    action: 'DELETE',
-                                    studentId,
-                                    teacherId,
-                                    pageNumber: mark.pageNum,
-                                    surahNumber: mark.word.surah,
-                                    ayahNumber: mark.word.ayah,
-                                    wordIndex: mark.word.word
-                                })
-                            })
-                        );
-                    } else if (mark.status === 'ERROR' || mark.status === 'ALERT') {
-                        promises.push(
-                            fetch('/api/mistakes', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                    action: 'UPSERT',
-                                    studentId,
-                                    teacherId,
-                                    pageNumber: mark.pageNum,
-                                    surahNumber: mark.word.surah,
-                                    ayahNumber: mark.word.ayah,
-                                    wordIndex: mark.word.word,
-                                    type: mark.status === 'ERROR' ? 'MISTAKE' : 'ALERT'
-                                })
-                            })
-                        );
-                    }
-                });
-
-                await Promise.all(promises);
-            } catch (err) {
-                console.error("Failed to save mistakes:", err);
+        const activeWordMarks = {};
+        Object.entries(wordMarks).forEach(([k, mark]) => {
+            if (isMarkInRange(mark, dynamicRange, hifzNormRange)) {
+                activeWordMarks[k] = mark;
             }
-        }
+        });
+
+        // Persist latest state into draft before closing or switching mode
+        draftsByModeRef.current[mode] = {
+            wordMarks: activeWordMarks,
+            markHistory,
+            currentPage,
+            dynamicRange,
+            originalRange,
+            pagesVisited
+        };
+
+        const mistakesPayload = (studentId && teacherId && dynamicRange?.fromPage && dynamicRange?.toPage)
+            ? {
+                studentId,
+                teacherId,
+                fromPage: dynamicRange.fromPage,
+                toPage: dynamicRange.toPage,
+                activeWordMarks
+            }
+            : null;
 
         onConfirmSession({
             mode,
             errorsCount: finalErrors,
             alertsCount: finalAlerts,
             cleanPagesCount: finalCleanPages,
-            startPage: initialPage,
-            endPage: currentPage,
+            startPage: dynamicRange?.fromPage || initialPage,
+            endPage: dynamicRange?.toPage || currentPage,
             isGoalAchieved: perfectMatch || (finalErrors === 0 && finalAlerts === 0),
-            wordMarks,
+            wordMarks: activeWordMarks,
+            mistakesPayload,
             newFromSurah: dynamicRange?.fromSurah,
             newFromAyah: dynamicRange?.fromAyah,
             newFromPage: dynamicRange?.fromPage,
             newToSurah: dynamicRange?.toSurah,
             newToAyah: dynamicRange?.toAyah,
             newToPage: dynamicRange?.toPage
-        });
-        onClose();
+        }, { keepOpen });
+
+        if (!keepOpen) {
+            onClose();
+        }
+    };
+
+    const handleSwitchMode = (targetMode, e) => {
+        if (e) e.stopPropagation();
+        if (!onModeToggle) return;
+        // Automatically commit current mode's marks & range to parent without closing modal
+        handleSaveSession(false, true);
+        onModeToggle(targetMode);
     };
 
     return (
@@ -1003,8 +1157,10 @@ export default function InteractiveMushafModal({
 
                     {/* Restore Original Range if Modified */}
                     {(() => {
-                        const orig = getNormalizedRange(assignedRange);
+                        const orig = originalRange || getNormalizedRange(assignedRange);
                         const isModified = orig && dynamicRange && (
+                            dynamicRange.fromSurah !== orig.fromSurah ||
+                            dynamicRange.toSurah !== orig.toSurah ||
                             dynamicRange.fromAyah !== orig.fromAyah ||
                             dynamicRange.toAyah !== orig.toAyah ||
                             dynamicRange.fromPage !== orig.fromPage ||
@@ -1017,6 +1173,7 @@ export default function InteractiveMushafModal({
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     setDynamicRange(orig);
+                                    pruneMarksForRange(orig);
                                     if (orig.fromPage && (currentPage < orig.fromPage || currentPage > orig.toPage)) {
                                         setCurrentPage(orig.fromPage);
                                     }
@@ -1241,9 +1398,11 @@ export default function InteractiveMushafModal({
                                                     e.stopPropagation();
                                                     const targetPage = currentPage + 1;
                                                     const targetPData = allPagesCache?.[targetPage] || allPagesCache?.[String(targetPage)];
+                                                    let newFromSurah = dynamicRange?.fromSurah;
                                                     let newFromAyah = dynamicRange?.fromAyah;
 
                                                     if (isHifz && hifzSurahId) {
+                                                        newFromSurah = Number(hifzSurahId);
                                                         let foundAyah = null;
                                                         if (targetPData && targetPData.lines) {
                                                             for (const line of targetPData.lines) {
@@ -1259,14 +1418,26 @@ export default function InteractiveMushafModal({
                                                             }
                                                         }
                                                         if (foundAyah !== null) newFromAyah = foundAyah;
+                                                    } else {
+                                                        if (targetPData && targetPData.lines) {
+                                                            for (const line of targetPData.lines) {
+                                                                if (line.words && line.words.length > 0) {
+                                                                    newFromSurah = Number(line.words[0].surah);
+                                                                    newFromAyah = Number(line.words[0].ayah);
+                                                                    break;
+                                                                }
+                                                            }
+                                                        }
                                                     }
 
                                                     const updated = {
                                                         ...dynamicRange,
                                                         fromPage: targetPage,
+                                                        fromSurah: newFromSurah,
                                                         fromAyah: newFromAyah
                                                     };
                                                     setDynamicRange(updated);
+                                                    pruneMarksForRange(updated);
                                                     setCurrentPage(targetPage);
                                                     setPagesVisited(prev => new Set([...prev, targetPage]));
                                                     onRangeChange?.({
@@ -1286,9 +1457,11 @@ export default function InteractiveMushafModal({
                                                     e.stopPropagation();
                                                     const targetPage = currentPage - 1;
                                                     const targetPData = allPagesCache?.[targetPage] || allPagesCache?.[String(targetPage)];
+                                                    let newToSurah = dynamicRange?.toSurah;
                                                     let newToAyah = dynamicRange?.toAyah;
 
                                                     if (isHifz && hifzSurahId) {
+                                                        newToSurah = Number(hifzSurahId);
                                                         let foundAyah = null;
                                                         if (targetPData && targetPData.lines) {
                                                             for (let i = targetPData.lines.length - 1; i >= 0; i--) {
@@ -1305,14 +1478,28 @@ export default function InteractiveMushafModal({
                                                             }
                                                         }
                                                         if (foundAyah !== null) newToAyah = foundAyah;
+                                                    } else {
+                                                        if (targetPData && targetPData.lines) {
+                                                            for (let i = targetPData.lines.length - 1; i >= 0; i--) {
+                                                                const line = targetPData.lines[i];
+                                                                if (line.words && line.words.length > 0) {
+                                                                    const lastW = line.words[line.words.length - 1];
+                                                                    newToSurah = Number(lastW.surah);
+                                                                    newToAyah = Number(lastW.ayah);
+                                                                    break;
+                                                                }
+                                                            }
+                                                        }
                                                     }
 
                                                     const updated = {
                                                         ...dynamicRange,
                                                         toPage: targetPage,
+                                                        toSurah: newToSurah,
                                                         toAyah: newToAyah
                                                     };
                                                     setDynamicRange(updated);
+                                                    pruneMarksForRange(updated);
                                                     setCurrentPage(targetPage);
                                                     onRangeChange?.({
                                                         mode,
@@ -1439,9 +1626,9 @@ export default function InteractiveMushafModal({
                             <div className="shrink-0 flex justify-between items-center px-4 sm:px-8 pb-3 pt-2 z-30 w-full max-w-xl mx-auto">
                                 {/* Right Side: Switch to Hifz */}
                                 <div className="flex-1 flex justify-start">
-                                    {onModeToggle && mode !== 'HIFZ' ? (
+                                    {onModeToggle && mode !== 'HIFZ' && hasHifz ? (
                                         <button
-                                            onClick={(e) => { e.stopPropagation(); onModeToggle('HIFZ'); }}
+                                            onClick={(e) => handleSwitchMode('HIFZ', e)}
                                             className={`flex items-center gap-1 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl transition-all shadow-sm border ${isDarkMode ? 'bg-[#0B2C24]/80 text-[#34d399] border-[#0B2C24] hover:bg-[#0B2C24]' : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'}`}
                                         >
                                             <span className="text-[11px] sm:text-xs font-black">🌱 للحفظ</span>
@@ -1487,7 +1674,7 @@ export default function InteractiveMushafModal({
                                 <div className="flex-1 flex justify-end items-center gap-1 sm:gap-2">
                                     {onModeToggle && mode === 'HIFZ' && hasMurajaah ? (
                                         <button
-                                            onClick={(e) => { e.stopPropagation(); onModeToggle('MURAJAAH_ANY'); }}
+                                            onClick={(e) => handleSwitchMode('MURAJAAH_ANY', e)}
                                             className={`flex items-center gap-1 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl transition-all shadow-sm border ${isDarkMode ? 'bg-[#1A1F36]/80 text-[#818cf8] border-[#1A1F36] hover:bg-[#1A1F36]' : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'}`}
                                         >
                                             <span className="text-[11px] sm:text-xs font-black">للمراجعة 🔄</span>
@@ -1495,7 +1682,7 @@ export default function InteractiveMushafModal({
                                     ) : onModeToggle && mode !== 'HIFZ' ? (
                                         <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto hide-scrollbar max-w-[120px] sm:max-w-[200px]">
                                             <button
-                                                onClick={(e) => { e.stopPropagation(); onModeToggle?.('STATION_NEW'); }}
+                                                onClick={(e) => handleSwitchMode('STATION_NEW', e)}
                                                 className={`shrink-0 px-2 sm:px-3 py-1.5 rounded-xl border text-[10px] sm:text-xs font-black shadow-sm flex items-center gap-1 transition-all ${isDarkMode ? 'bg-[#152336] text-blue-300 border-[#2A3F5F] hover:bg-[#1E3048]' : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'}`}
                                                 title="إضافة محطة مراجعة"
                                             >
@@ -1506,7 +1693,7 @@ export default function InteractiveMushafModal({
                                             {extraStations.map((st, idx) => (
                                                 <button
                                                     key={st.id || idx}
-                                                    onClick={(e) => { e.stopPropagation(); onModeToggle?.(`STATION_${st.id}`); }}
+                                                    onClick={(e) => handleSwitchMode(`STATION_${st.id}`, e)}
                                                     className={`shrink-0 px-2 sm:px-3 py-1.5 rounded-xl border text-[10px] sm:text-xs font-black shadow-sm transition-all ${mode === 'STATION_' + st.id ? (isDarkMode ? 'bg-[#312e81] text-indigo-200 border-indigo-500' : 'bg-indigo-600 text-white border-indigo-700') : (isDarkMode ? 'bg-[#1A1F36] text-indigo-400 border-[#2A3F5F]' : 'bg-white text-indigo-600 border-indigo-200')}`}
                                                 >
                                                     محطة {idx + 1}
@@ -1522,25 +1709,36 @@ export default function InteractiveMushafModal({
             </div>
 
             {/* Floating Bottom Action Bar (Sleek Centered Design) */}
-            <div className={`bg-slate-900 border-t border-slate-800 p-2.5 sm:p-3 flex items-center justify-center gap-4 shrink-0 z-20 transition-all duration-300 ease-in-out overflow-hidden ${showChrome ? 'max-h-32 opacity-100' : 'max-h-0 opacity-0 !py-0 !border-transparent shadow-none'}`}>
+            <div className={`bg-slate-900 border-t border-slate-800 p-2.5 sm:p-3 flex items-center justify-center gap-2.5 sm:gap-4 shrink-0 z-20 transition-all duration-300 ease-in-out overflow-hidden ${showChrome ? 'max-h-32 opacity-100' : 'max-h-0 opacity-0 !py-0 !border-transparent shadow-none'}`}>
 
-                {/* Delete Button (Minimal Icon) */}
+                {/* Undo Last Mark Button */}
+                <button
+                    onClick={handleUndo}
+                    disabled={markHistory.length === 0}
+                    className="w-10 h-10 sm:w-11 sm:h-11 bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-amber-300 rounded-full flex items-center justify-center transition-colors border border-slate-700 shadow-md shrink-0 active:scale-95"
+                    title="تراجع عن آخر علامة"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" /></svg>
+                </button>
+
+                {/* Delete All Button with Confirmation */}
                 <button
                     onClick={handleClearAll}
                     disabled={Object.keys(wordMarks).length === 0}
-                    className="w-10 h-10 sm:w-11 sm:h-11 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-rose-400 rounded-full flex items-center justify-center transition-colors border border-slate-700 shadow-md shrink-0"
-                    title="مسح جميع الأخطاء"
+                    className={`${confirmClearAll ? 'px-3.5 h-10 sm:h-11 bg-rose-600 hover:bg-rose-500 text-white border-rose-400 animate-pulse' : 'w-10 h-10 sm:w-11 sm:h-11 bg-slate-800 hover:bg-slate-700 text-rose-400 border-slate-700'} disabled:opacity-35 rounded-full flex items-center justify-center gap-1.5 transition-all border shadow-md shrink-0 active:scale-95 font-black text-xs`}
+                    title={confirmClearAll ? "اضغط مرة أخرى لتأكيد مسح جميع العلامات" : "مسح جميع الأخطاء والتنبيهات"}
                 >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /></svg>
+                    {confirmClearAll && <span>تأكيد المسح؟</span>}
                 </button>
 
                 {/* Approve Button */}
                 <button
-                    onClick={() => handleSaveSession(false)}
-                    className="px-6 py-2.5 sm:px-8 sm:py-3 bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 text-white font-black text-sm sm:text-base rounded-full shadow-xl transition-all flex items-center justify-center gap-2 active:scale-95"
+                    onClick={() => handleSaveSession(false, false)}
+                    className="px-5 py-2.5 sm:px-8 sm:py-3 bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 text-white font-black text-xs sm:text-base rounded-full shadow-xl transition-all flex items-center justify-center gap-2 active:scale-95"
                 >
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-                    <span>اعتماد التسميع ({errorsCount} أخطاء)</span>
+                    <span>اعتماد التسميع ({errorsCount} أخطاء • {alertsCount} تنبيه)</span>
                 </button>
 
             </div>
