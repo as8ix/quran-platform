@@ -422,8 +422,12 @@ export async function DELETE(request) {
     try {
         const { searchParams } = new URL(request.url);
         const halaqaId = searchParams.get('halaqaId');
+        const halaqaIdsStr = searchParams.get('halaqaIds');
+        const teacherId = searchParams.get('teacherId');
         const pointId = searchParams.get('pointId');
         const pointIdsStr = searchParams.get('pointIds');
+        const fromDate = searchParams.get('fromDate');
+        const toDate = searchParams.get('toDate');
 
         if (pointIdsStr) {
             const ids = pointIdsStr.split(',').map(id => parseInt(id)).filter(id => !isNaN(id));
@@ -431,7 +435,7 @@ export async function DELETE(request) {
                 const result = await prisma.point.deleteMany({
                     where: { id: { in: ids } }
                 });
-                return NextResponse.json({ message: `Successfully deleted ${result.count} points`, count: result.count });
+                return NextResponse.json({ message: `Successfully deleted ${result.count} points`, count: result.count, deleted: result.count });
             }
         }
 
@@ -439,25 +443,89 @@ export async function DELETE(request) {
             await prisma.point.delete({
                 where: { id: parseInt(pointId) }
             });
-            return NextResponse.json({ message: 'Point deleted successfully' });
+            return NextResponse.json({ message: 'Point deleted successfully', count: 1, deleted: 1 });
         }
 
-        if (!halaqaId) {
-            return NextResponse.json({ error: 'Missing halaqaId or pointId' }, { status: 400 });
+        let targetHalaqaIds = [];
+
+        if (halaqaIdsStr) {
+            targetHalaqaIds = halaqaIdsStr
+                .split(',')
+                .map(id => parseInt(id.trim()))
+                .filter(id => !isNaN(id));
+        } else if (halaqaId && halaqaId !== 'all') {
+            const parsedHalaqaId = parseInt(halaqaId);
+            if (!isNaN(parsedHalaqaId)) {
+                targetHalaqaIds = [parsedHalaqaId];
+            }
+        } else if (teacherId) {
+            const myHalaqas = await prisma.halaqa.findMany({
+                where: {
+                    OR: [
+                        { teacherId: parseInt(teacherId) },
+                        { assistants: { some: { id: parseInt(teacherId) } } }
+                    ]
+                },
+                select: {
+                    id: true,
+                    mergedWithId: true,
+                    mergedPartners: { select: { id: true } }
+                }
+            });
+            const mergedWithIds = myHalaqas.filter(h => h.mergedWithId).map(h => h.mergedWithId);
+            let parentHalaqas = [];
+            if (mergedWithIds.length > 0) {
+                parentHalaqas = await prisma.halaqa.findMany({
+                    where: { id: { in: mergedWithIds } },
+                    select: { id: true, mergedPartners: { select: { id: true } } }
+                });
+            }
+            myHalaqas.forEach(h => {
+                targetHalaqaIds.push(h.id);
+                if (h.mergedWithId) targetHalaqaIds.push(h.mergedWithId);
+                if (h.mergedPartners) targetHalaqaIds.push(...h.mergedPartners.map(p => p.id));
+            });
+            parentHalaqas.forEach(p => {
+                targetHalaqaIds.push(p.id);
+                if (p.mergedPartners) targetHalaqaIds.push(...p.mergedPartners.map(mp => mp.id));
+            });
+            targetHalaqaIds = [...new Set(targetHalaqaIds)];
         }
 
-        // Delete all points for all students in this halaqa
-        const result = await prisma.point.deleteMany({
-            where: {
-                student: {
-                    halaqaId: parseInt(halaqaId)
+        if (targetHalaqaIds.length === 0) {
+            return NextResponse.json({ error: 'Missing halaqaId, teacherId, or pointId' }, { status: 400 });
+        }
+
+        const where = {
+            OR: [
+                { student: { halaqaId: { in: targetHalaqaIds } } },
+                { family: { halaqaId: { in: targetHalaqaIds } } }
+            ]
+        };
+
+        if (fromDate || toDate) {
+            where.createdAt = {};
+            if (fromDate) {
+                const parsedFrom = new Date(fromDate);
+                if (!isNaN(parsedFrom.getTime())) {
+                    where.createdAt.gte = parsedFrom;
                 }
             }
-        });
+            if (toDate) {
+                const parsedTo = new Date(toDate);
+                if (!isNaN(parsedTo.getTime())) {
+                    where.createdAt.lte = parsedTo;
+                }
+            }
+        }
+
+        // Permanently delete matching points (both student and family points) from the database
+        const result = await prisma.point.deleteMany({ where });
 
         return NextResponse.json({ 
             message: `Successfully deleted ${result.count} points`, 
-            count: result.count 
+            count: result.count,
+            deleted: result.count
         });
     } catch (error) {
         console.error("DELETE Point Error:", error);

@@ -268,10 +268,16 @@ export default function CustomDatePicker({
                                       pointerEvents: 'auto'
                                   }
                                 : {
+                                      position: 'fixed',
+                                      top: '50%',
+                                      left: '50%',
+                                      transform: 'translate(-50%, -50%)',
+                                      width: 'calc(100vw - 2rem)',
+                                      maxWidth: '340px',
                                       pointerEvents: 'auto'
                                   }
                         }
-                        className="fixed inset-x-4 top-1/2 -translate-y-1/2 sm:translate-y-0 sm:bottom-auto w-auto sm:w-[310px] max-w-[340px] mx-auto sm:mx-0 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl shadow-indigo-950/40 dark:shadow-black/80 p-4 select-none animate-in fade-in zoom-in-95 duration-150"
+                        className="sm:w-[310px] max-w-[340px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl shadow-indigo-950/40 dark:shadow-black/80 p-4 select-none animate-in fade-in zoom-in-95 duration-150"
                     >
                         <div className="flex flex-col gap-3">
                             {/* Month navigation */}

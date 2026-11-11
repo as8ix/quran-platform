@@ -70,11 +70,11 @@ export default function AttendancePage() {
                         const primaryHalaqa = myHalaqas[0];
                         currentTeacherHalaqaId = primaryHalaqa.id;
                         setPrimaryHalaqaId(primaryHalaqa.id);
-                        
+
                         if (primaryHalaqa.customCriteria) {
                             try {
-                                const parsed = typeof primaryHalaqa.customCriteria === 'string' 
-                                    ? JSON.parse(primaryHalaqa.customCriteria) 
+                                const parsed = typeof primaryHalaqa.customCriteria === 'string'
+                                    ? JSON.parse(primaryHalaqa.customCriteria)
                                     : primaryHalaqa.customCriteria;
                                 setHalaqaCriteria(Array.isArray(parsed) ? parsed : []);
                             } catch (e) {
@@ -182,15 +182,15 @@ export default function AttendancePage() {
                     newMap[record.studentId] = record.status;
                     if (record.customResults) {
                         try {
-                            newCustomMap[record.studentId] = typeof record.customResults === 'string' 
-                                ? JSON.parse(record.customResults) 
+                            newCustomMap[record.studentId] = typeof record.customResults === 'string'
+                                ? JSON.parse(record.customResults)
                                 : record.customResults;
-                        } catch (e) {}
+                        } catch (e) { }
                     }
                 });
 
                 setAttendance(newMap);
-                setInitialAttendance({...newMap});
+                setInitialAttendance({ ...newMap });
                 setCustomResults(newCustomMap);
                 setInitialCustomResults(JSON.parse(JSON.stringify(newCustomMap)));
             }
@@ -332,7 +332,7 @@ export default function AttendancePage() {
                                 if (status === 'PRESENT') { amount = settings.presentPoints; reason = 'حضور'; }
                                 else if (status === 'LATE') { amount = settings.latePoints; reason = 'تأخر'; }
                                 else if (status === 'ABSENT') { amount = settings.absentPoints; reason = 'غياب'; }
-                                
+
                                 if (amount !== 0) {
                                     autoPointsToCreate.push({
                                         studentId: parseInt(id),
@@ -354,11 +354,11 @@ export default function AttendancePage() {
                             if (status === 'HOLIDAY') return;
 
                             const iResults = initialCustomResults[id] || {};
-                            
+
                             halaqaCriteria.forEach(crit => {
                                 const isChecked = !!cResults?.[crit.id];
                                 const wasChecked = !!iResults?.[crit.id];
-                                
+
                                 // Only award points if it was just checked (not checked before)
                                 if (isChecked && !wasChecked && crit.points > 0) {
                                     autoPointsToCreate.push({
@@ -412,14 +412,14 @@ export default function AttendancePage() {
 
     const allPresent = displayedStudents.length > 0 && displayedStudents.every(s => attendance[s.id] === 'PRESENT');
     const allLate = displayedStudents.length > 0 && displayedStudents.every(s => attendance[s.id] === 'LATE');
-    const allCustom = displayedStudents.length > 0 && halaqaCriteria.length > 0 && displayedStudents.every(s => 
+    const allCustom = displayedStudents.length > 0 && halaqaCriteria.length > 0 && displayedStudents.every(s =>
         halaqaCriteria.every(c => customResults[s.id]?.[c.id])
     );
 
     if (loading) return <LoadingScreen message="جاري تحميل كشف الحضور..." />;
 
     return (
-        <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 font-noto transition-colors duration-300 overflow-x-hidden">
+        <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 font-noto transition-colors duration-300 overflow-x-clip">
             <Navbar userType="teacher" userName={teacherName} onLogout={() => router.push('/login')} />
 
             <main className="max-w-4xl mx-auto px-3 sm:px-4 pt-24 sm:pt-28 pb-12 w-full box-border">
@@ -562,8 +562,8 @@ export default function AttendancePage() {
                                                                 onClick={() => handleCustomChange(student.id, criterion.id)}
                                                                 className={`
                                                                     flex flex-col items-center justify-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl font-bold text-xs transition-all flex-1 sm:flex-none min-w-[65px]
-                                                                    ${isChecked 
-                                                                        ? 'bg-emerald-500 text-white shadow-md shadow-emerald-200 dark:shadow-none' 
+                                                                    ${isChecked
+                                                                        ? 'bg-emerald-500 text-white shadow-md shadow-emerald-200 dark:shadow-none'
                                                                         : 'bg-slate-100 dark:bg-slate-700/50 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-600'
                                                                     }
                                                                 `}
@@ -583,15 +583,28 @@ export default function AttendancePage() {
                     </div>
                 </div>
 
-                <div className="sticky bottom-3 sm:bottom-6 mt-6 sm:mt-8 p-2.5 sm:p-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200 dark:border-slate-700 shadow-2xl rounded-2xl sm:rounded-3xl flex justify-center items-center gap-2 sm:gap-4 z-40 w-full max-w-full box-border">
+                <div className="sticky bottom-3 sm:bottom-6 mt-6 sm:mt-8 z-40 flex flex-col items-start xl:block relative w-full max-w-full box-border">
+                    {/* Floating Button for Custom Criteria Toggle */}
+                    {halaqaCriteria.length > 0 && (
+                        <button
+                            onClick={() => setViewMode(viewMode === 'ATTENDANCE' ? 'CUSTOM' : 'ATTENDANCE')}
+                            className={`mb-3 xl:mb-0 xl:absolute xl:-right-20 xl:top-1/2 xl:-translate-y-1/2 w-14 h-14 rounded-full shadow-2xl flex items-center justify-center text-3xl transition-all hover:scale-110 active:scale-95 z-50 animate-bounce-slow shrink-0
+                                ${viewMode === 'CUSTOM' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-800 text-indigo-500 border-2 border-indigo-100 dark:border-indigo-900'}`}
+                            title="تغيير واجهة التقييم"
+                        >
+                            {viewMode === 'CUSTOM' ? '📝' : '🌟'}
+                        </button>
+                    )}
+
+                    <div className="p-2.5 sm:p-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200 dark:border-slate-700 shadow-2xl rounded-2xl sm:rounded-3xl flex justify-center items-center gap-2 sm:gap-4 w-full max-w-full box-border">
                     {halaqaCriteria.length > 0 && viewMode === 'CUSTOM' ? (
                         <div className="flex gap-2 flex-1 sm:flex-none">
                             <button
                                 onClick={toggleAllCustom}
                                 disabled={isHoliday}
                                 className={`px-2 py-2.5 sm:px-5 sm:py-3 rounded-xl sm:rounded-2xl font-black text-xs sm:text-base transition-all flex items-center justify-center gap-1 sm:gap-2 shadow-sm disabled:opacity-50 flex-1 sm:flex-none sm:w-auto ${allCustom
-                                        ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
-                                        : 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/30'
+                                    ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
+                                    : 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/30'
                                     }`}
                             >
                                 <span>{allCustom ? '❌' : '🌟'}</span>
@@ -604,8 +617,8 @@ export default function AttendancePage() {
                             onClick={toggleAllLate}
                             disabled={isHoliday}
                             className={`px-2 py-2.5 sm:px-5 sm:py-3 rounded-xl sm:rounded-2xl font-black text-xs sm:text-base transition-all flex items-center justify-center gap-1 sm:gap-2 shadow-sm disabled:opacity-50 flex-1 sm:flex-none sm:w-auto ${allLate
-                                    ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
-                                    : 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/30'
+                                ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
+                                : 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/30'
                                 }`}
                         >
                             <span>{allLate ? '❌' : '⏱️'}</span>
@@ -613,14 +626,14 @@ export default function AttendancePage() {
                             <span className="sm:hidden">{allLate ? 'إلغاء' : 'تأخير'}</span>
                         </button>
                     )}
-                    
+
                     {halaqaCriteria.length > 0 && viewMode === 'CUSTOM' ? null : (
                         <button
                             onClick={toggleAllPresent}
                             disabled={isHoliday}
                             className={`px-2 py-2.5 sm:px-5 sm:py-3 rounded-xl sm:rounded-2xl font-black text-xs sm:text-base transition-all flex items-center justify-center gap-1 sm:gap-2 shadow-sm disabled:opacity-50 flex-1 sm:flex-none sm:w-auto ${allPresent
-                                    ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
-                                    : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/30'
+                                ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
+                                : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/30'
                                 }`}
                         >
                             <span>{allPresent ? '❌' : '✅'}</span>
@@ -632,33 +645,22 @@ export default function AttendancePage() {
                         onClick={saveAttendance}
                         disabled={saving || isHoliday}
                         className={`px-3 py-2.5 sm:px-8 sm:py-3 text-white rounded-xl sm:rounded-2xl font-black text-xs sm:text-base transition-all duration-300 ease-out active:scale-95 disabled:opacity-50 flex-1 sm:flex-none whitespace-nowrap ${hasAnySelection
-                                ? 'bg-emerald-600 shadow-xl shadow-emerald-500/40 sm:hover:bg-emerald-700 sm:hover:-translate-y-1 ring-4 ring-emerald-500/30 sm:scale-105'
-                                : 'bg-emerald-500/90 sm:hover:bg-emerald-500 shadow-sm ring-0 ring-transparent scale-100 translate-y-0'
+                            ? 'bg-emerald-600 shadow-xl shadow-emerald-500/40 sm:hover:bg-emerald-700 sm:hover:-translate-y-1 ring-4 ring-emerald-500/30 sm:scale-105'
+                            : 'bg-emerald-500/90 sm:hover:bg-emerald-500 shadow-sm ring-0 ring-transparent scale-100 translate-y-0'
                             }`}
                     >
                         {saving ? (
                             <span className="inline-flex items-center justify-center gap-1.5">
                                 <svg className="animate-spin h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                                 </svg>
                                 <span>جاري الحفظ...</span>
                             </span>
-                        ) : (isHoliday ? 'التحضير مغلق' : 'حفظ الكشف النهائي')}
+                        ) : (isHoliday ? 'التحضير مغلق' : 'حفظ الكشف ')}
                     </button>
+                    </div>
                 </div>
-
-                {/* Floating Button for Custom Criteria Toggle */}
-                {halaqaCriteria.length > 0 && (
-                    <button
-                        onClick={() => setViewMode(viewMode === 'ATTENDANCE' ? 'CUSTOM' : 'ATTENDANCE')}
-                        className={`fixed bottom-[100px] md:bottom-10 right-6 md:right-10 w-14 h-14 rounded-full shadow-2xl flex items-center justify-center text-3xl transition-all hover:scale-110 active:scale-95 z-50 animate-bounce-slow
-                            ${viewMode === 'CUSTOM' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-800 text-indigo-500 border-2 border-indigo-100 dark:border-indigo-900'}`}
-                        title="تغيير واجهة التقييم"
-                    >
-                        {viewMode === 'CUSTOM' ? '📝' : '🌟'}
-                    </button>
-                )}
             </main>
         </div>
     );

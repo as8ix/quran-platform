@@ -288,8 +288,8 @@
 
 /* Ensure modal content is above backdrop */
 .modal-content,
-[class*="fixed"]>[class*="bg-white"],
-[class*="fixed"]>[class*="bg-slate"] {
+[class*="fixed"]>[class*="bg-white"]:not(.fixed),
+[class*="fixed"]>[class*="bg-slate"]:not(.fixed) {
   z-index: 10000 !important;
   position: relative;
 }
