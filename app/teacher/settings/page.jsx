@@ -10,6 +10,12 @@ export default function TeacherSettingsPage() {
     const router = useRouter();
     const [user, setUser] = useState(null);
     const [halaqa, setHalaqa] = useState(null);
+    const [teacherHalaqas, setTeacherHalaqas] = useState([]);
+    const [students, setStudents] = useState([]);
+    const [selfRecordingConfigs, setSelfRecordingConfigs] = useState([]);
+    const [selfRecSearch, setSelfRecSearch] = useState('');
+    const [selfRecUpdatingId, setSelfRecUpdatingId] = useState(null);
+    const [showIndividualSelfRec, setShowIndividualSelfRec] = useState(false);
     const [loading, setLoading] = useState(true);
 
     const [name, setName] = useState('');
@@ -37,10 +43,15 @@ export default function TeacherSettingsPage() {
 
     const fetchHalaqa = async (teacherId) => {
         try {
-            const res = await fetch(`/api/halaqas?teacherId=${teacherId}`, { cache: 'no-store' });
+            const [res, studentsRes, selfRecRes] = await Promise.all([
+                fetch(`/api/halaqas?teacherId=${teacherId}`, { cache: 'no-store' }),
+                fetch(`/api/students?teacherId=${teacherId}`, { cache: 'no-store' }),
+                fetch(`/api/self-recording?teacherId=${teacherId}`, { cache: 'no-store' })
+            ]);
             if (res.ok) {
                 const data = await res.json();
-                if (data && data.length > 0) {
+                if (Array.isArray(data) && data.length > 0) {
+                    setTeacherHalaqas(data);
                     const h = data[0];
                     setHalaqa(h);
                     setName(h.name || '');
@@ -50,11 +61,107 @@ export default function TeacherSettingsPage() {
                     setMaxAlerts(h.maxAlerts != null ? h.maxAlerts.toString() : '');
                 }
             }
+            if (studentsRes.ok) {
+                const sData = await studentsRes.json();
+                setStudents(Array.isArray(sData) ? sData : []);
+            }
+            if (selfRecRes.ok) {
+                const srData = await selfRecRes.json();
+                setSelfRecordingConfigs(Array.isArray(srData.configs) ? srData.configs : []);
+            }
         } catch (error) {
             console.error('Error fetching halaqa:', error);
             toast.error('حدث خطأ في جلب بيانات الحلقة');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const normalizeSearchText = (text) => {
+        if (!text) return '';
+        return text
+            .toString()
+            .trim()
+            .toLowerCase()
+            .replace(/[أإآ]/g, 'ا')
+            .replace(/ة/g, 'ه')
+            .replace(/ى/g, 'ي');
+    };
+
+    const getHalaqaSelfConfig = (halaqaId) => {
+        return selfRecordingConfigs.find(c => Number(c.halaqaId) === Number(halaqaId)) || {
+            halaqaId,
+            isEnabled: false,
+            enabledStudentIds: [],
+            disabledStudentIds: []
+        };
+    };
+
+    const isStudentSelfRecordAllowed = (student) => {
+        const cfg = getHalaqaSelfConfig(student.halaqaId);
+        const sId = Number(student.id);
+        if (cfg.isEnabled) {
+            return !(cfg.disabledStudentIds || []).map(Number).includes(sId);
+        }
+        return (cfg.enabledStudentIds || []).map(Number).includes(sId);
+    };
+
+    const upsertConfigInState = (newCfg) => {
+        if (!newCfg) return;
+        setSelfRecordingConfigs(prev => {
+            const exists = prev.some(c => Number(c.halaqaId) === Number(newCfg.halaqaId));
+            if (exists) return prev.map(c => Number(c.halaqaId) === Number(newCfg.halaqaId) ? newCfg : c);
+            return [...prev, newCfg];
+        });
+    };
+
+    const handleToggleHalaqaSelfRecord = async (halaqaId, nextVal) => {
+        setSelfRecUpdatingId(`halaqa_${halaqaId}`);
+        try {
+            const res = await fetch('/api/self-recording', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'UPDATE_CONFIG', halaqaId, isEnabled: nextVal })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                upsertConfigInState(data.config);
+                toast.success(nextVal ? 'تم فتح التسجيل الذاتي لجميع طلاب الحلقة' : 'تم إغلاق التسجيل الذاتي للحلقة');
+            } else {
+                toast.error(data.error || 'تعذر تحديث الإعداد');
+            }
+        } catch (err) {
+            toast.error('حدث خطأ في الاتصال');
+        } finally {
+            setSelfRecUpdatingId(null);
+        }
+    };
+
+    const handleToggleStudentSelfRecord = async (student, allow) => {
+        setSelfRecUpdatingId(`student_${student.id}`);
+        try {
+            const res = await fetch('/api/self-recording', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'UPDATE_CONFIG',
+                    halaqaId: student.halaqaId,
+                    toggleStudentId: student.id,
+                    allow
+                })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                upsertConfigInState(data.config);
+                const firstName = (student.name || '').trim().split(/\s+/)[0] || student.name;
+                toast.success(allow ? `تم السماح للطالب ${firstName} بتسجيل تسميعه` : `تم منع الطالب ${firstName} من التسجيل الذاتي`);
+            } else {
+                toast.error(data.error || 'تعذر تحديث الإعداد');
+            }
+        } catch (err) {
+            toast.error('حدث خطأ في الاتصال');
+        } finally {
+            setSelfRecUpdatingId(null);
         }
     };
 
@@ -276,6 +383,133 @@ export default function TeacherSettingsPage() {
                                     </div>
                                     <p className="text-[10px] font-bold text-slate-400">اتركه فارغاً إذا لم ترغب بتحديد معيار</p>
                                 </div>
+                            </div>
+
+                            {/* Student Self-Recording Section */}
+                            <div className="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-11 h-11 rounded-2xl bg-teal-500/10 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <h3 className="text-lg font-black text-slate-800 dark:text-slate-100">التسجيل الذاتي للطلاب</h3>
+                                        <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">تحكم في إتاحة تسجيل التسميع من حساب الطالب قبل اعتمادك (يُحفظ التغيير تلقائياً)</p>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2.5">
+                                    {(teacherHalaqas.length > 0 ? teacherHalaqas : [halaqa]).map(h => {
+                                        const cfg = getHalaqaSelfConfig(h.id);
+                                        const isUpdating = selfRecUpdatingId === `halaqa_${h.id}`;
+                                        return (
+                                            <div key={h.id} className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-4">
+                                                <div>
+                                                    <div className="font-black text-slate-800 dark:text-slate-100 text-sm">
+                                                        فتح التسجيل لجميع طلاب {teacherHalaqas.length > 1 ? h.name : 'الحلقة'}
+                                                    </div>
+                                                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                                                        {cfg.isEnabled ? 'مفعّل حالياً للجميع (مع إمكانية استثناء طلاب محددين أدناه)' : 'مغلق حالياً (يمكنك تفعيل طلاب محددين أدناه)'}
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    disabled={isUpdating}
+                                                    onClick={() => handleToggleHalaqaSelfRecord(h.id, !cfg.isEnabled)}
+                                                    className={`relative inline-flex h-7 w-14 items-center rounded-full transition-colors shrink-0 disabled:opacity-50 ${cfg.isEnabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}
+                                                >
+                                                    <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${cfg.isEnabled ? '-translate-x-1' : '-translate-x-8'}`} />
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+
+                                {students.length > 0 && (
+                                    <div className="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white/50 dark:bg-slate-900/40 overflow-hidden">
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowIndividualSelfRec(prev => !prev)}
+                                            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                                        >
+                                            <div className="flex items-center gap-2.5 text-sm font-black text-slate-700 dark:text-slate-200">
+                                                <svg className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                </svg>
+                                                <span>التحكم الفردي بالطلاب ({students.length})</span>
+                                            </div>
+                                            <svg className={`w-4 h-4 text-slate-400 transition-transform ${showIndividualSelfRec ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
+                                            </svg>
+                                        </button>
+
+                                        {showIndividualSelfRec && (
+                                            <div className="p-4 pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-3">
+                                                <input
+                                                    type="text"
+                                                    placeholder="ابحث باسم الطالب للتحكم الفردي..."
+                                                    value={selfRecSearch}
+                                                    onChange={(e) => setSelfRecSearch(e.target.value)}
+                                                    className="w-full px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold outline-none focus:border-teal-500 text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+                                                />
+                                                <div className="max-h-72 overflow-y-auto space-y-2 custom-scrollbar pr-1">
+                                                    {students
+                                                        .filter(s => !selfRecSearch.trim() || normalizeSearchText(s.name).includes(normalizeSearchText(selfRecSearch)))
+                                                        .map(st => {
+                                                            const allowed = isStudentSelfRecordAllowed(st);
+                                                            const isUpdating = selfRecUpdatingId === `student_${st.id}`;
+                                                            return (
+                                                                <div key={st.id} className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/80 flex items-center justify-between gap-3">
+                                                                    <div className="min-w-0">
+                                                                        <div className="font-black text-sm text-slate-800 dark:text-slate-100 truncate">{st.name}</div>
+                                                                        <div className={`text-[11px] font-bold ${allowed ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
+                                                                            {allowed ? 'يستطيع تسجيل تسميعه' : 'غير متاح له'}
+                                                                        </div>
+                                                                    </div>
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={isUpdating}
+                                                                        onClick={() => handleToggleStudentSelfRecord(st, !allowed)}
+                                                                        className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all shrink-0 disabled:opacity-50 ${allowed
+                                                                                ? 'bg-rose-50 dark:bg-rose-500/15 border border-rose-200/70 dark:border-rose-500/30 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/25'
+                                                                                : 'bg-emerald-600 text-white hover:bg-emerald-500'
+                                                                            }`}
+                                                                    >
+                                                                        {isUpdating ? 'جاري...' : (allowed ? 'منع الطالب' : 'تفعيل للطالب')}
+                                                                    </button>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Subscription & Billing Section */}
+                            <div className="pt-6 border-t border-slate-100 dark:border-slate-800">
+                                <button
+                                    type="button"
+                                    onClick={() => router.push('/teacher/billing')}
+                                    className="w-full p-4 sm:p-5 rounded-2xl bg-gradient-to-l from-amber-500/10 to-orange-500/10 hover:from-amber-500/15 hover:to-orange-500/15 border border-amber-300/70 dark:border-amber-700/60 flex items-center justify-between gap-4 transition-all group text-right"
+                                >
+                                    <div className="flex items-center gap-3.5">
+                                        <div className="w-11 h-11 rounded-2xl bg-amber-500/15 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                                            </svg>
+                                        </div>
+                                        <div>
+                                            <div className="text-base font-black text-slate-800 dark:text-slate-100">إدارة الاشتراك والترقية</div>
+                                            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">عرض تفاصيل باقة الحلقة الحالية وخيارات الترقية والفوترة</div>
+                                        </div>
+                                    </div>
+                                    <svg className="w-5 h-5 text-amber-600 dark:text-amber-400 group-hover:-translate-x-1 transition-transform shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7" />
+                                    </svg>
+                                </button>
                             </div>
 
                             <div className="flex gap-4 pt-6 border-t border-slate-100 dark:border-slate-800">

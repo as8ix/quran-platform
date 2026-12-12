@@ -1,11 +1,22 @@
 import { prisma } from '@/app/lib/prisma';
 import { NextResponse } from 'next/server';
 import { withCache } from '@/app/lib/cache';
+import { parseSessionStations } from '@/app/utils/quranUtils';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
     try {
+        const mosqueId = Number(request.headers.get('x-mosque-id')) || 1;
+        const { canAccessFeature } = await import('@/app/lib/subscription');
+        const allowed = await canAccessFeature(prisma, mosqueId, 'allowsQuranicDays');
+        if (!allowed) {
+            return NextResponse.json(
+                { error: 'الأيام القرآنية ميزة حصرية للباقة الاحترافية 👑' },
+                { status: 403 }
+            );
+        }
+
         const { searchParams } = new URL(request.url);
         const eventId = searchParams.get('eventId');
 
@@ -116,8 +127,9 @@ async function calculateStats(event) {
     });
 
     sessions.forEach(session => {
+        const stClean = parseSessionStations(session.stations).reduce((acc, st) => acc + (st.cleanPages || 0), 0);
         totalAccomplishedPages += session.pagesCount || 0;
-        totalCleanPages += session.cleanPagesCount || 0;
+        totalCleanPages += (session.cleanPagesCount || 0) + stClean;
     });
 
     // Collective Khatmats: Total pages recited by everyone / 604 (Full Quran pages)
@@ -152,7 +164,10 @@ async function calculateStats(event) {
         const studentSessions = sessions.filter(s => s.studentId === sid);
         const student = sessionStudents.find(s => s.id === sid);
         const pages = studentSessions.reduce((sum, s) => sum + (s.pagesCount || 0), 0);
-        const clean = studentSessions.reduce((sum, s) => sum + (s.cleanPagesCount || 0), 0);
+        const clean = studentSessions.reduce((sum, s) => {
+            const stClean = parseSessionStations(s.stations).reduce((acc, st) => acc + (st.cleanPages || 0), 0);
+            return sum + (s.cleanPagesCount || 0) + stClean;
+        }, 0);
         const quality = pages > 0 ? (clean / pages) * 100 : 0;
         const assignment = assignments.find(a => a.studentId === sid);
 
@@ -169,17 +184,21 @@ async function calculateStats(event) {
 
     const sessionDetails = sessions.map(s => {
         const assignment = assignments.find(a => a.studentId === s.studentId);
+        const stList = parseSessionStations(s.stations);
+        const stClean = stList.reduce((acc, st) => acc + (st.cleanPages || 0), 0);
+        const stErrors = stList.reduce((acc, st) => acc + (st.errors || 0), 0);
+        const stAlerts = stList.reduce((acc, st) => acc + (st.alerts || 0), 0);
         return {
             date: s.date,
             studentName: s.student?.name || 'مشارك',
             teacherName: assignment?.teacher?.name || 'غير محدد',
             pagesCount: s.pagesCount,
-            cleanPages: s.cleanPagesCount,
+            cleanPages: (s.cleanPagesCount || 0) + stClean,
             // Quality Metrics
             hifzErrors: s.hifzErrors || 0,
             hifzAlerts: s.hifzAlerts || 0,
-            murajaahErrors: s.errorsCount || 0,
-            murajaahAlerts: s.alertsCount || 0,
+            murajaahErrors: (s.errorsCount || 0) + stErrors,
+            murajaahAlerts: (s.alertsCount || 0) + stAlerts,
             minorMurajaahErrors: s.minorErrorsCount || 0,
             minorMurajaahAlerts: s.minorAlertsCount || 0,
             notes: s.notes || '-',

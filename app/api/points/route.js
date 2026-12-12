@@ -1,5 +1,6 @@
 import { prisma } from '@/app/lib/prisma';
 import { NextResponse } from 'next/server';
+import { canAccessFeature } from '@/app/lib/subscription';
 
 export const dynamic = 'force-dynamic';
 
@@ -328,6 +329,15 @@ export async function POST(request) {
     try {
         const role = request.headers.get('x-user-role');
         const userId = parseInt(request.headers.get('x-user-id'));
+        const mosqueId = request.headers.get('x-mosque-id') || 1;
+
+        const hasPointsAccess = await canAccessFeature(prisma, mosqueId, 'allowsPoints');
+        if (!hasPointsAccess) {
+            return NextResponse.json(
+                { error: 'نظام النقاط متاح في الباقة المتقدمة وما فوق. يرجى ترقية باقة المسجد للاستفادة من الميزة 🪙' },
+                { status: 403 }
+            );
+        }
 
         const body = await request.json();
         const { studentId, familyId, amount, reason, category } = body;

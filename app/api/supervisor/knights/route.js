@@ -1,6 +1,7 @@
 import { prisma } from '@/app/lib/prisma';
 import { NextResponse } from 'next/server';
 import { withCache } from '@/app/lib/cache';
+import { parseSessionStations } from '@/app/utils/quranUtils';
 
 export async function GET(request) {
     try {
@@ -45,6 +46,7 @@ export async function GET(request) {
                     hifzCleanPages: true,
                     cleanPagesCount: true,
                     minorCleanPagesCount: true,
+                    stations: true,
                 }
             });
 
@@ -54,9 +56,10 @@ export async function GET(request) {
                 if (!studentStats[s.studentId]) {
                     studentStats[s.studentId] = { studentId: s.studentId, totalPages: 0, totalCleanPages: 0, sessionCount: 0 };
                 }
+                const stClean = parseSessionStations(s.stations).reduce((acc, st) => acc + (st.cleanPages || 0), 0);
                 studentStats[s.studentId].sessionCount += 1;
                 studentStats[s.studentId].totalPages += (s.pagesCount || 0);
-                studentStats[s.studentId].totalCleanPages += ((s.hifzCleanPages || 0) + (s.cleanPagesCount || 0) + (s.minorCleanPagesCount || 0));
+                studentStats[s.studentId].totalCleanPages += ((s.hifzCleanPages || 0) + (s.cleanPagesCount || 0) + (s.minorCleanPagesCount || 0) + stClean);
             });
 
             let sortedAchievers = Object.values(studentStats);

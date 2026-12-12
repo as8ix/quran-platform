@@ -2,6 +2,7 @@ import { prisma } from '@/app/lib/prisma';
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { SignJWT } from 'jose';
+import { getMosqueSubscription } from '@/app/lib/subscription';
 
 
 export async function POST(request) {
@@ -48,6 +49,15 @@ export async function POST(request) {
                 );
             }
 
+            // Check if student's mosque allows student portal login
+            const mosqueSub = await getMosqueSubscription(prisma, student.mosqueId || 1);
+            if (!mosqueSub.planDetails?.allowsStudentLogin) {
+                return NextResponse.json(
+                    { error: 'حسابات دخول الطلاب غير مفعلة في باقة حلقتكم الحالية (الأساسية). يرجى التواصل مع المعلم أو المشرف لترقية الباقة إلى المتقدمة 🚀' },
+                    { status: 403 }
+                );
+            }
+
             userData = {
                 id: student.id,
                 displayId: student.displayId,
@@ -77,6 +87,17 @@ export async function POST(request) {
                     { error: 'اسم المستخدم أو كلمة المرور غير صحيحة' },
                     { status: 401 }
                 );
+            }
+
+            // Check if supervisor role is allowed in current mosque plan
+            if (userRole === 'SUPERVISOR') {
+                const mosqueSub = await getMosqueSubscription(prisma, user.mosqueId || 1);
+                if (!mosqueSub.planDetails?.allowsSupervisorAccount) {
+                    return NextResponse.json(
+                        { error: 'حساب المشرف العام غير متاح في الباقة الأساسية. يرجى ترقية الباقة إلى المتقدمة لتفعيل لوحة المشرف 🚀' },
+                        { status: 403 }
+                    );
+                }
             }
 
             if (user.role !== userRole && user.role !== 'DEVELOPER') {

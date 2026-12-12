@@ -319,6 +319,17 @@ export default function Navbar({ userType, userName, onLogout, displayId }) {
                         </button>
 
                         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                            {userType === 'supervisor' && (
+                                <button
+                                    onClick={() => router.push('/supervisor/billing')}
+                                    className="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500/15 to-orange-500/15 hover:from-amber-500/25 hover:to-orange-500/25 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 text-xs sm:text-sm font-black transition-all flex items-center gap-1.5 shrink-0 shadow-sm"
+                                    title="إدارة الاشتراك والترقية"
+                                >
+                                    <span>💳</span>
+                                    <span className="hidden sm:inline">الاشتراك</span>
+                                </button>
+                            )}
+
                             {(userType === 'teacher' || userType === 'supervisor') && (
                                 <button
                                     onClick={() => router.push(`/${userType}/profile`)}

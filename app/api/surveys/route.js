@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '@/app/lib/prisma';
+import { canAccessFeature } from '@/app/lib/subscription';
 
 export async function GET(request) {
   try {
@@ -34,6 +33,15 @@ export async function POST(request) {
   try {
     const data = await request.json();
     const { title, description, headerImage, isScored, questions, createdById, mosqueId } = data;
+
+    const mId = request.headers.get('x-mosque-id') || mosqueId || 1;
+    const hasAccess = await canAccessFeature(prisma, mId, 'allowsSurveys');
+    if (!hasAccess) {
+      return NextResponse.json(
+        { error: 'إنشاء الاستبيانات متاح حصرياً للباقة الاحترافية 📋' },
+        { status: 403 }
+      );
+    }
 
     const survey = await prisma.survey.create({
       data: {

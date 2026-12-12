@@ -18,11 +18,19 @@ export default function QuranicDaysDashboard() {
     const [manualTarget, setManualTarget] = useState(null);
     const [isEditingTarget, setIsEditingTarget] = useState(false);
     const [tempTarget, setTempTarget] = useState('');
+    const [subscription, setSubscription] = useState(null);
 
     useEffect(() => {
         const storedUser = localStorage.getItem('user');
         if (storedUser) setUser(JSON.parse(storedUser));
         fetchStats();
+
+        fetch('/api/subscription')
+            .then(res => res.json())
+            .then(data => {
+                if (data?.subscription) setSubscription(data.subscription);
+            })
+            .catch(console.error);
 
         // Auto-refresh every 5 seconds
         const interval = setInterval(() => {
@@ -227,6 +235,46 @@ export default function QuranicDaysDashboard() {
             </div>
         </div>
     );
+
+    if (subscription && subscription.plan !== 'PRO') {
+        return (
+            <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-noto transition-colors duration-300 pb-20" dir="rtl">
+                <Navbar
+                    userType={user?.role?.toLowerCase() || 'supervisor'}
+                    userName={user ? `أهلاً ${user.name.split(' ')[0]} 👋` : ''}
+                    displayId={user?.displayId}
+                />
+                <main className="max-w-3xl mx-auto px-4 pt-32 text-center">
+                    <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center text-5xl mx-auto mb-6 shadow-2xl shadow-amber-500/20">
+                        👑
+                    </div>
+                    <span className="inline-block px-4 py-1.5 rounded-full text-xs font-black bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800 mb-4">
+                        ميزة حصرية للباقة الاحترافية
+                    </span>
+                    <h1 className="text-3xl sm:text-4xl font-black font-amiri mb-4 text-slate-900 dark:text-white">
+                        فعاليات الأيام القرآنية والمسابقات 🏆
+                    </h1>
+                    <p className="text-slate-600 dark:text-slate-400 text-base max-w-lg mx-auto mb-8 leading-relaxed">
+                        نظام متكامل للمجمعات الكبرى لتنظيم الأيام والمسابقات القرآنية وتوزيع لجان التسميع بين المعلمين والطلاب مع شاشات الإحصائيات الحية والتسميع المفتوح.
+                    </p>
+                    <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+                        <button
+                            onClick={() => router.push(user?.role === 'TEACHER' ? '/teacher/billing' : '/supervisor/billing')}
+                            className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-amber-500 to-orange-600 text-white rounded-2xl font-black shadow-lg hover:shadow-xl hover:scale-105 transition-all text-sm"
+                        >
+                            ترقية باقة المجمع إلى الاحترافية 🚀
+                        </button>
+                        <button
+                            onClick={() => router.push(user?.role === 'SUPERVISOR' ? '/supervisor' : '/teacher')}
+                            className="w-full sm:w-auto px-8 py-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl font-bold hover:bg-slate-50 transition-colors text-sm"
+                        >
+                            ← العودة للوحة التحكم
+                        </button>
+                    </div>
+                </main>
+            </div>
+        );
+    }
 
     return (
         <div className={`min-h-screen ${isFullscreen ? (isDarkMode ? 'h-screen overflow-hidden bg-slate-950' : 'h-screen overflow-hidden bg-slate-50') : 'bg-[#FDFCFB] dark:bg-slate-950'} text-slate-900 dark:text-white font-noto rtl transition-all duration-700`} dir="rtl">

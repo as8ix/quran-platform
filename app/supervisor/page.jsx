@@ -10,6 +10,7 @@ import Navbar from '../components/Navbar';
 import StatsCard from '../components/StatsCard';
 import LoadingScreen from '../components/LoadingScreen';
 import ResetPasswordModal from '../components/ResetPasswordModal';
+import UpgradePromptModal from '../components/UpgradePromptModal';
 
 // Lazy-loaded heavy components
 const SupervisorStats = dynamic(() => import('../components/SupervisorStats'), { ssr: false });
@@ -70,6 +71,14 @@ export default function SupervisorDashboard() {
     const [user, setUser] = useState(null);
     const [activeView, setActiveView] = useState('overview');
     const [isQuranicDay, setIsQuranicDay] = useState(false);
+    const [subscription, setSubscription] = useState(null);
+    const [upgradeModal, setUpgradeModal] = useState({
+        isOpen: false,
+        title: '',
+        description: '',
+        requiredPlan: 'الاحترافية',
+        requiredPlanTier: 'PRO',
+    });
 
     // ── Data ──────────────────────────────────────
     // Always start empty — populated from cache or API in useEffect
@@ -156,6 +165,14 @@ export default function SupervisorDashboard() {
         }
 
         checkQuranicDay();
+
+        // Fetch subscription
+        fetch('/api/subscription')
+            .then(res => res.json())
+            .then(data => {
+                if (data?.subscription) setSubscription(data.subscription);
+            })
+            .catch(console.error);
     }, []);
 
 
@@ -569,21 +586,55 @@ export default function SupervisorDashboard() {
                             <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.099.824zm3.427-10.089c-2.604-2.604-6.828-2.604-9.432 0-2.529 2.529-2.596 6.575-.145 9.176l-.979 3.58 3.659-.958c2.478 2.302 6.35 2.25 8.897-.297 2.604-2.604 2.604-6.828 0-9.432v0z"/></svg>
                             بوابة الواتساب
                         </button>
-                        <button onClick={() => router.push('/quranic-days')} className={`flex items-center gap-2 px-6 py-3 text-white rounded-2xl font-bold shadow-lg transition-all active:scale-95 relative overflow-hidden group/qbtn ${isQuranicDay ? 'bg-amber-500 dark:bg-amber-600 shadow-amber-200' : 'bg-slate-800 dark:bg-slate-700'}`}>
+                        <button 
+                            onClick={() => {
+                                if (subscription && subscription.plan !== 'PRO') {
+                                    setUpgradeModal({
+                                        isOpen: true,
+                                        title: 'الأيام القرآنية والمسابقات 🏆',
+                                        description: 'تنظيم فعاليات ومسابقات الأيام القرآنية وتوزيع لجان التسميع بين المعلمين والطلاب ميزة حصرية للباقة الاحترافية.',
+                                        requiredPlan: 'الاحترافية',
+                                        requiredPlanTier: 'PRO'
+                                    });
+                                    return;
+                                }
+                                router.push('/quranic-days');
+                            }} 
+                            className={`flex items-center gap-2 px-6 py-3 text-white rounded-2xl font-bold shadow-lg transition-all active:scale-95 relative overflow-hidden group/qbtn ${isQuranicDay ? 'bg-amber-500 dark:bg-amber-600 shadow-amber-200' : 'bg-slate-800 dark:bg-slate-700'}`}
+                        >
                             {isQuranicDay && <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-shimmer skew-x-12 z-0"></div>}
                             <span className="relative z-10 flex items-center gap-2">
                                 <svg className="w-5 h-5 group-hover/qbtn:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg>
-                                الأيام القرآنية
+                                <span>الأيام القرآنية</span>
+                                {subscription && subscription.plan !== 'PRO' && (
+                                    <span className="text-[10px] bg-amber-400 text-slate-900 px-2 py-0.5 rounded-md font-black inline-flex items-center gap-1 shadow-sm">👑 الباقة الاحترافية</span>
+                                )}
                             </span>
                         </button>
                         <button onClick={() => { setIsEditingTeacher(false); setEditTeacherId(null); setNewTeacher({ name: '', username: '', password: '' }); setShowTeacherModal(true); }} className="flex items-center gap-2 px-6 py-3 bg-white dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-2xl font-bold text-slate-600 dark:text-slate-300 hover:border-emerald-500 hover:text-emerald-600 transition-all shadow-sm active:scale-95">
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" /></svg>
                             إضافة معلم
                         </button>
-                        <button onClick={() => { setIsEditingHalaqa(false); setEditHalaqaId(null); setNewHalaqa({ name: 'حلقة: ', teacherId: '', assistantTeacherIds: [] }); setShowHalaqaModal(true); }} className="flex items-center gap-2 px-6 py-3 bg-emerald-600 dark:bg-emerald-500 text-white rounded-2xl font-bold shadow-lg shadow-emerald-200 dark:shadow-none hover:bg-emerald-700 transition-all active:scale-95">
+                        <button 
+                            onClick={() => { 
+                                if (subscription && halaqas.length >= (subscription.planDetails?.maxHalaqat || Infinity)) {
+                                    setUpgradeModal({
+                                        isOpen: true,
+                                        title: 'تجاوز حد الحلقات المسموح 🕌',
+                                        description: `لقد وصلت للحد الأقصى لعدد الحلقات في باقتك الحالية (${subscription.planDetails?.maxHalaqat} حلقات). رَقِّ باقتك لإضافة المزيد!`,
+                                        requiredPlan: subscription.plan === 'BASIC' ? 'المتقدمة' : 'الاحترافية',
+                                        requiredPlanTier: subscription.plan === 'BASIC' ? 'ADVANCED' : 'PRO'
+                                    });
+                                    return;
+                                }
+                                setIsEditingHalaqa(false); setEditHalaqaId(null); setNewHalaqa({ name: 'حلقة: ', teacherId: '', assistantTeacherIds: [] }); setShowHalaqaModal(true); 
+                            }} 
+                            className="flex items-center gap-2 px-6 py-3 bg-emerald-600 dark:bg-emerald-500 text-white rounded-2xl font-bold shadow-lg shadow-emerald-200 dark:shadow-none hover:bg-emerald-700 transition-all active:scale-95"
+                        >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
                             إنشاء حلقة
                         </button>
+
                         <button onClick={() => setShowHolidayModal(true)} className="flex items-center gap-2 px-6 py-3 bg-rose-50 dark:bg-rose-900/30 border-2 border-rose-100 dark:border-rose-800 rounded-2xl font-bold text-rose-600 dark:text-rose-400 hover:border-rose-400 hover:text-rose-700 transition-all shadow-sm active:scale-95">
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
                             إدارة الإجازات
@@ -792,6 +843,14 @@ export default function SupervisorDashboard() {
             )}
 
             <ManageHolidaysModal isOpen={showHolidayModal} onClose={() => setShowHolidayModal(false)} halaqas={halaqas} />
+            <UpgradePromptModal
+                isOpen={upgradeModal.isOpen}
+                onClose={() => setUpgradeModal(prev => ({ ...prev, isOpen: false }))}
+                featureTitle={upgradeModal.title}
+                featureDescription={upgradeModal.description}
+                requiredPlan={upgradeModal.requiredPlan}
+                requiredPlanTier={upgradeModal.requiredPlanTier}
+            />
             <DevStats />
 
             <style jsx global>{`

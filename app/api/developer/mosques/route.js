@@ -2,8 +2,8 @@ import { prisma } from '@/app/lib/prisma';
 import { NextResponse } from 'next/server';
 
 function isDeveloper(request) {
-    const role = request.headers.get('x-user-role');
-    return role === 'DEVELOPER';
+    const role = request.headers.get('x-client-role') || request.headers.get('x-user-role');
+    return role === 'DEVELOPER' || role === 'ADMIN';
 }
 
 export async function GET(request) {

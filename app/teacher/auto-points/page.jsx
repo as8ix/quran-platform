@@ -6,6 +6,7 @@ import Navbar from '../../components/Navbar';
 import { useTheme } from '../../components/ThemeProvider';
 import LoadingScreen from '../../components/LoadingScreen';
 import BackButton from '../../components/BackButton';
+import PlanLockScreen from '../../components/PlanLockScreen';
 import { toast } from 'react-hot-toast';
 
 export default function AutoPointsPage() {
@@ -13,6 +14,7 @@ export default function AutoPointsPage() {
     const { isDarkMode, mounted } = useTheme();
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [subscription, setSubscription] = useState(null);
     const [activeTab, setActiveTab] = useState('leaderboard'); // leaderboard, history, settings
 
     // Data states
@@ -181,6 +183,13 @@ export default function AutoPointsPage() {
     }, []);
 
     useEffect(() => {
+        fetch('/api/subscription')
+            .then(res => res.json())
+            .then(data => {
+                if (data?.subscription) setSubscription(data.subscription);
+            })
+            .catch(console.error);
+
         const storedUser = localStorage.getItem('user');
         if (storedUser) {
             try {
@@ -360,6 +369,20 @@ export default function AutoPointsPage() {
     };
 
     if (!mounted || loading) return <LoadingScreen />;
+
+    if (subscription && subscription.plan === 'BASIC') {
+        return (
+            <PlanLockScreen
+                plan="ADVANCED"
+                featureTitle="نظام النقاط التلقائية 🤖"
+                featureDescription="نظام النقاط التلقائي المتزامن مع تحضير الحفظ والمراجعة ومضاعفة نقاط الإنجاز متاح في الباقة المتقدمة وما فوق."
+                backUrl="/teacher"
+                backLabel="العودة للوحة المعلم"
+                userType={user?.role === 'SUPERVISOR' ? 'supervisor' : 'teacher'}
+                userName={user?.name}
+            />
+        );
+    }
 
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 rtl font-noto pb-20">

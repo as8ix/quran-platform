@@ -2,6 +2,7 @@ import { prisma } from '../../lib/prisma';
 import { NextResponse } from 'next/server';
 import { quranData } from '@/app/data/quranData';
 import { pageAyahMap } from '@/app/data/pageAyahMap';
+import { normalizeStationsForSave, resolveSurahObj } from '@/app/utils/quranUtils';
 
 // Helper function to verify if a teacher is authorized to manage a student's sessions
 async function checkTeacherAccess(teacherId, studentId) {
@@ -337,7 +338,7 @@ export async function POST(request) {
                 isGoalAchieved: body.isGoalAchieved || false,
                 quranicEventId: safeParseInt(quranicEventId),
                 date: body.sessionDate ? new Date(body.sessionDate) : new Date(),
-                stations: stations || null
+                stations: normalizeStationsForSave(stations)
             }
         });
 
@@ -462,9 +463,9 @@ export async function POST(request) {
                 
                 if (stations && Array.isArray(stations)) {
                     stations.forEach(st => {
-                        if (st.type === 'MURAJAAH' && st.surah) {
-                            const stFromS = getSurahId(st.surah);
-                            const stToS = getSurahId(st.toSurah) || stFromS;
+                        if (st.type !== 'HIFZ' && (st.fromSurah || st.surah)) {
+                            const stFromS = resolveSurahObj(st.fromSurah ?? st.surah)?.id;
+                            const stToS = resolveSurahObj(st.toSurah)?.id || stFromS;
                             if (stFromS) {
                                 murajaahRanges.push({ start: stFromS, end: stToS });
                             }
@@ -662,7 +663,7 @@ export async function PUT(request) {
         if (fields.minorCleanPagesCount !== undefined)     updateData.minorCleanPagesCount = safeParseFloat(fields.minorCleanPagesCount);
         if (fields.isGoalAchieved !== undefined)           updateData.isGoalAchieved = fields.isGoalAchieved;
         if (fields.quranicEventId !== undefined)           updateData.quranicEventId = safeParseInt(fields.quranicEventId);
-        if (fields.stations !== undefined)                 updateData.stations = fields.stations;
+        if (fields.stations !== undefined)                 updateData.stations = normalizeStationsForSave(fields.stations);
 
         const updated = await prisma.session.update({
             where: { id: parseInt(id) },

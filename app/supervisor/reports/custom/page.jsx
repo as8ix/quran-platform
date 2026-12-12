@@ -256,7 +256,7 @@ function CustomDynamicReportContent() {
                         {halaqaLogo ? (
                             <img src={halaqaLogo} alt="شعار الحلقة" className="w-24 h-24 object-contain rounded-2xl shadow-sm bg-white p-2" />
                         ) : (
-                            <img src="/mosque-logo.png" alt="شعار المسجد" className="w-20 h-20 object-contain opacity-80" />
+                            <img src="/logo-text.png" alt="شعار منصة مُعين" className="h-12 sm:h-14 object-contain" />
                         )}
                         <div>
                             <h1 className="text-4xl font-black text-slate-900 mb-2 leading-tight">{reportTitle}</h1>

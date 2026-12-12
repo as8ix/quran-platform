@@ -16,7 +16,7 @@ import InteractiveMushafModal from '../../../components/InteractiveMushafModal';
 import BackButton from '../../../components/BackButton';
 import CustomDatePicker from '../../../components/CustomDatePicker';
 import CustomTimePicker from '../../../components/CustomTimePicker';
-import { getExactPosition, getAyahAtPosition, normalizeSurahName, getSurahPages, getPageForAyah } from '../../../utils/quranUtils';
+import { getExactPosition, getAyahAtPosition, normalizeSurahName, getSurahPages, getPageForAyah, getSessionPagesBreakdown, parseSessionStations, normalizeStationsForSave, calculateRangePages } from '../../../utils/quranUtils';
 
 export default function StudentDetailsPage() {
     const params = useParams();
@@ -178,6 +178,13 @@ export default function StudentDetailsPage() {
 
     const [editingSessionId, setEditingSessionId] = useState(null);
     const [editingSessionData, setEditingSessionData] = useState(null);
+    const [canSelfRecord, setCanSelfRecord] = useState(false);
+    const [togglingSelfRecord, setTogglingSelfRecord] = useState(false);
+    const [studentPendingSessions, setStudentPendingSessions] = useState([]);
+    const [activePendingSessionId, setActivePendingSessionId] = useState(null);
+    const [approvingPendingId, setApprovingPendingId] = useState(null);
+    const [pendingToRejectId, setPendingToRejectId] = useState(null);
+    const loadedPendingFromUrlRef = useRef(false);
     const [sessionDate, setSessionDate] = useState(getLocalDatetime());
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [showDeleteStudentModal, setShowDeleteStudentModal] = useState(false);
@@ -315,11 +322,114 @@ export default function StudentDetailsPage() {
         });
         let pastReviewToday = 0;
         todaysSessions.forEach(s => {
-            const hifzPages = (s.hifzToPage && s.hifzFromPage) ? (s.hifzToPage - s.hifzFromPage + 1) : 0;
-            const sessionReview = (s.pagesCount || 0) - hifzPages;
-            pastReviewToday += Math.max(0, sessionReview);
+            pastReviewToday += getSessionPagesBreakdown(s).totalReviewPages;
         });
         return Number(pastReviewToday.toFixed(1));
+    };
+
+    const loadPendingSessionIntoForm = (ps) => {
+        const p = ps?.payload || {};
+        setEditingSessionId(null);
+        setEditingSessionData(null);
+        setActivePendingSessionId(ps.id);
+
+        if (ps.createdAt || p.sessionDate) {
+            setSessionDate(getLocalDatetime(p.sessionDate || ps.createdAt));
+        }
+
+        const hasHifz = Boolean(p.hifzSurah);
+        const hasMajor = Boolean(p.murajaahFromSurah);
+        const hasMinor = Boolean(p.minorMurajaahFromSurah);
+        const hasStations = Array.isArray(p.stations) && p.stations.length > 0;
+        const hasReview = hasMajor || hasMinor || hasStations;
+
+        if (hasHifz && hasReview) setSessionType('BOTH');
+        else if (hasHifz) setSessionType('HIFZ');
+        else setSessionType('MURAJAAH');
+
+        if (hasMajor && hasMinor) setMurajaahType('BOTH');
+        else if (hasMinor) setMurajaahType('MINOR');
+        else setMurajaahType('MAJOR');
+
+        skipAutoCalcRef.current = { HIFZ: true, MAJOR: true, MINOR: true, SYNC: true };
+        userEditedAyahRef.current = true;
+        userEditedMurajaahRef.current = true;
+        setTimeout(() => { skipAutoCalcRef.current.SYNC = false; }, 600);
+
+        if (hasHifz) {
+            const hS = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(p.hifzSurah));
+            if (hS) setManualHifzSurahId(hS.id);
+            setHifzFromPage(p.hifzFromPage || '');
+            setHifzToPage(p.hifzToPage || '');
+            setHifzFromAyah(p.hifzFromAyah || 1);
+            setHifzToAyah(p.hifzToAyah || 1);
+            setHifzErrors(p.hifzErrors || 0);
+            setHifzAlerts(p.hifzAlerts || 0);
+            setHifzCleanPages(p.hifzCleanPages || 0);
+        }
+
+        if (hasMajor) {
+            const fS = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(p.murajaahFromSurah));
+            const tS = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(p.murajaahToSurah));
+            if (fS) setMFromSurah(fS.id);
+            if (tS) setMToSurah(tS.id);
+            setMFromAyah(p.murajaahFromAyah || 1);
+            setMToAyah(p.murajaahToAyah || 1);
+            setErrorsCount(p.errorsCount || 0);
+            setAlertsCount(p.alertsCount || 0);
+            setCleanPagesCount(p.cleanPagesCount || 0);
+        } else {
+            setMFromSurah('');
+            setMToSurah('');
+            setMFromAyah('');
+            setMToAyah('');
+            setErrorsCount(0);
+            setAlertsCount(0);
+            setCleanPagesCount(0);
+        }
+
+        if (hasMinor) {
+            const fS = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(p.minorMurajaahFromSurah));
+            const tS = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(p.minorMurajaahToSurah));
+            if (fS) setMinorMFromSurah(fS.id);
+            if (tS) setMinorMToSurah(tS.id);
+            setMinorMFromAyah(p.minorMurajaahFromAyah || 1);
+            setMinorMToAyah(p.minorMurajaahToAyah || 1);
+            setMinorErrors(p.minorErrorsCount || 0);
+            setMinorAlerts(p.minorAlertsCount || 0);
+            setMinorCleanPages(p.minorCleanPagesCount || 0);
+        }
+
+        setExtraStations(parseSessionStations(p.stations));
+        setNotes(p.notes || '');
+        pendingMushafMistakesRef.current = ps.mistakesPayload || {};
+        setIsSessionActive(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const fetchSelfRecordingStatus = async () => {
+        try {
+            const res = await fetch(`/api/self-recording?studentId=${studentId}`, { cache: 'no-store' });
+            if (res.ok) {
+                const data = await res.json();
+                setCanSelfRecord(Boolean(data.canSelfRecord));
+                const list = Array.isArray(data.pendingSessions) ? data.pendingSessions : [];
+                setStudentPendingSessions(list);
+
+                if (typeof window !== 'undefined' && !loadedPendingFromUrlRef.current) {
+                    const pendingParam = new URLSearchParams(window.location.search).get('pendingSessionId');
+                    if (pendingParam) {
+                        const matched = list.find(p => Number(p.id) === Number(pendingParam));
+                        if (matched) {
+                            loadedPendingFromUrlRef.current = true;
+                            loadPendingSessionIntoForm(matched);
+                        }
+                    }
+                }
+            }
+        } catch (err) {
+            console.error('Error fetching self recording status:', err);
+        }
     };
 
     const [user, setUser] = useState(null);
@@ -334,6 +444,7 @@ export default function StudentDetailsPage() {
         fetchHistory();
         fetchActiveEvent();
         fetchTodayPlan();
+        fetchSelfRecordingStatus();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [studentId]);
 
@@ -891,6 +1002,101 @@ export default function StudentDetailsPage() {
 
     // Removed Smart Progress Detection Effect as the backend now correctly updates the student table directly
 
+    const handleToggleStudentSelfRecord = async () => {
+        if (!student?.halaqaId) {
+            toast.error('الطالب غير مرتبط بحلقة');
+            return;
+        }
+        setTogglingSelfRecord(true);
+        const nextAllow = !canSelfRecord;
+        try {
+            const res = await fetch('/api/self-recording', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'UPDATE_CONFIG',
+                    halaqaId: student.halaqaId,
+                    toggleStudentId: student.id,
+                    allow: nextAllow
+                })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                setCanSelfRecord(nextAllow);
+                toast.success(nextAllow ? 'تم تفعيل التسجيل الذاتي لهذا الطالب' : 'تم إيقاف التسجيل الذاتي لهذا الطالب');
+            } else {
+                toast.error(data.error || 'تعذر تحديث الإعداد');
+            }
+        } catch (err) {
+            toast.error('حدث خطأ في الاتصال');
+        } finally {
+            setTogglingSelfRecord(false);
+        }
+    };
+
+    const handleApprovePendingDirect = async (pendingId) => {
+        setApprovingPendingId(pendingId);
+        try {
+            const res = await fetch('/api/self-recording', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'APPROVE_SESSION', pendingId })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                setStudentPendingSessions(prev => prev.filter(p => p.id !== pendingId));
+                if (activePendingSessionId === pendingId) {
+                    setActivePendingSessionId(null);
+                    setIsSessionActive(false);
+                    setSessionType(null);
+                }
+                toast.success('تم اعتماد جلسة التسميع بنجاح');
+                fetchStudent();
+                fetchHistory();
+            } else {
+                toast.error(data.error || 'تعذر اعتماد الجلسة');
+            }
+        } catch (err) {
+            toast.error('حدث خطأ في الاتصال');
+        } finally {
+            setApprovingPendingId(null);
+        }
+    };
+
+    const handleRejectPending = (pendingId) => {
+        if (!pendingId) return;
+        setPendingToRejectId(pendingId);
+    };
+
+    const executeRejectPending = async () => {
+        const pendingId = pendingToRejectId;
+        if (!pendingId) {
+            setPendingToRejectId(null);
+            return;
+        }
+        setApprovingPendingId(pendingId);
+        try {
+            const res = await fetch(`/api/self-recording?id=${pendingId}`, { method: 'DELETE' });
+            if (res.ok) {
+                setStudentPendingSessions(prev => prev.filter(p => p.id !== pendingId));
+                if (activePendingSessionId === pendingId) {
+                    setActivePendingSessionId(null);
+                    setIsSessionActive(false);
+                    setSessionType(null);
+                }
+                toast.success('تم رفض وحذف الطلب');
+            } else {
+                const data = await res.json().catch(() => ({}));
+                toast.error(data.error || 'تعذر حذف الطلب');
+            }
+        } catch (err) {
+            toast.error('حدث خطأ في الاتصال');
+        } finally {
+            setApprovingPendingId(null);
+            setPendingToRejectId(null);
+        }
+    };
+
     const fetchStudent = async () => {
         try {
             const response = await fetch(`/api/students?id=${studentId}&full=true`);
@@ -1227,13 +1433,13 @@ export default function StudentDetailsPage() {
 
 
     useEffect(() => {
-        if (isSessionActive && !editingSessionId) {
+        if (isSessionActive && !editingSessionId && !activePendingSessionId) {
             const d = new Date();
             const tzOffset = d.getTimezoneOffset() * 60000;
             const localISOTime = (new Date(d - tzOffset)).toISOString().slice(0, 16);
             setSessionDate(localISOTime);
         }
-    }, [isSessionActive, editingSessionId]);
+    }, [isSessionActive, editingSessionId, activePendingSessionId]);
 
 
     const handleSaveSession = async (e) => {
@@ -1356,26 +1562,19 @@ export default function StudentDetailsPage() {
             // Usually `pagesCount` is the Total Recitation. 
             // We need separate Review Pages count to compare against Review Target.
 
+            const hasValidPrimaryMajor = includesReview && (murajaahType === 'MAJOR' || murajaahType === 'BOTH') && Boolean(mFromSurah) && Boolean(mToSurah) && mFromAyah !== '' && mToAyah !== '';
+            const hasValidMinor = includesReview && (murajaahType === 'MINOR' || murajaahType === 'BOTH') && Boolean(minorMFromSurah) && Boolean(minorMToSurah) && minorMFromAyah !== '' && minorMToAyah !== '';
+            const normalizedStations = includesReview ? normalizeStationsForSave(extraStations) : null;
+
             // Re-calculate Review Pages explicitly:
             let reviewDone = 0;
             if (includesReview && murajaahType) {
-                let majorPages = (murajaahType === 'MAJOR' || murajaahType === 'BOTH') ? (parseFloat(pagesCount) || 0) : 0;
-                let minorPages = (murajaahType === 'MINOR' || murajaahType === 'BOTH') ? (parseFloat(minorPagesCount) || 0) : 0;
-                let stationsPages = 0;
-                if (extraStations?.length > 0) {
-                    extraStations.forEach(st => {
-                        const startPos = getExactPosition(Number(st.fromSurah), Number(st.fromAyah), false);
-                        const endPos = getExactPosition(Number(st.toSurah), Number(st.toAyah), true);
-                        if (startPos !== null && endPos !== null) {
-                            let val = (endPos || 0) - (startPos || 0);
-                            if (isNaN(val)) val = 0;
-                            if (val < 0) val = Math.abs(val);
-                            if (val === 0 && (Number(st.fromSurah) !== Number(st.toSurah) || Number(st.fromAyah) !== Number(st.toAyah))) val = 0.5;
-                            stationsPages += Math.ceil(val * 2) / 2;
-                        }
-                    });
-                }
-                reviewDone = majorPages + minorPages + stationsPages;
+                const majorPages = hasValidPrimaryMajor ? (parseFloat(pagesCount) || 0) : 0;
+                const minorPages = hasValidMinor ? (parseFloat(minorPagesCount) || 0) : 0;
+                const stationsPages = normalizedStations
+                    ? normalizedStations.reduce((sum, st) => sum + (Number(st.pagesCount) || 0), 0)
+                    : 0;
+                reviewDone = Number((majorPages + minorPages + stationsPages).toFixed(1));
                 if (reviewDone < 0) reviewDone = 0;
             }
 
@@ -1389,11 +1588,9 @@ export default function StudentDetailsPage() {
             let pastHifz = 0;
             let pastReview = 0;
             todaysSessions.forEach(s => {
-                if (s.hifzFromPage && s.hifzToPage) {
-                    pastHifz += (s.hifzToPage - s.hifzFromPage) + 1;
-                }
-                const sessionReview = (s.pagesCount || 0) - (s.hifzFromPage && s.hifzToPage ? (s.hifzToPage - s.hifzFromPage + 1) : 0);
-                pastReview += Math.max(0, sessionReview);
+                const b = getSessionPagesBreakdown(s);
+                pastHifz += b.hifzPages;
+                pastReview += b.totalReviewPages;
             });
 
             const totalHifzToday = hifzDone + pastHifz;
@@ -1407,54 +1604,68 @@ export default function StudentDetailsPage() {
 
             const isGoalAchieved = hifzMet && reviewMet;
 
-            const method = editingSessionId ? 'PUT' : 'POST';
-            const endpoint = editingSessionId ? `/api/sessions/${editingSessionId}` : '/api/sessions';
+            const sessionPayload = {
+                id: editingSessionId,
+                studentId,
+                // Only send hifz data if (includesHifz) AND (not Khatim) AND (not a Quranic Day session)
+                hifzSurah: (includesHifz && !isKhatim && !isQuranicDay) ? (editingSessionId && editingSessionData?.hifzSurah ? editingSessionData.hifzSurah : currentSurah?.name) : null,
+                hifzFromPage: (includesHifz && !isKhatim && !isQuranicDay) ? parseInt(hifzFromPage) : null,
+                hifzToPage: (includesHifz && !isKhatim && !isQuranicDay) ? parseInt(hifzToPage) : null,
+                hifzFromAyah: (includesHifz && !isKhatim && !isQuranicDay) ? parseInt(hifzFromAyah) : null,
+                hifzToAyah: (includesHifz && !isKhatim && !isQuranicDay) ? parseInt(hifzToAyah) : null,
+
+                murajaahFromSurah: hasValidPrimaryMajor ? fromSurahName : null,
+                murajaahFromAyah: hasValidPrimaryMajor ? parseInt(mFromAyah) : null,
+                murajaahToSurah: hasValidPrimaryMajor ? toSurahName : null,
+                murajaahToAyah: hasValidPrimaryMajor ? parseInt(mToAyah) : null,
+
+                minorMurajaahFromSurah: hasValidMinor ? minorFromSurahName : null,
+                minorMurajaahFromAyah: hasValidMinor ? parseInt(minorMFromAyah) : null,
+                minorMurajaahToSurah: hasValidMinor ? minorToSurahName : null,
+                minorMurajaahToAyah: hasValidMinor ? parseInt(minorMToAyah) : null,
+
+                minorErrorsCount: hasValidMinor ? (parseInt(minorErrors) || 0) : 0,
+                minorAlertsCount: hasValidMinor ? (parseInt(minorAlerts) || 0) : 0,
+                minorCleanPagesCount: hasValidMinor ? (parseFloat(minorCleanPages) || 0) : 0,
+
+                // Summary Stats (Total of Hifz + Murajaah)
+                pagesCount: Number((reviewDone + (includesHifz ? hifzDone : 0)).toFixed(1)),
+                resultString: `${(reviewDone + (includesHifz ? hifzDone : 0)).toFixed(1)} صفحة`,
+                notes,
+                errorsCount: hasValidPrimaryMajor ? (parseInt(errorsCount) || 0) : 0,
+                alertsCount: hasValidPrimaryMajor ? (parseInt(alertsCount) || 0) : 0,
+                cleanPagesCount: hasValidPrimaryMajor ? (parseFloat(cleanPagesCount) || 0) : 0,
+
+                // Specific Breakdowns (kept for record)
+                hifzErrors: (includesHifz && !isKhatim && !isQuranicDay) ? (parseInt(hifzErrors) || 0) : 0,
+                hifzAlerts: (includesHifz && !isKhatim && !isQuranicDay) ? (parseInt(hifzAlerts) || 0) : 0,
+                hifzCleanPages: (includesHifz && !isKhatim && !isQuranicDay) ? (parseFloat(hifzCleanPages) || 0) : 0,
+                isFinishedSurah: includesHifz ? isFinishedSurah : false,
+                isGoalAchieved,
+                quranicEventId: isQuranicDaySession ? activeEvent?.id : null,
+                sessionDate: sessionDate ? new Date(sessionDate).toISOString() : null,
+                stations: normalizedStations
+            };
+
+            const isApprovingPending = Boolean(activePendingSessionId);
+            const method = isApprovingPending ? 'POST' : (editingSessionId ? 'PUT' : 'POST');
+            const endpoint = isApprovingPending
+                ? '/api/self-recording'
+                : (editingSessionId ? `/api/sessions/${editingSessionId}` : '/api/sessions');
+
+            const requestBody = isApprovingPending
+                ? {
+                    action: 'APPROVE_SESSION',
+                    pendingId: activePendingSessionId,
+                    overridePayload: sessionPayload,
+                    overrideMistakesPayload: pendingMushafMistakesRef.current
+                }
+                : sessionPayload;
 
             const response = await fetch(endpoint, {
                 method: method,
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    id: editingSessionId,
-                    studentId,
-                    // Only send hifz data if (includesHifz) AND (not Khatim) AND (not a Quranic Day session)
-                    hifzSurah: (includesHifz && !isKhatim && !isQuranicDay) ? (editingSessionId && editingSessionData?.hifzSurah ? editingSessionData.hifzSurah : currentSurah?.name) : null,
-                    hifzFromPage: (includesHifz && !isKhatim && !isQuranicDay) ? parseInt(hifzFromPage) : null,
-                    hifzToPage: (includesHifz && !isKhatim && !isQuranicDay) ? parseInt(hifzToPage) : null,
-                    hifzFromAyah: (includesHifz && !isKhatim && !isQuranicDay) ? parseInt(hifzFromAyah) : null,
-                    hifzToAyah: (includesHifz && !isKhatim && !isQuranicDay) ? parseInt(hifzToAyah) : null,
-
-                    murajaahFromSurah: (includesReview && (murajaahType === 'MAJOR' || murajaahType === 'BOTH')) ? fromSurahName : null,
-                    murajaahFromAyah: (includesReview && (murajaahType === 'MAJOR' || murajaahType === 'BOTH')) ? parseInt(mFromAyah) : null,
-                    murajaahToSurah: (includesReview && (murajaahType === 'MAJOR' || murajaahType === 'BOTH')) ? toSurahName : null,
-                    murajaahToAyah: (includesReview && (murajaahType === 'MAJOR' || murajaahType === 'BOTH')) ? parseInt(mToAyah) : null,
-
-                    minorMurajaahFromSurah: (includesReview && (murajaahType === 'MINOR' || murajaahType === 'BOTH')) ? minorFromSurahName : null,
-                    minorMurajaahFromAyah: (includesReview && (murajaahType === 'MINOR' || murajaahType === 'BOTH')) ? parseInt(minorMFromAyah) : null,
-                    minorMurajaahToSurah: (includesReview && (murajaahType === 'MINOR' || murajaahType === 'BOTH')) ? minorToSurahName : null,
-                    minorMurajaahToAyah: (includesReview && (murajaahType === 'MINOR' || murajaahType === 'BOTH')) ? parseInt(minorMToAyah) : null,
-
-                    minorErrorsCount: (includesReview && (murajaahType === 'MINOR' || murajaahType === 'BOTH')) ? (parseInt(minorErrors) || 0) : 0,
-                    minorAlertsCount: (includesReview && (murajaahType === 'MINOR' || murajaahType === 'BOTH')) ? (parseInt(minorAlerts) || 0) : 0,
-                    minorCleanPagesCount: (includesReview && (murajaahType === 'MINOR' || murajaahType === 'BOTH')) ? (parseFloat(minorCleanPages) || 0) : 0,
-
-                    // Summary Stats (Total of Hifz + Murajaah)
-                    pagesCount: reviewDone + (includesHifz ? hifzDone : 0),
-                    resultString: `${(reviewDone + (includesHifz ? hifzDone : 0)).toFixed(1)} صفحة`,
-                    notes,
-                    errorsCount: (includesReview && (murajaahType === 'MAJOR' || murajaahType === 'BOTH')) ? (parseInt(errorsCount) || 0) : 0,
-                    alertsCount: (includesReview && (murajaahType === 'MAJOR' || murajaahType === 'BOTH')) ? (parseInt(alertsCount) || 0) : 0,
-                    cleanPagesCount: (includesReview && (murajaahType === 'MAJOR' || murajaahType === 'BOTH')) ? (parseFloat(cleanPagesCount) || 0) : 0,
-
-                    // Specific Breakdowns (kept for record)
-                    hifzErrors: (includesHifz && !isKhatim && !isQuranicDay) ? (parseInt(hifzErrors) || 0) : 0,
-                    hifzAlerts: (includesHifz && !isKhatim && !isQuranicDay) ? (parseInt(hifzAlerts) || 0) : 0,
-                    hifzCleanPages: (includesHifz && !isKhatim && !isQuranicDay) ? (parseFloat(hifzCleanPages) || 0) : 0,
-                    isFinishedSurah: includesHifz ? isFinishedSurah : false,
-                    isGoalAchieved,
-                    quranicEventId: isQuranicDaySession ? activeEvent?.id : null,
-                    sessionDate: sessionDate ? new Date(sessionDate).toISOString() : null,
-                    stations: extraStations
-                })
+                body: JSON.stringify(requestBody)
             });
 
             if (response.ok) {
@@ -1467,7 +1678,8 @@ export default function StudentDetailsPage() {
                     return true;
                 });
 
-                if (pendingMistakePayloads.length > 0) {
+                // Auto points & Mushaf mistakes are handled server-side inside /api/self-recording when approving a pending session
+                if (!isApprovingPending && pendingMistakePayloads.length > 0) {
                     try {
                         const incrementedRanges = new Set();
                         for (const [, payload] of pendingMistakePayloads) {
@@ -1532,7 +1744,7 @@ export default function StudentDetailsPage() {
                 }
 
                 // Auto points logic
-                if (!editingSessionId && student?.halaqaId) {
+                if (!isApprovingPending && !editingSessionId && student?.halaqaId) {
                     try {
                         const settingsRes = await fetch(`/api/auto-points/settings?halaqaId=${student.halaqaId}`);
                         if (settingsRes.ok) {
@@ -1575,7 +1787,14 @@ export default function StudentDetailsPage() {
                     } catch (e) { console.error('Auto points error:', e); }
                 }
 
-                toast.success(editingSessionId ? 'تم تحديث التسميع بنجاح' : 'تم تسجيل التسميع بنجاح');
+                if (isApprovingPending) {
+                    setStudentPendingSessions(prev => prev.filter(p => p.id !== activePendingSessionId));
+                    setActivePendingSessionId(null);
+                    pendingMushafMistakesRef.current = {};
+                    toast.success('تم تعديل واعتماد جلسة الطالب بنجاح');
+                } else {
+                    toast.success(editingSessionId ? 'تم تحديث التسميع بنجاح' : 'تم تسجيل التسميع بنجاح');
+                }
                 setNotes('');
                 setHifzErrors(0);
                 setHifzAlerts(0);
@@ -1586,6 +1805,7 @@ export default function StudentDetailsPage() {
                 setMinorErrors(0);
                 setMinorAlerts(0);
                 setMinorCleanPages(0);
+                setExtraStations([]);
                 setIsSessionActive(false);
                 isLoadedFromPlanRef.current = false;
                 setSessionType(null);
@@ -1594,6 +1814,9 @@ export default function StudentDetailsPage() {
 
                 fetchStudent();
                 fetchHistory();
+            } else {
+                const errData = await response.json().catch(() => ({}));
+                toast.error(errData?.error || 'حدث خطأ أثناء حفظ الجلسة');
             }
         } catch (error) {
             toast.error('خطأ في الحفظ');
@@ -1613,8 +1836,11 @@ export default function StudentDetailsPage() {
             setSessionDate(localISOTime);
         }
 
+        const loadedStations = parseSessionStations(session.stations);
+        const hasMajorOrStations = Boolean(session.murajaahFromSurah) || loadedStations.length > 0;
+
         let sType = null;
-        if (session.hifzSurah && (session.murajaahFromSurah || session.minorMurajaahFromSurah)) {
+        if (session.hifzSurah && (hasMajorOrStations || session.minorMurajaahFromSurah)) {
             sType = 'BOTH';
         } else if (session.hifzSurah) {
             sType = 'HIFZ';
@@ -1623,7 +1849,7 @@ export default function StudentDetailsPage() {
         }
         setSessionType(sType);
 
-        if (session.murajaahFromSurah && session.minorMurajaahFromSurah) {
+        if (hasMajorOrStations && session.minorMurajaahFromSurah) {
             setMurajaahType('BOTH');
         } else if (session.minorMurajaahFromSurah) {
             setMurajaahType('MINOR');
@@ -1651,6 +1877,14 @@ export default function StudentDetailsPage() {
             setErrorsCount(session.errorsCount || 0);
             setAlertsCount(session.alertsCount || 0);
             setCleanPagesCount(session.cleanPagesCount || 0);
+        } else {
+            setMFromSurah('');
+            setMToSurah('');
+            setMFromAyah('');
+            setMToAyah('');
+            setErrorsCount(0);
+            setAlertsCount(0);
+            setCleanPagesCount(0);
         }
 
         if (session.minorMurajaahFromSurah) {
@@ -1663,7 +1897,17 @@ export default function StudentDetailsPage() {
             setMinorErrors(session.minorErrorsCount || 0);
             setMinorAlerts(session.minorAlertsCount || 0);
             setMinorCleanPages(session.minorCleanPagesCount || 0);
+        } else {
+            setMinorMFromSurah('');
+            setMinorMToSurah('');
+            setMinorMFromAyah('');
+            setMinorMToAyah('');
+            setMinorErrors(0);
+            setMinorAlerts(0);
+            setMinorCleanPages(0);
         }
+
+        setExtraStations(loadedStations);
 
         setNotes(session.notes || '');
         setIsSessionActive(true);
@@ -1794,6 +2038,21 @@ export default function StudentDetailsPage() {
                 {/* Actions */}
                 <div className="flex flex-wrap justify-center md:justify-end gap-3 mb-4">
                     <button
+                        onClick={handleToggleStudentSelfRecord}
+                        disabled={togglingSelfRecord}
+                        className={`flex-1 min-w-[140px] justify-center px-4 py-2 rounded-xl font-bold transition-colors flex items-center gap-2 border ${
+                            canSelfRecord
+                                ? 'bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 border-teal-300 dark:border-teal-700 hover:bg-teal-100'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200'
+                        }`}
+                        title="السماح أو المنع للطالب من تسجيل تسميعه ذاتياً"
+                    >
+                        <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                        <span>{togglingSelfRecord ? 'جاري التحديث...' : (canSelfRecord ? 'التسجيل الذاتي: مفعّل' : 'تفعيل التسجيل الذاتي')}</span>
+                    </button>
+                    <button
                         onClick={() => setShowEditModal(true)}
                         className="flex-1 min-w-[120px] justify-center px-4 py-2 bg-indigo-50 text-indigo-600 rounded-xl font-bold hover:bg-indigo-100 transition-colors flex items-center gap-2"
                     >
@@ -1862,6 +2121,128 @@ export default function StudentDetailsPage() {
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
                     {/* Recording Form */}
                     <div className="lg:col-span-2 space-y-10">
+                        {/* Pending Self-Recorded Sessions for this Student */}
+                        {studentPendingSessions.length > 0 && (
+                            <div className="premium-glass rounded-[2.5rem] p-6 sm:p-7 border border-amber-200/80 dark:border-slate-700/80 bg-amber-50/40 dark:bg-slate-900/60 space-y-4">
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                        </div>
+                                        <div>
+                                            <h3 className="text-lg font-black text-slate-800 dark:text-slate-100">
+                                                جلسات مسجلة من الطالب بانتظار اعتمادك ({studentPendingSessions.length})
+                                            </h3>
+                                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                                                يمكنك اعتمادها مباشرة أو تحميلها في النموذج لتعديلها قبل الاعتماد
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-3">
+                                    {studentPendingSessions.map((ps) => {
+                                        const p = ps.payload || {};
+                                        const stList = parseSessionStations(p.stations);
+                                        const primaryMajorP = p.murajaahFromSurah
+                                            ? calculateRangePages(p.murajaahFromSurah, p.murajaahFromAyah || 1, p.murajaahToSurah || p.murajaahFromSurah, p.murajaahToAyah || 999)
+                                            : 0;
+                                        const stationsP = Number(stList.reduce((sum, st) => sum + (Number(st.pagesCount) || 0), 0).toFixed(1));
+                                        const combinedMajorP = Number((primaryMajorP + stationsP).toFixed(1));
+                                        const isBusy = approvingPendingId === ps.id;
+                                        return (
+                                            <div key={ps.id} className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-sm space-y-3">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <span className="px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-black">
+                                                        بانتظار الاعتماد • {p.pagesCount || 0} صفحة
+                                                    </span>
+                                                    <span className="text-xs font-medium text-slate-400">
+                                                        {new Date(ps.createdAt).toLocaleString('ar-SA')}
+                                                    </span>
+                                                </div>
+
+                                                <div className="text-xs font-bold text-slate-700 dark:text-slate-200 space-y-1 bg-slate-50 dark:bg-slate-900/70 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700">
+                                                    {p.recitedToTeacherName && (
+                                                        <div className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5 pb-0.5">
+                                                            <svg className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                                            </svg>
+                                                            <span>سمّع الحفظ عند: أ. {p.recitedToTeacherName}</span>
+                                                        </div>
+                                                    )}
+                                                    {p.hifzSurah && (
+                                                        <div className="text-emerald-700 dark:text-emerald-400">
+                                                            حفظ جديد: سورة {p.hifzSurah} (ص {p.hifzFromPage}-{p.hifzToPage} / آية {p.hifzFromAyah}-{p.hifzToAyah}) • أخطاء: {p.hifzErrors || 0} • تنبيهات: {p.hifzAlerts || 0}
+                                                        </div>
+                                                    )}
+                                                    {p.murajaahFromSurah && (
+                                                        <div className="text-indigo-700 dark:text-indigo-400">
+                                                            مراجعة كبرى: {p.murajaahFromSurah} ({p.murajaahFromAyah}) ← {p.murajaahToSurah} ({p.murajaahToAyah}) ({primaryMajorP} ص) • أخطاء: {p.errorsCount || 0} • تنبيهات: {p.alertsCount || 0}
+                                                        </div>
+                                                    )}
+                                                    {p.minorMurajaahFromSurah && (
+                                                        <div className="text-sky-700 dark:text-sky-400">
+                                                            مراجعة صغرى: {p.minorMurajaahFromSurah} ({p.minorMurajaahFromAyah}) ← {p.minorMurajaahToSurah} ({p.minorMurajaahToAyah}) • أخطاء: {p.minorErrorsCount || 0} • تنبيهات: {p.minorAlertsCount || 0}
+                                                        </div>
+                                                    )}
+                                                    {stList.map((st, idx) => (
+                                                        <div key={idx} className="text-teal-700 dark:text-teal-400">
+                                                            + محطة إضافية {stList.length > 1 ? idx + 1 : ''}: {st.fromSurahName} ({st.fromAyah}) ← {st.toSurahName} ({st.toAyah}) ({st.pagesCount} ص) • أخطاء: {st.errors || 0} • تنبيهات: {st.alerts || 0}
+                                                        </div>
+                                                    ))}
+                                                    {((p.murajaahFromSurah && stList.length > 0) || stList.length > 1) && (
+                                                        <div className="text-[11px] font-black text-indigo-600 dark:text-indigo-300 pt-0.5">
+                                                            إجمالي المراجعة الكبرى: {combinedMajorP} ص
+                                                        </div>
+                                                    )}
+                                                    {p.notes && (
+                                                        <div className="text-slate-400 italic pt-1">ملاحظة الطالب: &quot;{p.notes}&quot;</div>
+                                                    )}
+                                                </div>
+
+                                                <div className="flex flex-wrap gap-2">
+                                                    <button
+                                                        type="button"
+                                                        disabled={isBusy}
+                                                        onClick={() => handleApprovePendingDirect(ps.id)}
+                                                        className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl font-black text-xs flex items-center justify-center gap-1.5 transition-all"
+                                                    >
+                                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                                                        </svg>
+                                                        <span>{isBusy ? 'جاري الاعتماد...' : 'اعتماد مباشر'}</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={isBusy}
+                                                        onClick={() => loadPendingSessionIntoForm(ps)}
+                                                        className="py-2.5 px-4 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 border border-indigo-200/70 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 transition-all"
+                                                    >
+                                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                                        </svg>
+                                                        <span>تعديل في النموذج</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={isBusy}
+                                                        onClick={() => handleRejectPending(ps.id)}
+                                                        className="py-2.5 px-4 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200/70 dark:border-rose-500/30 text-rose-600 dark:text-rose-300 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 transition-all"
+                                                    >
+                                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
+                                                        </svg>
+                                                        <span>رفض</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
                         {!isSessionActive ? (
                             <div className="premium-glass rounded-[3rem] p-12 text-center relative overflow-hidden group">
                                 <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-teal-500/5 opacity-0 group-hover:opacity-100 transition-opacity"></div>
@@ -1909,6 +2290,14 @@ export default function StudentDetailsPage() {
                             </div>
                         ) : (
                             <form onSubmit={handleSaveSession} className="premium-glass rounded-[2rem] sm:rounded-[3rem] p-4 sm:p-6 md:p-10 relative animate-in fade-in slide-in-from-bottom-4 duration-500">
+                                {activePendingSessionId && (
+                                    <div className="mb-6 p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 flex items-center gap-3 text-amber-800 dark:text-amber-300 text-xs sm:text-sm font-black">
+                                        <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                        </svg>
+                                        <span>أنت تراجع الآن جلسة مسجلة من الطالب — عند الحفظ سيتم اعتمادها وإدراجها في السجل</span>
+                                    </div>
+                                )}
                                 <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-6 sm:mb-10">
                                     <h2 className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-white flex items-center gap-3 sm:gap-4">
                                         <span className="p-2 sm:p-3 bg-emerald-100 dark:bg-emerald-900/30 rounded-2xl">✍️</span>
@@ -2488,10 +2877,11 @@ export default function StudentDetailsPage() {
                                                                     <div>
                                                                         <label className="block text-xs font-bold text-indigo-400 mb-2 mr-2">من سورة</label>
                                                                         <select
-                                                                            value={mFromSurah || 1}
-                                                                            onChange={e => setMFromSurah(parseInt(e.target.value))}
+                                                                            value={mFromSurah || ''}
+                                                                            onChange={e => setMFromSurah(e.target.value === '' ? '' : parseInt(e.target.value))}
                                                                             className="w-full px-6 py-4 bg-indigo-50/50 dark:bg-slate-800 border-2 border-transparent focus:border-indigo-400 rounded-2xl outline-none transition-all font-bold dark:text-white"
                                                                         >
+                                                                            <option value="" className="text-slate-500 dark:bg-slate-900">بدون مراجعة كبرى أساسية (اكتفاء بالمحطات)</option>
                                                                             {reviewableSurahs.map(s => <option key={s.id} value={s.id} className="text-slate-900 dark:text-white dark:bg-slate-900">{s.name}</option>)}
                                                                         </select>
                                                                     </div>
@@ -2524,8 +2914,13 @@ export default function StudentDetailsPage() {
                                                                     <div>
                                                                         <label className="block text-xs font-bold text-indigo-400 mb-2 mr-2">إلى سورة</label>
                                                                         <select
-                                                                            value={mToSurah || 1}
+                                                                            value={mToSurah || ''}
                                                                             onChange={e => {
+                                                                                if (e.target.value === '') {
+                                                                                    setMToSurah('');
+                                                                                    setMToAyah('');
+                                                                                    return;
+                                                                                }
                                                                                 const surahId = parseInt(e.target.value);
                                                                                 const s = quranData.find(x => x.id === surahId);
                                                                                 // Batch update to prevent flickering
@@ -2534,6 +2929,7 @@ export default function StudentDetailsPage() {
                                                                             }}
                                                                             className="w-full px-6 py-4 bg-indigo-50/50 dark:bg-slate-800 border-2 border-transparent focus:border-indigo-400 rounded-2xl outline-none transition-all font-bold dark:text-white"
                                                                         >
+                                                                            <option value="" className="text-slate-500 dark:bg-slate-900">اختر السورة...</option>
                                                                             {reviewableSurahs.map(s => <option key={s.id} value={s.id} className="text-slate-900 dark:text-white dark:bg-slate-900">{s.name}</option>)}
                                                                         </select>
                                                                     </div>
@@ -2578,17 +2974,31 @@ export default function StudentDetailsPage() {
                                                                 </div>
 
                                                                 {/* Major Auto Calc */}
-                                                                <div className="bg-indigo-50/50 dark:bg-slate-800/50 p-4 rounded-2xl border-2 border-dashed border-indigo-200 dark:border-indigo-800 flex justify-between items-center mt-4">
-                                                                    <div>
-                                                                        <span className="text-xs font-black text-indigo-400 uppercase tracking-widest block mb-1">النتيجة (كبرى)</span>
-                                                                        <div className="text-lg font-black text-indigo-700 dark:text-indigo-300">
-                                                                            {resultString}
+                                                                {(() => {
+                                                                    const stPagesTotal = Number(extraStations.reduce((sum, st) => sum + calculateRangePages(st.fromSurah, st.fromAyah, st.toSurah, st.toAyah), 0).toFixed(1));
+                                                                    const primaryP = (mFromSurah && mToSurah && mFromAyah !== '' && mToAyah !== '') ? (parseFloat(pagesCount) || 0) : 0;
+                                                                    const combinedP = Number((primaryP + stPagesTotal).toFixed(1));
+                                                                    return (
+                                                                        <div className="bg-indigo-50/50 dark:bg-slate-800/50 p-4 rounded-2xl border-2 border-dashed border-indigo-200 dark:border-indigo-800 flex flex-wrap justify-between items-center gap-2 mt-4">
+                                                                            <div>
+                                                                                <span className="text-xs font-black text-indigo-400 uppercase tracking-widest block mb-1">
+                                                                                    {stPagesTotal > 0 ? 'النتيجة (المراجعة الكبرى الشاملة)' : 'النتيجة (كبرى)'}
+                                                                                </span>
+                                                                                <div className="text-lg font-black text-indigo-700 dark:text-indigo-300">
+                                                                                    {stPagesTotal > 0 ? `${combinedP} صفحة` : resultString}
+                                                                                </div>
+                                                                                {stPagesTotal > 0 && (
+                                                                                    <div className="text-[11px] font-bold text-indigo-500/90 dark:text-indigo-300/80 mt-0.5">
+                                                                                        الأساسية {primaryP} ص + المحطات {stPagesTotal} ص = {combinedP} ص
+                                                                                    </div>
+                                                                                )}
+                                                                            </div>
+                                                                            <div className="text-[10px] font-bold text-indigo-400 premium-glass px-3 py-1.5 rounded-lg border border-indigo-100 dark:border-indigo-800">
+                                                                                {stPagesTotal > 0 ? `${combinedP} صفحات إجمالاً` : `${pagesCount} صفحات فعلياً`}
+                                                                            </div>
                                                                         </div>
-                                                                    </div>
-                                                                    <div className="text-[10px] font-bold text-indigo-400 premium-glass px-3 py-1.5 rounded-lg border border-indigo-100 dark:border-indigo-800">
-                                                                        {pagesCount} صفحات فعلياً
-                                                                    </div>
-                                                                </div>
+                                                                    );
+                                                                })()}
                                                             </div>
                                                         )}
 
@@ -2732,10 +3142,13 @@ export default function StudentDetailsPage() {
                                                         {!isQuranicDaySession && (
                                                             <div className="mt-4">
                                                                 <div className="flex justify-between items-center mb-4">
-                                                                    <h4 className="text-sm font-black text-indigo-500 px-2">محطات إضافية</h4>
+                                                                    <div>
+                                                                        <h4 className="text-sm font-black text-indigo-500 px-2">محطات إضافية</h4>
+                                                                        <p className="text-[10px] font-bold text-slate-400 px-2">تُحتسب تلقائياً ضمن المراجعة الكبرى</p>
+                                                                    </div>
                                                                     <button
                                                                         type="button"
-                                                                        onClick={() => setExtraStations([...extraStations, { id: Date.now(), fromSurah: 1, fromAyah: 1, toSurah: 1, toAyah: 1, errors: 0, alerts: 0, cleanPages: 0 }])}
+                                                                        onClick={() => setExtraStations([...extraStations, { id: Date.now(), fromSurah: 1, fromAyah: 1, toSurah: 1, toAyah: 1, pagesCount: 0.5, errors: 0, alerts: 0, cleanPages: 0.5 }])}
                                                                         className="px-3 py-1.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-slate-800 dark:text-indigo-400 dark:hover:bg-slate-700 text-xs font-bold rounded-lg transition-all"
                                                                     >
                                                                         + إضافة محطة
@@ -2744,21 +3157,20 @@ export default function StudentDetailsPage() {
                                                                 
                                                                 {extraStations.map((st, idx) => {
                                                                     const recalc = (s) => {
-                                                                        const startPos = getExactPosition(Number(s.fromSurah), Number(s.fromAyah), false);
-                                                                        const endPos = getExactPosition(Number(s.toSurah), Number(s.toAyah), true);
-                                                                        if (startPos === null || endPos === null) return { ...s, cleanPages: 0 };
-                                                                        let val = (endPos || 0) - (startPos || 0);
-                                                                        if (isNaN(val)) val = 0;
-                                                                        if (val < 0) val = Math.abs(val);
-                                                                        if (val === 0 && (Number(s.fromSurah) !== Number(s.toSurah) || Number(s.fromAyah) !== Number(s.toAyah))) val = 0.5;
-                                                                        const pagesCount = Math.ceil(val * 2) / 2;
-                                                                        const newClean = Math.max(0, pagesCount - (parseInt(s.errors) || 0) - (parseInt(s.alerts) || 0));
-                                                                        return { ...s, cleanPages: newClean };
+                                                                        const pagesCount = calculateRangePages(s.fromSurah, s.fromAyah, s.toSurah, s.toAyah);
+                                                                        const newClean = Math.max(0, Number((pagesCount - (parseInt(s.errors) || 0) - (parseInt(s.alerts) || 0)).toFixed(1)));
+                                                                        return { ...s, pagesCount, cleanPages: newClean };
                                                                     };
+                                                                    const stPages = calculateRangePages(st.fromSurah, st.fromAyah, st.toSurah, st.toAyah);
                                                                     return (
                                                                     <div key={st.id} className="p-4 premium-glass rounded-2xl border border-indigo-100 dark:border-indigo-800 shadow-sm mb-4 relative">
                                                                         <button type="button" onClick={() => setExtraStations(extraStations.filter(s => s.id !== st.id))} className="absolute top-2 left-2 w-6 h-6 flex items-center justify-center bg-red-50 text-red-500 hover:bg-red-100 rounded-full text-xs font-bold">✕</button>
-                                                                        <h5 className="text-xs font-bold text-slate-500 mb-3">محطة {idx + 1}</h5>
+                                                                        <div className="flex items-center gap-2 mb-3">
+                                                                            <h5 className="text-xs font-bold text-slate-500">محطة {idx + 1}</h5>
+                                                                            <span className="px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-500/30 text-[10px] font-black">
+                                                                                {stPages} صفحة • ضمن الكبرى
+                                                                            </span>
+                                                                        </div>
                                                                         
                                                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
                                                                             <div className="flex gap-2">
@@ -2782,6 +3194,19 @@ export default function StudentDetailsPage() {
                                                                         </div>
                                                                     </div>
                                                                 )})}
+                                                                {extraStations.length > 0 && (() => {
+                                                                    const stPagesTotal = Number(extraStations.reduce((sum, st) => sum + calculateRangePages(st.fromSurah, st.fromAyah, st.toSurah, st.toAyah), 0).toFixed(1));
+                                                                    const primaryP = (murajaahType === 'MAJOR' || murajaahType === 'BOTH') && mFromSurah && mToSurah && mFromAyah !== '' && mToAyah !== '' ? (parseFloat(pagesCount) || 0) : 0;
+                                                                    const combined = Number((primaryP + stPagesTotal).toFixed(1));
+                                                                    return (
+                                                                        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-teal-50/80 dark:bg-teal-900/20 border border-teal-200/80 dark:border-teal-700/50 text-xs font-black">
+                                                                            <span className="text-teal-700 dark:text-teal-300">إجمالي المحطات الإضافية: {stPagesTotal} صفحة</span>
+                                                                            {primaryP > 0 && (
+                                                                                <span className="text-indigo-700 dark:text-indigo-300">إجمالي المراجعة الكبرى الكلي: {combined} صفحة</span>
+                                                                            )}
+                                                                        </div>
+                                                                    );
+                                                                })()}
                                                             </div>
                                                         )}
                                                     </>
@@ -2822,7 +3247,7 @@ export default function StudentDetailsPage() {
                                         className="group relative w-full py-6 bg-slate-900 text-white rounded-[2rem] font-black text-2xl shadow-2xl shadow-slate-300 hover:bg-black transition-all active:scale-[0.98] disabled:opacity-50 overflow-hidden"
                                     >
                                         <span className="relative z-10 flex items-center justify-center gap-4">
-                                            {saving ? 'جاري الحفظ...' : editingSessionId ? 'تحديث تقرير اليوم 💎' : 'حفظ تقرير اليوم 💎'}
+                                            {saving ? 'جاري الحفظ...' : activePendingSessionId ? 'تعديل واعتماد جلسة الطالب' : editingSessionId ? 'تحديث تقرير اليوم 💎' : 'حفظ تقرير اليوم 💎'}
                                         </span>
                                         <div className="absolute inset-0 bg-gradient-to-r from-emerald-600 to-teal-500 opacity-0 group-hover:opacity-100 transition-opacity"></div>
                                     </button>
@@ -3088,6 +3513,14 @@ export default function StudentDetailsPage() {
                                                             <span className="text-[11px] text-slate-400 tabular-nums">
                                                                 {new Date(session.date).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' })}
                                                             </span>
+                                                            {session.hifzSurahEvaluations?.recordedByStudent && (
+                                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800/50 text-[10px] font-black">
+                                                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                                                    </svg>
+                                                                    <span>بتسجيل الطالب</span>
+                                                                </span>
+                                                            )}
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleEditSession(session)}
@@ -3141,28 +3574,85 @@ export default function StudentDetailsPage() {
                                                         </div>
                                                     )}
 
-                                                    {/* Major Murajaah */}
-                                                    {session.murajaahFromSurah && (
-                                                        <div className={session.hifzSurah ? "mt-3 pt-3 border-t border-slate-100 dark:border-slate-800" : "mb-0"}>
-                                                            {/* L1 */}
-                                                            <div className="text-[10px] font-bold text-indigo-500 uppercase tracking-wider mb-1">المراجعة الكبرى</div>
-                                                            {/* L2 */}
-                                                            <div className="text-[15px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
-                                                                {session.murajaahFromSurah}
-                                                                {session.murajaahFromAyah && <span className="text-xs font-normal text-slate-400 mx-1">(آية {session.murajaahFromAyah})</span>}
-                                                                <span className="text-slate-300 dark:text-slate-600 mx-2 font-light">←</span>
-                                                                {session.murajaahToSurah}
-                                                                {session.murajaahToAyah && <span className="text-xs font-normal text-slate-400 mx-1">({session.murajaahToAyah === 999 ? 'نهاية السورة' : `آية ${session.murajaahToAyah}`})</span>}
-                                                            </div>
-                                                        </div>
-                                                    )}
+                                                    {/* Major Murajaah + Extra Stations */}
+                                                    {(() => {
+                                                        const b = getSessionPagesBreakdown(session);
+                                                        if (!b.hasMajor) return null;
+                                                        return (
+                                                            <>
+                                                                {b.hasPrimaryMajor && (
+                                                                    <div className={session.hifzSurah ? "mt-3 pt-3 border-t border-slate-100 dark:border-slate-800" : "mb-0"}>
+                                                                        {/* L1 */}
+                                                                        <div className="flex items-center justify-between gap-2 mb-1">
+                                                                            <div className="text-[10px] font-bold text-indigo-500 uppercase tracking-wider">المراجعة الكبرى</div>
+                                                                            <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-[10px] font-black">{b.primaryMajorPages} ص</span>
+                                                                        </div>
+                                                                        {/* L2 */}
+                                                                        <div className="text-[15px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
+                                                                            {session.murajaahFromSurah}
+                                                                            {session.murajaahFromAyah && <span className="text-xs font-normal text-slate-400 mx-1">(آية {session.murajaahFromAyah})</span>}
+                                                                            <span className="text-slate-300 dark:text-slate-600 mx-2 font-light">←</span>
+                                                                            {session.murajaahToSurah}
+                                                                            {session.murajaahToAyah && <span className="text-xs font-normal text-slate-400 mx-1">({session.murajaahToAyah === 999 ? 'نهاية السورة' : `آية ${session.murajaahToAyah}`})</span>}
+                                                                        </div>
+                                                                    </div>
+                                                                )}
 
-                                                    {/* Minor Murajaah */}
-                                                    {session.minorMurajaahFromSurah && (
-                                                        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                                                            {/* L1 */}
-                                                            <div className="text-[10px] font-bold text-blue-400 uppercase tracking-wider mb-1">المراجعة الصغرى</div>
-                                                            {/* L2 */}
+                                                                {b.hasMinor && (
+                                                                    <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                                                                        {/* L1 */}
+                                                                        <div className="flex items-center justify-between gap-2 mb-1">
+                                                                            <div className="text-[10px] font-bold text-blue-400 uppercase tracking-wider">المراجعة الصغرى</div>
+                                                                            <span className="px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-300 text-[10px] font-black">{b.minorPages} ص</span>
+                                                                        </div>
+                                                                        {/* L2 */}
+                                                                        <div className="text-[15px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
+                                                                            {session.minorMurajaahFromSurah}
+                                                                            {session.minorMurajaahFromAyah && <span className="text-xs font-normal text-slate-400 mx-1">(آية {session.minorMurajaahFromAyah})</span>}
+                                                                            <span className="text-slate-300 dark:text-slate-600 mx-2 font-light">←</span>
+                                                                            {session.minorMurajaahToSurah}
+                                                                            {session.minorMurajaahToAyah && <span className="text-xs font-normal text-slate-400 mx-1">({session.minorMurajaahToAyah === 999 ? 'نهاية السورة' : `آية ${session.minorMurajaahToAyah}`})</span>}
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+
+                                                                {b.hasStations && (
+                                                                    <div className={(session.hifzSurah || b.hasPrimaryMajor || b.hasMinor) ? "mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3" : "space-y-3"}>
+                                                                        {b.stationsList.map((st, i) => (
+                                                                            <div key={st.id || i}>
+                                                                                <div className="flex items-center justify-between gap-2 mb-1">
+                                                                                    <div className="text-[10px] font-bold text-teal-500 uppercase tracking-wider">+ محطة إضافية {b.stationsList.length > 1 ? i + 1 : ''} (ضمن الكبرى)</div>
+                                                                                    <span className="px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 text-[10px] font-black">{st.pagesCount} ص</span>
+                                                                                </div>
+                                                                                <div className="text-[15px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
+                                                                                    {st.fromSurahName}
+                                                                                    {st.fromAyah && <span className="text-xs font-normal text-slate-400 mx-1">(آية {st.fromAyah})</span>}
+                                                                                    <span className="text-slate-300 dark:text-slate-600 mx-2 font-light">←</span>
+                                                                                    {st.toSurahName}
+                                                                                    {st.toAyah && <span className="text-xs font-normal text-slate-400 mx-1">({st.toAyah})</span>}
+                                                                                </div>
+                                                                            </div>
+                                                                        ))}
+                                                                        {((b.hasPrimaryMajor && b.hasStations) || b.stationsList.length > 1) && (
+                                                                            <div className="pt-1">
+                                                                                <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-black">
+                                                                                    إجمالي المراجعة الكبرى: {b.majorPages} ص
+                                                                                </span>
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                )}
+                                                            </>
+                                                        );
+                                                    })()}
+
+                                                    {/* Minor only (when !b.hasMajor) */}
+                                                    {session.minorMurajaahFromSurah && !getSessionPagesBreakdown(session).hasMajor && (
+                                                        <div className={session.hifzSurah ? "mt-3 pt-3 border-t border-slate-100 dark:border-slate-800" : "mb-0"}>
+                                                            <div className="flex items-center justify-between gap-2 mb-1">
+                                                                <div className="text-[10px] font-bold text-blue-400 uppercase tracking-wider">المراجعة الصغرى</div>
+                                                                <span className="px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-300 text-[10px] font-black">{getSessionPagesBreakdown(session).minorPages} ص</span>
+                                                            </div>
                                                             <div className="text-[15px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
                                                                 {session.minorMurajaahFromSurah}
                                                                 {session.minorMurajaahFromAyah && <span className="text-xs font-normal text-slate-400 mx-1">(آية {session.minorMurajaahFromAyah})</span>}
@@ -3170,28 +3660,6 @@ export default function StudentDetailsPage() {
                                                                 {session.minorMurajaahToSurah}
                                                                 {session.minorMurajaahToAyah && <span className="text-xs font-normal text-slate-400 mx-1">({session.minorMurajaahToAyah === 999 ? 'نهاية السورة' : `آية ${session.minorMurajaahToAyah}`})</span>}
                                                             </div>
-                                                        </div>
-                                                    )}
-
-                                                    {/* Extra Stations */}
-                                                    {session.stations && session.stations.length > 0 && (
-                                                        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                                                            {session.stations.map((st, i) => {
-                                                                const sFrom = quranData.find(x => x.id === st.fromSurah)?.name || `سورة ${st.fromSurah}`;
-                                                                const sTo = quranData.find(x => x.id === st.toSurah)?.name || `سورة ${st.toSurah}`;
-                                                                return (
-                                                                    <div key={i}>
-                                                                        <div className="text-[10px] font-bold text-teal-500 uppercase tracking-wider mb-1">محطة إضافية {session.stations.length > 1 ? i + 1 : ''}</div>
-                                                                        <div className="text-[15px] font-bold text-slate-800 dark:text-slate-100 leading-snug">
-                                                                            {sFrom}
-                                                                            {st.fromAyah && <span className="text-xs font-normal text-slate-400 mx-1">(آية {st.fromAyah})</span>}
-                                                                            <span className="text-slate-300 dark:text-slate-600 mx-2 font-light">←</span>
-                                                                            {sTo}
-                                                                            {st.toAyah && <span className="text-xs font-normal text-slate-400 mx-1">({st.toAyah === 999 ? 'نهاية السورة' : `آية ${st.toAyah}`})</span>}
-                                                                        </div>
-                                                                    </div>
-                                                                );
-                                                            })}
                                                         </div>
                                                     )}
 
@@ -3364,6 +3832,7 @@ export default function StudentDetailsPage() {
                                     setSessionType(null);
                                     setEditingSessionId(null);
                                     setEditingSessionData(null);
+                                    setActivePendingSessionId(null);
                                     setShowCancelModal(false);
                                 }}
                                 className="flex-1 py-4 bg-red-500 text-white rounded-2xl font-black hover:bg-red-600 transition-all active:scale-95 shadow-lg shadow-red-100 dark:shadow-none"
@@ -3718,6 +4187,69 @@ export default function StudentDetailsPage() {
                 studentId={studentId}
                 teacherId={user?.id}
             />
+
+            {pendingToRejectId !== null && (
+                <div
+                    dir="rtl"
+                    className="fixed inset-0 flex items-center justify-center p-4"
+                    style={{ zIndex: 10050 }}
+                >
+                    <div
+                        className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
+                        onClick={() => {
+                            if (approvingPendingId === null) setPendingToRejectId(null);
+                        }}
+                    />
+                    <div className="relative z-10 w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0d1522] p-6 shadow-2xl">
+                        <div className="flex items-start gap-4">
+                            <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400">
+                                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                                </svg>
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                                    رفض وحذف طلب التسميع
+                                </h3>
+                                <p className="mt-1.5 text-sm font-medium leading-relaxed text-slate-600 dark:text-slate-300">
+                                    هل أنت متأكد من رفض وحذف طلب التسميع هذا نهائياً؟ لا يمكن التراجع عن هذا الإجراء.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="mt-6 flex items-center justify-end gap-2.5">
+                            <button
+                                type="button"
+                                disabled={approvingPendingId !== null}
+                                onClick={() => setPendingToRejectId(null)}
+                                className="px-4 py-2.5 rounded-xl text-sm font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+                            >
+                                إلغاء
+                            </button>
+                            <button
+                                type="button"
+                                disabled={approvingPendingId !== null}
+                                onClick={executeRejectPending}
+                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-black text-white bg-rose-600 hover:bg-rose-500 shadow-lg shadow-rose-600/20 transition-all disabled:opacity-60"
+                            >
+                                {approvingPendingId !== null ? (
+                                    <>
+                                        <span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                                        <span>جاري الحذف...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                        </svg>
+                                        <span>رفض وحذف</span>
+                                    </>
+                                )}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

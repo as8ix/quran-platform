@@ -429,7 +429,17 @@ export async function POST(request) {
             ? username 
             : `std_${nextDisplayId}_${Math.floor(Math.random() * 1000)}`;
 
-        const hashedPassword = await bcrypt.hash(password || '123', 10);
+        const targetMosqueId = parseInt(body.mosqueId) || Number(request.headers.get('x-mosque-id')) || 1;
+
+        // Quota Enforcement for Students
+        const { checkMosqueQuota } = await import('@/app/lib/subscription');
+        const quota = await checkMosqueQuota(prisma, targetMosqueId, 'students');
+        if (!quota.allowed) {
+            return NextResponse.json(
+                { error: `لقد بلغت الحد الأقصى للطلاب في باقتك (${quota.max} طالباً). يرجى ترقية الباقة لإضافة المزيد من الطلاب 🚀` },
+                { status: 403 }
+            );
+        }
 
         const newStudent = await prisma.student.create({
             data: {

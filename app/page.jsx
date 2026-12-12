@@ -4,6 +4,7 @@ import ScrollRevealInit from '@/app/components/ScrollRevealInit';
 import AnimatedCounter from '@/app/components/AnimatedCounter';
 import LandingNavLinks from '@/app/components/LandingNavLinks';
 import ThemeToggleBtn from '@/app/components/ThemeToggleBtn';
+import PlatformRolesShowcase from '@/app/components/PlatformRolesShowcase';
 
 export const revalidate = 3600; // إحصائيات الصفحة الرئيسية تُحدَّث كل ساعة
 
@@ -57,58 +58,74 @@ export default async function LandingPage() {
       borderColor: 'border-slate-200 dark:border-slate-700',
       bgCard: 'bg-white dark:bg-slate-900',
       features: [
-        'حلقة واحدة',
-        'حتى 30 طالب',
-        'تسجيل الحفظ والمراجعة',
-        'تقارير أساسية',
-        'لوحة تحكم المعلم',
-        'دعم فني عبر الواتساب',
+        'حلقة واحدة (معلم فقط)',
+        'حتى 30 طالباً',
+        'تسجيل الحفظ والمراجعة والأخطاء',
+        'الخطط القرآنية ومتابعة الإنجاز',
+        'التحضير والغياب اليومي اليدوي',
+        'عجلة الحظ لاختيار الطلاب',
+        'لوحة تحكم المعلم وتقارير الحلقة',
+        'دعم فني',
       ],
-      notIncluded: ['إشعارات WhatsApp', 'نظام النقاط', 'الأيام القرآنية'],
-      badge: null,
+      notIncluded: [
+        'لوحة تحكم المشرف',
+        'حسابات دخول الطلاب',
+        'نظام النقاط والتحفيز',
+        'الاختبارات والشهادات',
+      ],
+      badge: 'للمعلم الفردي',
       whatsappMsg: 'السلام عليكم، أرغب في الاشتراك في الباقة الأساسية لمنصة مُعِين (150 ر.س/شهر)',
     },
     {
-      name: 'المتقدمة',
-      price: '400',
-      period: 'شهرياً',
-      yearlyPrice: '4,000',
-      color: 'from-emerald-600 to-teal-600',
-      borderColor: 'border-emerald-300 dark:border-emerald-700',
-      bgCard: 'bg-emerald-50/50 dark:bg-emerald-950/30',
-      features: [
-        'حتى 5 حلقات',
-        'حتى 150 طالب',
-        'جميع ميزات الأساسية',
-        'إشعارات WhatsApp تلقائية',
-        'تقارير متقدمة + تصدير Excel',
-        'نظام النقاط التحفيزي',
-        'لوحة المشرف الكاملة',
-      ],
-      notIncluded: ['الأيام القرآنية'],
-      badge: null,
-      whatsappMsg: 'السلام عليكم، أرغب في الاشتراك في الباقة المتقدمة لمنصة مُعِين (400 ر.س/شهر)',
-    },
-    {
       name: 'الاحترافية',
-      price: '800',
+      price: '600',
       period: 'شهرياً',
-      yearlyPrice: '8,000',
+      yearlyPrice: '6,000',
+      featured: true,
       color: 'from-amber-500 to-orange-600',
-      borderColor: 'border-amber-300 dark:border-amber-700',
-      bgCard: 'bg-amber-50/30 dark:bg-amber-950/20',
+      borderColor: 'border-amber-400 dark:border-amber-500',
+      bgCard: 'bg-gradient-to-b from-amber-50/70 via-white to-white dark:from-amber-950/30 dark:via-slate-900 dark:to-slate-900',
       features: [
         'حلقات غير محدودة',
         'طلاب غير محدودين',
-        'جميع ميزات المتقدمة',
-        'الأيام القرآنية والمسابقات',
-        'شهادات خيركم',
-        'تقارير PDF + Excel مخصصة',
-        'دعم أولوية',
+        'حسابات مشرفين ومعلمين متعددة',
+        'جميع ميزات الباقة المتقدمة',
+        'نظام الاختبارات القرآنية المتطور',
+        'الأيام القرآنية والمسابقات المفتوحة',
+        'حفظ شهادات خيركم',
+        'تقارير مخصصة',
+        'دعم فني',
       ],
       notIncluded: [],
-      badge: '👑 الأكمل',
-      whatsappMsg: 'السلام عليكم، أرغب في الاشتراك في الباقة الاحترافية لمنصة مُعِين (800 ر.س/شهر)',
+      badge: 'الأكثر شمولاً للمجمعات والجمعيات',
+      whatsappMsg: 'السلام عليكم، أرغب في الاشتراك في الباقة الاحترافية لمنصة مُعِين (600 ر.س/شهر)',
+    },
+    {
+      name: 'المتقدمة',
+      price: '300',
+      period: 'شهرياً',
+      yearlyPrice: '3,000',
+      color: 'from-emerald-600 to-teal-600',
+      borderColor: 'border-emerald-300 dark:border-emerald-700',
+      bgCard: 'bg-emerald-50/40 dark:bg-emerald-950/25',
+      features: [
+        'حتى 5 حلقات',
+        'حتى 150 طالباً',
+        'لوحة تحكم المشرف الشاملة',
+        'تفعيل حسابات دخول الطلاب',
+        'نظام النقاط الكامل (تلقائي ويدوي)',
+        'نظام الأسر والفرق التنافسية',
+        'تصدير التقارير إلى Excel',
+        'جميع ميزات الباقة الأساسية',
+        'دعم فني',
+      ],
+      notIncluded: [
+        'نظام الاختبارات القرآنية المتطور',
+        'الأيام القرآنية والمسابقات',
+        'شهادات خيركم المعتمدة',
+      ],
+      badge: 'لمسجد الحي',
+      whatsappMsg: 'السلام عليكم، أرغب في الاشتراك في الباقة المتقدمة لمنصة مُعِين (300 ر.س/شهر)',
     },
   ];
 
@@ -386,64 +403,10 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* Platform Screenshots Section */}
-      <section className="py-20 bg-slate-50 dark:bg-slate-900/40 reveal">
+      {/* Platform Roles & Screenshots Showcase Section */}
+      <section id="roles" className="py-20 bg-slate-50 dark:bg-slate-900/40 reveal">
         <div className="max-w-7xl mx-auto px-6">
-          <div className="text-center mb-16">
-            <h2 className="font-amiri text-4xl md:text-5xl font-black text-slate-800 dark:text-white mb-4">
-              من داخل المنصة
-            </h2>
-            <p className="text-xl text-slate-600 dark:text-slate-400">
-              تعرّف على واجهة المنصة وأدواتها المتقدمة
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8">
-            {/* Student Dashboard Screenshot */}
-            <div className="premium-glass rounded-3xl p-6 shadow-lg border border-slate-100 dark:border-slate-700 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 reveal">
-              <div className="mb-4 rounded-2xl overflow-hidden border-2 border-slate-200 dark:border-slate-700">
-                <img
-                  src="/images/student-dashboard.png"
-                  alt="لوحة الطالب"
-                  className="w-full h-auto"
-                />
-              </div>
-              <h3 className="text-xl font-black text-slate-800 dark:text-white mb-2">لوحة الطالب</h3>
-              <p className="text-slate-600 dark:text-slate-400 text-sm">
-                تتبع تقدمك في الحفظ والمراجعة مع إحصائيات تفصيلية
-              </p>
-            </div>
-
-            {/* Teacher Dashboard Screenshot */}
-            <div className="premium-glass rounded-3xl p-6 shadow-lg border border-slate-100 dark:border-slate-700 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 reveal reveal-delay-1">
-              <div className="mb-4 rounded-2xl overflow-hidden border-2 border-slate-200 dark:border-slate-700">
-                <img
-                  src="/images/teacher-dashboard.png"
-                  alt="لوحة المعلم"
-                  className="w-full h-auto"
-                />
-              </div>
-              <h3 className="text-xl font-black text-slate-800 dark:text-white mb-2">لوحة المعلم</h3>
-              <p className="text-slate-600 dark:text-slate-400 text-sm">
-                إدارة الطلاب ومتابعة تقدمهم بكل سهولة
-              </p>
-            </div>
-
-            {/* Recording Session Screenshot */}
-            <div className="premium-glass rounded-3xl p-6 shadow-lg border border-slate-100 dark:border-slate-700 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 reveal reveal-delay-2">
-              <div className="mb-4 rounded-2xl overflow-hidden border-2 border-slate-200 dark:border-slate-700">
-                <img
-                  src="/images/recording-session.png"
-                  alt="لوحة المشرف"
-                  className="w-full h-auto"
-                />
-              </div>
-              <h3 className="text-xl font-black text-slate-800 dark:text-white mb-2">لوحة المشرف</h3>
-              <p className="text-slate-600 dark:text-slate-400 text-sm">
-                نظام متكامل للمشرفين لمتابعة الحلقات والمعلمين وإحصائيات الجامع بشكل شامل
-              </p>
-            </div>
-          </div>
+          <PlatformRolesShowcase />
         </div>
       </section>
 
@@ -466,24 +429,9 @@ export default async function LandingPage() {
             {pricingPlans.map((plan, index) => (
               <div
                 key={index}
-                className={`relative group reveal rounded-[2.5rem] ${plan.bgCard} border-2 ${plan.borderColor} shadow-lg hover:shadow-2xl transition-all duration-500 transform flex flex-col overflow-hidden ${index === 1 ? 'md:scale-105 md:z-10' : ''}`}
+                className={`relative group reveal rounded-[2.5rem] ${plan.bgCard} border-2 ${plan.borderColor} transition-all duration-500 transform flex flex-col overflow-hidden ${plan.featured ? 'md:scale-105 md:z-10 shadow-2xl shadow-amber-500/15 ring-4 ring-amber-400/20 dark:ring-amber-500/20' : 'shadow-lg hover:shadow-2xl'}`}
                 style={{ transitionDelay: `${index * 150}ms` }}
               >
-                {/* Overlay for individual card (no backdrop-blur to prevent navbar overlap bug) */}
-                <div className="absolute inset-0 z-20 rounded-[2.5rem] flex items-center justify-center bg-white/80 dark:bg-slate-950/80">
-                  <div className="bg-slate-900 dark:bg-slate-800 text-white px-6 py-3 rounded-2xl font-black text-xl shadow-2xl border border-slate-700 transform -rotate-3">
-                    مرحلة التطوير 🚧
-                  </div>
-                </div>
-
-                {/* Card Content (blurred out) */}
-                <div className="p-8 md:p-10 flex flex-col flex-1 opacity-50 pointer-events-none select-none blur-[2px]">
-                {plan.badge && (
-                  <div className={`absolute -top-4 left-1/2 -translate-x-1/2 px-6 py-2 bg-gradient-to-r ${plan.color} text-white rounded-full text-sm font-black shadow-lg whitespace-nowrap`}>
-                    {plan.badge}
-                  </div>
-                )}
-
                 <div className="p-8 md:p-10 flex flex-col flex-1">
                   {/* Plan Name */}
                   <h3 className="text-2xl font-black text-slate-800 dark:text-white mb-2">
@@ -549,7 +497,6 @@ export default async function LandingPage() {
                   >
                     <span>🎁 ابدأ تجربة مجانية 14 يوماً</span>
                   </a>
-                </div>
                 </div>
               </div>
             ))}

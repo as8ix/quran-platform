@@ -6,6 +6,7 @@ import { toast } from 'react-hot-toast';
 import { formatHijri } from '../../../../utils/dateUtils';
 import { quranData } from '../../../../data/quranData';
 import { ApiClient } from '@/app/services/apiClient';
+import { getSessionPagesBreakdown, parseSessionStations } from '@/app/utils/quranUtils';
 
 const normalizeSurahName = (name) => {
     if (!name) return '';
@@ -16,14 +17,14 @@ export default function StudentReportPage() {
     const router = useRouter();
     const params = useParams();
     const { id } = params;
-    
+
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
     const [student, setStudent] = useState(null);
     const [history, setHistory] = useState([]);
     const [attendance, setAttendance] = useState([]);
     const [reportType, setReportType] = useState('detailed'); // 'detailed' or 'comprehensive'
-    
+
     // Date Filters (default to current week)
     const [startDate, setStartDate] = useState(() => {
         const d = new Date();
@@ -92,25 +93,29 @@ export default function StudentReportPage() {
     // Filter history based on dates
     const filteredHistory = history.filter(session => {
         const sessionDate = new Date(session.date).setHours(0, 0, 0, 0);
-        
+
         if (startDate) {
             const start = new Date(startDate).setHours(0, 0, 0, 0);
             if (sessionDate < start) return false;
         }
-        
+
         if (endDate) {
             const end = new Date(endDate).setHours(23, 59, 59, 999);
             if (sessionDate > end) return false;
         }
-        
+
         return true;
     }).sort((a, b) => {
         const dateDiff = new Date(b.date) - new Date(a.date);
         if (dateDiff !== 0) return dateDiff;
-        
+
         // Tie-breaker: Higher Surah ID first (assuming 1->114 progression)
-        const sA = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(a.murajaahFromSurah))?.id || 0;
-        const sB = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(b.murajaahFromSurah))?.id || 0;
+        const sA = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(a.murajaahFromSurah))?.id
+            || parseSessionStations(a.stations)[0]?.fromSurah
+            || 0;
+        const sB = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(b.murajaahFromSurah))?.id
+            || parseSessionStations(b.stations)[0]?.fromSurah
+            || 0;
         if (sA !== sB) return sB - sA;
 
         return (b.id || 0) - (a.id || 0);
@@ -151,26 +156,189 @@ export default function StudentReportPage() {
         });
 
         const absent = absentExcused + absentUnexcused;
-        return { 
-            present: presentCount, 
-            late: lateCount, 
-            absentExcused, 
-            absentUnexcused, 
-            absent, 
-            total: processedDates.size 
+        return {
+            present: presentCount,
+            late: lateCount,
+            absentExcused,
+            absentUnexcused,
+            absent,
+            total: processedDates.size
         };
     };
 
     const getProgressStats = () => {
-        const hifzDays = new Set(filteredHistory.filter(s => s.hifzSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
-        const majorDays = new Set(filteredHistory.filter(s => s.murajaahFromSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
-        const minorDays = new Set(filteredHistory.filter(s => s.minorMurajaahFromSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
-        const totalPages = filteredHistory.reduce((sum, s) => sum + (s.pagesCount || 0), 0);
-        return { hifzDays, majorDays, minorDays, totalPages };
+        const breakdownList = filteredHistory.map(s => ({ s, b: getSessionPagesBreakdown(s) }));
+        const hifzDays = new Set(breakdownList.filter(x => x.b.hasHifz).map(x => new Date(x.s.date).toISOString().split('T')[0])).size;
+        const majorDays = new Set(breakdownList.filter(x => x.b.hasMajor).map(x => new Date(x.s.date).toISOString().split('T')[0])).size;
+        const minorDays = new Set(breakdownList.filter(x => x.b.hasMinor).map(x => new Date(x.s.date).toISOString().split('T')[0])).size;
+        const reviewDays = new Set(breakdownList.filter(x => x.b.hasReview).map(x => new Date(x.s.date).toISOString().split('T')[0])).size;
+        const hifzPages = Number(breakdownList.reduce((sum, x) => sum + x.b.hifzPages, 0).toFixed(1));
+        const majorPages = Number(breakdownList.reduce((sum, x) => sum + x.b.majorPages, 0).toFixed(1));
+        const minorPages = Number(breakdownList.reduce((sum, x) => sum + x.b.minorPages, 0).toFixed(1));
+        const totalPages = Number(breakdownList.reduce((sum, x) => sum + x.b.totalPages, 0).toFixed(1));
+        return { hifzDays, majorDays, minorDays, reviewDays, hifzPages, majorPages, minorPages, totalPages };
     };
 
     const attStats = getAttendanceStats();
     const progStats = getProgressStats();
+
+    const renderDetailedSessionsTable = () => (
+        <div className="bg-white rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100 print:shadow-none print:rounded-none print:border print:border-slate-300 print:bg-transparent">
+            <table className="w-full border-collapse text-sm">
+                <thead>
+                    <tr className="bg-slate-50 border-b border-slate-100 print:bg-slate-100 print:border-slate-300">
+                        <th className="p-4 font-black text-slate-600 text-right min-w-[140px]">التاريخ واليوم</th>
+                        <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الحفظ الجديد</th>
+                        <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300 min-w-[210px]">المراجعة الكبرى</th>
+                        <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">المراجعة الصغرى</th>
+                        <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الأوجه</th>
+                        <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">مقاييس الجودة</th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50 print:divide-slate-200">
+                    {filteredHistory.length > 0 ? filteredHistory.map((session, idx) => {
+                        const b = getSessionPagesBreakdown(session);
+                        const totalErrors = b.totalErrors;
+                        const totalAlerts = b.totalAlerts;
+                        const totalClean = b.totalCleanPages;
+
+                        return (
+                            <tr key={session.id || idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}>
+                                <td className="p-4 font-bold text-slate-800 border-r border-slate-50 print:border-slate-200 text-right">
+                                    {formatHijri(session.date, 'long')}
+                                    <div className="text-[10px] text-slate-400 font-normal mt-0.5">{new Date(session.date).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' })}</div>
+                                </td>
+                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200">
+                                    {b.hasHifz ? (
+                                        <div className="text-emerald-700 font-black space-y-1">
+                                            <div>سورة {session.hifzSurah}</div>
+                                            <div className="text-xs text-emerald-600/80 font-normal">
+                                                {session.hifzFromPage === session.hifzToPage ? `(ص ${session.hifzFromPage})` : `(ص ${session.hifzFromPage} - ${session.hifzToPage})`}
+                                            </div>
+                                            {b.hifzPages > 0 && (
+                                                <div>
+                                                    <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-black border border-emerald-200/70 print:border-slate-300">
+                                                        {b.hifzPages} ص
+                                                    </span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <span className="text-slate-300">—</span>
+                                    )}
+                                </td>
+                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200">
+                                    {b.hasMajor ? (
+                                        <div className="space-y-2">
+                                            {b.hasPrimaryMajor && (
+                                                <div className="text-indigo-700 font-black space-y-0.5">
+                                                    <div>
+                                                        من {session.murajaahFromSurah}
+                                                        {session.murajaahFromAyah ? <span className="text-[11px] font-bold text-indigo-500 mr-1">({session.murajaahFromAyah})</span> : null}
+                                                    </div>
+                                                    <div className="text-xs font-bold">
+                                                        إلى {session.murajaahToSurah || session.murajaahFromSurah}
+                                                        {session.murajaahToAyah ? <span className="text-[11px] font-normal text-indigo-500 mr-1">({session.murajaahToAyah === 999 ? 'نهاية السورة' : session.murajaahToAyah})</span> : null}
+                                                    </div>
+                                                    {b.primaryMajorPages > 0 && (
+                                                        <div>
+                                                            <span className="inline-block px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-black border border-indigo-200/70 print:border-slate-300">
+                                                                {b.primaryMajorPages} ص
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+
+                                            {b.hasStations && b.stationsList.map((st, sIdx) => (
+                                                <div
+                                                    key={st.id || sIdx}
+                                                    className={`${b.hasPrimaryMajor || sIdx > 0 ? 'pt-2 border-t border-dashed border-slate-200' : ''} text-teal-700 font-black space-y-0.5`}
+                                                >
+                                                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200/70 text-[10px] font-black mb-0.5">
+                                                        <span>+</span>
+                                                        <span>محطة إضافية {b.stationsList.length > 1 ? sIdx + 1 : ''}</span>
+                                                    </div>
+                                                    <div className="text-xs font-black text-slate-800">
+                                                        من {st.fromSurahName}
+                                                        <span className="text-[11px] font-bold text-teal-600 mr-1">({st.fromAyah})</span>
+                                                    </div>
+                                                    <div className="text-xs font-bold text-slate-700">
+                                                        إلى {st.toSurahName}
+                                                        <span className="text-[11px] font-normal text-teal-600 mr-1">({st.toAyah})</span>
+                                                    </div>
+                                                    {st.pagesCount > 0 && (
+                                                        <div>
+                                                            <span className="inline-block px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 text-[11px] font-black border border-teal-200/70 print:border-slate-300">
+                                                                {st.pagesCount} ص
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ))}
+
+                                            {((b.hasPrimaryMajor && b.hasStations) || b.stationsList.length > 1) && (
+                                                <div className="pt-1.5 border-t border-slate-100">
+                                                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[11px] font-black print:bg-slate-800">
+                                                        إجمالي الكبرى: {b.majorPages} ص
+                                                    </span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <span className="text-slate-300">—</span>
+                                    )}
+                                </td>
+                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200">
+                                    {b.hasMinor ? (
+                                        <div className="text-sky-700 font-black space-y-0.5">
+                                            <div>
+                                                من {session.minorMurajaahFromSurah}
+                                                {session.minorMurajaahFromAyah ? <span className="text-[11px] font-bold text-sky-500 mr-1">({session.minorMurajaahFromAyah})</span> : null}
+                                            </div>
+                                            <div className="text-xs font-bold">
+                                                إلى {session.minorMurajaahToSurah || session.minorMurajaahFromSurah}
+                                                {session.minorMurajaahToAyah ? <span className="text-[11px] font-normal text-sky-500 mr-1">({session.minorMurajaahToAyah === 999 ? 'نهاية السورة' : session.minorMurajaahToAyah})</span> : null}
+                                            </div>
+                                            {b.minorPages > 0 && (
+                                                <div>
+                                                    <span className="inline-block px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 text-[11px] font-black border border-sky-200/70 print:border-slate-300">
+                                                        {b.minorPages} ص
+                                                    </span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <span className="text-slate-300">—</span>
+                                    )}
+                                </td>
+                                <td className="p-4 text-center border-r border-slate-50 print:border-slate-200">
+                                    <span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">
+                                        {b.totalPages || 0}
+                                    </span>
+                                </td>
+                                <td className="p-4 text-center text-xs border-r border-slate-50 print:border-slate-200">
+                                    <div className="flex flex-col gap-1 items-center">
+                                        <div className="flex flex-wrap justify-center gap-1 mb-1">
+                                            {totalErrors > 0 && <span className="bg-red-50 text-red-600 px-2 py-0.5 rounded font-black">أخطاء: {totalErrors}</span>}
+                                            {totalAlerts > 0 && <span className="bg-amber-50 text-amber-600 px-2 py-0.5 rounded font-black">تنبيهات: {totalAlerts}</span>}
+                                            {totalClean > 0 && <span className="bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded font-black">نقية: {totalClean}</span>}
+                                        </div>
+                                        {session.notes && <span className="text-slate-500 mt-1 text-center border-t border-slate-100 print:border-slate-300 pt-1 w-full truncate max-w-[150px]">{session.notes}</span>}
+                                        {totalErrors === 0 && totalAlerts === 0 && totalClean === 0 && !session.notes && <span className="text-slate-300">—</span>}
+                                    </div>
+                                </td>
+                            </tr>
+                        );
+                    }) : (
+                        <tr>
+                            <td colSpan="6" className="p-8 text-center text-slate-400 font-bold">لا يوجد سجل إنجاز لهذا الطالب بعد</td>
+                        </tr>
+                    )}
+                </tbody>
+            </table>
+        </div>
+    );
 
     return (
         <div className="min-h-screen bg-white font-noto p-8 text-right" dir="rtl">
@@ -212,7 +380,7 @@ export default function StudentReportPage() {
                             />
                         </div>
                     </div>
-                    
+
                     <div className="flex bg-white p-1 rounded-2xl border border-slate-200 shadow-inner">
                         <button
                             onClick={() => setReportType('detailed')}
@@ -261,7 +429,7 @@ export default function StudentReportPage() {
                             </p>
                         )}
                     </div>
-                    <img src="/mosque-logo.png" alt="شعار الحلقة" className="w-16 h-16 object-contain opacity-70" />
+                    <img src="/logo-text.png" alt="شعار منصة مُعين" className="h-12 sm:h-14 object-contain" />
                 </div>
 
                 {/* Summary Stats */}
@@ -288,91 +456,11 @@ export default function StudentReportPage() {
 
                 {/* Table or Comprehensive View */}
                 {reportType === 'detailed' ? (
-                    <div className="bg-white rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100 print:shadow-none print:rounded-none print:border-0 print:bg-transparent">
-                        <table className="w-full border-collapse text-sm">
-                            <thead>
-                                <tr className="bg-slate-50 border-b border-slate-100 print:bg-slate-100 print:border-slate-300">
-                                    <th className="p-4 font-black text-slate-600 text-right min-w-[150px]">التاريخ واليوم</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الحفظ الجديد</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">المراجعة الكبرى</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">المراجعة الصغرى</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الأوجه</th>
-                                    <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">مقاييس الجودة</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-50 print:divide-slate-200">
-                                {filteredHistory.length > 0 ? filteredHistory.map((session, idx) => {
-                                    const totalErrors = (session.errorsCount || 0) + (session.minorErrorsCount || 0) + (session.hifzErrors || 0);
-                                    const totalAlerts = (session.alertsCount || 0) + (session.minorAlertsCount || 0) + (session.hifzAlerts || 0);
-                                    const totalClean = (session.cleanPagesCount || 0) + (session.minorCleanPagesCount || 0) + (session.hifzCleanPages || 0);
-
-                                    return (
-                                    <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}>
-                                        <td className="p-4 font-bold text-slate-800 border-r border-slate-50 print:border-slate-200 text-right">
-                                            {formatHijri(session.date, 'long')}
-                                            <div className="text-[10px] text-slate-400 font-normal mt-0.5">{new Date(session.date).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' })}</div>
-                                        </td>
-                                        <td className="p-4 text-center border-r border-slate-50 print:border-slate-200">
-                                            {session.hifzSurah ? (
-                                                <div className="text-emerald-700 font-black">
-                                                    سورة {session.hifzSurah}
-                                                    <div className="text-xs text-emerald-600/70 font-normal mt-0.5">
-                                                        {session.hifzFromPage === session.hifzToPage ? `(ص ${session.hifzFromPage})` : `(ص ${session.hifzFromPage} - ${session.hifzToPage})`}
-                                                    </div>
-                                                </div>
-                                            ) : (
-                                                <span className="text-slate-300">—</span>
-                                            )}
-                                        </td>
-                                        <td className="p-4 text-center border-r border-slate-50 print:border-slate-200">
-                                            {session.murajaahFromSurah ? (
-                                                <div className="text-indigo-700 font-black">
-                                                    من {session.murajaahToSurah}
-                                                    <div className="text-xs font-normal mt-0.5">إلى {session.murajaahFromSurah}</div>
-                                                </div>
-                                            ) : (
-                                                <span className="text-slate-300">—</span>
-                                            )}
-                                        </td>
-                                        <td className="p-4 text-center border-r border-slate-50 print:border-slate-200">
-                                            {session.minorMurajaahFromSurah ? (
-                                                <div className="text-indigo-600 font-black">
-                                                    من {session.minorMurajaahToSurah}
-                                                    <div className="text-xs font-normal mt-0.5">إلى {session.minorMurajaahFromSurah}</div>
-                                                </div>
-                                            ) : (
-                                                <span className="text-slate-300">—</span>
-                                            )}
-                                        </td>
-                                        <td className="p-4 text-center border-r border-slate-50 print:border-slate-200">
-                                            <span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">
-                                                {session.pagesCount || 0}
-                                            </span>
-                                        </td>
-                                        <td className="p-4 text-center text-xs border-r border-slate-50 print:border-slate-200">
-                                            <div className="flex flex-col gap-1 items-center">
-                                                <div className="flex flex-wrap justify-center gap-1 mb-1">
-                                                    {totalErrors > 0 && <span className="bg-red-50 text-red-600 px-2 py-0.5 rounded font-black">أخطاء: {totalErrors}</span>}
-                                                    {totalAlerts > 0 && <span className="bg-amber-50 text-amber-600 px-2 py-0.5 rounded font-black">تنبيهات: {totalAlerts}</span>}
-                                                    {totalClean > 0 && <span className="bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded font-black">نقية: {totalClean}</span>}
-                                                </div>
-                                                {session.notes && <span className="text-slate-500 mt-1 text-center border-t border-slate-100 print:border-slate-300 pt-1 w-full truncate max-w-[150px]">{session.notes}</span>}
-                                                {totalErrors === 0 && totalAlerts === 0 && totalClean === 0 && !session.notes && <span className="text-slate-300">—</span>}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                )}) : (
-                                    <tr>
-                                        <td colSpan="6" className="p-8 text-center text-slate-400 font-bold">لا يوجد سجل إنجاز لهذا الطالب بعد</td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                    renderDetailedSessionsTable()
                 ) : (
                     <div className="space-y-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col items-center">
+                            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col items-center print:border-slate-300">
                                 <span className="text-slate-400 text-xs font-bold mb-2">الحضور والغياب</span>
                                 <div className="flex gap-4">
                                     <div className="text-center">
@@ -389,25 +477,25 @@ export default function StudentReportPage() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col items-center">
-                                <span className="text-slate-400 text-xs font-bold mb-2">أيام الإنجاز</span>
-                                <div className="text-2xl font-black text-emerald-600">{progStats.hifzDays} يوم</div>
-                                <span className="text-[10px] text-slate-400 font-bold uppercase mt-1">حفظ جديد</span>
+                            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col items-center print:border-slate-300">
+                                <span className="text-slate-400 text-xs font-bold mb-2">الحفظ الجديد</span>
+                                <div className="text-2xl font-black text-emerald-600">{progStats.hifzPages} وجه</div>
+                                <span className="text-[10px] text-slate-400 font-bold mt-1">{progStats.hifzDays} يوم إنجاز</span>
                             </div>
-                            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col items-center">
-                                <span className="text-slate-400 text-xs font-bold mb-2">أيام المراجعة</span>
-                                <div className="flex gap-4">
+                            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col items-center print:border-slate-300">
+                                <span className="text-slate-400 text-xs font-bold mb-2">أوجه المراجعة (كبرى + صغرى)</span>
+                                <div className="flex gap-5">
                                     <div className="text-center">
-                                        <div className="text-2xl font-black text-indigo-600">{progStats.majorDays}</div>
-                                        <div className="text-[10px] text-slate-400 font-bold uppercase">كبرى</div>
+                                        <div className="text-2xl font-black text-indigo-600">{progStats.majorPages}</div>
+                                        <div className="text-[10px] text-slate-400 font-bold">كبرى ({progStats.majorDays} ي)</div>
                                     </div>
                                     <div className="text-center">
-                                        <div className="text-2xl font-black text-indigo-500">{progStats.minorDays}</div>
-                                        <div className="text-[10px] text-slate-400 font-bold uppercase">صغرى</div>
+                                        <div className="text-2xl font-black text-sky-600">{progStats.minorPages}</div>
+                                        <div className="text-[10px] text-slate-400 font-bold">صغرى ({progStats.minorDays} ي)</div>
                                     </div>
                                 </div>
                             </div>
-                            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col items-center text-slate-800">
+                            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col items-center text-slate-800 print:border-slate-300">
                                 <span className="text-slate-400 text-xs font-bold mb-2">إجمالي الصفحات</span>
                                 <div className="text-2xl font-black">{progStats.totalPages}</div>
                                 <span className="text-[10px] text-slate-400 font-bold uppercase mt-1">وجه تسميع</span>
@@ -415,22 +503,24 @@ export default function StudentReportPage() {
                         </div>
 
                         {/* Summary Table Style (like General Report) */}
-                        <div className="bg-white rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100">
+                        <div className="bg-white rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100 print:shadow-none print:rounded-none print:border print:border-slate-300">
                             <table className="w-full border-collapse text-sm text-center">
-                                <thead className="bg-slate-50 border-b border-slate-100">
+                                <thead className="bg-slate-50 border-b border-slate-100 print:bg-slate-100 print:border-slate-300">
                                     <tr>
                                         <th className="p-4 font-black text-slate-600">اسم الطالب</th>
-                                        <th className="p-4 font-black text-slate-600 border-r border-slate-100">الحضور</th>
-                                        <th className="p-4 font-black text-slate-600 border-r border-slate-100">الغياب</th>
-                                        <th className="p-4 font-black text-slate-600 border-r border-slate-100">التأخر</th>
-                                        <th className="p-4 font-black text-slate-600 border-r border-slate-100">الحفظ الجديد</th>
-                                        <th className="p-4 font-black text-slate-600 border-r border-slate-100">أيام المراجعة</th>
-                                        <th className="p-4 font-black text-slate-600 border-r border-slate-100">إجمالي الأوجه</th>
+                                        <th className="p-4 font-black text-slate-600 border-r border-slate-100 print:border-slate-300">الحضور</th>
+                                        <th className="p-4 font-black text-slate-600 border-r border-slate-100 print:border-slate-300">الغياب</th>
+                                        <th className="p-4 font-black text-slate-600 border-r border-slate-100 print:border-slate-300">التأخر</th>
+                                        <th className="p-4 font-black text-slate-600 border-r border-slate-100 print:border-slate-300">أوجه الحفظ</th>
+                                        <th className="p-4 font-black text-slate-600 border-r border-slate-100 print:border-slate-300">أوجه المراجعة الكبرى</th>
+                                        <th className="p-4 font-black text-slate-600 border-r border-slate-100 print:border-slate-300">أوجه المراجعة الصغرى</th>
+                                        <th className="p-4 font-black text-slate-600 border-r border-slate-100 print:border-slate-300">أيام المراجعة</th>
+                                        <th className="p-4 font-black text-slate-600 border-r border-slate-100 print:border-slate-300">إجمالي الأوجه</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr className="hover:bg-slate-50/50 transition-colors">
-                                        <td className="p-6 font-bold text-slate-800 text-right">
+                                        <td className="p-5 font-bold text-slate-800 text-right">
                                             {student.name}
                                             <div className="text-[10px] text-slate-400 font-normal mt-1">
                                                 {student.hifzProgress || 'بداية الحفظ'}
@@ -438,15 +528,31 @@ export default function StudentReportPage() {
                                                 {student.currentHifzAyah ? ` - آية ${student.currentHifzAyah}` : ''}
                                             </div>
                                         </td>
-                                        <td className="p-4 border-r border-slate-50"><span className="inline-flex items-center justify-center min-w-[2.5rem] h-10 px-3 bg-emerald-50 text-emerald-700 font-black rounded-xl text-lg">{attStats.present}</span></td>
-                                        <td className="p-4 border-r border-slate-50"><span className={`inline-flex items-center justify-center min-w-[2.5rem] h-10 px-3 font-black rounded-xl text-lg ${attStats.absent > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-300'}`}>{attStats.absent > 0 ? attStats.absent : '—'}</span></td>
-                                        <td className="p-4 border-r border-slate-50"><span className={`inline-flex items-center justify-center min-w-[2.5rem] h-10 px-3 font-black rounded-xl text-lg ${attStats.late > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-300'}`}>{attStats.late > 0 ? attStats.late : '—'}</span></td>
-                                        <td className="p-4 border-r border-slate-50"><span className={`inline-flex items-center justify-center min-w-[2.5rem] h-10 px-3 font-black rounded-xl text-lg ${progStats.hifzDays > 0 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-300'}`}>{progStats.hifzDays > 0 ? progStats.hifzDays : '—'}</span></td>
-                                        <td className="p-4 border-r border-slate-50"><span className={`inline-flex items-center justify-center min-w-[2.5rem] h-10 px-3 font-black rounded-xl text-lg ${progStats.majorDays + progStats.minorDays > 0 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-300'}`}>{progStats.majorDays + progStats.minorDays > 0 ? progStats.majorDays + progStats.minorDays : '—'}</span></td>
-                                        <td className="p-4 border-r border-slate-50 font-black text-lg text-slate-800">{progStats.totalPages}</td>
+                                        <td className="p-4 border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center min-w-[2.5rem] h-10 px-3 bg-emerald-50 text-emerald-700 font-black rounded-xl text-lg">{attStats.present}</span></td>
+                                        <td className="p-4 border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2.5rem] h-10 px-3 font-black rounded-xl text-lg ${attStats.absent > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-300'}`}>{attStats.absent > 0 ? attStats.absent : '—'}</span></td>
+                                        <td className="p-4 border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2.5rem] h-10 px-3 font-black rounded-xl text-lg ${attStats.late > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-300'}`}>{attStats.late > 0 ? attStats.late : '—'}</span></td>
+                                        <td className="p-4 border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2.5rem] h-10 px-3 font-black rounded-xl text-lg ${progStats.hifzPages > 0 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-300'}`}>{progStats.hifzPages > 0 ? progStats.hifzPages : '—'}</span></td>
+                                        <td className="p-4 border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2.5rem] h-10 px-3 font-black rounded-xl text-lg ${progStats.majorPages > 0 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-300'}`}>{progStats.majorPages > 0 ? progStats.majorPages : '—'}</span></td>
+                                        <td className="p-4 border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2.5rem] h-10 px-3 font-black rounded-xl text-lg ${progStats.minorPages > 0 ? 'bg-sky-50 text-sky-700' : 'text-slate-300'}`}>{progStats.minorPages > 0 ? progStats.minorPages : '—'}</span></td>
+                                        <td className="p-4 border-r border-slate-50 print:border-slate-200">
+                                            <span className={`inline-flex items-center justify-center min-w-[2.5rem] h-10 px-3 font-black rounded-xl text-sm ${progStats.reviewDays > 0 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-300'}`}>
+                                                {progStats.reviewDays > 0 ? `${progStats.majorDays} ك / ${progStats.minorDays} ص` : '—'}
+                                            </span>
+                                        </td>
+                                        <td className="p-4 border-r border-slate-50 print:border-slate-200 font-black text-lg text-slate-800">{progStats.totalPages}</td>
                                     </tr>
                                 </tbody>
                             </table>
+                        </div>
+
+                        <div className="pt-2 space-y-3">
+                            <div className="flex items-center gap-2 text-slate-800 font-black text-base">
+                                <svg className="w-5 h-5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                                </svg>
+                                <h3>سجل جلسات التسميع والمراجعة (شامل المحطات الإضافية)</h3>
+                            </div>
+                            {renderDetailedSessionsTable()}
                         </div>
                     </div>
                 )}

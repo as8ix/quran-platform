@@ -109,7 +109,7 @@ export async function GET(request) {
         if (sessionIds.length > 0) {
             const sessions = await prisma.session.findMany({
                 where: { id: { in: sessionIds } },
-                select: { id: true, errorsCount: true, alertsCount: true, hifzErrors: true, hifzAlerts: true, isGoalAchieved: true }
+                select: { id: true, errorsCount: true, alertsCount: true, hifzErrors: true, hifzAlerts: true, minorErrorsCount: true, minorAlertsCount: true, stations: true, pagesCount: true, isGoalAchieved: true }
             });
             const sessionMap = new Map();
             sessions.forEach(s => sessionMap.set(s.id, s));

@@ -7,12 +7,13 @@ import { formatHijri } from '../utils/dateUtils';
 import { useTheme } from '../components/ThemeProvider';
 import { quranData } from '../data/quranData';
 import { pageAyahMap } from '../data/pageAyahMap';
-import { getExactPosition, getAyahAtPosition } from '../utils/quranUtils';
+import { getExactPosition, getAyahAtPosition, getSessionPagesBreakdown, parseSessionStations, calculateRangePages } from '../utils/quranUtils';
 import ProfileModal from '../components/ProfileModal';
 import { QRCodeSVG } from 'qrcode.react';
 import ViewKhayrukumCertificateModal from '../components/ViewKhayrukumCertificateModal';
 import { KHAYRUKUM_BRANCHES, getPendingEligibleBranches } from '../utils/khayrukumBranches';
 import PeerPointsModal from '../components/PeerPointsModal';
+import StudentSelfRecordModal from '../components/StudentSelfRecordModal';
 import Cropper from 'react-easy-crop';
 import getCroppedImg from '../utils/cropImage';
 import { toast } from 'react-hot-toast';
@@ -41,6 +42,11 @@ export default function StudentDashboard() {
     const [isCropping, setIsCropping] = useState(false);
     const [showStreakInfoModal, setShowStreakInfoModal] = useState(false);
     const [isAchievementLogOpen, setIsAchievementLogOpen] = useState(false);
+    const [canSelfRecord, setCanSelfRecord] = useState(false);
+    const [selfRecordTeacherId, setSelfRecordTeacherId] = useState(null);
+    const [halaqaTeachers, setHalaqaTeachers] = useState([]);
+    const [pendingSelfSessions, setPendingSelfSessions] = useState([]);
+    const [showSelfRecordModal, setShowSelfRecordModal] = useState(false);
 
     const handleAvatarSelection = async (e) => {
         const file = e.target.files?.[0];
@@ -234,6 +240,7 @@ export default function StudentDashboard() {
                     setPoints(myPoints ? myPoints.totalPoints : 0);
                 })
                 .catch(e => console.error(e));
+            fetchSelfRecording(user.id);
         }, 30000);
 
         return () => clearInterval(interval);
@@ -243,17 +250,40 @@ export default function StudentDashboard() {
 
     const [displaySessions, setDisplaySessions] = useState([]);
 
+    const fetchSelfRecording = async (id) => {
+        try {
+            const res = await fetch(`/api/self-recording?studentId=${id}&t=${Date.now()}`, { cache: 'no-store' });
+            if (res.ok) {
+                const data = await res.json();
+                setCanSelfRecord(Boolean(data.canSelfRecord));
+                setSelfRecordTeacherId(data.teacherId || null);
+                setHalaqaTeachers(Array.isArray(data.halaqaTeachers) ? data.halaqaTeachers : []);
+                setPendingSelfSessions(Array.isArray(data.pendingSessions) ? data.pendingSessions : []);
+            }
+        } catch (err) {
+            console.error('Error fetching self-recording status:', err);
+        }
+    };
+
     const fetchData = async (id) => {
         try {
-            const [studentRes, sessionsRes, holidaysRes, pointsRes, certsRes, attendanceRes, planRes] = await Promise.all([
+            const [studentRes, sessionsRes, holidaysRes, pointsRes, certsRes, attendanceRes, planRes, selfRecRes] = await Promise.all([
                 fetch(`/api/students?id=${id}&full=true`),
                 fetch(`/api/sessions?studentId=${id}`),
                 fetch(`/api/holidays`),
                 fetch(`/api/points?studentId=${id}&aggregate=true`),
                 fetch(`/api/certificates?studentId=${id}`),
                 fetch(`/api/attendance?studentId=${id}`),
-                fetch(`/api/students/plan?studentId=${id}`)
+                fetch(`/api/students/plan?studentId=${id}`),
+                fetch(`/api/self-recording?studentId=${id}&t=${Date.now()}`, { cache: 'no-store' })
             ]);
+
+            if (selfRecRes && selfRecRes.ok) {
+                const selfData = await selfRecRes.json();
+                setCanSelfRecord(Boolean(selfData.canSelfRecord));
+                setSelfRecordTeacherId(selfData.teacherId || null);
+                setPendingSelfSessions(Array.isArray(selfData.pendingSessions) ? selfData.pendingSessions : []);
+            }
 
             if (studentRes.ok) {
                 const studentData = await studentRes.json();
@@ -1008,6 +1038,96 @@ export default function StudentDashboard() {
 
 
 
+                {/* Self-Recording Banner & Pending Sessions for Enabled Students */}
+                {(canSelfRecord || pendingSelfSessions.length > 0) && (
+                    <div className="mb-8 space-y-4">
+                        {canSelfRecord && (
+                            <div
+                                onClick={() => setShowSelfRecordModal(true)}
+                                className="bg-gradient-to-r from-emerald-50 to-teal-50/80 dark:from-emerald-950/35 dark:to-slate-900 p-5 rounded-[2rem] border border-emerald-200 dark:border-emerald-700/60 shadow-md flex flex-col sm:flex-row items-center justify-between gap-4 hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer group"
+                            >
+                                <div className="flex items-center gap-4 text-center sm:text-right flex-col sm:flex-row">
+                                    <div className="w-12 h-12 bg-emerald-600 text-white rounded-2xl flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <h3 className="font-black text-emerald-900 dark:text-slate-100 text-lg sm:text-xl">تسجيل تسميع اليوم</h3>
+                                        <p className="text-emerald-700 dark:text-slate-300 text-xs sm:text-sm font-medium mt-0.5">
+                                            أتاح لك المعلم تسجيل مقاطع الحفظ والمراجعة والجلسات لرفعها للاعتماد
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-3 rounded-xl font-black text-sm shrink-0 shadow-sm flex items-center gap-2 transition-colors">
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" />
+                                    </svg>
+                                    <span>تسجيل جلسة جديدة</span>
+                                </div>
+                            </div>
+                        )}
+
+                        {pendingSelfSessions.length > 0 && (
+                            <div className="bg-white dark:bg-slate-900 rounded-[2rem] p-5 border border-amber-200 dark:border-slate-700/80 shadow-md space-y-3">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-black text-sm">
+                                        <svg className="w-5 h-5 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        <span>جلسات مرسلة بانتظار اعتماد المعلم ({pendingSelfSessions.length})</span>
+                                    </div>
+                                </div>
+                                <div className="space-y-2.5">
+                                    {pendingSelfSessions.map((ps) => {
+                                        const p = ps.payload || {};
+                                        const stList = parseSessionStations(p.stations);
+                                        const primaryMajorP = p.murajaahFromSurah
+                                            ? calculateRangePages(p.murajaahFromSurah, p.murajaahFromAyah || 1, p.murajaahToSurah || p.murajaahFromSurah, p.murajaahToAyah || 999)
+                                            : 0;
+                                        return (
+                                            <div key={ps.id} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 flex flex-col gap-1.5 text-right">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-black">
+                                                        بانتظار الاعتماد
+                                                    </span>
+                                                    <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                                                        {p.pagesCount || 0} صفحة • {new Date(ps.createdAt).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' })}
+                                                    </span>
+                                                </div>
+                                                <div className="text-xs font-bold text-slate-700 dark:text-slate-200 space-y-1">
+                                                    {p.recitedToTeacherName && (
+                                                        <div className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                                                            <svg className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                                            </svg>
+                                                            <span>سمّع الحفظ عند: أ. {p.recitedToTeacherName}</span>
+                                                        </div>
+                                                    )}
+                                                    {p.hifzSurah && (
+                                                        <div className="text-emerald-700 dark:text-emerald-400">الحفظ: سورة {p.hifzSurah} (آية {p.hifzFromAyah} - {p.hifzToAyah})</div>
+                                                    )}
+                                                    {p.murajaahFromSurah && (
+                                                        <div className="text-indigo-700 dark:text-indigo-400">المراجعة الكبرى: {p.murajaahFromSurah} ({p.murajaahFromAyah}) ← {p.murajaahToSurah} ({p.murajaahToAyah}) ({primaryMajorP} ص)</div>
+                                                    )}
+                                                    {p.minorMurajaahFromSurah && (
+                                                        <div className="text-sky-700 dark:text-sky-400">المراجعة الصغرى: {p.minorMurajaahFromSurah} ({p.minorMurajaahFromAyah}) ← {p.minorMurajaahToSurah} ({p.minorMurajaahToAyah})</div>
+                                                    )}
+                                                    {stList.map((st, stIdx) => (
+                                                        <div key={st.id || stIdx} className="text-teal-700 dark:text-teal-400">
+                                                            + محطة إضافية {stList.length > 1 ? stIdx + 1 : ''}: {st.fromSurahName} ({st.fromAyah}) ← {st.toSurahName} ({st.toAyah}) • {st.pagesCount} ص
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
+
                 {/* Award Points Banner for Authorized Students */}
                 {student.canAwardPoints && (
                     <div onClick={() => router.push('/student/points')} className="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 p-4 rounded-[2rem] border border-emerald-200 dark:border-emerald-800/50 shadow-md flex flex-col sm:flex-row items-center justify-between gap-4 mb-8  hover:scale-[1.02] active:scale-95 transition-all cursor-pointer group">
@@ -1466,12 +1586,26 @@ export default function StudentDashboard() {
                                         )}
 
                                         {/* Murajaah Details */}
-                                        {session.murajaahToSurah && (
+                                        {session.murajaahToSurah && (() => {
+                                            const b = getSessionPagesBreakdown(session);
+                                            return (
                                             <div className="mb-8 pt-8 border-t border-slate-200/60 dark:border-white/5 animate-in fade-in slide-in-from-right-2 duration-700 text-right">
-                                                <h4 className="text-lg font-black text-indigo-700 dark:text-indigo-400 flex items-center gap-3 mb-6 text-right">
-                                                    <span className="w-2.5 h-2.5 bg-indigo-500 rounded-full shadow-[0_0_8px_rgba(99,102,241,0.5)]"></span>
-                                                    المراجعة الكبرى
-                                                </h4>
+                                                <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+                                                    <h4 className="text-lg font-black text-indigo-700 dark:text-indigo-400 flex items-center gap-3 text-right">
+                                                        <span className="w-2.5 h-2.5 bg-indigo-500 rounded-full shadow-[0_0_8px_rgba(99,102,241,0.5)]"></span>
+                                                        المراجعة الكبرى
+                                                    </h4>
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className="px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30 text-xs font-black">
+                                                            {b.primaryMajorPages} صفحة
+                                                        </span>
+                                                        {b.hasStations && (
+                                                            <span className="px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-500/30 text-xs font-black">
+                                                                إجمالي الكبرى مع المحطات: {b.majorPages} صفحة
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
                                                 <div className="bg-white dark:bg-slate-950/80 p-4 sm:p-6 rounded-3xl border border-slate-200 dark:border-slate-800 mb-4 shadow-sm">
                                                     <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
                                                         <div className="text-center flex-1 w-full">
@@ -1503,7 +1637,8 @@ export default function StudentDashboard() {
                                                     </div>
                                                 </div>
                                             </div>
-                                        )}
+                                            );
+                                        })()}
 
                                         {/* Minor Murajaah Details */}
                                         {session.minorMurajaahFromSurah && (
@@ -1548,55 +1683,48 @@ export default function StudentDashboard() {
 
                                         {/* Extra Stations Details */}
                                         {(() => {
-                                            let stationsList = [];
-                                            if (session.stations) {
-                                                if (Array.isArray(session.stations)) {
-                                                    stationsList = session.stations;
-                                                } else if (typeof session.stations === 'string') {
-                                                    try { stationsList = JSON.parse(session.stations); } catch (e) { stationsList = []; }
-                                                }
-                                            }
+                                            const b = getSessionPagesBreakdown(session);
+                                            const stationsList = b.stationsList;
                                             if (!stationsList || stationsList.length === 0) return null;
-
-                                            const resolveSurah = (val) => {
-                                                if (!val) return '';
-                                                const num = parseInt(val);
-                                                if (!isNaN(num)) {
-                                                    const found = quranData.find(x => x.id === num);
-                                                    if (found) return found.name;
-                                                }
-                                                const foundByName = quranData.find(x => x.name === val);
-                                                if (foundByName) return foundByName.name;
-                                                return typeof val === 'number' ? `سورة ${val}` : val;
-                                            };
 
                                             return (
                                                 <div className="mb-8 pt-8 border-t border-slate-200/60 dark:border-white/5 animate-in fade-in slide-in-from-right-2 duration-700 text-right">
-                                                    <h4 className="text-lg font-black text-teal-700 dark:text-teal-400 flex items-center gap-3 mb-6 text-right">
-                                                        <span className="w-2.5 h-2.5 bg-teal-500 rounded-full shadow-[0_0_8px_rgba(20,184,166,0.5)]"></span>
-                                                        المحطات الإضافية
-                                                        {stationsList.length > 1 && (
-                                                            <span className="text-xs px-2.5 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 font-bold">
-                                                                {stationsList.length} محطات
-                                                            </span>
-                                                        )}
-                                                    </h4>
+                                                    <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+                                                        <h4 className="text-lg font-black text-teal-700 dark:text-teal-400 flex items-center gap-3 text-right">
+                                                            <span className="w-2.5 h-2.5 bg-teal-500 rounded-full shadow-[0_0_8px_rgba(20,184,166,0.5)]"></span>
+                                                            المحطات الإضافية
+                                                            {stationsList.length > 1 && (
+                                                                <span className="text-xs px-2.5 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 font-bold">
+                                                                    {stationsList.length} محطات
+                                                                </span>
+                                                            )}
+                                                        </h4>
+                                                        <span className="px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-500/30 text-xs font-black">
+                                                            تُحتسب ضمن المراجعة الكبرى ({b.stationsPages} ص)
+                                                        </span>
+                                                    </div>
                                                     <div className="space-y-6">
                                                         {stationsList.map((st, idx) => {
-                                                            const sFrom = resolveSurah(st.fromSurah);
-                                                            const sTo = resolveSurah(st.toSurah);
+                                                            const sFrom = st.fromSurahName;
+                                                            const sTo = st.toSurahName;
                                                             const hasStats = (st.errors !== undefined && st.errors !== null) || 
                                                                              (st.alerts !== undefined && st.alerts !== null) || 
                                                                              (st.cleanPages !== undefined && st.cleanPages !== null);
 
                                                             return (
                                                                 <div key={st.id || idx} className="space-y-3">
-                                                                    {stationsList.length > 1 && (
-                                                                        <div className="text-xs font-black text-teal-600 dark:text-teal-400 mr-2 flex items-center gap-1.5">
-                                                                            <span>📍</span>
-                                                                            <span>المحطة {idx + 1}</span>
+                                                                    <div className="flex items-center justify-between gap-2 px-1">
+                                                                        <div className="text-xs font-black text-teal-600 dark:text-teal-400 flex items-center gap-1.5">
+                                                                            <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                                            </svg>
+                                                                            <span>محطة إضافية {stationsList.length > 1 ? idx + 1 : ''}</span>
                                                                         </div>
-                                                                    )}
+                                                                        <span className="px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-500/30 text-[11px] font-black">
+                                                                            {st.pagesCount} صفحة
+                                                                        </span>
+                                                                    </div>
                                                                     <div className="bg-white dark:bg-slate-950/80 p-4 sm:p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
                                                                         <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
                                                                             <div className="text-center flex-1 w-full">
@@ -1713,6 +1841,16 @@ export default function StudentDashboard() {
                     </div>
                 </div>
             )}
+            <StudentSelfRecordModal
+                isOpen={showSelfRecordModal}
+                onClose={() => setShowSelfRecordModal(false)}
+                student={student}
+                teacherId={selfRecordTeacherId || student?.halaqa?.teacherId}
+                halaqaTeachers={halaqaTeachers}
+                onSuccess={() => {
+                    if (student?.id) fetchSelfRecording(student.id);
+                }}
+            />
         </div>
     );
 }

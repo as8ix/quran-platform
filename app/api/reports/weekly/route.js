@@ -106,11 +106,23 @@ export async function GET(request) {
                                 hifzFromPage: true,
                                 hifzToPage: true,
                                 murajaahFromSurah: true,
+                                murajaahFromAyah: true,
                                 murajaahToSurah: true,
+                                murajaahToAyah: true,
                                 minorMurajaahFromSurah: true,
+                                minorMurajaahFromAyah: true,
                                 minorMurajaahToSurah: true,
+                                minorMurajaahToAyah: true,
+                                stations: true,
                                 errorsCount: true,
                                 alertsCount: true,
+                                cleanPagesCount: true,
+                                hifzErrors: true,
+                                hifzAlerts: true,
+                                hifzCleanPages: true,
+                                minorErrorsCount: true,
+                                minorAlertsCount: true,
+                                minorCleanPagesCount: true,
                                 notes: true
                             }
                         }

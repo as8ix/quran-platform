@@ -8,6 +8,7 @@ import { useTheme } from '../../components/ThemeProvider';
 import LoadingScreen from '../../components/LoadingScreen';
 import { Html5Qrcode } from 'html5-qrcode';
 import { useRouter } from 'next/navigation';
+import PlanLockScreen from '../../components/PlanLockScreen';
 import {
     cHasStudents, cReadStudents, cSaveStudents,
     cIsFresh, cGet, cSet, cHas
@@ -18,6 +19,7 @@ export default function TeacherPointsPage() {
 
     const router = useRouter();
     const [loading, setLoading] = useState(false);
+    const [subscription, setSubscription] = useState(null);
 
     const [students, setStudents] = useState(() => {
         if (typeof window === 'undefined') return [];
@@ -145,6 +147,13 @@ export default function TeacherPointsPage() {
         if (!storedUserStr) { router.push('/login'); return; }
         const storedUser = JSON.parse(storedUserStr);
         setUser(storedUser);
+
+        fetch('/api/subscription')
+            .then(res => res.json())
+            .then(data => {
+                if (data?.subscription) setSubscription(data.subscription);
+            })
+            .catch(console.error);
 
         const hasCache = cHasStudents(storedUser.id); // memory OR localStorage
         const isFresh  = cIsFresh(storedUser.id);
@@ -663,6 +672,20 @@ export default function TeacherPointsPage() {
         { id: 'BEHAVIOR', name: 'سلوك', icon: '⚖️', defaultReason: 'سلوك' },
         { id: 'MEDIA', name: 'إعلامي', icon: '📸', defaultReason: 'مشاركة إعلامية' },
     ];
+
+    if (subscription && subscription.plan === 'BASIC') {
+        return (
+            <PlanLockScreen
+                plan="ADVANCED"
+                featureTitle="نظام النقاط والمنافسات 🪙"
+                featureDescription="نظام النقاط الكامل، ورصد التحفيز الفردي ومنافسة الأسر متاح في الباقة المتقدمة وما فوق."
+                backUrl="/teacher"
+                backLabel="العودة للوحة المعلم"
+                userType="teacher"
+                userName={user?.name}
+            />
+        );
+    }
 
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 rtl font-noto pb-20" dir="rtl">

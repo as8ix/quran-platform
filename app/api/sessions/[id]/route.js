@@ -1,5 +1,6 @@
 import { prisma } from '../../../lib/prisma';
 import { NextResponse } from 'next/server';
+import { normalizeStationsForSave } from '@/app/utils/quranUtils';
 
 export async function PUT(request, context) {
     try {
@@ -19,7 +20,7 @@ export async function PUT(request, context) {
             errorsCount, alertsCount, cleanPagesCount,
             minorErrorsCount, minorAlertsCount, minorCleanPagesCount,
             hifzErrors, hifzAlerts, hifzCleanPages,
-            isGoalAchieved, sessionDate
+            isGoalAchieved, sessionDate, stations
         } = body;
 
         const session = await prisma.session.update({
@@ -51,7 +52,8 @@ export async function PUT(request, context) {
                 minorAlertsCount: parseInt(minorAlertsCount) || 0,
                 minorCleanPagesCount: parseFloat(minorCleanPagesCount) || 0,
                 isGoalAchieved,
-                ...(sessionDate && { date: new Date(sessionDate) })
+                ...(sessionDate && { date: new Date(sessionDate) }),
+                ...(stations !== undefined && { stations: normalizeStationsForSave(stations) })
             }
         });
 

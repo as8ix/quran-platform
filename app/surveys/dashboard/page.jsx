@@ -6,12 +6,14 @@ import { toast } from 'react-hot-toast';
 import { PlusIcon, TrashIcon, ChartBarIcon, LinkIcon, ArrowRightOnRectangleIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
 import Navbar from '../../components/Navbar';
 import LoadingScreen from '../../components/LoadingScreen';
+import PlanLockScreen from '../../components/PlanLockScreen';
 
 export default function SurveysDashboardPage() {
   const router = useRouter();
   const [surveys, setSurveys] = useState([]);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
+  const [subscription, setSubscription] = useState(null);
 
   useEffect(() => {
     const storedUser = localStorage.getItem('user');
@@ -27,6 +29,13 @@ export default function SurveysDashboardPage() {
     }
     setUser(parsedUser);
     fetchSurveys();
+
+    fetch('/api/subscription')
+      .then(res => res.json())
+      .then(data => {
+        if (data?.subscription) setSubscription(data.subscription);
+      })
+      .catch(console.error);
   }, [router]);
 
   const fetchSurveys = async () => {
@@ -73,6 +82,20 @@ export default function SurveysDashboardPage() {
   }
 
   if (loading || !user) return <LoadingScreen />;
+
+  if (subscription && subscription.plan !== 'PRO') {
+    return (
+      <PlanLockScreen
+        plan="PRO"
+        featureTitle="نظام الاستبيانات والتقييمات التربوية 📋"
+        featureDescription="إنشاء الاستبيانات وتوزيعها على الطلاب والمعلمين وأولياء الأمور وتحليل استجاباتهم متاح حصرياً للباقة الاحترافية."
+        backUrl="/supervisor"
+        backLabel="العودة للوحة الإشراف"
+        userType="supervisor"
+        userName={user?.name}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" dir="rtl">

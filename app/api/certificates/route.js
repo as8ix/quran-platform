@@ -35,6 +35,16 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    const mosqueId = Number(request.headers.get('x-mosque-id')) || 1;
+    const { canAccessFeature } = await import('@/app/lib/subscription');
+    const allowed = await canAccessFeature(prisma, mosqueId, 'allowsKhayrukumCertificates');
+    if (!allowed) {
+      return NextResponse.json(
+        { error: 'حفظ شهادات خيركم متاح حصرياً للباقة الاحترافية. يرجى ترقية الباقة للاستفادة من الميزة' },
+        { status: 403 }
+      );
+    }
+
     const data = await request.json();
     const { studentId, teacherId, title, branchNumber, examType, examDate, grade, fileUrl } = data;
 

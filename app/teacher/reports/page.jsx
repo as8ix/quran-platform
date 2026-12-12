@@ -4,6 +4,7 @@ import { Suspense, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { formatHijri } from '../../utils/dateUtils';
+import { getSessionPagesBreakdown } from '@/app/utils/quranUtils';
 
 function TeacherWeeklyReportContent() {
     const router = useRouter();
@@ -259,13 +260,12 @@ function TeacherWeeklyReportContent() {
                 data.forEach(s => {
                     sessions += s.sessions.length;
                     s.sessions.forEach(sess => {
-                        const hifz = (sess.hifzFromPage && sess.hifzToPage) ? (sess.hifzToPage - sess.hifzFromPage + 1) : 0;
-                        const total = sess.pagesCount || 0;
-                        hifzPages += hifz;
-                        reviewPages += Math.max(0, total - hifz);
+                        const b = getSessionPagesBreakdown(sess);
+                        hifzPages += b.hifzPages;
+                        reviewPages += b.totalReviewPages;
                     });
                 });
-                setStatsData({ sessions, hifzPages, reviewPages });
+                setStatsData({ sessions, hifzPages: Number(hifzPages.toFixed(1)), reviewPages: Number(reviewPages.toFixed(1)) });
             }
         } catch (e) {
             console.error(e);
@@ -395,15 +395,13 @@ function TeacherWeeklyReportContent() {
     let totalMinorPages = 0;
     filteredReportData.forEach(s => {
         s.sessions.forEach(sess => {
-            const hifz = (sess.hifzFromPage && sess.hifzToPage) ? (sess.hifzToPage - sess.hifzFromPage + 1) : 0;
-            const total = sess.pagesCount || 0;
-            const review = Math.max(0, total - hifz);
-            const minor = (sess.minorCleanPagesCount || 0) + (sess.minorErrorsCount || 0) + (sess.minorAlertsCount || 0);
-            totalHifzPages += hifz;
-            totalReviewPages += review;
-            totalMinorPages += minor;
+            const b = getSessionPagesBreakdown(sess);
+            totalHifzPages += b.hifzPages;
+            totalReviewPages += b.majorPages;
+            totalMinorPages += b.minorPages;
         });
     });
+    totalHifzPages = Number(totalHifzPages.toFixed(1));
     const totalSessions = filteredReportData.reduce((sum, s) => sum + s.sessions.length, 0);
 
     const startHijri = formatHijri(startDate, 'noYear');
@@ -634,7 +632,7 @@ function TeacherWeeklyReportContent() {
                     {reportData.length > 0 && reportData[0].halaqaLogo ? (
                         <img src={reportData[0].halaqaLogo} alt="شعار الحلقة" className="w-24 h-24 object-contain shadow-sm rounded-xl" />
                     ) : (
-                        <img src="/mosque-logo.png" alt="شعار المسجد" className="w-16 h-16 object-contain opacity-70" />
+                        <img src="/logo-text.png" alt="شعار منصة مُعين" className="h-12 sm:h-14 object-contain" />
                     )}
                 </div>
 
@@ -716,15 +714,13 @@ function TeacherWeeklyReportContent() {
                                 let groupMinorPages = 0;
                                 students.forEach(s => {
                                     s.sessions.forEach(sess => {
-                                        const hifz = (sess.hifzFromPage && sess.hifzToPage) ? (sess.hifzToPage - sess.hifzFromPage + 1) : 0;
-                                        const total = sess.pagesCount || 0;
-                                        const review = Math.max(0, total - hifz);
-                                        const minor = (sess.minorCleanPagesCount || 0) + (sess.minorErrorsCount || 0) + (sess.minorAlertsCount || 0);
-                                        groupHifzPages += hifz;
-                                        groupReviewPages += review;
-                                        groupMinorPages += minor;
+                                        const b = getSessionPagesBreakdown(sess);
+                                        groupHifzPages += b.hifzPages;
+                                        groupReviewPages += b.majorPages;
+                                        groupMinorPages += b.minorPages;
                                     });
                                 });
+                                groupHifzPages = Number(groupHifzPages.toFixed(1));
                                 const groupPresent = students.reduce((sum, s) => sum + getAttendanceStats(s.attendance).present, 0);
                                 const groupSessions = students.reduce((sum, s) => sum + s.sessions.length, 0);
                                 return (
@@ -766,11 +762,11 @@ function TeacherWeeklyReportContent() {
                                                     {students.map((student, idx) => {
                                                         const att = getAttendanceStats(student.attendance);
                                                         const hifzDays = new Set(student.sessions.filter(s => s.hifzSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
-                                                        const majorDays = new Set(student.sessions.filter(s => s.murajaahFromSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
-                                                        const minorDays = new Set(student.sessions.filter(s => s.minorMurajaahFromSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
-                                                        const studentHifzPages = student.sessions.reduce((sum, s) => sum + ((s.hifzFromPage && s.hifzToPage) ? (s.hifzToPage - s.hifzFromPage + 1) : 0), 0);
-                                                        const studentReviewPages = Math.max(0, student.sessions.reduce((sum, s) => sum + (s.pagesCount || 0), 0) - studentHifzPages);
-                                                        const studentMinorPages = student.sessions.reduce((sum, s) => sum + (s.minorCleanPagesCount || 0) + (s.minorErrorsCount || 0) + (s.minorAlertsCount || 0), 0);
+                                                        const majorDays = new Set(student.sessions.filter(s => getSessionPagesBreakdown(s).hasMajor).map(s => new Date(s.date).toISOString().split('T')[0])).size;
+                                                        const minorDays = new Set(student.sessions.filter(s => getSessionPagesBreakdown(s).hasMinor).map(s => new Date(s.date).toISOString().split('T')[0])).size;
+                                                        const studentHifzPages = Number(student.sessions.reduce((sum, s) => sum + getSessionPagesBreakdown(s).hifzPages, 0).toFixed(1));
+                                                        const studentReviewPages = Number(student.sessions.reduce((sum, s) => sum + getSessionPagesBreakdown(s).majorPages, 0).toFixed(1));
+                                                        const studentMinorPages = Number(student.sessions.reduce((sum, s) => sum + getSessionPagesBreakdown(s).minorPages, 0).toFixed(1));
                                                         const absTotal = att.absentExcused + att.absentUnexcused;
                                                         return (
                                                             <tr key={student.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}>
@@ -801,7 +797,7 @@ function TeacherWeeklyReportContent() {
                                                                         {visibleColumns.separateSessions && sortBy === 'plan' ? (
                                                                             <div className="flex flex-col gap-1 items-center justify-center">
                                                                                 <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg whitespace-nowrap">حفظ: {student.sessions.filter(s => s.hifzSurah).length}</span>
-                                                                                <span className="text-[10px] font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg whitespace-nowrap">مراجعة: {student.sessions.filter(s => s.murajaahFromSurah || s.minorMurajaahFromSurah).length}</span>
+                                                                                <span className="text-[10px] font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg whitespace-nowrap">مراجعة: {student.sessions.filter(s => getSessionPagesBreakdown(s).hasReview).length}</span>
                                                                             </div>
                                                                         ) : (
                                                                             <span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span>
@@ -840,11 +836,11 @@ function TeacherWeeklyReportContent() {
                                     {sortedData.map((student, idx) => {
                                         const att = getAttendanceStats(student.attendance);
                                         const hifzDays = new Set(student.sessions.filter(s => s.hifzSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
-                                        const majorDays = new Set(student.sessions.filter(s => s.murajaahFromSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
-                                        const minorDays = new Set(student.sessions.filter(s => s.minorMurajaahFromSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
-                                        const studentHifzPages = student.sessions.reduce((sum, s) => sum + ((s.hifzFromPage && s.hifzToPage) ? (s.hifzToPage - s.hifzFromPage + 1) : 0), 0);
-                                        const studentReviewPages = Math.max(0, student.sessions.reduce((sum, s) => sum + (s.pagesCount || 0), 0) - studentHifzPages);
-                                        const studentMinorPages = student.sessions.reduce((sum, s) => sum + (s.minorCleanPagesCount || 0) + (s.minorErrorsCount || 0) + (s.minorAlertsCount || 0), 0);
+                                        const majorDays = new Set(student.sessions.filter(s => getSessionPagesBreakdown(s).hasMajor).map(s => new Date(s.date).toISOString().split('T')[0])).size;
+                                        const minorDays = new Set(student.sessions.filter(s => getSessionPagesBreakdown(s).hasMinor).map(s => new Date(s.date).toISOString().split('T')[0])).size;
+                                        const studentHifzPages = Number(student.sessions.reduce((sum, s) => sum + getSessionPagesBreakdown(s).hifzPages, 0).toFixed(1));
+                                        const studentReviewPages = Number(student.sessions.reduce((sum, s) => sum + getSessionPagesBreakdown(s).majorPages, 0).toFixed(1));
+                                        const studentMinorPages = Number(student.sessions.reduce((sum, s) => sum + getSessionPagesBreakdown(s).minorPages, 0).toFixed(1));
                                         const absTotal = att.absentExcused + att.absentUnexcused;
                                         return (
                                             <tr key={student.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}>

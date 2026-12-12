@@ -1,5 +1,6 @@
 import { prisma } from '@/app/lib/prisma';
 import { NextResponse } from 'next/server';
+import { canAccessFeature } from '@/app/lib/subscription';
 
 export const dynamic = 'force-dynamic';
 
@@ -193,6 +194,15 @@ export async function GET(request) {
 
 export async function POST(request) {
     try {
+        const mosqueId = request.headers.get('x-mosque-id') || 1;
+        const hasAutoPointsAccess = await canAccessFeature(prisma, mosqueId, 'allowsAutoPoints');
+        if (!hasAutoPointsAccess) {
+            return NextResponse.json(
+                { error: 'نظام النقاط التلقائية متاح في الباقة المتقدمة وما فوق 🤖' },
+                { status: 403 }
+            );
+        }
+
         const body = await request.json();
         const { points } = body; // Array of { studentId, amount, reason, teacherId, createdAt }
 

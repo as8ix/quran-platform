@@ -254,12 +254,12 @@ function CustomDynamicReportContent() {
         return halaqaFilter === 'all' || student.halaqa?.id?.toString() === halaqaFilter.toString();
     });
 
-    const mainMosqueLogo = '/mosque-logo.png';
+    const mainPlatformLogo = '/logo-text.png';
     const selectedHalaqaLogo = filteredStudents.length > 0 && halaqaFilter !== 'all' 
         ? filteredStudents.find(s => s.halaqa?.id?.toString() === halaqaFilter.toString())?.halaqa?.logo 
         : null;
     
-    const displayLogo = selectedHalaqaLogo || mainMosqueLogo;
+    const displayLogo = selectedHalaqaLogo || mainPlatformLogo;
 
     const activeFields = Object.keys(selectedFields).filter(k => selectedFields[k].selected);
     const totalColumnsUsed = activeFields.length + customColumns.length + 1; // +1 for # column
@@ -418,11 +418,11 @@ function CustomDynamicReportContent() {
                     <div className="flex items-center gap-8 text-center md:text-right mb-8 md:mb-0">
                         <img 
                             src={displayLogo} 
-                            alt="Mosque Logo" 
+                            alt="شعار منصة مُعين" 
                             className="w-32 h-32 object-contain rounded-3xl p-3 bg-white shadow-xl shadow-slate-200/40" 
                             onError={(e) => {
                                 // Fallback if image fails to load
-                                e.target.src = '/mosque-logo.png';
+                                e.target.src = '/logo-text.png';
                             }}
                         />
                         <div>
@@ -566,7 +566,7 @@ function CustomDynamicReportContent() {
                         <div className="border-b-4 border-dotted border-slate-200"></div>
                     </div>
                     <div className="opacity-20 grayscale">
-                        <img src="/mosque-logo.png" alt="Watermark" className="w-20 h-20 object-contain" />
+                        <img src="/logo.svg" alt="Watermark" className="w-16 h-16 object-contain" />
                     </div>
                 </div>
             </div>

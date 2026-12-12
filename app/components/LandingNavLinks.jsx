@@ -9,6 +9,7 @@ export default function LandingNavLinks() {
     { name: 'الرئيسية', href: '#' },
     { name: 'من نحن', href: '#about' },
     { name: 'هدفنا', href: '#mission' },
+    { name: 'لوحات المنصة', href: '#roles' },
     { name: 'الباقات', href: '#pricing' }
   ];
 

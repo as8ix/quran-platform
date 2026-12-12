@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getSessionPagesBreakdown } from '@/app/utils/quranUtils';
 
 export async function GET(request, { params }) {
     try {
@@ -167,16 +168,23 @@ export async function GET(request, { params }) {
 
         // Add Sessions
         currentSessions.forEach(s => {
-            let desc = '';
+            const b = getSessionPagesBreakdown(s);
+            const parts = [];
             if (s.hifzSurah && s.isFinishedSurah) {
-                desc = `أتم حفظ سورة ${s.hifzSurah} كاملاً`;
+                parts.push(`أتم حفظ سورة ${s.hifzSurah} كاملاً`);
             } else if (s.hifzSurah) {
-                desc = `تسميع ${s.pagesCount || 0} صفحات من سورة ${s.hifzSurah}`;
-            } else if (s.murajaahFromSurah) {
-                desc = `مراجعة ${s.pagesCount || 0} صفحات من سورة ${s.murajaahFromSurah}`;
-            } else {
-                desc = 'جلسة تسميع ومراجعة';
+                parts.push(`حفظ ${b.hifzPages} ص من سورة ${s.hifzSurah}`);
             }
+            if (b.hasPrimaryMajor) {
+                parts.push(`مراجعة كبرى ${b.primaryMajorPages} ص من سورة ${s.murajaahFromSurah}`);
+            }
+            if (b.hasStations) {
+                parts.push(`${b.stationsList.length} محطة إضافية (${b.stationsPages} ص)`);
+            }
+            if (b.hasMinor) {
+                parts.push(`مراجعة صغرى ${b.minorPages} ص من سورة ${s.minorMurajaahFromSurah}`);
+            }
+            const desc = parts.length > 0 ? parts.join(' + ') : 'جلسة تسميع ومراجعة';
 
             allActivities.push({
                 type: 'SESSION',

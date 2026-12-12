@@ -9,6 +9,7 @@ import { pageAyahMap } from '../../../../data/pageAyahMap';
 import Navbar from '../../../../components/Navbar';
 import BackButton from '../../../../components/BackButton';
 import { ApiClient } from '@/app/services/apiClient';
+import { getSessionPagesBreakdown } from '@/app/utils/quranUtils';
 import InteractiveMushafSelectorModal from '../../../../components/InteractiveMushafSelectorModal';
 import CustomSurahSelect from '../../../../components/CustomSurahSelect';
 import CustomDatePicker from '../../../../components/CustomDatePicker';
@@ -1549,8 +1550,8 @@ export default function StudentQuranPlanPage() {
                                                                 if (sessionData) {
                                                                     return (
                                                                         <div className="text-[10px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-1 rounded-lg text-slate-500 dark:text-slate-400 font-bold flex gap-2">
-                                                                            <span>أخطاء: {sessionData.hifzErrors + sessionData.errorsCount}</span>
-                                                                            <span>تنبيهات: {sessionData.hifzAlerts + sessionData.alertsCount}</span>
+                                                                            <span>أخطاء: {getSessionPagesBreakdown(sessionData).totalErrors}</span>
+                                                                            <span>تنبيهات: {getSessionPagesBreakdown(sessionData).totalAlerts}</span>
                                                                         </div>
                                                                     );
                                                                 }
@@ -1923,46 +1924,51 @@ export default function StudentQuranPlanPage() {
             <div className="hidden print:block w-full min-h-screen bg-white text-black rtl relative z-0" dir="rtl" style={{ fontFamily: "'IBM Plex Arabic', 'Tajawal', sans-serif" }}>
                 {/* Elegant Islamic Watermark Background */}
 
-                {/* Premium Teal Header Bar */}
-                <div className="h-4 bg-teal-600 w-full mb-8"></div>
+                {/* Brand Header Accent Bar */}
+                <div className="h-3.5 bg-gradient-to-r from-[#015054] to-emerald-600 w-full mb-8"></div>
 
                 <div className="px-10 pb-10">
                     {/* Print Header Profile */}
-                    <div className="flex justify-between items-center mb-10 border-b-2 border-teal-600/20 pb-8">
-                        <div className="flex items-center gap-6">
-                            {student?.halaqa?.logo && (
-                                <div className="w-24 h-24 rounded-full overflow-hidden border-4 border-teal-50 shadow-sm flex-shrink-0">
+                    <div className="flex justify-between items-center mb-8 border-b-2 border-emerald-600/20 pb-6">
+                        <div className="flex items-center gap-5">
+                            {student?.halaqa?.logo ? (
+                                <div className="w-20 h-20 rounded-2xl overflow-hidden border-2 border-emerald-100 shadow-sm flex-shrink-0">
                                     <img src={student.halaqa.logo} alt="شعار الحلقة" className="w-full h-full object-cover" />
                                 </div>
-                            )}
+                            ) : null}
                             <div>
-                                <h1 className="text-2xl font-black text-teal-700 mb-1">{student?.halaqa?.name || 'الخطة القرآنية'}</h1>
+                                <div className="text-xs font-black text-emerald-700 tracking-wide mb-0.5">خطة الحفظ والمراجعة المعتمدة</div>
+                                <h1 className="text-2xl font-black text-[#015054] mb-1">{student?.halaqa?.name || 'حلقة القرآن الكريم'}</h1>
                                 <p className="text-base font-bold text-slate-800">الاسم: {student?.name}</p>
                             </div>
                         </div>
-                        <div className="text-left bg-teal-50/80 p-3 rounded-xl border border-teal-100">
-                            <div className="text-xs font-medium text-teal-800 mb-1">المقدار اليومي المعتمد</div>
-                            <div className="text-base font-bold text-teal-900">
-                                {student?.dailyTargetPages || '1'} حفظ / {student?.reviewPlan || '0'} مراجعة
+
+                        <div className="flex items-center gap-6">
+                            <div className="text-left bg-emerald-50/80 p-3 rounded-2xl border border-emerald-200/70 shadow-sm">
+                                <div className="text-[11px] font-bold text-emerald-800 mb-0.5">المسار اليومي المعتمد</div>
+                                <div className="text-sm font-black text-[#015054]">
+                                    {student?.dailyTargetPages || '1'} حفظ / {student?.reviewPlan || '0'} مراجعة
+                                </div>
+                                <div className="text-[10px] font-medium text-emerald-700 mt-1">تاريخ الإصدار: {new Date().toLocaleDateString('ar-SA-u-nu-latn')}</div>
                             </div>
-                            <div className="text-xs font-medium text-teal-600 mt-2">تاريخ الإصدار: {new Date().toLocaleDateString('ar-SA-u-nu-latn')}</div>
+                            <img src="/logo-text.png" alt="شعار منصة مُعِين" className="h-12 object-contain" />
                         </div>
                     </div>
 
                     {/* Print Table */}
                     {planEntries.length > 0 ? (
-                        <div className="rounded-2xl overflow-hidden border-2 border-teal-600">
+                        <div className="rounded-2xl overflow-hidden border-2 border-[#015054] shadow-sm">
                             <table className="w-full border-collapse text-xs text-right">
                                 <thead>
-                                    <tr className="bg-teal-600 text-white">
-                                        <th className="px-3 py-2 font-bold border-l border-teal-500/50 w-24">التاريخ</th>
-                                        <th className="px-3 py-2 font-bold border-l border-teal-500/50 w-20">اليوم</th>
-                                        <th className="px-3 py-2 font-bold border-l border-teal-500/50">الحفظ المقرر</th>
-                                        <th className="px-3 py-2 font-bold border-l border-teal-500/50">المراجعة</th>
+                                    <tr className="bg-[#015054] text-white">
+                                        <th className="px-3 py-2 font-bold border-l border-emerald-600/30 w-24">التاريخ</th>
+                                        <th className="px-3 py-2 font-bold border-l border-emerald-600/30 w-20">اليوم</th>
+                                        <th className="px-3 py-2 font-bold border-l border-emerald-600/30">الحفظ المقرر</th>
+                                        <th className="px-3 py-2 font-bold border-l border-emerald-600/30">المراجعة</th>
                                         <th className="px-3 py-2 font-bold w-20 text-center">الإنجاز</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-teal-100">
+                                <tbody className="divide-y divide-emerald-100">
                                     {displayEntries.map((group, idx) => {
                                         const entryDate = new Date(group.date);
                                         const isBackward = startSurahId > endSurahId;
@@ -2069,18 +2075,18 @@ export default function StudentQuranPlanPage() {
                                             ${group.rowStatus === 'missed' ? 'print-row-missed'
                                                     : group.rowStatus === 'late' ? 'print-row-late'
                                                         : group.rowStatus === 'done' ? 'print-row-done'
-                                                            : idx % 2 === 0 ? 'bg-white' : 'bg-teal-50/40'}
+                                                            : idx % 2 === 0 ? 'bg-white' : 'bg-emerald-50/25'}
                                         `}>
-                                                <td className="px-3 py-2 font-medium border-l border-teal-100">{formatHijri(group.date)}</td>
-                                                <td className="px-3 py-2 font-medium border-l border-teal-100">{dayName}</td>
-                                                <td className="px-3 py-2 border-l border-teal-100">
+                                                <td className="px-3 py-2 font-medium border-l border-emerald-100/80">{formatHijri(group.date)}</td>
+                                                <td className="px-3 py-2 font-medium border-l border-emerald-100/80">{dayName}</td>
+                                                <td className="px-3 py-2 border-l border-emerald-100/80">
                                                     {group.hifzEntries.length > 0 ? (
                                                         <div className="font-medium text-xs leading-relaxed">{hifzDisplayText}</div>
                                                     ) : (
                                                         <span className="text-[10px] text-slate-400 font-medium italic">-</span>
                                                     )}
                                                 </td>
-                                                <td className="px-3 py-2 border-l border-teal-100">
+                                                <td className="px-3 py-2 border-l border-emerald-100/80">
                                                     {group.reviewEntries.length > 0 ? (
                                                         <div className="space-y-1">
                                                             {group.reviewEntries.map((entry, i) => (
@@ -2096,10 +2102,10 @@ export default function StudentQuranPlanPage() {
                                                         const sessionData = [...group.hifzEntries, ...group.reviewEntries].find(e => e.sessionData)?.sessionData;
                                                         return (
                                                             <div className="flex flex-col items-center justify-center gap-1">
-                                                                <div className="w-5 h-5 rounded border border-teal-500 bg-teal-50 text-teal-600 flex items-center justify-center font-black text-sm">✓</div>
+                                                                <div className="w-5 h-5 rounded border border-emerald-600 bg-emerald-50 text-emerald-700 flex items-center justify-center font-black text-sm">✓</div>
                                                                 {sessionData && (
                                                                     <div className="text-[8px] text-slate-500 font-bold whitespace-nowrap">
-                                                                        {`أخطاء: ${sessionData.hifzErrors + sessionData.errorsCount} | تنبيهات: ${sessionData.hifzAlerts + sessionData.alertsCount}`}
+                                                                        {`أخطاء: ${getSessionPagesBreakdown(sessionData).totalErrors} | تنبيهات: ${getSessionPagesBreakdown(sessionData).totalAlerts}`}
                                                                     </div>
                                                                 )}
                                                             </div>
@@ -2117,7 +2123,7 @@ export default function StudentQuranPlanPage() {
                                                                     )}
                                                                     {sessionData && (
                                                                         <div className="text-[8px] text-slate-500 font-bold whitespace-nowrap">
-                                                                            {`أخطاء: ${sessionData.hifzErrors + sessionData.errorsCount}`}
+                                                                            {`أخطاء: ${getSessionPagesBreakdown(sessionData).totalErrors}`}
                                                                         </div>
                                                                     )}
                                                                 </div>
@@ -2141,7 +2147,7 @@ export default function StudentQuranPlanPage() {
 
                     {/* Footer */}
                     <div className="mt-12 text-center text-slate-400 text-xs font-bold border-t border-slate-200 pt-6">
-                        تم إنشاء هذه الخطة تلقائياً بواسطة منصة مُعِين - جميع الحقوق محفوظة
+                        تم إنشاء هذه الخطة تلقائياً بواسطة منصة مُعِين لخدمة القرآن الكريم - جميع الحقوق محفوظة
                     </div>
                 </div>
             </div>

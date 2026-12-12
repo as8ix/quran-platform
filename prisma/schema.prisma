@@ -387,6 +387,8 @@ model Mosque {
   users                 User[]
   quranExamBranches     QuranExamBranch[]
   quranExams            QuranExam[]
+  subscription          Subscription?
+  bankTransferReceipts  BankTransferReceipt[]
 }
 
 model StudentStamp {
@@ -611,3 +613,50 @@ model QuranExamError {
   
   @@index([questionId])
 }
+
+model Subscription {
+  id               Int                   @id @default(autoincrement())
+  mosqueId         Int                   @unique
+  plan             String                @default("BASIC") // "BASIC", "ADVANCED", "PRO"
+  status           String                @default("ACTIVE") // "TRIAL", "ACTIVE", "PAST_DUE", "EXPIRED", "CANCELLED"
+  billingCycle     String                @default("MONTHLY") // "MONTHLY", "YEARLY"
+  startDate        DateTime              @default(now())
+  endDate          DateTime
+  trialEndsAt      DateTime?
+  price            Float                 @default(0)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  mosque           Mosque                @relation(fields: [mosqueId], references: [id], onDelete: Cascade)
+  receipts         BankTransferReceipt[]
+
+  @@index([mosqueId])
+  @@index([status])
+  @@index([plan])
+}
+
+model BankTransferReceipt {
+  id               Int           @id @default(autoincrement())
+  subscriptionId   Int?
+  mosqueId         Int
+  planRequested    String        // "BASIC", "ADVANCED", "PRO"
+  billingCycle     String        @default("MONTHLY") // "MONTHLY", "YEARLY"
+  amount           Float
+  receiptUrl       String        // URL or base64 data
+  senderName       String?
+  senderBank       String?
+  transferDate     DateTime?     @default(now())
+  status           String        @default("PENDING") // "PENDING", "APPROVED", "REJECTED"
+  adminNote        String?
+  reviewedAt       DateTime?
+  reviewedBy       Int?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  mosque           Mosque        @relation(fields: [mosqueId], references: [id], onDelete: Cascade)
+  subscription     Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([mosqueId])
+  @@index([status])
+}
+

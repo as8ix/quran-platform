@@ -7,11 +7,14 @@ import Navbar from '../../components/Navbar';
 import LoadingScreen from '../../components/LoadingScreen';
 import BackButton from '../../components/BackButton';
 import AddKhayrukumCertificateModal from '../../components/AddKhayrukumCertificateModal';
+import PlanLockScreen from '../../components/PlanLockScreen';
 
 export default function CertificatesPage() {
     const router = useRouter();
     const [students, setStudents] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [subscription, setSubscription] = useState(null);
+    const [subLoading, setSubLoading] = useState(true);
     const [user, setUser] = useState(null);
     const [selectedStudent, setSelectedStudent] = useState(null);
     const [showAddModal, setShowAddModal] = useState(false);
@@ -34,6 +37,15 @@ export default function CertificatesPage() {
         if (storedUser) {
             setUser(JSON.parse(storedUser));
         }
+
+        // Fetch subscription
+        fetch('/api/subscription')
+            .then(res => res.json())
+            .then(data => {
+                if (data?.subscription) setSubscription(data.subscription);
+            })
+            .catch(console.error)
+            .finally(() => setSubLoading(false));
     }, []);
 
     useEffect(() => {
@@ -78,7 +90,21 @@ export default function CertificatesPage() {
         fetchStudents();
     }, [user]);
 
-    if (loading) return <LoadingScreen message="جاري تحميل الطلاب..." />;
+    if (loading || subLoading) return <LoadingScreen message="جاري التحميل..." />;
+
+    if (subscription && subscription.plan !== 'PRO') {
+        return (
+            <PlanLockScreen
+                plan="PRO"
+                featureTitle="شهادات جمعية خيركم المعتمدة 📜"
+                featureDescription="إصدار وتوثيق شهادات جمعية خيركم الرسمية لطلاب المجمع ميزة حصرية للباقة الاحترافية."
+                backUrl="/teacher"
+                backLabel="العودة للوحة المعلم"
+                userType="teacher"
+                userName={teacherName}
+            />
+        );
+    }
 
     return (
         <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 font-noto transition-colors duration-300">

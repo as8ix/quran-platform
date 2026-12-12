@@ -540,7 +540,7 @@ function SupervisorAttendanceReportContent() {
                     {halaqaLogo ? (
                         <img src={halaqaLogo} alt="شعار الحلقة" className="w-24 h-24 object-contain shadow-sm rounded-xl" />
                     ) : (
-                        <img src="/mosque-logo.png" alt="شعار المسجد" className="w-16 h-16 object-contain opacity-70" />
+                        <img src="/logo-text.png" alt="شعار منصة مُعين" className="h-12 sm:h-14 object-contain" />
                     )}
                 </div>
 
