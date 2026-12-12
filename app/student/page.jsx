@@ -778,55 +778,77 @@ export default function StudentDashboard() {
 
         const criteria = student.halaqa?.streakCriteria || 'ATTENDANCE_AND_DAILY_TARGET';
 
-        const attendedDates = attendanceLog
-            .filter(a => a.status === 'PRESENT' || a.status === 'حاضر')
-            .map(a => new Date(a.date).toDateString());
+        const toDayKey = (d) => {
+            const dt = new Date(d);
+            if (isNaN(dt.getTime())) return '';
+            const y = dt.getFullYear();
+            const m = String(dt.getMonth() + 1).padStart(2, '0');
+            const day = String(dt.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        };
 
-        const fullSessionDates = sessions
-            .filter(s => s.isGoalAchieved === true)
-            .map(s => new Date(s.date).toDateString());
+        const todayKey = toDayKey(new Date());
 
-        const anySessionDates = sessions
-            .map(s => new Date(s.date).toDateString());
+        const fullSessionDays = new Set(
+            sessions.filter(s => s.isGoalAchieved === true).map(s => toDayKey(s.date)).filter(Boolean)
+        );
+        const anySessionDays = new Set(
+            sessions.map(s => toDayKey(s.date)).filter(Boolean)
+        );
 
-        let rawValidDates = [];
+        const attendanceByDay = new Map();
+        attendanceLog.forEach((a) => {
+            const key = toDayKey(a.date);
+            if (!key) return;
+            const prev = attendanceByDay.get(key);
+            if (!prev || new Date(a.date) >= new Date(prev.date)) {
+                attendanceByDay.set(key, a);
+            }
+        });
 
-        if (criteria === 'ATTENDANCE_ONLY') {
-            rawValidDates = attendedDates;
-        } else if (criteria === 'DAILY_TARGET_ONLY') {
-            rawValidDates = fullSessionDates;
-        } else if (criteria === 'ATTENDANCE_AND_ANY_RECITATION') {
-            rawValidDates = attendedDates.filter(d => anySessionDates.includes(d));
-        } else {
-            // Default: ATTENDANCE_AND_DAILY_TARGET
-            rawValidDates = attendedDates.filter(d => fullSessionDates.includes(d));
-        }
+        const sortedAttendance = Array.from(attendanceByDay.entries())
+            .sort((a, b) => b[0].localeCompare(a[0]));
 
-        const validDates = [...new Set(rawValidDates)]
-            .sort((a, b) => new Date(b) - new Date(a));
+        if (sortedAttendance.length === 0) return 0;
 
-        if (validDates.length === 0) return 0;
+        const ABSENT_STATUSES = new Set([
+            'ABSENT',
+            'ABSENT_UNEXCUSED',
+            'ABSENT_EXCUSED',
+            'EXCUSED',
+            'غائب',
+            'غياب',
+            'مستأذن',
+            'غائب بعذر',
+            'غائب بدون عذر'
+        ]);
+        const ATTENDED_STATUSES = new Set(['PRESENT', 'LATE', 'حاضر', 'متأخر']);
 
         let streak = 0;
-        let today = new Date();
-        today.setHours(0, 0, 0, 0);
 
-        let currentDate = new Date(today);
+        for (const [dayKey, record] of sortedAttendance) {
+            const rawStatus = (record.status || '').toString().trim();
+            const upperStatus = rawStatus.toUpperCase();
 
-        for (let i = 0; i < 90; i++) {
-            let dateStr = currentDate.toDateString();
-            let dayOfWeek = currentDate.getDay();
-            // Weekends: Thursday (4), Friday (5), Saturday (6)
-            let isWeekend = dayOfWeek === 4 || dayOfWeek === 5 || dayOfWeek === 6;
+            if (ABSENT_STATUSES.has(upperStatus) || ABSENT_STATUSES.has(rawStatus)) {
+                break;
+            }
 
-            if (validDates.includes(dateStr)) {
-                streak++;
-            } else if (!isWeekend) {
-                if (i !== 0) {
-                    break;
+            if (ATTENDED_STATUSES.has(upperStatus) || ATTENDED_STATUSES.has(rawStatus)) {
+                if (criteria === 'ATTENDANCE_ONLY') {
+                    streak++;
+                } else if (criteria === 'DAILY_TARGET_ONLY') {
+                    if (fullSessionDays.has(dayKey)) streak++;
+                    else if (dayKey !== todayKey) break;
+                } else if (criteria === 'ATTENDANCE_AND_ANY_RECITATION') {
+                    if (anySessionDays.has(dayKey)) streak++;
+                    else if (dayKey !== todayKey) break;
+                } else {
+                    // Default: ATTENDANCE_AND_DAILY_TARGET
+                    if (fullSessionDays.has(dayKey)) streak++;
+                    else if (dayKey !== todayKey) break;
                 }
             }
-            currentDate.setDate(currentDate.getDate() - 1);
         }
 
         return streak;
@@ -1861,8 +1883,8 @@ export default function StudentDashboard() {
                                 </h4>
                                 <ul className="text-[12px] font-bold text-slate-500 space-y-3 list-disc list-inside">
                                     <li>تزيد الشعلة يومياً عند <span className="text-emerald-500">حضورك وتسميعك</span> في الحلقة.</li>
-                                    <li>أيام الإجازات الأسبوعية (الخميس، الجمعة، السبت) <span className="text-sky-500">لا تقطع</span> الشعلة.</li>
-                                    <li>الغياب ليوم واحد يؤدي إلى <span className="text-red-500">انطفاء الشعلة</span> والعودة للصفر!</li>
+                                    <li>أيام الإجازات والأيام التي لا يوجد فيها تحضير <span className="text-sky-500">لا تقطع</span> الشعلة.</li>
+                                    <li>الغياب أو الاستئذان في يوم تحضير يؤدي إلى <span className="text-red-500">انطفاء الشعلة</span> والعودة للصفر!</li>
                                 </ul>
                             </div>
                         </div>
