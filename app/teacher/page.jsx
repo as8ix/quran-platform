@@ -2,7 +2,7 @@
 
 
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 
 import { useRouter } from 'next/navigation';
 
@@ -27,6 +27,10 @@ import UpgradePromptModal from '../components/UpgradePromptModal';
 import { getPendingEligibleBranches, getAlmostEligibleBranch } from '../utils/khayrukumBranches';
 import { quranData } from '../data/quranData';
 import { getSessionPagesBreakdown, parseSessionStations, calculateRangePages } from '../utils/quranUtils';
+import { db } from '../lib/firebase';
+import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
+
+let nextOptimisticQueueId = -1;
 
 import {
 
@@ -446,7 +450,13 @@ const formatStudentName = (studentName, allStudents) => {
 
 
 
-const StudentCard = ({ student, router, displayName, onResetPassword, isSelectionMode, isSelected, onToggleSelect }) => {
+const QUEUE_TYPE_LABELS = {
+    HIFZ: 'حفظ',
+    MURAJAAH: 'مراجعة',
+    BOTH: 'حفظ ومراجعة'
+};
+
+const StudentCard = ({ student, router, displayName, onResetPassword, isSelectionMode, isSelected, onToggleSelect, isQueueSelectMode, queueEntry, onQueueCardClick }) => {
 
     const pendingBranches = getPendingEligibleBranches(student.juzCount, student.currentHifzSurahId, student.khayrukumCertificates || []);
 
@@ -470,7 +480,7 @@ const StudentCard = ({ student, router, displayName, onResetPassword, isSelectio
 
                 }`}
 
-            onClick={() => isSelectionMode ? onToggleSelect(student.id) : router.push(`/teacher/student/${student.id}`)}
+            onClick={() => isSelectionMode ? onToggleSelect(student.id) : (isQueueSelectMode ? onQueueCardClick?.(student) : router.push(`/teacher/student/${student.id}`))}
 
         >
 
@@ -497,6 +507,43 @@ const StudentCard = ({ student, router, displayName, onResetPassword, isSelectio
                         </svg>
 
                     )}
+
+                </div>
+
+            )}
+
+            {/* Queue Rank Badge */}
+
+            {!isSelectionMode && (queueEntry || isQueueSelectMode) && (
+
+                <div className="absolute top-4 left-4 z-30 flex items-center gap-1.5">
+
+                    {queueEntry ? (
+
+                        <div className={`px-2.5 py-1 rounded-xl border text-[11px] font-black flex items-center gap-1.5 shadow-sm ${queueEntry.status === 'IN_PROGRESS'
+                                ? 'bg-amber-500/15 border-amber-400/60 text-amber-700 dark:text-amber-300'
+                                : 'bg-indigo-600 text-white border-indigo-500'
+                            }`}>
+
+                            {queueEntry.status === 'IN_PROGRESS' && (
+                                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                            )}
+
+                            <span>#{queueEntry.position}</span>
+
+                            <span className="opacity-90">{QUEUE_TYPE_LABELS[queueEntry.recitationType] || 'حفظ ومراجعة'}</span>
+
+                        </div>
+
+                    ) : isQueueSelectMode ? (
+
+                        <div className="px-2.5 py-1 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-black">
+
+                            + ترقيم
+
+                        </div>
+
+                    ) : null}
 
                 </div>
 
@@ -1000,6 +1047,24 @@ export default function TeacherDashboard() {
     const [selfRecSearch, setSelfRecSearch] = useState('');
     const [selfRecUpdatingId, setSelfRecUpdatingId] = useState(null);
     const [approvingPendingId, setApprovingPendingId] = useState(null);
+    const [selfRecTriggerKeys, setSelfRecTriggerKeys] = useState([]);
+    const selfRecInitMapRef = useRef({});
+
+    // Recitation Queue state & Speed-Dial FAB
+    const [queueConfig, setQueueConfig] = useState({ isEnabled: false, mode: 'UNIFIED' });
+    const [queueEntries, setQueueEntries] = useState([]);
+    const [queueAvailableTeachers, setQueueAvailableTeachers] = useState([]);
+    const [queueTriggerKey, setQueueTriggerKey] = useState(null);
+    const [queueSyncingCount, setQueueSyncingCount] = useState(0);
+    const [isFabOpen, setIsFabOpen] = useState(false);
+    const [isQueueSelectMode, setIsQueueSelectMode] = useState(false);
+    const [queuePickerStudent, setQueuePickerStudent] = useState(null);
+    const [queueAssignModalEntry, setQueueAssignModalEntry] = useState(null);
+    const [showClearQueueConfirm, setShowClearQueueConfirm] = useState(false);
+    const queueSnapshotInitializedRef = useRef(false);
+    const queueClientIdRef = useRef(null);
+    const queueSyncChainRef = useRef(Promise.resolve());
+    const queuePendingOpsRef = useRef(0);
 
 
 
@@ -1257,7 +1322,7 @@ export default function TeacherDashboard() {
 
 
 
-    const fetchRecentSessions = async (userIdToUse) => {
+    const fetchRecentSessions = useCallback(async (userIdToUse) => {
 
         const uId = userIdToUse || user?.id;
 
@@ -1287,13 +1352,13 @@ export default function TeacherDashboard() {
 
         }
 
-    };
+    }, [user?.id]);
 
 
 
     const teacherName = user ? `أهلًا أستاذ ${getFirstName(user.name)} 👋` : 'أهلًا أستاذ 👋';
 
-    const fetchSelfRecordingData = async (userIdToUse) => {
+    const fetchSelfRecordingData = useCallback(async (userIdToUse) => {
         const uId = userIdToUse || user?.id;
         if (!uId) return;
         try {
@@ -1302,10 +1367,187 @@ export default function TeacherDashboard() {
                 const data = await res.json();
                 setSelfRecordingConfigs(Array.isArray(data.configs) ? data.configs : []);
                 setPendingSelfSessions(Array.isArray(data.pendingSessions) ? data.pendingSessions : []);
+                if (Array.isArray(data.triggerKeys)) {
+                    setSelfRecTriggerKeys(data.triggerKeys);
+                }
             }
         } catch (err) {
             console.error('Error fetching self recording data:', err);
         }
+    }, [user?.id]);
+
+    const notifySelfRecTriggers = (keys, eventName, extra = {}) => {
+        const rawList = Array.isArray(keys) ? keys : [keys];
+        const uniqueKeys = [...new Set(rawList.filter(k => typeof k === 'string' && k.trim()))];
+        uniqueKeys.forEach((k) => {
+            setDoc(doc(db, 'self_recording_triggers', k), {
+                updatedAt: serverTimestamp(),
+                event: eventName,
+                senderId: queueClientIdRef.current || null,
+                ...extra
+            }).catch(() => {});
+        });
+    };
+
+    const fetchRecitationQueue = useCallback(async (userIdToUse) => {
+        const uId = userIdToUse || user?.id;
+        if (!uId) return;
+        try {
+            const res = await fetch(`/api/recitation-queue?teacherId=${uId}&t=${Date.now()}`, { cache: 'no-store' });
+            if (res.ok) {
+                const data = await res.json();
+                if (data.config) setQueueConfig(data.config);
+                if (queuePendingOpsRef.current === 0) {
+                    setQueueEntries(Array.isArray(data.entries) ? data.entries : []);
+                }
+                setQueueAvailableTeachers(Array.isArray(data.availableTeachers) ? data.availableTeachers : []);
+                if (data.triggerKey) setQueueTriggerKey(data.triggerKey);
+            }
+        } catch (err) {
+            console.error('Error fetching recitation queue:', err);
+        }
+    }, [user?.id]);
+
+    const notifyQueueTrigger = async (triggerKeyToPing) => {
+        const tKey = triggerKeyToPing || queueTriggerKey;
+        if (!tKey) return;
+        try {
+            await setDoc(doc(db, 'recitation_queue_triggers', tKey), {
+                updatedAt: serverTimestamp(),
+                senderId: queueClientIdRef.current || null
+            });
+        } catch (e) {
+            // Non-blocking realtime ping
+        }
+    };
+
+    const applyQueueAction = (payload, optimisticMeta = {}) => {
+        if (!user?.id) return;
+
+        const matchesTarget = (entry) => {
+            if (payload.entryId && Number(payload.entryId) > 0 && Number(entry.id) === Number(payload.entryId)) {
+                return true;
+            }
+            if (payload.studentId && Number(entry.studentId) === Number(payload.studentId)) {
+                return true;
+            }
+            return false;
+        };
+
+        const action = payload.action;
+        setQueueEntries((prev) => {
+            if (action === 'ADD_OR_UPDATE') {
+                const sId = Number(payload.studentId);
+                const rType = payload.recitationType || 'BOTH';
+                const idx = prev.findIndex((e) => Number(e.studentId) === sId);
+                if (idx >= 0) {
+                    return prev.map((e, i) => (i === idx ? { ...e, recitationType: rType } : e));
+                }
+                const tempId = nextOptimisticQueueId;
+                nextOptimisticQueueId -= 1;
+                return [
+                    ...prev,
+                    {
+                        id: tempId,
+                        halaqaId: queueConfig.halaqaId || null,
+                        ownerTeacherId: queueConfig.mode === 'PER_TEACHER' ? user.id : null,
+                        studentId: sId,
+                        studentName: optimisticMeta.studentName || 'طالب',
+                        studentHalaqaId: optimisticMeta.studentHalaqaId || null,
+                        studentHalaqaName: optimisticMeta.studentHalaqaName || null,
+                        recitationType: rType,
+                        status: 'WAITING',
+                        assignedTeacherId: null,
+                        assignedTeacherName: null,
+                        position: prev.length + 1
+                    }
+                ];
+            }
+
+            if (action === 'UPDATE_TYPE') {
+                return prev.map((e) => (matchesTarget(e) ? { ...e, recitationType: payload.recitationType } : e));
+            }
+
+            if (action === 'SET_STATUS') {
+                const nextStatus = payload.status === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'WAITING';
+                return prev.map((e) =>
+                    matchesTarget(e)
+                        ? {
+                            ...e,
+                            status: nextStatus,
+                            assignedTeacherId: nextStatus === 'IN_PROGRESS' ? (payload.assignedTeacherId || user.id) : null,
+                            assignedTeacherName: nextStatus === 'IN_PROGRESS' ? (payload.assignedTeacherName || user.name || null) : null
+                        }
+                        : e
+                );
+            }
+
+            if (action === 'MOVE') {
+                const idx = prev.findIndex(matchesTarget);
+                const targetIdx = payload.direction === 'UP' ? idx - 1 : idx + 1;
+                if (idx < 0 || targetIdx < 0 || targetIdx >= prev.length) return prev;
+                const next = [...prev];
+                const [moved] = next.splice(idx, 1);
+                next.splice(targetIdx, 0, moved);
+                return next.map((e, i) => ({ ...e, position: i + 1 }));
+            }
+
+            if (action === 'REMOVE') {
+                return prev
+                    .filter((e) => !matchesTarget(e))
+                    .map((e, i) => ({ ...e, position: i + 1 }));
+            }
+
+            if (action === 'CLEAR_ALL') {
+                return [];
+            }
+
+            return prev;
+        });
+
+        queuePendingOpsRef.current += 1;
+        setQueueSyncingCount(queuePendingOpsRef.current);
+
+        const teacherIdSnapshot = user.id;
+        queueSyncChainRef.current = queueSyncChainRef.current
+            .catch(() => {})
+            .then(async () => {
+                try {
+                    const res = await fetch('/api/recitation-queue', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ teacherId: teacherIdSnapshot, ...payload })
+                    });
+                    const data = await res.json();
+                    queuePendingOpsRef.current = Math.max(0, queuePendingOpsRef.current - 1);
+                    setQueueSyncingCount(queuePendingOpsRef.current);
+
+                    if (res.ok && data.success) {
+                        const tKey = data.triggerKey || queueTriggerKey;
+                        if (tKey) {
+                            setQueueTriggerKey(tKey);
+                            notifyQueueTrigger(tKey);
+                        }
+                        if (queuePendingOpsRef.current === 0) {
+                            if (data.config) setQueueConfig(data.config);
+                            setQueueEntries(Array.isArray(data.entries) ? data.entries : []);
+                            setQueueAvailableTeachers(Array.isArray(data.availableTeachers) ? data.availableTeachers : []);
+                        }
+                    } else {
+                        toast.error(data.error || 'تعذر تحديث قائمة الانتظار');
+                        if (queuePendingOpsRef.current === 0) {
+                            fetchRecitationQueue(teacherIdSnapshot);
+                        }
+                    }
+                } catch (err) {
+                    queuePendingOpsRef.current = Math.max(0, queuePendingOpsRef.current - 1);
+                    setQueueSyncingCount(queuePendingOpsRef.current);
+                    toast.error('حدث خطأ في الاتصال');
+                    if (queuePendingOpsRef.current === 0) {
+                        fetchRecitationQueue(teacherIdSnapshot);
+                    }
+                }
+            });
     };
 
     const getHalaqaSelfConfig = (halaqaId) => {
@@ -1346,6 +1588,7 @@ export default function TeacherDashboard() {
             const data = await res.json();
             if (res.ok && data.success) {
                 upsertConfigInState(data.config);
+                notifySelfRecTriggers(data.triggerKey || (halaqaId ? `halaqa_${halaqaId}` : null), 'CONFIG');
                 toast.success(nextVal ? 'تم فتح التسجيل الذاتي لجميع طلاب الحلقة' : 'تم إغلاق التسجيل الذاتي للحلقة');
             } else {
                 toast.error(data.error || 'تعذر تحديث الإعداد');
@@ -1373,6 +1616,11 @@ export default function TeacherDashboard() {
             const data = await res.json();
             if (res.ok && data.success) {
                 upsertConfigInState(data.config);
+                notifySelfRecTriggers(
+                    data.triggerKey || (student.halaqaId ? `halaqa_${student.halaqaId}` : null),
+                    'CONFIG',
+                    { studentId: Number(student.id) }
+                );
                 toast.success(allow ? `تم السماح للطالب ${getFirstName(student.name)} بتسجيل تسميعه` : `تم منع الطالب ${getFirstName(student.name)} من التسجيل الذاتي`);
             } else {
                 toast.error(data.error || 'تعذر تحديث الإعداد');
@@ -1395,6 +1643,7 @@ export default function TeacherDashboard() {
             const data = await res.json();
             if (res.ok && data.success) {
                 setPendingSelfSessions(prev => prev.filter(p => p.id !== pendingId));
+                notifySelfRecTriggers(data.triggerKey, 'APPROVE', { studentId: data.studentId || null });
                 toast.success('تم اعتماد جلسة التسميع بنجاح');
                 fetchRecentSessions(user?.id);
                 fetchStudents();
@@ -1431,6 +1680,7 @@ export default function TeacherDashboard() {
             const data = await res.json();
             if (res.ok && data.success) {
                 setPendingSelfSessions([]);
+                notifySelfRecTriggers(data.triggerKeys || selfRecTriggerKeys, 'APPROVE_ALL');
                 toast.success(`تم اعتماد ${data.approvedCount || 0} جلسة تسميع بنجاح`);
                 fetchRecentSessions(user?.id);
                 fetchStudents();
@@ -1458,11 +1708,12 @@ export default function TeacherDashboard() {
         setApprovingPendingId(pendingId);
         try {
             const res = await fetch(`/api/self-recording?id=${pendingId}`, { method: 'DELETE' });
+            const data = await res.json().catch(() => ({}));
             if (res.ok) {
                 setPendingSelfSessions(prev => prev.filter(p => p.id !== pendingId));
+                notifySelfRecTriggers(data.triggerKey, 'REJECT', { studentId: data.studentId || null });
                 toast.success('تم رفض الطلب وحذفه');
             } else {
-                const data = await res.json().catch(() => ({}));
                 toast.error(data.error || 'تعذر رفض الطلب');
             }
         } catch (err) {
@@ -1929,6 +2180,7 @@ export default function TeacherDashboard() {
 
         fetchRecentSessions(user.id);
         fetchSelfRecordingData(user.id);
+        fetchRecitationQueue(user.id);
 
         const interval = setInterval(() => {
 
@@ -1940,6 +2192,78 @@ export default function TeacherDashboard() {
         return () => clearInterval(interval);
 
     }, [user]);
+
+    useEffect(() => {
+        if (!queueClientIdRef.current) {
+            queueClientIdRef.current = `tab_${Math.random().toString(36).slice(2)}_${Date.now()}`;
+        }
+        if (!user?.id || !queueTriggerKey) return;
+        queueSnapshotInitializedRef.current = false;
+
+        const unsubscribe = onSnapshot(
+            doc(db, 'recitation_queue_triggers', queueTriggerKey),
+            (snap) => {
+                if (!queueSnapshotInitializedRef.current) {
+                    queueSnapshotInitializedRef.current = true;
+                    return;
+                }
+                const snapData = snap.data();
+                if (snapData?.senderId && snapData.senderId === queueClientIdRef.current) {
+                    return;
+                }
+                if (queuePendingOpsRef.current > 0) {
+                    return;
+                }
+                fetchRecitationQueue(user.id);
+            },
+            (err) => {
+                console.error('Queue realtime listener error:', err);
+            }
+        );
+
+        return () => unsubscribe();
+    }, [user?.id, queueTriggerKey, fetchRecitationQueue]);
+
+    const selfRecTriggerKeysStr = selfRecTriggerKeys.join(',');
+
+    useEffect(() => {
+        if (!queueClientIdRef.current) {
+            queueClientIdRef.current = `tab_${Math.random().toString(36).slice(2)}_${Date.now()}`;
+        }
+        if (!user?.id || !selfRecTriggerKeysStr) return;
+
+        const keys = selfRecTriggerKeysStr.split(',').filter(Boolean);
+        selfRecInitMapRef.current = {};
+
+        const unsubscribers = keys.map((key) =>
+            onSnapshot(
+                doc(db, 'self_recording_triggers', key),
+                (snap) => {
+                    if (!selfRecInitMapRef.current[key]) {
+                        selfRecInitMapRef.current[key] = true;
+                        return;
+                    }
+                    const snapData = snap.data();
+                    if (snapData?.senderId && snapData.senderId === queueClientIdRef.current) {
+                        return;
+                    }
+                    fetchSelfRecordingData(user.id);
+                    if (snapData?.event === 'APPROVE' || snapData?.event === 'APPROVE_ALL') {
+                        fetchRecentSessions(user.id);
+                    }
+                },
+                (err) => {
+                    console.error('Self-recording realtime listener error:', err);
+                }
+            )
+        );
+
+        return () => {
+            unsubscribers.forEach((unsub) => {
+                try { unsub(); } catch (e) { }
+            });
+        };
+    }, [user?.id, selfRecTriggerKeysStr, fetchSelfRecordingData, fetchRecentSessions]);
 
 
 
@@ -2007,9 +2331,9 @@ export default function TeacherDashboard() {
 
     // ThemeProvider no longer blocks on mounted — guard removed
 
-
-
-
+    const queuePickerExistingEntry = queuePickerStudent
+        ? (queueEntries.find(e => Number(e.studentId) === Number(queuePickerStudent.id)) || null)
+        : null;
 
     return (
 
@@ -2948,6 +3272,221 @@ export default function TeacherDashboard() {
 
 
 
+                {/* Recitation Queue Panel */}
+                {(queueConfig.isEnabled || queueEntries.length > 0) && (
+                    <div className="premium-glass p-5 sm:p-7 rounded-[2.5rem] shadow-xl border border-indigo-200/70 dark:border-indigo-800/40 mb-10 transition-all">
+                        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                            <div className="flex items-center gap-3">
+                                <div className="w-11 h-11 rounded-2xl bg-indigo-500/10 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M4 6h16M4 10h16M4 14h10m-10 4h6" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <h2 className="text-lg sm:text-xl font-black text-slate-800 dark:text-white">قائمة انتظار التسميع</h2>
+                                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-xs font-black">
+                                            {queueEntries.length}
+                                        </span>
+                                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30 text-[11px] font-bold">
+                                            {queueConfig.mode === 'PER_TEACHER' ? 'قائمتي الخاصة' : 'قائمة موحدة للحلقة'}
+                                        </span>
+                                        {queueSyncingCount > 0 && (
+                                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-500/30 text-[11px] font-bold">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                                                <span>جاري المزامنة...</span>
+                                            </span>
+                                        )}
+                                    </div>
+                                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                                        تحديث لحظي ومرتب لأدوار الطلاب اليوم — يُحدّث تلقائياً بعد حفظ التسميع
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsFabOpen(false);
+                                        setIsSelectionMode(false);
+                                        setIsQueueSelectMode(prev => !prev);
+                                    }}
+                                    className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all ${isQueueSelectMode
+                                            ? 'bg-indigo-600 text-white shadow-md'
+                                            : 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/30 hover:bg-indigo-100 dark:hover:bg-indigo-500/25'
+                                        }`}
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.3" d="M12 4v16m8-8H4" />
+                                    </svg>
+                                    <span>{isQueueSelectMode ? 'إنهاء الترقيم' : 'ترقيم طالب'}</span>
+                                </button>
+
+                                {queueEntries.length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowClearQueueConfirm(true)}
+                                        className="px-3.5 py-2 rounded-xl text-xs font-black bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-200/80 dark:border-rose-500/30 hover:bg-rose-100 dark:hover:bg-rose-500/25 transition-all"
+                                    >
+                                        تصفير القائمة
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        {queueEntries.length === 0 ? (
+                            <div className="py-6 px-4 rounded-2xl bg-slate-50/70 dark:bg-slate-900/40 border border-dashed border-slate-200 dark:border-slate-700/80 text-center">
+                                <p className="text-sm font-bold text-slate-500 dark:text-slate-400">
+                                    لا يوجد طلاب في قائمة الانتظار حالياً. اضغط على «ترقيم طالب» أو زر (+) بالأسفل لإضافة طلاب للدور.
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="space-y-2.5">
+                                {queueEntries.map((entry, idx) => {
+                                    const isInProgress = entry.status === 'IN_PROGRESS';
+                                    const entryDisplayName = formatStudentName(entry.studentName, students.length ? students : allMergedStudentsFromState);
+                                    const isMergedStudent = teacherHalaqas.length > 0 && entry.studentHalaqaId && !teacherHalaqas.some(h => Number(h.id) === Number(entry.studentHalaqaId));
+
+                                    return (
+                                        <div
+                                            key={entry.studentId || entry.id}
+                                            className={`p-3.5 sm:p-4 rounded-2xl border transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${isInProgress
+                                                    ? 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-300/80 dark:border-amber-700/60'
+                                                    : 'bg-white/80 dark:bg-slate-900/70 border-slate-200/80 dark:border-slate-700/80'
+                                                }`}
+                                        >
+                                            <div className="flex items-start sm:items-center gap-3 min-w-0">
+                                                <div className={`w-10 h-10 rounded-xl font-black text-sm flex items-center justify-center shrink-0 ${isInProgress
+                                                        ? 'bg-amber-500 text-white shadow-sm'
+                                                        : 'bg-indigo-600 text-white shadow-sm'
+                                                    }`}>
+                                                    #{entry.position}
+                                                </div>
+
+                                                <div className="min-w-0 flex-1 space-y-1">
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className="font-black text-slate-800 dark:text-white text-sm sm:text-base truncate">
+                                                            {entryDisplayName}
+                                                        </span>
+                                                        {isMergedStudent && entry.studentHalaqaName && (
+                                                            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-bold">
+                                                                {entry.studentHalaqaName}
+                                                            </span>
+                                                        )}
+                                                        {isInProgress ? (
+                                                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[11px] font-black">
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                                                                <span>
+                                                                    جاري التسميع {entry.assignedTeacherName ? `عند أ. ${getFirstName(entry.assignedTeacherName)}` : ''}
+                                                                </span>
+                                                            </span>
+                                                        ) : (
+                                                            <span className="px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold">
+                                                                في الانتظار
+                                                            </span>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Quick Recitation Type Switcher */}
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        {[
+                                                            { id: 'HIFZ', label: 'حفظ' },
+                                                            { id: 'MURAJAAH', label: 'مراجعة' },
+                                                            { id: 'BOTH', label: 'حفظ ومراجعة' }
+                                                        ].map(t => (
+                                                            <button
+                                                                key={t.id}
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    if (entry.recitationType !== t.id) {
+                                                                        applyQueueAction({
+                                                                            action: 'UPDATE_TYPE',
+                                                                            entryId: entry.id,
+                                                                            studentId: entry.studentId,
+                                                                            recitationType: t.id
+                                                                        });
+                                                                    }
+                                                                }}
+                                                                className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all ${entry.recitationType === t.id
+                                                                        ? 'bg-indigo-600 text-white shadow-sm'
+                                                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+                                                                    }`}
+                                                            >
+                                                                {t.label}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => router.push(`/teacher/student/${entry.studentId}?queueType=${entry.recitationType}`)}
+                                                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-all"
+                                                >
+                                                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                                                    </svg>
+                                                    <span>ابدأ التسميع</span>
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setQueueAssignModalEntry(entry)}
+                                                    className="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 border border-amber-200/80 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-black flex items-center gap-1.5 transition-all"
+                                                    title="تحديد الحالة / المعلم"
+                                                >
+                                                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                                    </svg>
+                                                    <span>{isInProgress ? 'تغيير الحالة' : 'تحديد معلم'}</span>
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    disabled={idx === 0}
+                                                    onClick={() => applyQueueAction({ action: 'MOVE', entryId: entry.id, studentId: entry.studentId, direction: 'UP' })}
+                                                    className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-35 flex items-center justify-center transition-all"
+                                                    title="تقديم في الدور"
+                                                >
+                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.4" d="M5 15l7-7 7 7" />
+                                                    </svg>
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    disabled={idx === queueEntries.length - 1}
+                                                    onClick={() => applyQueueAction({ action: 'MOVE', entryId: entry.id, studentId: entry.studentId, direction: 'DOWN' })}
+                                                    className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-35 flex items-center justify-center transition-all"
+                                                    title="تأخير في الدور"
+                                                >
+                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.4" d="M19 9l-7 7-7-7" />
+                                                    </svg>
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => applyQueueAction({ action: 'REMOVE', entryId: entry.id, studentId: entry.studentId })}
+                                                    className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200/70 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/25 flex items-center justify-center transition-all"
+                                                    title="إزالة من القائمة"
+                                                >
+                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.4" d="M6 18L18 6M6 6l12 12" />
+                                                    </svg>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                )}
+
                 {loading ? (
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
@@ -2999,6 +3538,12 @@ export default function TeacherDashboard() {
                                             isSelected={selectedStudents.has(student.id)}
 
                                             onToggleSelect={toggleSelectStudent}
+
+                                            isQueueSelectMode={isQueueSelectMode}
+
+                                            queueEntry={queueEntries.find(e => Number(e.studentId) === Number(student.id)) || null}
+
+                                            onQueueCardClick={(st) => setQueuePickerStudent(st)}
 
                                         />
 
@@ -3146,6 +3691,12 @@ export default function TeacherDashboard() {
 
                                                 onToggleSelect={toggleSelectStudent}
 
+                                                isQueueSelectMode={isQueueSelectMode}
+
+                                                queueEntry={queueEntries.find(e => Number(e.studentId) === Number(student.id)) || null}
+
+                                                onQueueCardClick={(st) => setQueuePickerStudent(st)}
+
                                             />
 
                                         ))}
@@ -3214,6 +3765,12 @@ export default function TeacherDashboard() {
 
                                                     onToggleSelect={toggleSelectStudent}
 
+                                                    isQueueSelectMode={isQueueSelectMode}
+
+                                                    queueEntry={queueEntries.find(e => Number(e.studentId) === Number(student.id)) || null}
+
+                                                    onQueueCardClick={(st) => setQueuePickerStudent(st)}
+
                                                 />
 
                                             ))}
@@ -3244,60 +3801,122 @@ export default function TeacherDashboard() {
 
                 )}
 
-                {/* Floating Actions Bar kk */}
+                {/* Floating Actions Speed-Dial FAB / Active Bars */}
 
-                {!isSelectionMode ? (
+                {!isSelectionMode && !isQueueSelectMode ? (
 
-                    <div className="fixed bottom-6 right-6 flex items-center gap-2 z-[100]">
+                    <>
+                        {isFabOpen && (
+                            <div
+                                className="fixed inset-0 z-[95] bg-slate-900/20 backdrop-blur-[1px] transition-opacity"
+                                onClick={() => setIsFabOpen(false)}
+                            />
+                        )}
 
-                        {/* إضافة طالب */}
+                        <div className="fixed bottom-6 right-6 flex flex-col items-start gap-2.5 z-[100]">
+                            {/* Upward Speed-Dial Menu */}
+                            <div
+                                className={`flex flex-col items-start gap-2 transition-all duration-300 origin-bottom-right ${isFabOpen
+                                        ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto'
+                                        : 'opacity-0 translate-y-4 scale-95 pointer-events-none'
+                                    }`}
+                            >
+                                {queueConfig.isEnabled && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setIsFabOpen(false);
+                                            setIsSelectionMode(false);
+                                            setIsQueueSelectMode(true);
+                                        }}
+                                        style={{ transitionDelay: isFabOpen ? '40ms' : '0ms' }}
+                                        className="px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm shadow-xl shadow-indigo-500/25 flex items-center gap-2.5 transition-all hover:scale-[1.03] active:scale-95 whitespace-nowrap"
+                                    >
+                                        <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.3" d="M4 6h16M4 10h16M4 14h10m-10 4h6" />
+                                        </svg>
+                                        <span>قائمة انتظار التسميع</span>
+                                    </button>
+                                )}
 
-                        <button
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsFabOpen(false);
+                                        setIsQueueSelectMode(false);
+                                        setIsSelectionMode(true);
+                                    }}
+                                    style={{ transitionDelay: isFabOpen ? '80ms' : '0ms' }}
+                                    className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 text-slate-800 dark:text-white border border-slate-200 dark:border-slate-700 font-black text-sm shadow-xl flex items-center gap-2.5 transition-all hover:scale-[1.03] active:scale-95 whitespace-nowrap"
+                                >
+                                    <svg className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.3" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <span>تحديد الطلاب</span>
+                                </button>
 
-                            onClick={() => {
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsFabOpen(false);
+                                        if (!teacherHalaqas.length && !user?.halaqaId) {
+                                            toast.error('لم يتم العثور على حلقة مرتبطة بحسابك. يرجى التواصل مع المشرف.');
+                                            return;
+                                        }
+                                        setShowAddModal(true);
+                                    }}
+                                    style={{ transitionDelay: isFabOpen ? '120ms' : '0ms' }}
+                                    className="px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-xl shadow-emerald-500/25 flex items-center gap-2.5 transition-all hover:scale-[1.03] active:scale-95 whitespace-nowrap"
+                                >
+                                    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.3" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                                    </svg>
+                                    <span>إضافة طالب</span>
+                                </button>
+                            </div>
 
-                                if (!teacherHalaqas.length && !user?.halaqaId) {
+                            {/* Rotating (+) Button */}
+                            <button
+                                type="button"
+                                onClick={() => setIsFabOpen(prev => !prev)}
+                                aria-label="قائمة الإجراءات السريعة"
+                                className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-2xl shadow-emerald-500/30 flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95"
+                            >
+                                <svg
+                                    className={`w-7 h-7 transition-transform duration-300 ${isFabOpen ? 'rotate-45' : 'rotate-0'}`}
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                >
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" />
+                                </svg>
+                            </button>
+                        </div>
+                    </>
 
-                                    toast.error('لم يتم العثور على حلقة مرتبطة بحسابك. يرجى التواصل مع المشرف.');
+                ) : isQueueSelectMode ? (
 
-                                    return;
-
-                                }
-
-                                setShowAddModal(true);
-
-                            }}
-
-                            className="px-5 py-3.5 bg-emerald-600 dark:bg-emerald-500 text-white rounded-2xl font-black shadow-xl shadow-emerald-300/30 dark:shadow-none hover:scale-105 hover:bg-emerald-700 dark:hover:bg-emerald-600 active:scale-95 transition-all flex items-center gap-2"
-
-                        >
-
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" />
-
+                    <div className="fixed bottom-6 right-6 p-3 md:p-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-2 border-indigo-300 dark:border-indigo-700 shadow-2xl shadow-indigo-500/20 rounded-2xl md:rounded-3xl flex flex-wrap justify-center items-center gap-2.5 md:gap-3 z-[100] w-[calc(100%-3rem)] sm:w-fit transition-all duration-300">
+                        <div className="flex items-center gap-2 px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl border border-indigo-200/80 dark:border-indigo-700">
+                            <svg className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.3" d="M4 6h16M4 10h16M4 14h10m-10 4h6" />
                             </svg>
+                            <span className="font-black text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm">
+                                وضع ترقيم الدور ({queueEntries.length} في القائمة)
+                            </span>
+                        </div>
 
-                            <span>إضافة طالب</span>
-
-                        </button>
-
-                        {/* تحديد الطلاب */}
+                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                            اضغط على أي طالب لإضافته أو تعديل دوره
+                        </span>
 
                         <button
-
-                            onClick={() => setIsSelectionMode(true)}
-
-                            className="px-5 py-3.5 premium-glass bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-2 border-white/40 dark:border-slate-700/50 rounded-2xl font-black shadow-xl shadow-slate-200/50 dark:shadow-none hover:scale-105 hover:bg-white/95 dark:hover:bg-slate-800/95 hover:border-slate-300 dark:hover:border-slate-600 active:scale-95 transition-all flex items-center gap-2 text-slate-800 dark:text-white"
-
+                            type="button"
+                            onClick={() => setIsQueueSelectMode(false)}
+                            className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-black text-xs transition-all active:scale-95"
                         >
-
-                            <span className="text-lg">☑️</span>
-
-                            <span>تحديد الطلاب</span>
-
+                            <span>إنهاء</span>
                         </button>
-
                     </div>
 
                 ) : (
@@ -3893,6 +4512,256 @@ export default function TeacherDashboard() {
                                         <span>رفض وحذف</span>
                                     </>
                                 )}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Queue Picker Modal (Choose Hifz / Murajaah / Both when clicking student in queue mode) */}
+            {queuePickerStudent && (
+                <div
+                    dir="rtl"
+                    className="fixed inset-0 flex items-center justify-center p-4"
+                    style={{ zIndex: 10050 }}
+                >
+                    <div
+                        className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
+                        onClick={() => setQueuePickerStudent(null)}
+                    />
+                    <div className="relative z-10 w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0d1522] p-6 shadow-2xl space-y-5">
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <div className="text-xs font-black text-indigo-600 dark:text-indigo-400">
+                                    {queuePickerExistingEntry ? `الطالب في الدور (#${queuePickerExistingEntry.position})` : `إضافة للدور (#${queueEntries.length + 1})`}
+                                </div>
+                                <h3 className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
+                                    {queuePickerStudent.name}
+                                </h3>
+                                <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">
+                                    اختر نوع التسميع المطلوب في قائمة الانتظار
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setQueuePickerStudent(null)}
+                                className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-rose-500 flex items-center justify-center"
+                            >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2.5">
+                            {[
+                                { id: 'HIFZ', label: 'حفظ', cls: 'border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300' },
+                                { id: 'MURAJAAH', label: 'مراجعة', cls: 'border-indigo-300 dark:border-indigo-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300' },
+                                { id: 'BOTH', label: 'حفظ ومراجعة', cls: 'border-teal-300 dark:border-teal-700 hover:bg-teal-50 dark:hover:bg-teal-950/40 text-teal-700 dark:text-teal-300' }
+                            ].map(opt => {
+                                const active = queuePickerExistingEntry?.recitationType === opt.id;
+                                return (
+                                    <button
+                                        key={opt.id}
+                                        type="button"
+                                        onClick={() => {
+                                            const picked = queuePickerStudent;
+                                            setQueuePickerStudent(null);
+                                            applyQueueAction(
+                                                {
+                                                    action: 'ADD_OR_UPDATE',
+                                                    studentId: picked.id,
+                                                    recitationType: opt.id
+                                                },
+                                                {
+                                                    studentName: picked.name,
+                                                    studentHalaqaId: picked.halaqaId,
+                                                    studentHalaqaName: picked.halaqa?.name || null
+                                                }
+                                            );
+                                        }}
+                                        className={`py-3.5 px-2 rounded-2xl border-2 font-black text-xs sm:text-sm transition-all active:scale-95 ${active
+                                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg'
+                                                : `bg-slate-50/70 dark:bg-slate-900/60 ${opt.cls}`
+                                            }`}
+                                    >
+                                        {opt.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {queuePickerExistingEntry && (
+                            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const existing = queuePickerExistingEntry;
+                                        setQueuePickerStudent(null);
+                                        applyQueueAction({
+                                            action: 'REMOVE',
+                                            entryId: existing.id,
+                                            studentId: existing.studentId
+                                        });
+                                    }}
+                                    className="w-full py-2.5 px-4 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-200/80 dark:border-rose-500/30 font-black text-xs hover:bg-rose-100 dark:hover:bg-rose-500/25 transition-all"
+                                >
+                                    إزالة من قائمة الانتظار
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* Queue Assign Teacher / Status Modal */}
+            {queueAssignModalEntry && (
+                <div
+                    dir="rtl"
+                    className="fixed inset-0 flex items-center justify-center p-4"
+                    style={{ zIndex: 10050 }}
+                >
+                    <div
+                        className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
+                        onClick={() => setQueueAssignModalEntry(null)}
+                    />
+                    <div className="relative z-10 w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0d1522] p-6 shadow-2xl space-y-4">
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <div className="text-xs font-black text-amber-600 dark:text-amber-400">
+                                    تحديث حالة الدور (#{queueAssignModalEntry.position})
+                                </div>
+                                <h3 className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
+                                    {queueAssignModalEntry.studentName}
+                                </h3>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setQueueAssignModalEntry(null)}
+                                className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-rose-500 flex items-center justify-center"
+                            >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar">
+                            {queueAvailableTeachers.map(t => (
+                                <button
+                                    key={t.id}
+                                    type="button"
+                                    onClick={() => {
+                                        const targetEntry = queueAssignModalEntry;
+                                        setQueueAssignModalEntry(null);
+                                        applyQueueAction({
+                                            action: 'SET_STATUS',
+                                            entryId: targetEntry.id,
+                                            studentId: targetEntry.studentId,
+                                            status: 'IN_PROGRESS',
+                                            assignedTeacherId: t.id,
+                                            assignedTeacherName: t.name
+                                        });
+                                    }}
+                                    className={`w-full p-3.5 rounded-2xl border-2 text-right flex items-center justify-between gap-2 transition-all ${queueAssignModalEntry.status === 'IN_PROGRESS' && Number(queueAssignModalEntry.assignedTeacherId) === Number(t.id)
+                                            ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-500 text-amber-800 dark:text-amber-300'
+                                            : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-amber-400 text-slate-800 dark:text-slate-100'
+                                        }`}
+                                >
+                                    <div>
+                                        <div className="font-black text-sm">جاري التسميع عند أ. {t.name}</div>
+                                        <div className="text-[11px] font-bold text-slate-400">{t.roleLabel}</div>
+                                    </div>
+                                    <svg className="w-4 h-4 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M9 5l7 7-7 7" />
+                                    </svg>
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2.5">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const targetEntry = queueAssignModalEntry;
+                                    setQueueAssignModalEntry(null);
+                                    applyQueueAction({
+                                        action: 'SET_STATUS',
+                                        entryId: targetEntry.id,
+                                        studentId: targetEntry.studentId,
+                                        status: 'WAITING'
+                                    });
+                                }}
+                                className="py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-black text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
+                            >
+                                إرجاع للانتظار
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const targetEntry = queueAssignModalEntry;
+                                    setQueueAssignModalEntry(null);
+                                    applyQueueAction({
+                                        action: 'REMOVE',
+                                        entryId: targetEntry.id,
+                                        studentId: targetEntry.studentId
+                                    });
+                                }}
+                                className="py-2.5 px-3 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-200/80 dark:border-rose-500/30 font-black text-xs hover:bg-rose-100 dark:hover:bg-rose-500/25 transition-all"
+                            >
+                                إزالة من القائمة
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Clear Queue Confirmation Modal */}
+            {showClearQueueConfirm && (
+                <div
+                    dir="rtl"
+                    className="fixed inset-0 flex items-center justify-center p-4"
+                    style={{ zIndex: 10050 }}
+                >
+                    <div
+                        className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
+                        onClick={() => setShowClearQueueConfirm(false)}
+                    />
+                    <div className="relative z-10 w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0d1522] p-6 shadow-2xl">
+                        <div className="flex items-start gap-4">
+                            <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400">
+                                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                                </svg>
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                                    تصفير قائمة انتظار التسميع
+                                </h3>
+                                <p className="mt-1.5 text-sm font-medium leading-relaxed text-slate-600 dark:text-slate-300">
+                                    هل أنت متأكد من إزالة جميع الطلاب ({queueEntries.length}) من قائمة الانتظار الحالية؟
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="mt-6 flex items-center justify-end gap-2.5">
+                            <button
+                                type="button"
+                                onClick={() => setShowClearQueueConfirm(false)}
+                                className="px-4 py-2.5 rounded-xl text-sm font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                            >
+                                إلغاء
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowClearQueueConfirm(false);
+                                    toast.success('تم تصفير قائمة الانتظار');
+                                    applyQueueAction({ action: 'CLEAR_ALL' });
+                                }}
+                                className="px-5 py-2.5 rounded-xl text-sm font-black text-white bg-rose-600 hover:bg-rose-500 shadow-lg shadow-rose-600/20 transition-all"
+                            >
+                                تأكيد التصفير
                             </button>
                         </div>
                     </div>

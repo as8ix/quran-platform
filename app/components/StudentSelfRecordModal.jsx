@@ -7,6 +7,8 @@ import { quranData } from '../data/quranData';
 import { pageAyahMap } from '../data/pageAyahMap';
 import { getExactPosition, getPageForAyah, getSurahPages, normalizeStationsForSave } from '../utils/quranUtils';
 import InteractiveMushafModal from './InteractiveMushafModal';
+import { db } from '../lib/firebase';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 const SURAH_ACCENTS = {
     emerald: {
@@ -827,6 +829,14 @@ function StudentSelfRecordModalInner({ isOpen, onClose, student, teacherId, hala
 
             const data = await res.json();
             if (res.ok && data.success) {
+                const tKey = data.triggerKey || (student?.halaqaId ? `halaqa_${student.halaqaId}` : null);
+                if (tKey) {
+                    setDoc(doc(db, 'self_recording_triggers', tKey), {
+                        updatedAt: serverTimestamp(),
+                        event: 'SUBMIT',
+                        studentId: Number(student.id)
+                    }).catch(() => {});
+                }
                 toast.success('تم إرسال الجلسة بنجاح وهي بانتظار اعتماد المعلم');
                 onSuccess?.();
                 onClose();

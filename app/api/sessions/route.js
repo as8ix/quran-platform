@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { quranData } from '@/app/data/quranData';
 import { pageAyahMap } from '@/app/data/pageAyahMap';
 import { normalizeStationsForSave, resolveSurahObj } from '@/app/utils/quranUtils';
+import { syncQueueAfterSessionSaved } from '@/app/lib/recitationQueue';
 
 // Helper function to verify if a teacher is authorized to manage a student's sessions
 async function checkTeacherAccess(teacherId, studentId) {
@@ -586,7 +587,13 @@ export async function POST(request) {
             }
         }
 
-        return NextResponse.json(session);
+        const queueAffectedScopes = await syncQueueAfterSessionSaved(prisma, {
+            studentId: targetStudentId,
+            hasHifz: Boolean(hifzSurah),
+            hasReview: Boolean(murajaahFromSurah || minorMurajaahFromSurah || (Array.isArray(stations) && stations.length > 0))
+        });
+
+        return NextResponse.json({ ...session, queueAffectedScopes });
     } catch (error) {
         console.error("Session Save Error:", error);
         return NextResponse.json({ error: error.message }, { status: 500 });

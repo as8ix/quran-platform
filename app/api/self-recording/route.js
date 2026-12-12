@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { quranData } from '@/app/data/quranData';
 import { pageAyahMap } from '@/app/data/pageAyahMap';
 import { getExactPosition, normalizeSurahName, normalizeStationsForSave, getSessionPagesBreakdown, resolveSurahObj } from '@/app/utils/quranUtils';
+import { syncQueueAfterSessionSaved } from '@/app/lib/recitationQueue';
 
 export const dynamic = 'force-dynamic';
 
@@ -767,6 +768,13 @@ async function approvePendingSession({ pendingRow, teacherUserId, overridePayloa
         Number(pendingRow.id)
     );
 
+    // 7. Sync Recitation Queue if student is queued today
+    await syncQueueAfterSessionSaved(prisma, {
+        studentId: targetStudentId,
+        hasHifz: Boolean(hifzSurah),
+        hasReview: Boolean(murajaahFromSurah || minorMurajaahFromSurah || (Array.isArray(stations) && stations.length > 0))
+    });
+
     return session;
 }
 
@@ -937,7 +945,8 @@ export async function GET(request) {
         return NextResponse.json({
             ownHalaqaIds,
             configs,
-            pendingSessions
+            pendingSessions,
+            triggerKeys: targetHalaqaIds.map(id => `halaqa_${id}`)
         });
     } catch (error) {
         console.error('GET self-recording error:', error);
@@ -1033,7 +1042,13 @@ export async function POST(request) {
                 mistakesPayload: parseJsonVal(inserted[0].mistakesPayload, null)
             } : null;
 
-            return NextResponse.json({ success: true, pendingSession });
+            return NextResponse.json({
+                success: true,
+                pendingSession,
+                triggerKey: pendingSession?.halaqaId
+                    ? `halaqa_${pendingSession.halaqaId}`
+                    : (student?.halaqaId ? `halaqa_${student.halaqaId}` : null)
+            });
         }
 
         // Only Teacher or Supervisor for the following actions
@@ -1119,7 +1134,11 @@ export async function POST(request) {
                 disabledStudentIds: parseJsonVal(savedRows[0].disabledStudentIds, []).map(Number)
             } : null;
 
-            return NextResponse.json({ success: true, config });
+            return NextResponse.json({
+                success: true,
+                config,
+                triggerKey: targetHalaqaId ? `halaqa_${targetHalaqaId}` : null
+            });
         }
 
         // 3. Approve a single pending session
@@ -1150,7 +1169,12 @@ export async function POST(request) {
                 overrideMistakesPayload: body.overrideMistakesPayload !== undefined ? body.overrideMistakesPayload : null
             });
 
-            return NextResponse.json({ success: true, session });
+            return NextResponse.json({
+                success: true,
+                session,
+                triggerKey: pendingRow.halaqaId ? `halaqa_${pendingRow.halaqaId}` : null,
+                studentId: Number(pendingRow.studentId)
+            });
         }
 
         // 4. Approve all pending sessions (batch)
@@ -1188,6 +1212,7 @@ export async function POST(request) {
             let approvedCount = 0;
             let failedCount = 0;
             const createdSessions = [];
+            const affectedHalaqaIds = new Set();
 
             for (const row of pendingRows) {
                 try {
@@ -1200,6 +1225,7 @@ export async function POST(request) {
                     }
                     const sess = await approvePendingSession({ pendingRow: row, teacherUserId: userId });
                     createdSessions.push(sess);
+                    if (row.halaqaId) affectedHalaqaIds.add(Number(row.halaqaId));
                     approvedCount++;
                 } catch (err) {
                     console.error('Batch approve error for pendingId', row.id, err);
@@ -1207,7 +1233,13 @@ export async function POST(request) {
                 }
             }
 
-            return NextResponse.json({ success: true, approvedCount, failedCount, sessions: createdSessions });
+            return NextResponse.json({
+                success: true,
+                approvedCount,
+                failedCount,
+                sessions: createdSessions,
+                triggerKeys: Array.from(affectedHalaqaIds).map(id => `halaqa_${id}`)
+            });
         }
 
         return NextResponse.json({ error: 'إجراء غير معروف' }, { status: 400 });
@@ -1252,7 +1284,11 @@ export async function DELETE(request) {
             id
         );
 
-        return NextResponse.json({ success: true });
+        return NextResponse.json({
+            success: true,
+            triggerKey: pendingRow.halaqaId ? `halaqa_${pendingRow.halaqaId}` : null,
+            studentId: Number(pendingRow.studentId)
+        });
     } catch (error) {
         console.error('DELETE self-recording error:', error);
         return NextResponse.json({ error: error.message }, { status: 500 });

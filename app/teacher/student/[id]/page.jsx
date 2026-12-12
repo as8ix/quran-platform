@@ -17,6 +17,8 @@ import BackButton from '../../../components/BackButton';
 import CustomDatePicker from '../../../components/CustomDatePicker';
 import CustomTimePicker from '../../../components/CustomTimePicker';
 import { getExactPosition, getAyahAtPosition, normalizeSurahName, getSurahPages, getPageForAyah, getSessionPagesBreakdown, parseSessionStations, normalizeStationsForSave, calculateRangePages } from '../../../utils/quranUtils';
+import { db } from '../../../lib/firebase';
+import { doc, setDoc } from 'firebase/firestore';
 
 export default function StudentDetailsPage() {
     const params = useParams();
@@ -185,6 +187,7 @@ export default function StudentDetailsPage() {
     const [approvingPendingId, setApprovingPendingId] = useState(null);
     const [pendingToRejectId, setPendingToRejectId] = useState(null);
     const loadedPendingFromUrlRef = useRef(false);
+    const loadedQueueTypeFromUrlRef = useRef(false);
     const [sessionDate, setSessionDate] = useState(getLocalDatetime());
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [showDeleteStudentModal, setShowDeleteStudentModal] = useState(false);
@@ -781,6 +784,17 @@ export default function StudentDetailsPage() {
         if (student && !loading) {
             calculateTotalProgress();
             applySmartDefaults();
+
+            if (typeof window !== 'undefined' && !loadedQueueTypeFromUrlRef.current) {
+                const sp = new URLSearchParams(window.location.search);
+                const qType = sp.get('queueType');
+                const pSid = sp.get('pendingSessionId');
+                if (!pSid && (qType === 'HIFZ' || qType === 'MURAJAAH' || qType === 'BOTH')) {
+                    loadedQueueTypeFromUrlRef.current = true;
+                    setSessionType(qType);
+                    setIsSessionActive(true);
+                }
+            }
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [student, history, loading]);
@@ -1669,6 +1683,13 @@ export default function StudentDetailsPage() {
             });
 
             if (response.ok) {
+                const savedData = await response.json().catch(() => null);
+                if (Array.isArray(savedData?.queueAffectedScopes) && savedData.queueAffectedScopes.length > 0) {
+                    savedData.queueAffectedScopes.forEach(scopeId => {
+                        setDoc(doc(db, 'recitation_queue_triggers', `halaqa_${scopeId}`), { updatedAt: Date.now() }).catch(() => {});
+                    });
+                }
+
                 // Persist any pending Interactive Mushaf mistakes now that the session is actually saved
                 const pendingMistakePayloads = Object.entries(pendingMushafMistakesRef.current).filter(([modeKey]) => {
                     if (modeKey === 'HIFZ') return includesHifz && !isKhatim && !isQuranicDay;

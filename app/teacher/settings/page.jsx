@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import Navbar from '../../components/Navbar';
 import LoadingScreen from '../../components/LoadingScreen';
+import { db } from '../../lib/firebase';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 export default function TeacherSettingsPage() {
     const router = useRouter();
@@ -16,6 +18,9 @@ export default function TeacherSettingsPage() {
     const [selfRecSearch, setSelfRecSearch] = useState('');
     const [selfRecUpdatingId, setSelfRecUpdatingId] = useState(null);
     const [showIndividualSelfRec, setShowIndividualSelfRec] = useState(false);
+    const [queueConfig, setQueueConfig] = useState({ isEnabled: false, mode: 'UNIFIED' });
+    const [queueScopeTriggerKey, setQueueScopeTriggerKey] = useState(null);
+    const [queueUpdating, setQueueUpdating] = useState(false);
     const [loading, setLoading] = useState(true);
 
     const [name, setName] = useState('');
@@ -43,10 +48,11 @@ export default function TeacherSettingsPage() {
 
     const fetchHalaqa = async (teacherId) => {
         try {
-            const [res, studentsRes, selfRecRes] = await Promise.all([
+            const [res, studentsRes, selfRecRes, queueRes] = await Promise.all([
                 fetch(`/api/halaqas?teacherId=${teacherId}`, { cache: 'no-store' }),
                 fetch(`/api/students?teacherId=${teacherId}`, { cache: 'no-store' }),
-                fetch(`/api/self-recording?teacherId=${teacherId}`, { cache: 'no-store' })
+                fetch(`/api/self-recording?teacherId=${teacherId}`, { cache: 'no-store' }),
+                fetch(`/api/recitation-queue?teacherId=${teacherId}`, { cache: 'no-store' })
             ]);
             if (res.ok) {
                 const data = await res.json();
@@ -68,6 +74,11 @@ export default function TeacherSettingsPage() {
             if (selfRecRes.ok) {
                 const srData = await selfRecRes.json();
                 setSelfRecordingConfigs(Array.isArray(srData.configs) ? srData.configs : []);
+            }
+            if (queueRes.ok) {
+                const qData = await queueRes.json();
+                if (qData.config) setQueueConfig(qData.config);
+                if (qData.triggerKey) setQueueScopeTriggerKey(qData.triggerKey);
             }
         } catch (error) {
             console.error('Error fetching halaqa:', error);
@@ -126,6 +137,13 @@ export default function TeacherSettingsPage() {
             const data = await res.json();
             if (res.ok && data.success) {
                 upsertConfigInState(data.config);
+                const tKey = data.triggerKey || (halaqaId ? `halaqa_${halaqaId}` : null);
+                if (tKey) {
+                    setDoc(doc(db, 'self_recording_triggers', tKey), {
+                        updatedAt: serverTimestamp(),
+                        event: 'CONFIG'
+                    }).catch(() => {});
+                }
                 toast.success(nextVal ? 'تم فتح التسجيل الذاتي لجميع طلاب الحلقة' : 'تم إغلاق التسجيل الذاتي للحلقة');
             } else {
                 toast.error(data.error || 'تعذر تحديث الإعداد');
@@ -153,6 +171,14 @@ export default function TeacherSettingsPage() {
             const data = await res.json();
             if (res.ok && data.success) {
                 upsertConfigInState(data.config);
+                const tKey = data.triggerKey || (student.halaqaId ? `halaqa_${student.halaqaId}` : null);
+                if (tKey) {
+                    setDoc(doc(db, 'self_recording_triggers', tKey), {
+                        updatedAt: serverTimestamp(),
+                        event: 'CONFIG',
+                        studentId: Number(student.id)
+                    }).catch(() => {});
+                }
                 const firstName = (student.name || '').trim().split(/\s+/)[0] || student.name;
                 toast.success(allow ? `تم السماح للطالب ${firstName} بتسجيل تسميعه` : `تم منع الطالب ${firstName} من التسجيل الذاتي`);
             } else {
@@ -162,6 +188,44 @@ export default function TeacherSettingsPage() {
             toast.error('حدث خطأ في الاتصال');
         } finally {
             setSelfRecUpdatingId(null);
+        }
+    };
+
+    const handleUpdateQueueConfig = async (updates) => {
+        if (!user?.id) return;
+        setQueueUpdating(true);
+        try {
+            const res = await fetch('/api/recitation-queue', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'UPDATE_CONFIG',
+                    teacherId: user.id,
+                    ...updates
+                })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                if (data.config) setQueueConfig(data.config);
+                const tKey = data.triggerKey || queueScopeTriggerKey;
+                if (tKey) {
+                    setQueueScopeTriggerKey(tKey);
+                    try {
+                        await setDoc(doc(db, 'recitation_queue_triggers', tKey), { updatedAt: serverTimestamp() });
+                    } catch (e) { /* non-blocking realtime ping */ }
+                }
+                if (updates.isEnabled !== undefined) {
+                    toast.success(updates.isEnabled ? 'تم تفعيل قائمة انتظار التسميع للحلقة' : 'تم إيقاف قائمة انتظار التسميع');
+                } else if (updates.mode) {
+                    toast.success(updates.mode === 'UNIFIED' ? 'تم ضبط القائمة لتكون موحدة للحلقة' : 'تم ضبط القائمة لتكون خاصة بكل معلم');
+                }
+            } else {
+                toast.error(data.error || 'تعذر تحديث إعدادات قائمة الانتظار');
+            }
+        } catch (err) {
+            toast.error('حدث خطأ في الاتصال');
+        } finally {
+            setQueueUpdating(false);
         }
     };
 
@@ -484,6 +548,84 @@ export default function TeacherSettingsPage() {
                                                 </div>
                                             </div>
                                         )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Recitation Queue Settings Section */}
+                            <div className="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-11 h-11 rounded-2xl bg-indigo-500/10 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M4 6h16M4 10h16M4 14h10m-10 4h6" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <h3 className="text-lg font-black text-slate-800 dark:text-slate-100">قائمة انتظار التسميع</h3>
+                                        <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">ترقيم وتنظيم أدوار الطلاب للتسميع مباشرة من لوحة المعلم (يُحفظ تلقائياً)</p>
+                                    </div>
+                                </div>
+
+                                <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-4">
+                                    <div>
+                                        <div className="font-black text-slate-800 dark:text-slate-100 text-sm">
+                                            تفعيل قائمة انتظار التسميع للحلقة
+                                        </div>
+                                        <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                                            {queueConfig.isEnabled ? 'مفعّلة حالياً — يظهر خيار الترقيم في لوحة المعلم الرئيسية' : 'مغلقة حالياً'}
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        disabled={queueUpdating}
+                                        onClick={() => handleUpdateQueueConfig({ isEnabled: !queueConfig.isEnabled })}
+                                        className={`relative inline-flex h-7 w-14 items-center rounded-full transition-colors shrink-0 disabled:opacity-50 ${queueConfig.isEnabled ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-600'}`}
+                                    >
+                                        <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${queueConfig.isEnabled ? '-translate-x-1' : '-translate-x-8'}`} />
+                                    </button>
+                                </div>
+
+                                {queueConfig.isEnabled && (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <button
+                                            type="button"
+                                            disabled={queueUpdating}
+                                            onClick={() => handleUpdateQueueConfig({ mode: 'UNIFIED' })}
+                                            className={`p-4 rounded-2xl border-2 text-right transition-all ${queueConfig.mode === 'UNIFIED'
+                                                    ? 'bg-indigo-50/70 dark:bg-indigo-500/15 border-indigo-500 shadow-sm'
+                                                    : 'bg-white/60 dark:bg-slate-900/40 border-slate-200/80 dark:border-slate-700/80 hover:border-indigo-300'
+                                                }`}
+                                        >
+                                            <div className="flex items-center justify-between gap-2 mb-1.5">
+                                                <span className="font-black text-sm text-slate-800 dark:text-slate-100">قائمة انتظار موحدة للحلقة</span>
+                                                <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${queueConfig.mode === 'UNIFIED' ? 'border-indigo-600' : 'border-slate-300 dark:border-slate-600'}`}>
+                                                    {queueConfig.mode === 'UNIFIED' && <span className="w-2 h-2 rounded-full bg-indigo-600" />}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-relaxed">
+                                                يشترك فيها معلم الحلقة والمعلمون المساعدون (والحلقات المدمجة) مع إمكانية تحديد المعلم الذي يسمّع للطالب حالياً.
+                                            </p>
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            disabled={queueUpdating}
+                                            onClick={() => handleUpdateQueueConfig({ mode: 'PER_TEACHER' })}
+                                            className={`p-4 rounded-2xl border-2 text-right transition-all ${queueConfig.mode === 'PER_TEACHER'
+                                                    ? 'bg-indigo-50/70 dark:bg-indigo-500/15 border-indigo-500 shadow-sm'
+                                                    : 'bg-white/60 dark:bg-slate-900/40 border-slate-200/80 dark:border-slate-700/80 hover:border-indigo-300'
+                                                }`}
+                                        >
+                                            <div className="flex items-center justify-between gap-2 mb-1.5">
+                                                <span className="font-black text-sm text-slate-800 dark:text-slate-100">قائمة خاصة لكل معلم</span>
+                                                <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${queueConfig.mode === 'PER_TEACHER' ? 'border-indigo-600' : 'border-slate-300 dark:border-slate-600'}`}>
+                                                    {queueConfig.mode === 'PER_TEACHER' && <span className="w-2 h-2 rounded-full bg-indigo-600" />}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-relaxed">
+                                                لكل معلم قائمته المستقلة وأرقامه الخاصة دون تداخل مع بقية المعلمين.
+                                            </p>
+                                        </button>
                                     </div>
                                 )}
                             </div>

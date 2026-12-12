@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { db } from '../lib/firebase';
+import { doc, onSnapshot } from 'firebase/firestore';
 import Navbar from '../components/Navbar';
 import { formatHijri } from '../utils/dateUtils';
 import { useTheme } from '../components/ThemeProvider';
@@ -47,6 +49,7 @@ export default function StudentDashboard() {
     const [halaqaTeachers, setHalaqaTeachers] = useState([]);
     const [pendingSelfSessions, setPendingSelfSessions] = useState([]);
     const [showSelfRecordModal, setShowSelfRecordModal] = useState(false);
+    const selfRecSnapInitRef = useRef(false);
 
     const handleAvatarSelection = async (e) => {
         const file = e.target.files?.[0];
@@ -250,7 +253,7 @@ export default function StudentDashboard() {
 
     const [displaySessions, setDisplaySessions] = useState([]);
 
-    const fetchSelfRecording = async (id) => {
+    const fetchSelfRecording = useCallback(async (id) => {
         try {
             const res = await fetch(`/api/self-recording?studentId=${id}&t=${Date.now()}`, { cache: 'no-store' });
             if (res.ok) {
@@ -263,9 +266,9 @@ export default function StudentDashboard() {
         } catch (err) {
             console.error('Error fetching self-recording status:', err);
         }
-    };
+    }, []);
 
-    const fetchData = async (id) => {
+    const fetchData = useCallback(async (id) => {
         try {
             const [studentRes, sessionsRes, holidaysRes, pointsRes, certsRes, attendanceRes, planRes, selfRecRes] = await Promise.all([
                 fetch(`/api/students?id=${id}&full=true`),
@@ -282,6 +285,7 @@ export default function StudentDashboard() {
                 const selfData = await selfRecRes.json();
                 setCanSelfRecord(Boolean(selfData.canSelfRecord));
                 setSelfRecordTeacherId(selfData.teacherId || null);
+                setHalaqaTeachers(Array.isArray(selfData.halaqaTeachers) ? selfData.halaqaTeachers : []);
                 setPendingSelfSessions(Array.isArray(selfData.pendingSessions) ? selfData.pendingSessions : []);
             }
 
@@ -331,7 +335,36 @@ export default function StudentDashboard() {
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        if (!student?.id || !student?.halaqaId) return;
+        selfRecSnapInitRef.current = false;
+        const triggerKey = `halaqa_${student.halaqaId}`;
+
+        const unsubscribe = onSnapshot(
+            doc(db, 'self_recording_triggers', triggerKey),
+            (snap) => {
+                if (!selfRecSnapInitRef.current) {
+                    selfRecSnapInitRef.current = true;
+                    return;
+                }
+                const snapData = snap.data();
+                fetchSelfRecording(student.id);
+                if (
+                    snapData?.event === 'APPROVE_ALL' ||
+                    (snapData?.event === 'APPROVE' && (!snapData.studentId || Number(snapData.studentId) === Number(student.id)))
+                ) {
+                    fetchData(student.id);
+                }
+            },
+            (err) => {
+                console.error('Student self-recording realtime listener error:', err);
+            }
+        );
+
+        return () => unsubscribe();
+    }, [student?.id, student?.halaqaId, fetchSelfRecording, fetchData]);
 
     const juzData = [
         { juz: 1, startPage: 2 }, { juz: 2, startPage: 22 }, { juz: 3, startPage: 42 },
