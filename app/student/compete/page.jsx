@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatHijri } from '../../utils/dateUtils';
+import { calculateStudentStreak } from '../../utils/streakUtils';
 import Navbar from '../../components/Navbar';
 export default function StudentCompetePage() {
     const router = useRouter();
@@ -80,31 +81,10 @@ export default function StudentCompetePage() {
         }
     };
 
-    // Streak calculation (same logic from page.jsx)
+    // Streak calculation (shared helper)
     const calculateStreak = () => {
         if (!attendanceLog || !sessions || !student) return 0;
-        const criteria = student.halaqa?.streakCriteria || 'ATTENDANCE_AND_DAILY_TARGET';
-        const attendedDates = attendanceLog.filter(a => a.status === 'PRESENT' || a.status === 'حاضر').map(a => new Date(a.date).toDateString());
-        const fullSessionDates = sessions.filter(s => s.isGoalAchieved === true).map(s => new Date(s.date).toDateString());
-        const anySessionDates = sessions.map(s => new Date(s.date).toDateString());
-        let rawValidDates = [];
-        if (criteria === 'ATTENDANCE_ONLY') rawValidDates = attendedDates;
-        else if (criteria === 'DAILY_TARGET_ONLY') rawValidDates = fullSessionDates;
-        else if (criteria === 'ATTENDANCE_AND_ANY_RECITATION') rawValidDates = attendedDates.filter(d => anySessionDates.includes(d));
-        else rawValidDates = attendedDates.filter(d => fullSessionDates.includes(d));
-        const validDates = [...new Set(rawValidDates)].sort((a, b) => new Date(b) - new Date(a));
-        if (validDates.length === 0) return 0;
-        let streak = 0;
-        let currentDate = new Date(); currentDate.setHours(0, 0, 0, 0);
-        for (let i = 0; i < 90; i++) {
-            let dateStr = currentDate.toDateString();
-            let dayOfWeek = currentDate.getDay();
-            let isWeekend = dayOfWeek === 4 || dayOfWeek === 5 || dayOfWeek === 6;
-            if (validDates.includes(dateStr)) streak++;
-            else if (!isWeekend && i !== 0) break;
-            currentDate.setDate(currentDate.getDate() - 1);
-        }
-        return streak;
+        return calculateStudentStreak(attendanceLog, sessions, student.halaqa?.streakCriteria);
     };
 
     const formatDays = (count) => {
@@ -390,8 +370,8 @@ export default function StudentCompetePage() {
                                 <h4 className="font-black text-sm text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2 justify-end">كيف تعمل؟ 💡</h4>
                                 <ul className="text-[12px] font-bold text-slate-500 space-y-3 list-disc list-inside">
                                     <li>تزيد الشعلة يومياً عند <span className="text-emerald-500">حضورك وتسميعك</span> في الحلقة.</li>
-                                    <li>أيام الإجازات الأسبوعية (الخميس، الجمعة، السبت) <span className="text-sky-500">لا تقطع</span> الشعلة.</li>
-                                    <li>الغياب ليوم واحد يؤدي إلى <span className="text-red-500">انطفاء الشعلة</span> والعودة للصفر!</li>
+                                    <li>أيام الإجازات والأيام التي لا يوجد فيها تحضير <span className="text-sky-500">لا تقطع</span> الشعلة.</li>
+                                    <li>الغياب أو الاستئذان في يوم تحضير يؤدي إلى <span className="text-red-500">انطفاء الشعلة</span> والعودة للصفر!</li>
                                 </ul>
                             </div>
                         </div>

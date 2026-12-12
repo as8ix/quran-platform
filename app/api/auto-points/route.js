@@ -1,6 +1,7 @@
 import { prisma } from '@/app/lib/prisma';
 import { NextResponse } from 'next/server';
 import { canAccessFeature } from '@/app/lib/subscription';
+import { calculateStudentStreak } from '@/app/utils/streakUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,7 +81,7 @@ export async function GET(request) {
 
             // Fetch student details and streak history for the leaderboard
             const studentIds = grouped.map(g => g.studentId);
-            const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+            const lookbackStart = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
             
             const students = await prisma.student.findMany({
                 where: { id: { in: studentIds } },
@@ -94,14 +95,13 @@ export async function GET(request) {
                     halaqa: { select: { id: true, name: true, streakCriteria: true } },
                     attendance: {
                         where: {
-                            date: { gte: ninetyDaysAgo },
-                            status: { in: ['PRESENT', 'حاضر'] }
+                            date: { gte: lookbackStart }
                         },
                         select: { date: true, status: true }
                     },
                     sessions: {
                         where: {
-                            date: { gte: ninetyDaysAgo }
+                            date: { gte: lookbackStart }
                         },
                         select: { date: true, isGoalAchieved: true }
                     }
@@ -112,41 +112,9 @@ export async function GET(request) {
                 const student = students.find(s => s.id === g.studentId);
                 
                 // Calculate streak for student
-                let streak = 0;
-                if (student) {
-                    const criteria = student.halaqa?.streakCriteria || 'ATTENDANCE_AND_DAILY_TARGET';
-                    const attendedDates = (student.attendance || []).map(a => new Date(a.date).toDateString());
-                    const fullSessionDates = (student.sessions || []).filter(s => s.isGoalAchieved === true).map(s => new Date(s.date).toDateString());
-                    const anySessionDates = (student.sessions || []).map(s => new Date(s.date).toDateString());
-
-                    let rawValidDates = [];
-                    if (criteria === 'ATTENDANCE_ONLY') {
-                        rawValidDates = attendedDates;
-                    } else if (criteria === 'DAILY_TARGET_ONLY') {
-                        rawValidDates = fullSessionDates;
-                    } else if (criteria === 'ATTENDANCE_AND_ANY_RECITATION') {
-                        rawValidDates = attendedDates.filter(d => anySessionDates.includes(d));
-                    } else {
-                        rawValidDates = attendedDates.filter(d => fullSessionDates.includes(d));
-                    }
-
-                    const validDates = [...new Set(rawValidDates)].sort((a, b) => new Date(b) - new Date(a));
-                    if (validDates.length > 0) {
-                        let currentDate = new Date();
-                        currentDate.setHours(0, 0, 0, 0);
-                        for (let i = 0; i < 90; i++) {
-                            let dateStr = currentDate.toDateString();
-                            let dayOfWeek = currentDate.getDay();
-                            let isWeekend = dayOfWeek === 4 || dayOfWeek === 5 || dayOfWeek === 6;
-                            if (validDates.includes(dateStr)) {
-                                streak++;
-                            } else if (!isWeekend && i !== 0) {
-                                break;
-                            }
-                            currentDate.setDate(currentDate.getDate() - 1);
-                        }
-                    }
-                }
+                const streak = student
+                    ? calculateStudentStreak(student.attendance, student.sessions, student.halaqa?.streakCriteria)
+                    : 0;
 
                 return {
                     id: g.studentId, // Ensure we return id for compatibility

@@ -10,6 +10,7 @@ import { useTheme } from '../components/ThemeProvider';
 import { quranData } from '../data/quranData';
 import { pageAyahMap } from '../data/pageAyahMap';
 import { getExactPosition, getAyahAtPosition, getSessionPagesBreakdown, parseSessionStations, calculateRangePages } from '../utils/quranUtils';
+import { calculateStudentStreak } from '../utils/streakUtils';
 import ProfileModal from '../components/ProfileModal';
 import { QRCodeSVG } from 'qrcode.react';
 import ViewKhayrukumCertificateModal from '../components/ViewKhayrukumCertificateModal';
@@ -775,83 +776,7 @@ export default function StudentDashboard() {
 
     const calculateStreak = () => {
         if (!attendanceLog || !sessions) return 0;
-
-        const criteria = student.halaqa?.streakCriteria || 'ATTENDANCE_AND_DAILY_TARGET';
-
-        const toDayKey = (d) => {
-            const dt = new Date(d);
-            if (isNaN(dt.getTime())) return '';
-            const y = dt.getFullYear();
-            const m = String(dt.getMonth() + 1).padStart(2, '0');
-            const day = String(dt.getDate()).padStart(2, '0');
-            return `${y}-${m}-${day}`;
-        };
-
-        const todayKey = toDayKey(new Date());
-
-        const fullSessionDays = new Set(
-            sessions.filter(s => s.isGoalAchieved === true).map(s => toDayKey(s.date)).filter(Boolean)
-        );
-        const anySessionDays = new Set(
-            sessions.map(s => toDayKey(s.date)).filter(Boolean)
-        );
-
-        const attendanceByDay = new Map();
-        attendanceLog.forEach((a) => {
-            const key = toDayKey(a.date);
-            if (!key) return;
-            const prev = attendanceByDay.get(key);
-            if (!prev || new Date(a.date) >= new Date(prev.date)) {
-                attendanceByDay.set(key, a);
-            }
-        });
-
-        const sortedAttendance = Array.from(attendanceByDay.entries())
-            .sort((a, b) => b[0].localeCompare(a[0]));
-
-        if (sortedAttendance.length === 0) return 0;
-
-        const ABSENT_STATUSES = new Set([
-            'ABSENT',
-            'ABSENT_UNEXCUSED',
-            'ABSENT_EXCUSED',
-            'EXCUSED',
-            'غائب',
-            'غياب',
-            'مستأذن',
-            'غائب بعذر',
-            'غائب بدون عذر'
-        ]);
-        const ATTENDED_STATUSES = new Set(['PRESENT', 'LATE', 'حاضر', 'متأخر']);
-
-        let streak = 0;
-
-        for (const [dayKey, record] of sortedAttendance) {
-            const rawStatus = (record.status || '').toString().trim();
-            const upperStatus = rawStatus.toUpperCase();
-
-            if (ABSENT_STATUSES.has(upperStatus) || ABSENT_STATUSES.has(rawStatus)) {
-                break;
-            }
-
-            if (ATTENDED_STATUSES.has(upperStatus) || ATTENDED_STATUSES.has(rawStatus)) {
-                if (criteria === 'ATTENDANCE_ONLY') {
-                    streak++;
-                } else if (criteria === 'DAILY_TARGET_ONLY') {
-                    if (fullSessionDays.has(dayKey)) streak++;
-                    else if (dayKey !== todayKey) break;
-                } else if (criteria === 'ATTENDANCE_AND_ANY_RECITATION') {
-                    if (anySessionDays.has(dayKey)) streak++;
-                    else if (dayKey !== todayKey) break;
-                } else {
-                    // Default: ATTENDANCE_AND_DAILY_TARGET
-                    if (fullSessionDays.has(dayKey)) streak++;
-                    else if (dayKey !== todayKey) break;
-                }
-            }
-        }
-
-        return streak;
+        return calculateStudentStreak(attendanceLog, sessions, student.halaqa?.streakCriteria);
     };
 
     const isKhatim = student.juzCount === 30;
