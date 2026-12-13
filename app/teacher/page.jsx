@@ -32,6 +32,27 @@ import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 
 let nextOptimisticQueueId = -1;
 
+const getSaudiTodayKey = () => {
+    try {
+        return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
+    } catch {
+        return new Date().toISOString().split('T')[0];
+    }
+};
+
+const saveQueueLocalCache = (teacherId, stateObj) => {
+    if (!teacherId || typeof window === 'undefined') return;
+    try {
+        localStorage.setItem(`teacher_queue_${teacherId}`, JSON.stringify({
+            config: stateObj.config || { isEnabled: false, mode: 'UNIFIED' },
+            entries: Array.isArray(stateObj.entries) ? stateObj.entries : [],
+            availableTeachers: Array.isArray(stateObj.availableTeachers) ? stateObj.availableTeachers : [],
+            triggerKey: stateObj.triggerKey || null,
+            queueDate: getSaudiTodayKey()
+        }));
+    } catch (_) { }
+};
+
 import {
 
     cHasStudents, cReadStudents, cSaveStudents,
@@ -1396,11 +1417,20 @@ export default function TeacherDashboard() {
             const res = await fetch(`/api/recitation-queue?teacherId=${uId}&t=${Date.now()}`, { cache: 'no-store' });
             if (res.ok) {
                 const data = await res.json();
-                if (data.config) setQueueConfig(data.config);
+                const nextCfg = data.config || null;
+                const nextEntries = Array.isArray(data.entries) ? data.entries : [];
+                const nextTeachers = Array.isArray(data.availableTeachers) ? data.availableTeachers : [];
+                if (nextCfg) setQueueConfig(nextCfg);
                 if (queuePendingOpsRef.current === 0) {
-                    setQueueEntries(Array.isArray(data.entries) ? data.entries : []);
+                    setQueueEntries(nextEntries);
+                    saveQueueLocalCache(uId, {
+                        config: nextCfg,
+                        entries: nextEntries,
+                        availableTeachers: nextTeachers,
+                        triggerKey: data.triggerKey || null
+                    });
                 }
-                setQueueAvailableTeachers(Array.isArray(data.availableTeachers) ? data.availableTeachers : []);
+                setQueueAvailableTeachers(nextTeachers);
                 if (data.triggerKey) setQueueTriggerKey(data.triggerKey);
             }
         } catch (err) {
@@ -1435,86 +1465,86 @@ export default function TeacherDashboard() {
         };
 
         const action = payload.action;
+        const teacherIdSnapshot = user.id;
         setQueueEntries((prev) => {
+            let nextEntries = prev;
             if (action === 'ADD_OR_UPDATE') {
                 const sId = Number(payload.studentId);
                 const rType = payload.recitationType || 'BOTH';
                 const idx = prev.findIndex((e) => Number(e.studentId) === sId);
                 if (idx >= 0) {
-                    return prev.map((e, i) => (i === idx ? { ...e, recitationType: rType } : e));
+                    nextEntries = prev.map((e, i) => (i === idx ? { ...e, recitationType: rType } : e));
+                } else {
+                    const tempId = nextOptimisticQueueId;
+                    nextOptimisticQueueId -= 1;
+                    nextEntries = [
+                        ...prev,
+                        {
+                            id: tempId,
+                            halaqaId: queueConfig.halaqaId || null,
+                            ownerTeacherId: queueConfig.mode === 'PER_TEACHER' ? teacherIdSnapshot : null,
+                            studentId: sId,
+                            studentName: optimisticMeta.studentName || 'طالب',
+                            studentHalaqaId: optimisticMeta.studentHalaqaId || null,
+                            studentHalaqaName: optimisticMeta.studentHalaqaName || null,
+                            recitationType: rType,
+                            status: 'WAITING',
+                            assignedTeacherId: null,
+                            assignedTeacherName: null,
+                            position: prev.length + 1
+                        }
+                    ];
                 }
-                const tempId = nextOptimisticQueueId;
-                nextOptimisticQueueId -= 1;
-                return [
-                    ...prev,
-                    {
-                        id: tempId,
-                        halaqaId: queueConfig.halaqaId || null,
-                        ownerTeacherId: queueConfig.mode === 'PER_TEACHER' ? user.id : null,
-                        studentId: sId,
-                        studentName: optimisticMeta.studentName || 'طالب',
-                        studentHalaqaId: optimisticMeta.studentHalaqaId || null,
-                        studentHalaqaName: optimisticMeta.studentHalaqaName || null,
-                        recitationType: rType,
-                        status: 'WAITING',
-                        assignedTeacherId: null,
-                        assignedTeacherName: null,
-                        position: prev.length + 1
-                    }
-                ];
-            }
-
-            if (action === 'UPDATE_TYPE') {
-                return prev.map((e) => (matchesTarget(e) ? { ...e, recitationType: payload.recitationType } : e));
-            }
-
-            if (action === 'SET_STATUS') {
+            } else if (action === 'UPDATE_TYPE') {
+                nextEntries = prev.map((e) => (matchesTarget(e) ? { ...e, recitationType: payload.recitationType } : e));
+            } else if (action === 'SET_STATUS') {
                 const nextStatus = payload.status === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'WAITING';
-                return prev.map((e) =>
+                nextEntries = prev.map((e) =>
                     matchesTarget(e)
                         ? {
                             ...e,
                             status: nextStatus,
-                            assignedTeacherId: nextStatus === 'IN_PROGRESS' ? (payload.assignedTeacherId || user.id) : null,
+                            assignedTeacherId: nextStatus === 'IN_PROGRESS' ? (payload.assignedTeacherId || teacherIdSnapshot) : null,
                             assignedTeacherName: nextStatus === 'IN_PROGRESS' ? (payload.assignedTeacherName || user.name || null) : null
                         }
                         : e
                 );
-            }
-
-            if (action === 'MOVE') {
+            } else if (action === 'MOVE') {
                 const idx = prev.findIndex(matchesTarget);
                 const targetIdx = payload.direction === 'UP' ? idx - 1 : idx + 1;
-                if (idx < 0 || targetIdx < 0 || targetIdx >= prev.length) return prev;
-                const next = [...prev];
-                const [moved] = next.splice(idx, 1);
-                next.splice(targetIdx, 0, moved);
-                return next.map((e, i) => ({ ...e, position: i + 1 }));
-            }
-
-            if (action === 'REMOVE') {
-                return prev
+                if (idx >= 0 && targetIdx >= 0 && targetIdx < prev.length) {
+                    const copy = [...prev];
+                    const [moved] = copy.splice(idx, 1);
+                    copy.splice(targetIdx, 0, moved);
+                    nextEntries = copy.map((e, i) => ({ ...e, position: i + 1 }));
+                }
+            } else if (action === 'REMOVE') {
+                nextEntries = prev
                     .filter((e) => !matchesTarget(e))
                     .map((e, i) => ({ ...e, position: i + 1 }));
+            } else if (action === 'CLEAR_ALL') {
+                nextEntries = [];
             }
 
-            if (action === 'CLEAR_ALL') {
-                return [];
-            }
-
-            return prev;
+            saveQueueLocalCache(teacherIdSnapshot, {
+                config: queueConfig,
+                entries: nextEntries,
+                availableTeachers: queueAvailableTeachers,
+                triggerKey: queueTriggerKey
+            });
+            return nextEntries;
         });
 
         queuePendingOpsRef.current += 1;
         setQueueSyncingCount(queuePendingOpsRef.current);
 
-        const teacherIdSnapshot = user.id;
         queueSyncChainRef.current = queueSyncChainRef.current
             .catch(() => {})
             .then(async () => {
                 try {
                     const res = await fetch('/api/recitation-queue', {
                         method: 'POST',
+                        keepalive: true,
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ teacherId: teacherIdSnapshot, ...payload })
                     });
@@ -1529,9 +1559,17 @@ export default function TeacherDashboard() {
                             notifyQueueTrigger(tKey);
                         }
                         if (queuePendingOpsRef.current === 0) {
+                            const nextEntries = Array.isArray(data.entries) ? data.entries : [];
+                            const nextTeachers = Array.isArray(data.availableTeachers) ? data.availableTeachers : [];
                             if (data.config) setQueueConfig(data.config);
-                            setQueueEntries(Array.isArray(data.entries) ? data.entries : []);
-                            setQueueAvailableTeachers(Array.isArray(data.availableTeachers) ? data.availableTeachers : []);
+                            setQueueEntries(nextEntries);
+                            setQueueAvailableTeachers(nextTeachers);
+                            saveQueueLocalCache(teacherIdSnapshot, {
+                                config: data.config || queueConfig,
+                                entries: nextEntries,
+                                availableTeachers: nextTeachers,
+                                triggerKey: tKey || null
+                            });
                         }
                     } else {
                         toast.error(data.error || 'تعذر تحديث قائمة الانتظار');
@@ -2178,6 +2216,26 @@ export default function TeacherDashboard() {
 
         if (!user) return;
 
+        // Instant local hydration of today's queue cache before network fetch resolves
+        Promise.resolve().then(() => {
+            try {
+                const raw = localStorage.getItem(`teacher_queue_${user.id}`);
+                if (raw) {
+                    const cached = JSON.parse(raw);
+                    if (cached && cached.queueDate === getSaudiTodayKey()) {
+                        if (cached.config) setQueueConfig(cached.config);
+                        if (Array.isArray(cached.entries) && queuePendingOpsRef.current === 0) {
+                            setQueueEntries(cached.entries);
+                        }
+                        if (Array.isArray(cached.availableTeachers)) {
+                            setQueueAvailableTeachers(cached.availableTeachers);
+                        }
+                        if (cached.triggerKey) setQueueTriggerKey(cached.triggerKey);
+                    }
+                }
+            } catch (_) { }
+        });
+
         fetchRecentSessions(user.id);
         fetchSelfRecordingData(user.id);
         fetchRecitationQueue(user.id);
@@ -2192,6 +2250,17 @@ export default function TeacherDashboard() {
         return () => clearInterval(interval);
 
     }, [user]);
+
+    useEffect(() => {
+        const handleBeforeUnload = (e) => {
+            if (queuePendingOpsRef.current > 0) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        };
+        window.addEventListener('beforeunload', handleBeforeUnload);
+        return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+    }, []);
 
     useEffect(() => {
         if (!queueClientIdRef.current) {

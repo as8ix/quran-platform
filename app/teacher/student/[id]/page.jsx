@@ -18,7 +18,7 @@ import CustomDatePicker from '../../../components/CustomDatePicker';
 import CustomTimePicker from '../../../components/CustomTimePicker';
 import { getExactPosition, getAyahAtPosition, normalizeSurahName, getSurahPages, getPageForAyah, getSessionPagesBreakdown, parseSessionStations, normalizeStationsForSave, calculateRangePages } from '../../../utils/quranUtils';
 import { db } from '../../../lib/firebase';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 export default function StudentDetailsPage() {
     const params = useParams();
@@ -181,6 +181,7 @@ export default function StudentDetailsPage() {
     const [editingSessionId, setEditingSessionId] = useState(null);
     const [editingSessionData, setEditingSessionData] = useState(null);
     const [canSelfRecord, setCanSelfRecord] = useState(false);
+    const [isOwnSelfRecordStudent, setIsOwnSelfRecordStudent] = useState(true);
     const [togglingSelfRecord, setTogglingSelfRecord] = useState(false);
     const [studentPendingSessions, setStudentPendingSessions] = useState([]);
     const [activePendingSessionId, setActivePendingSessionId] = useState(null);
@@ -416,6 +417,7 @@ export default function StudentDetailsPage() {
             if (res.ok) {
                 const data = await res.json();
                 setCanSelfRecord(Boolean(data.canSelfRecord));
+                setIsOwnSelfRecordStudent(data.isOwnStudent !== false);
                 const list = Array.isArray(data.pendingSessions) ? data.pendingSessions : [];
                 setStudentPendingSessions(list);
 
@@ -1016,6 +1018,16 @@ export default function StudentDetailsPage() {
 
     // Removed Smart Progress Detection Effect as the backend now correctly updates the student table directly
 
+    const pingSelfRecTrigger = (triggerKey, event, studentIdVal) => {
+        const tKey = triggerKey || (student?.halaqaId ? `halaqa_${student.halaqaId}` : null);
+        if (!tKey) return;
+        setDoc(doc(db, 'self_recording_triggers', tKey), {
+            updatedAt: serverTimestamp(),
+            event,
+            studentId: studentIdVal || Number(studentId) || null
+        }).catch(() => {});
+    };
+
     const handleToggleStudentSelfRecord = async () => {
         if (!student?.halaqaId) {
             toast.error('الطالب غير مرتبط بحلقة');
@@ -1037,6 +1049,7 @@ export default function StudentDetailsPage() {
             const data = await res.json();
             if (res.ok && data.success) {
                 setCanSelfRecord(nextAllow);
+                pingSelfRecTrigger(data.triggerKey, 'CONFIG', student.id);
                 toast.success(nextAllow ? 'تم تفعيل التسجيل الذاتي لهذا الطالب' : 'تم إيقاف التسجيل الذاتي لهذا الطالب');
             } else {
                 toast.error(data.error || 'تعذر تحديث الإعداد');
@@ -1064,6 +1077,7 @@ export default function StudentDetailsPage() {
                     setIsSessionActive(false);
                     setSessionType(null);
                 }
+                pingSelfRecTrigger(data.triggerKey, 'APPROVE', data.studentId);
                 toast.success('تم اعتماد جلسة التسميع بنجاح');
                 fetchStudent();
                 fetchHistory();
@@ -1091,6 +1105,7 @@ export default function StudentDetailsPage() {
         setApprovingPendingId(pendingId);
         try {
             const res = await fetch(`/api/self-recording?id=${pendingId}`, { method: 'DELETE' });
+            const data = await res.json().catch(() => ({}));
             if (res.ok) {
                 setStudentPendingSessions(prev => prev.filter(p => p.id !== pendingId));
                 if (activePendingSessionId === pendingId) {
@@ -1098,9 +1113,9 @@ export default function StudentDetailsPage() {
                     setIsSessionActive(false);
                     setSessionType(null);
                 }
+                pingSelfRecTrigger(data.triggerKey, 'REJECT', data.studentId);
                 toast.success('تم رفض وحذف الطلب');
             } else {
-                const data = await res.json().catch(() => ({}));
                 toast.error(data.error || 'تعذر حذف الطلب');
             }
         } catch (err) {
@@ -1686,7 +1701,7 @@ export default function StudentDetailsPage() {
                 const savedData = await response.json().catch(() => null);
                 if (Array.isArray(savedData?.queueAffectedScopes) && savedData.queueAffectedScopes.length > 0) {
                     savedData.queueAffectedScopes.forEach(scopeId => {
-                        setDoc(doc(db, 'recitation_queue_triggers', `halaqa_${scopeId}`), { updatedAt: Date.now() }).catch(() => {});
+                        setDoc(doc(db, 'recitation_queue_triggers', `halaqa_${scopeId}`), { updatedAt: serverTimestamp() }).catch(() => {});
                     });
                 }
 
@@ -1812,6 +1827,7 @@ export default function StudentDetailsPage() {
                     setStudentPendingSessions(prev => prev.filter(p => p.id !== activePendingSessionId));
                     setActivePendingSessionId(null);
                     pendingMushafMistakesRef.current = {};
+                    pingSelfRecTrigger(savedData?.triggerKey, 'APPROVE', savedData?.studentId);
                     toast.success('تم تعديل واعتماد جلسة الطالب بنجاح');
                 } else {
                     toast.success(editingSessionId ? 'تم تحديث التسميع بنجاح' : 'تم تسجيل التسميع بنجاح');
@@ -2058,21 +2074,23 @@ export default function StudentDetailsPage() {
 
                 {/* Actions */}
                 <div className="flex flex-wrap justify-center md:justify-end gap-3 mb-4">
-                    <button
-                        onClick={handleToggleStudentSelfRecord}
-                        disabled={togglingSelfRecord}
-                        className={`flex-1 min-w-[140px] justify-center px-4 py-2 rounded-xl font-bold transition-colors flex items-center gap-2 border ${
-                            canSelfRecord
-                                ? 'bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 border-teal-300 dark:border-teal-700 hover:bg-teal-100'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200'
-                        }`}
-                        title="السماح أو المنع للطالب من تسجيل تسميعه ذاتياً"
-                    >
-                        <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                        <span>{togglingSelfRecord ? 'جاري التحديث...' : (canSelfRecord ? 'التسجيل الذاتي: مفعّل' : 'تفعيل التسجيل الذاتي')}</span>
-                    </button>
+                    {isOwnSelfRecordStudent && (
+                        <button
+                            onClick={handleToggleStudentSelfRecord}
+                            disabled={togglingSelfRecord}
+                            className={`flex-1 min-w-[140px] justify-center px-4 py-2 rounded-xl font-bold transition-colors flex items-center gap-2 border ${
+                                canSelfRecord
+                                    ? 'bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 border-teal-300 dark:border-teal-700 hover:bg-teal-100'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200'
+                            }`}
+                            title="السماح أو المنع للطالب من تسجيل تسميعه ذاتياً"
+                        >
+                            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                            <span>{togglingSelfRecord ? 'جاري التحديث...' : (canSelfRecord ? 'التسجيل الذاتي: مفعّل' : 'تفعيل التسجيل الذاتي')}</span>
+                        </button>
+                    )}
                     <button
                         onClick={() => setShowEditModal(true)}
                         className="flex-1 min-w-[120px] justify-center px-4 py-2 bg-indigo-50 text-indigo-600 rounded-xl font-bold hover:bg-indigo-100 transition-colors flex items-center gap-2"

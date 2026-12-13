@@ -134,6 +134,28 @@ async function checkTeacherHalaqaAccess(teacherId, halaqaId) {
     return networkHalaqaIds.includes(Number(halaqaId));
 }
 
+async function checkTeacherOwnStudentAccess(teacherId, studentId) {
+    const eventAccess = await prisma.eventAssignment.findFirst({
+        where: { teacherId: Number(teacherId), studentId: Number(studentId), event: { isActive: true } },
+        select: { id: true }
+    });
+    if (eventAccess) return true;
+
+    const student = await prisma.student.findUnique({
+        where: { id: Number(studentId) },
+        select: { halaqaId: true }
+    });
+    if (!student || !student.halaqaId) return false;
+
+    const { ownHalaqaIds } = await getTeacherNetworkHalaqaIds(teacherId);
+    return ownHalaqaIds.includes(student.halaqaId);
+}
+
+async function checkTeacherOwnHalaqaAccess(teacherId, halaqaId) {
+    const { ownHalaqaIds } = await getTeacherNetworkHalaqaIds(teacherId);
+    return ownHalaqaIds.includes(Number(halaqaId));
+}
+
 async function getStudentHalaqaTeachers(studentId) {
     const targetStudentId = Number(studentId);
     const student = await prisma.student.findUnique({
@@ -798,8 +820,18 @@ export async function GET(request) {
             if (role === 'STUDENT' && userId !== targetStudentId) {
                 return NextResponse.json({ error: 'غير مصرح لك' }, { status: 403 });
             } else if (role === 'TEACHER') {
-                const hasAccess = await checkTeacherAccess(userId, targetStudentId);
-                if (!hasAccess) return NextResponse.json({ error: 'غير مصرح لك' }, { status: 403 });
+                const isOwnStudent = await checkTeacherOwnStudentAccess(userId, targetStudentId);
+                if (!isOwnStudent) {
+                    const hasNetworkAccess = await checkTeacherAccess(userId, targetStudentId);
+                    if (!hasNetworkAccess) return NextResponse.json({ error: 'غير مصرح لك' }, { status: 403 });
+                    return NextResponse.json({
+                        canSelfRecord: false,
+                        teacherId: null,
+                        halaqaTeachers: [],
+                        pendingSessions: [],
+                        isOwnStudent: false
+                    });
+                }
             } else if (role !== 'STUDENT' && role !== 'SUPERVISOR' && role !== 'TEACHER') {
                 return NextResponse.json({ error: 'دور غير صالح' }, { status: 403 });
             }
@@ -864,7 +896,7 @@ export async function GET(request) {
             const parsedH = parseInt(halaqaId);
             if (!isNaN(parsedH)) {
                 if (role === 'TEACHER') {
-                    const ok = await checkTeacherHalaqaAccess(userId, parsedH);
+                    const ok = await checkTeacherOwnHalaqaAccess(userId, parsedH);
                     if (!ok) return NextResponse.json({ error: 'غير مصرح لك' }, { status: 403 });
                 }
                 targetHalaqaIds = [parsedH];
@@ -877,7 +909,7 @@ export async function GET(request) {
             }
             const net = await getTeacherNetworkHalaqaIds(effectiveTeacherId);
             ownHalaqaIds = net.ownHalaqaIds;
-            targetHalaqaIds = net.networkHalaqaIds;
+            targetHalaqaIds = net.ownHalaqaIds;
             eventStudentIds = net.eventStudentIds;
         }
 
@@ -1074,7 +1106,7 @@ export async function POST(request) {
             }
 
             if (role === 'TEACHER') {
-                const ok = await checkTeacherHalaqaAccess(userId, targetHalaqaId);
+                const ok = await checkTeacherOwnHalaqaAccess(userId, targetHalaqaId);
                 if (!ok) return NextResponse.json({ error: 'غير مصرح لك بتعديل إعدادات هذه الحلقة' }, { status: 403 });
             }
 
@@ -1158,7 +1190,7 @@ export async function POST(request) {
             }
 
             if (role === 'TEACHER') {
-                const ok = await checkTeacherAccess(userId, pendingRow.studentId);
+                const ok = await checkTeacherOwnStudentAccess(userId, pendingRow.studentId);
                 if (!ok) return NextResponse.json({ error: 'غير مصرح لك باعتماد هذا الطلب' }, { status: 403 });
             }
 
@@ -1183,7 +1215,7 @@ export async function POST(request) {
             const accessibleStudents = await prisma.student.findMany({
                 where: {
                     OR: [
-                        ...(net.networkHalaqaIds.length > 0 ? [{ halaqaId: { in: net.networkHalaqaIds } }] : []),
+                        ...(net.ownHalaqaIds.length > 0 ? [{ halaqaId: { in: net.ownHalaqaIds } }] : []),
                         ...(net.eventStudentIds.length > 0 ? [{ id: { in: net.eventStudentIds } }] : [])
                     ]
                 },
@@ -1217,7 +1249,7 @@ export async function POST(request) {
             for (const row of pendingRows) {
                 try {
                     if (role === 'TEACHER' && !accessibleStudentIds.includes(row.studentId)) {
-                        const ok = await checkTeacherAccess(userId, row.studentId);
+                        const ok = await checkTeacherOwnStudentAccess(userId, row.studentId);
                         if (!ok) {
                             failedCount++;
                             continue;
@@ -1275,7 +1307,7 @@ export async function DELETE(request) {
         }
 
         if (role === 'TEACHER') {
-            const ok = await checkTeacherAccess(userId, pendingRow.studentId);
+            const ok = await checkTeacherOwnStudentAccess(userId, pendingRow.studentId);
             if (!ok) return NextResponse.json({ error: 'غير مصرح لك بحذف هذا الطلب' }, { status: 403 });
         }
 
