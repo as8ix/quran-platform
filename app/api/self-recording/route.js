@@ -9,7 +9,8 @@ export const dynamic = 'force-dynamic';
 
 let tablesInitialized = false;
 
-async function ensureTables() {
+async function ensureTables(force = false) {
+    if (force) tablesInitialized = false;
     if (tablesInitialized) return;
     await prisma.$executeRawUnsafe(`
         CREATE TABLE IF NOT EXISTS "SelfRecordingConfig" (
@@ -39,6 +40,18 @@ async function ensureTables() {
         CREATE INDEX IF NOT EXISTS "PendingStudentSession_status_idx" ON "PendingStudentSession"("status");
     `);
     tablesInitialized = true;
+}
+
+function handleSelfRecordingError(label, error) {
+    console.error(label, error);
+    const msg = String(error?.message || '');
+    if (msg.includes('42P01') || msg.includes('does not exist')) {
+        tablesInitialized = false;
+    }
+    return NextResponse.json(
+        { error: 'تعذر تنفيذ الطلب، يرجى المحاولة مرة أخرى' },
+        { status: 500 }
+    );
 }
 
 function parseJsonVal(val, fallback = []) {
@@ -981,8 +994,7 @@ export async function GET(request) {
             triggerKeys: targetHalaqaIds.map(id => `halaqa_${id}`)
         });
     } catch (error) {
-        console.error('GET self-recording error:', error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        return handleSelfRecordingError('GET self-recording error:', error);
     }
 }
 
@@ -1276,8 +1288,7 @@ export async function POST(request) {
 
         return NextResponse.json({ error: 'إجراء غير معروف' }, { status: 400 });
     } catch (error) {
-        console.error('POST self-recording error:', error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        return handleSelfRecordingError('POST self-recording error:', error);
     }
 }
 
@@ -1322,7 +1333,6 @@ export async function DELETE(request) {
             studentId: Number(pendingRow.studentId)
         });
     } catch (error) {
-        console.error('DELETE self-recording error:', error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        return handleSelfRecordingError('DELETE self-recording error:', error);
     }
 }

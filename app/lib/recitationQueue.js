@@ -12,7 +12,12 @@ export function getTodayQueueDateStr() {
     }
 }
 
-export async function ensureRecitationQueueTables(prisma) {
+export function resetRecitationQueueTablesFlag() {
+    queueTablesInitialized = false;
+}
+
+export async function ensureRecitationQueueTables(prisma, force = false) {
+    if (force) queueTablesInitialized = false;
     if (queueTablesInitialized) return;
 
     await prisma.$executeRawUnsafe(`

@@ -660,3 +660,50 @@ model BankTransferReceipt {
   @@index([status])
 }
 
+model SelfRecordingConfig {
+  halaqaId           Int      @id
+  isEnabled          Boolean  @default(false)
+  enabledStudentIds  Json     @default("[]")
+  disabledStudentIds Json     @default("[]")
+  updatedAt          DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model PendingStudentSession {
+  id              Int      @id @default(autoincrement())
+  studentId       Int
+  halaqaId        Int?
+  mosqueId        Int?     @default(1)
+  status          String   @default("PENDING")
+  payload         Json
+  mistakesPayload Json?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([studentId])
+  @@index([status])
+}
+
+model RecitationQueueConfig {
+  halaqaId  Int      @id
+  isEnabled Boolean  @default(false)
+  mode      String   @default("UNIFIED")
+  updatedAt DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model RecitationQueueEntry {
+  id                  Int      @id @default(autoincrement())
+  halaqaId            Int
+  ownerTeacherId      Int?
+  studentId           Int
+  recitationType      String   @default("BOTH")
+  status              String   @default("WAITING")
+  assignedTeacherId   Int?
+  assignedTeacherName String?
+  position            Int      @default(1)
+  queueDate           String
+  createdAt           DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([halaqaId, queueDate, position], map: "idx_recitation_queue_scope_date")
+  @@index([studentId, queueDate], map: "idx_recitation_queue_student_date")
+}
+

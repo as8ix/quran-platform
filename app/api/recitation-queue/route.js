@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
 import {
     ensureRecitationQueueTables,
+    resetRecitationQueueTablesFlag,
     getTodayQueueDateStr,
     resolveTeacherQueueScope,
     reindexQueuePositions
@@ -112,7 +113,11 @@ export async function GET(request) {
         return NextResponse.json(state);
     } catch (error) {
         console.error('GET /api/recitation-queue error:', error);
-        return NextResponse.json({ error: error.message || 'تعذر جلب قائمة الانتظار' }, { status: 500 });
+        const msg = String(error?.message || '');
+        if (msg.includes('42P01') || msg.includes('does not exist')) {
+            resetRecitationQueueTablesFlag();
+        }
+        return NextResponse.json({ error: 'تعذر جلب قائمة الانتظار، يرجى المحاولة مرة أخرى' }, { status: 500 });
     }
 }
 
@@ -433,6 +438,10 @@ export async function POST(request) {
         return NextResponse.json({ error: 'إجراء غير معروف' }, { status: 400 });
     } catch (error) {
         console.error('POST /api/recitation-queue error:', error);
-        return NextResponse.json({ error: error.message || 'حدث خطأ في الخادم' }, { status: 500 });
+        const msg = String(error?.message || '');
+        if (msg.includes('42P01') || msg.includes('does not exist')) {
+            resetRecitationQueueTablesFlag();
+        }
+        return NextResponse.json({ error: 'تعذر تحديث قائمة الانتظار، يرجى المحاولة مرة أخرى' }, { status: 500 });
     }
 }

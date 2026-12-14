@@ -21,7 +21,18 @@ const getRequestContext = cache(async () => {
     }
 });
 
-const globalModels = ['Mosque', 'Subscription', 'Invoice', 'StudentStamp', 'QuranExamQuestion', 'QuranExamError', 'QuranExamBranch'];
+const globalModels = [
+    'Mosque',
+    'Subscription',
+    'Invoice',
+    'StudentStamp',
+    'QuranExamQuestion',
+    'QuranExamError',
+    'QuranExamBranch',
+    'SelfRecordingConfig',
+    'RecitationQueueConfig',
+    'RecitationQueueEntry'
+];
 const writeOps     = ['create', 'createMany'];
 const whereOps     = ['findFirst', 'findMany', 'count', 'updateMany', 'deleteMany'];
 const whereUniqueOps = ['findUnique', 'update', 'delete'];
