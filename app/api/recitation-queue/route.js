@@ -13,6 +13,151 @@ export const dynamic = 'force-dynamic';
 const VALID_TYPES = ['HIFZ', 'MURAJAAH', 'BOTH'];
 const VALID_MODES = ['UNIFIED', 'PER_TEACHER'];
 
+function toSaudiDateKey(dateInput) {
+    const dt = new Date(dateInput);
+    if (isNaN(dt.getTime())) return '';
+    try {
+        return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(dt);
+    } catch {
+        return dt.toISOString().split('T')[0];
+    }
+}
+
+async function buildDisplayEnrichment(scope, entries) {
+    const allHalaqaIds = scope.allHalaqaIds || [];
+    if (!scope.sharedScopeHalaqaId || allHalaqaIds.length === 0) {
+        return {
+            entries,
+            display: {
+                halaqaName: '',
+                halaqaLogo: null,
+                totalStudentsCount: 0,
+                recitedTodayCount: 0,
+                familyRace: []
+            }
+        };
+    }
+
+    const todayStr = getTodayQueueDateStr();
+    const recentSessionStart = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+
+    const [halaqas, allStudents, families] = await Promise.all([
+        prisma.halaqa.findMany({
+            where: { id: { in: allHalaqaIds } },
+            select: { id: true, name: true, logo: true, pointsEnabled: true }
+        }),
+        prisma.student.findMany({
+            where: { halaqaId: { in: allHalaqaIds } },
+            select: {
+                id: true,
+                name: true,
+                reviewPlan: true,
+                halaqaId: true,
+                familyId: true,
+                family: { select: { id: true, name: true } }
+            },
+            orderBy: { name: 'asc' }
+        }),
+        prisma.family.findMany({
+            where: { halaqaId: { in: allHalaqaIds } },
+            select: { id: true, name: true },
+            orderBy: { createdAt: 'asc' }
+        })
+    ]);
+
+    const halaqaMap = new Map(halaqas.map(h => [h.id, h]));
+    const primaryH = halaqaMap.get(scope.primaryHalaqaId) || halaqas[0] || null;
+    const halaqaName = halaqas.map(h => h.name).filter(Boolean).join(' • ') || primaryH?.name || '';
+    const halaqaLogo = primaryH?.logo || halaqas.find(h => h.logo)?.logo || null;
+
+    const studentIds = allStudents.map(s => s.id);
+
+    const sessionRows = studentIds.length > 0
+        ? await prisma.session.findMany({
+            where: { studentId: { in: studentIds }, date: { gte: recentSessionStart } },
+            select: { studentId: true, date: true, pagesCount: true }
+        })
+        : [];
+
+    const sessionsMap = new Map();
+    sessionRows.forEach(s => {
+        const list = sessionsMap.get(s.studentId) || [];
+        list.push(s);
+        sessionsMap.set(s.studentId, list);
+    });
+
+    const studentStatsMap = new Map();
+    const familyProgressMap = new Map();
+    let recitedTodayCount = 0;
+
+    allStudents.forEach(st => {
+        const stSess = sessionsMap.get(st.id) || [];
+
+        let todayPages = 0;
+        let hasTodaySession = false;
+        stSess.forEach(s => {
+            if (toSaudiDateKey(s.date) === todayStr) {
+                hasTodaySession = true;
+                todayPages += Number(s.pagesCount) || 0;
+            }
+        });
+        if (hasTodaySession) recitedTodayCount += 1;
+
+        if (st.familyId) {
+            const famStats = familyProgressMap.get(st.familyId) || { completedCount: 0, totalCount: 0 };
+            famStats.totalCount += 1;
+            if (hasTodaySession) {
+                famStats.completedCount += 1;
+            }
+            familyProgressMap.set(st.familyId, famStats);
+        }
+
+        studentStatsMap.set(st.id, {
+            familyId: st.familyId || null,
+            familyName: st.family?.name || null,
+            reviewPlan: st.reviewPlan || null,
+            todayPages: Number(todayPages.toFixed(1))
+        });
+    });
+
+    const familyRace = families
+        .map(f => {
+            const st = familyProgressMap.get(f.id) || { completedCount: 0, totalCount: 0 };
+            const totalCount = st.totalCount;
+            const progressPct = totalCount > 0 ? Math.min(100, Math.round((st.completedCount / totalCount) * 100)) : 0;
+            return {
+                id: f.id,
+                name: f.name,
+                completedCount: st.completedCount,
+                totalCount,
+                progressPct
+            };
+        })
+        .sort((a, b) => (b.progressPct - a.progressPct) || (b.completedCount - a.completedCount) || (b.totalCount - a.totalCount));
+
+    const enrichedEntries = entries.map(e => {
+        const meta = studentStatsMap.get(e.studentId) || {};
+        return {
+            ...e,
+            familyId: meta.familyId || null,
+            familyName: meta.familyName || null,
+            reviewPlan: meta.reviewPlan || null,
+            todayPages: meta.todayPages || 0
+        };
+    });
+
+    return {
+        entries: enrichedEntries,
+        display: {
+            halaqaName,
+            halaqaLogo,
+            totalStudentsCount: allStudents.length,
+            recitedTodayCount,
+            familyRace
+        }
+    };
+}
+
 async function loadQueueState(scope, teacherId, preloadedConfig = null) {
     const today = getTodayQueueDateStr();
     const scopeId = scope.sharedScopeHalaqaId;
@@ -108,8 +253,19 @@ export async function GET(request) {
             return NextResponse.json({ error: 'غير مصرح' }, { status: 403 });
         }
 
+        const viewMode = searchParams.get('view');
         const scope = await resolveTeacherQueueScope(prisma, effectiveTeacherId);
         const state = await loadQueueState(scope, effectiveTeacherId);
+
+        if (viewMode === 'display') {
+            const enriched = await buildDisplayEnrichment(scope, state.entries);
+            return NextResponse.json({
+                ...state,
+                entries: enriched.entries,
+                display: enriched.display
+            });
+        }
+
         return NextResponse.json(state);
     } catch (error) {
         console.error('GET /api/recitation-queue error:', error);
