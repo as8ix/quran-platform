@@ -563,10 +563,10 @@ export default function QueueDisplayPage() {
                             {/* Active Reciting Cards (Dynamic Density) */}
                             <div
                                 className={`flex-1 min-h-0 overflow-hidden grid ${activeDensity === 'grid'
-                                        ? 'grid-cols-1 sm:grid-cols-2 lg:auto-rows-fr gap-3'
-                                        : activeDensity === 'stretch'
-                                            ? 'grid-cols-1 lg:auto-rows-fr gap-3'
-                                            : 'grid-cols-1 content-start gap-4'
+                                    ? 'grid-cols-1 sm:grid-cols-2 lg:auto-rows-fr gap-3'
+                                    : activeDensity === 'stretch'
+                                        ? 'grid-cols-1 lg:auto-rows-fr gap-2.5'
+                                        : 'grid-cols-1 content-start gap-4'
                                     }`}
                             >
                                 {inProgressEntries.length === 0 ? (
@@ -584,10 +584,10 @@ export default function QueueDisplayPage() {
                                             return (
                                                 <div
                                                     key={entry.id}
-                                                    className="premium-glass relative overflow-hidden rounded-2xl border border-slate-200/80 dark:border-slate-700/80 px-4 py-3 shadow-none flex items-center justify-between gap-2.5 h-full"
+                                                    className="premium-glass relative overflow-hidden rounded-2xl border border-slate-200/80 dark:border-slate-700/80 px-5 py-3.5 shadow-none flex items-center justify-between gap-2.5 h-full"
                                                 >
                                                     <div className={`absolute top-0 right-0 bottom-0 w-1.5 ${pal.bar}`} />
-                                                    <div className="pr-2.5 min-w-0 flex-1">
+                                                    <div className="pr-3 min-w-0 flex-1">
                                                         <div className="flex items-center gap-2 min-w-0">
                                                             <h3 className="text-lg sm:text-xl xl:text-2xl font-black text-slate-900 dark:text-white leading-[1.42] py-0.5 truncate min-w-0">
                                                                 {entry.studentName}
@@ -617,14 +617,14 @@ export default function QueueDisplayPage() {
                                             return (
                                                 <div
                                                     key={entry.id}
-                                                    className="premium-glass relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-700/80 px-5 py-3 shadow-none flex items-center justify-between gap-4 h-full"
+                                                    className="premium-glass relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-700/80 px-6 py-4 shadow-none flex items-center justify-between gap-4 h-full"
                                                 >
                                                     {/* Colored Right Accent Strip */}
                                                     <div className={`absolute top-0 right-0 bottom-0 w-2 ${pal.bar}`} />
 
-                                                    <div className="pr-3 min-w-0 flex-1">
+                                                    <div className="pr-4 min-w-0 flex-1">
                                                         <div className="flex flex-wrap items-center gap-2.5">
-                                                            <h3 className="text-xl sm:text-2xl xl:text-[1.85rem] font-black text-slate-900 dark:text-white leading-[1.42] py-0.5 truncate max-w-full">
+                                                            <h3 className={`${activeCount >= 5 ? 'text-xl sm:text-2xl xl:text-[1.6rem] leading-[1.38]' : 'text-xl sm:text-2xl xl:text-[1.85rem] leading-[1.42]'} font-black text-slate-900 dark:text-white py-0.5 truncate max-w-full`}>
                                                                 {entry.studentName}
                                                             </h3>
                                                             <span className={`px-2.5 py-0.5 rounded-xl border text-xs font-black shrink-0 ${typeBadge.cls}`}>
@@ -632,7 +632,7 @@ export default function QueueDisplayPage() {
                                                             </span>
                                                         </div>
 
-                                                        <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400 mt-1">
+                                                        <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400 mt-1.5">
                                                             {entry.assignedTeacherName && (
                                                                 <span className="text-slate-700 dark:text-slate-200">
                                                                     عند أ. {getFirstName(entry.assignedTeacherName)}
@@ -670,7 +670,7 @@ export default function QueueDisplayPage() {
                                                 {/* Colored Right Accent Strip */}
                                                 <div className={`absolute top-0 right-0 bottom-0 w-2 ${pal.bar}`} />
 
-                                                <div className="pr-3 min-w-0 flex-1 space-y-1.5">
+                                                <div className="pr-4 min-w-0 flex-1 space-y-1.5">
                                                     <div className="flex flex-wrap items-center gap-2.5">
                                                         <h3 className="text-2xl sm:text-3xl xl:text-4xl font-black text-slate-900 dark:text-white leading-[1.5] py-1 truncate max-w-full">
                                                             {entry.studentName}
@@ -714,7 +714,7 @@ export default function QueueDisplayPage() {
 
                             {/* Pinned Up Next Highlight Banner */}
                             {upNextEntry && (
-                                <div className={`shrink-0 mt-auto rounded-3xl bg-gradient-to-l from-emerald-600 to-teal-600 text-white border border-emerald-400/30 flex flex-wrap items-center justify-between gap-4 ${activeCount <= 4 ? 'p-5 sm:p-6' : 'px-5 py-4'
+                                <div className={`shrink-0 mt-auto rounded-3xl bg-gradient-to-l from-emerald-600 to-teal-600 text-white border border-emerald-400/30 flex flex-wrap items-center justify-between gap-4 ${activeCount <= 4 ? 'px-6 py-5 sm:py-6' : 'px-6 py-3.5'
                                     }`}>
                                     <div className="space-y-1 min-w-0 flex-1">
                                         <div className="flex flex-wrap items-center gap-2">
@@ -730,8 +730,12 @@ export default function QueueDisplayPage() {
                                                 </span>
                                             )}
                                         </div>
-                                        <div className={`${activeDensity === 'normal' ? 'text-3xl sm:text-4xl xl:text-5xl' : 'text-2xl sm:text-3xl xl:text-4xl'
-                                            } font-black leading-[1.48] py-1 truncate`}>
+                                        <div className={`${activeDensity === 'normal'
+                                                ? 'text-3xl sm:text-4xl xl:text-5xl'
+                                                : activeCount >= 5
+                                                    ? 'text-2xl sm:text-3xl xl:text-[2.15rem]'
+                                                    : 'text-2xl sm:text-3xl xl:text-4xl'
+                                            } font-black leading-[1.48] py-0.5 truncate`}>
                                             {upNextEntry.studentName}
                                         </div>
                                     </div>

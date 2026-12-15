@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { formatHijri } from '../../utils/dateUtils';
 import { getSessionPagesBreakdown } from '@/app/utils/quranUtils';
+import ComprehensiveReportCard, { getLatestHifzLabel } from '@/app/components/ComprehensiveReportCard';
 
 function TeacherWeeklyReportContent() {
     const router = useRouter();
@@ -16,6 +17,8 @@ function TeacherWeeklyReportContent() {
     const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
     const [mergedHalaqas, setMergedHalaqas] = useState([]);
     const [studentScope, setStudentScope] = useState('all'); // 'all' | 'my' | <halaqaId>
+    const [mobileViewMode, setMobileViewMode] = useState('cards'); // 'cards' | 'table'
+    const [showMobileFilters, setShowMobileFilters] = useState(false);
 
     const [visibleColumns, setVisibleColumns] = useState({
         attendance: true,
@@ -409,31 +412,31 @@ function TeacherWeeklyReportContent() {
     const printDate = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
 
     return (
-        <div className="min-h-screen bg-white font-noto p-8 text-right" dir="rtl">
-            <div className="no-print flex flex-col gap-6 mb-8 bg-slate-50 rounded-3xl p-6 border border-slate-100 shadow-sm">
-                <div className="flex flex-wrap justify-between items-center gap-4">
-                    <div className="custom-calendar-dropdown relative">
+        <div className="min-h-screen bg-white font-noto p-3 sm:p-6 lg:p-8 text-right overflow-x-hidden" dir="rtl">
+            <div className="no-print flex flex-col gap-4 sm:gap-6 mb-5 sm:mb-8 bg-slate-50 rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-100 shadow-sm">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap justify-between items-stretch sm:items-center gap-3 sm:gap-4">
+                    <div className="custom-calendar-dropdown relative w-full sm:w-auto">
                         <label className="block text-xs font-black text-slate-500 mb-2 mr-1">الفترة الزمنية للتقرير</label>
                         <button
                             onClick={(e) => {
                                 e.stopPropagation();
                                 setShowCalendar(!showCalendar);
                             }}
-                            className="flex items-center gap-3 px-4 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 hover:border-emerald-500 hover:bg-slate-50/50 transition-all shadow-sm outline-none cursor-pointer min-w-[280px]"
+                            className="flex items-center gap-3 px-4 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 hover:border-emerald-500 hover:bg-slate-50/50 transition-all shadow-sm outline-none cursor-pointer w-full sm:w-auto sm:min-w-[280px]"
                         >
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-slate-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-slate-400 shrink-0">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5m-9-6h.008v.008H12v-.008zM12 15h.008v.008H12V15zm0 2.25h.008v.008H12v-.008zM9.75 15h.008v.008H9.75V15zm0 2.25h.008v.008H9.75v-.008zM7.5 15h.008v.008H7.5V15zm0 2.25h.008v.008H7.5v-.008zm6.75-4.5h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V15zm0 2.25h.008v.008h-.008v-.008zm2.25-4.5h.008v.008H16.5v-.008zm0 2.25h.008v.008H16.5V15z" />
                             </svg>
-                            <span className="flex-1 text-right text-xs font-bold">
+                            <span className="flex-1 text-right text-xs font-bold truncate">
                                 {startDate ? formatDateCompact(startDate) : 'البداية'} - {endDate ? formatDateCompact(endDate) : 'النهاية'}
                             </span>
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className={`w-4 h-4 text-slate-400 transition-transform ${showCalendar ? 'rotate-180' : ''}`}>
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className={`w-4 h-4 text-slate-400 transition-transform shrink-0 ${showCalendar ? 'rotate-180' : ''}`}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
                             </svg>
                         </button>
 
                         {showCalendar && (
-                            <div className="absolute right-0 mt-2 w-[320px] bg-white border border-slate-100 rounded-3xl shadow-2xl p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-200 select-none">
+                            <div className="absolute right-0 mt-2 w-[min(320px,calc(100vw-2rem))] max-w-full bg-white border border-slate-100 rounded-3xl shadow-2xl p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-200 select-none">
                                 <div className="flex flex-col gap-3">
                                     {/* Calendar Header */}
                                     <div className="flex justify-between items-center px-1">
@@ -501,56 +504,97 @@ function TeacherWeeklyReportContent() {
                             </div>
                         )}
                     </div>
-                    <div className="flex gap-3">
-                        <button onClick={() => router.push('/teacher')} className="px-6 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl font-bold hover:bg-slate-50 transition-colors shadow-sm">← عودة للوحة المعلم</button>
-                        <button onClick={() => window.print()} className="flex items-center gap-2 px-6 py-2.5 bg-slate-900 text-white rounded-xl font-bold shadow-lg hover:bg-slate-800 transition-colors">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} className="w-5 h-5">
+                    <div className="w-full sm:w-auto grid grid-cols-2 sm:flex gap-2.5 sm:gap-3">
+                        <button onClick={() => router.push('/teacher')} className="px-3.5 sm:px-6 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl font-bold text-xs sm:text-sm hover:bg-slate-50 transition-colors shadow-sm text-center">← عودة للوحة المعلم</button>
+                        <button onClick={() => window.print()} className="flex items-center justify-center gap-2 px-3.5 sm:px-6 py-2.5 bg-slate-900 text-white rounded-xl font-bold text-xs sm:text-sm shadow-lg hover:bg-slate-800 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} className="w-4 h-4 sm:w-5 sm:h-5 shrink-0">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 9V3h12v6" />
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 14h12v6H6z" />
                             </svg>
-                            طباعة / حفظ PDF
+                            <span>طباعة / حفظ PDF</span>
                         </button>
                     </div>
                 </div>
 
+                {/* Mobile Bar: Collapsible Filters + Cards/Table Switcher */}
+                <div className="flex md:hidden items-center justify-between gap-2 pt-3 border-t border-slate-200/60">
+                    <button
+                        type="button"
+                        onClick={() => setShowMobileFilters(v => !v)}
+                        className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black border transition-all ${showMobileFilters ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-700 border-slate-200'}`}
+                    >
+                        <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                        </svg>
+                        <span>الترتيب وتخصيص الأعمدة</span>
+                        <svg className={`w-3.5 h-3.5 transition-transform ${showMobileFilters ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.4" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </button>
+
+                    <div className="inline-flex bg-white border border-slate-200 p-1 rounded-xl shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => setMobileViewMode('cards')}
+                            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-black transition-all ${mobileViewMode === 'cards' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500'}`}
+                        >
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                            </svg>
+                            <span>بطاقات</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setMobileViewMode('table')}
+                            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-black transition-all ${mobileViewMode === 'table' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500'}`}
+                        >
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M3 10h18M3 14h18M10 3v18M4 5a2 2 0 012-2h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5z" />
+                            </svg>
+                            <span>جدول</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div className={`${showMobileFilters ? 'flex' : 'hidden'} md:flex flex-col gap-4`}>
                 <div className="flex flex-col gap-3 pt-4 border-t border-slate-200/60">
                     <label className="text-xs font-black text-slate-500">ترتيب الطلاب حسب:</label>
                     <div className="flex flex-wrap gap-2">
                         <button
                             onClick={() => setSortBy('name')}
-                            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border ${sortBy === 'name' ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-200' : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'}`}
+                            className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all border ${sortBy === 'name' ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-200' : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'}`}
                         >
                             أبجديًا (الاسم)
                         </button>
                         <button
                             onClick={() => setSortBy('attendance')}
-                            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border ${sortBy === 'attendance' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-200' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
+                            className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all border ${sortBy === 'attendance' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-200' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
                         >
                             الأكثر حضورًا
                         </button>
                         <button
                             onClick={() => setSortBy('pages')}
-                            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border ${sortBy === 'pages' ? 'bg-amber-600 text-white border-amber-600 shadow-md shadow-amber-200' : 'bg-white text-slate-600 border-slate-200 hover:border-amber-300'}`}
+                            className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all border ${sortBy === 'pages' ? 'bg-amber-600 text-white border-amber-600 shadow-md shadow-amber-200' : 'bg-white text-slate-600 border-slate-200 hover:border-amber-300'}`}
                         >
                             الأكثر تسميعًا (أوجه)
                         </button>
                         <button
                             onClick={() => setSortBy('combined')}
-                            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border ${sortBy === 'combined' ? 'bg-slate-800 text-white border-slate-800 shadow-md shadow-slate-300' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'}`}
+                            className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all border ${sortBy === 'combined' ? 'bg-slate-800 text-white border-slate-800 shadow-md shadow-slate-300' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'}`}
                         >
                             الأعلى إنجازاً (حضور + تسميع)
                         </button>
                         <button
                             onClick={() => setSortBy('plan')}
-                            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border ${sortBy === 'plan' ? 'bg-teal-600 text-white border-teal-600 shadow-md shadow-teal-200' : 'bg-white text-slate-600 border-slate-200 hover:border-teal-300'}`}
+                            className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all border ${sortBy === 'plan' ? 'bg-teal-600 text-white border-teal-600 shadow-md shadow-teal-200' : 'bg-white text-slate-600 border-slate-200 hover:border-teal-300'}`}
                         >
                             📋 تجميع حسب الخطة
                         </button>
                     </div>
                 </div>
 
-                <div className="flex flex-col gap-3 pt-4 border-t border-slate-200/60 mt-4 no-print">
+                <div className="flex flex-col gap-3 pt-4 border-t border-slate-200/60 no-print">
                     <label className="text-xs font-black text-slate-500">الأعمدة المعروضة في الجدول:</label>
                     <div className="flex flex-wrap gap-2">
                         {[
@@ -578,6 +622,7 @@ function TeacherWeeklyReportContent() {
                             </label>
                         ))}
                     </div>
+                </div>
                 </div>
 
                 {/* Scope selector */}
@@ -615,10 +660,10 @@ function TeacherWeeklyReportContent() {
                 )}
             </div>
 
-            <div className="bg-slate-50 rounded-[2rem] p-8 mb-8 border border-slate-100 shadow-sm print:shadow-none print:border-none print:bg-transparent print:p-0">
-                <div className="flex justify-between items-start mb-8">
+            <div className="bg-slate-50 rounded-2xl sm:rounded-[2rem] p-4 sm:p-6 lg:p-8 mb-6 sm:mb-8 border border-slate-100 shadow-sm print:shadow-none print:border-none print:bg-transparent print:p-0">
+                <div className="flex flex-col-reverse sm:flex-row justify-between items-start gap-3 sm:gap-4 mb-5 sm:mb-8">
                     <div>
-                        <h1 className="text-3xl font-black text-slate-900 mb-1">
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 mb-1 leading-snug">
                             التقرير المجمع الشامل {
                                 studentScope === 'my'
                                     ? (reportData.find(s => s.halaqaId === primaryHalaqaId)?.halaqaName ? `(${(reportData.find(s => s.halaqaId === primaryHalaqaId).halaqaName).replace(/^حلقة\s*:?\s*/, '')})` : '')
@@ -627,49 +672,49 @@ function TeacherWeeklyReportContent() {
                                         : '(الكل)'
                             }
                         </h1>
-                        <p className="text-slate-500 font-medium text-lg">الفترة من: {startHijri} إلى {endHijri}</p>
+                        <p className="text-slate-500 font-medium text-sm sm:text-lg">الفترة من: {startHijri} إلى {endHijri}</p>
                     </div>
                     {reportData.length > 0 && reportData[0].halaqaLogo ? (
-                        <img src={reportData[0].halaqaLogo} alt="شعار الحلقة" className="w-24 h-24 object-contain shadow-sm rounded-xl" />
+                        <img src={reportData[0].halaqaLogo} alt="شعار الحلقة" className="w-16 h-16 sm:w-24 sm:h-24 object-contain shadow-sm rounded-xl shrink-0" />
                     ) : (
-                        <img src="/logo-text.png" alt="شعار منصة مُعين" className="h-12 sm:h-14 object-contain" />
+                        <img src="/logo-text.png" alt="شعار منصة مُعين" className="h-10 sm:h-14 object-contain shrink-0" />
                     )}
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3 md:gap-4 mb-8 print:grid-cols-4 print:gap-3">
-                    <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-slate-800"><span className="text-slate-400 text-xs font-bold mb-1 text-center">عدد الطلاب</span><span className="text-2xl font-black">{filteredReportData.length}</span></div>
-                    {visibleColumns.attendance && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-emerald-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">إجمالي الحضور</span><span className="text-2xl font-black">{totalPresent}</span></div>}
-                    {visibleColumns.absence && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-rose-500"><span className="text-slate-400 text-xs font-bold mb-1 text-center">إجمالي الغياب</span><span className="text-2xl font-black">{totalAbsent}</span></div>}
-                    {visibleColumns.late && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-amber-500"><span className="text-slate-400 text-xs font-bold mb-1 text-center">إجمالي التأخر</span><span className="text-2xl font-black">{totalLate}</span></div>}
-                    {visibleColumns.hifzPages && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-indigo-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">أوجه الحفظ</span><span className="text-2xl font-black">{totalHifzPages}</span></div>}
-                    {visibleColumns.reviewPages && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-blue-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">مراجعة كبرى</span><span className="text-2xl font-black">{parseFloat(totalReviewPages.toFixed(2))}</span></div>}
-                    {visibleColumns.minorPages && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-sky-500"><span className="text-slate-400 text-xs font-bold mb-1 text-center">مراجعة صغرى</span><span className="text-2xl font-black">{parseFloat(totalMinorPages.toFixed(2))}</span></div>}
-                    {visibleColumns.sessions && <div className="bg-white px-4 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-cyan-600"><span className="text-slate-400 text-xs font-bold mb-1 text-center">عدد الجلسات</span><span className="text-2xl font-black">{totalSessions}</span></div>}
+                <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2.5 sm:gap-3 md:gap-4 mb-6 sm:mb-8 print:grid-cols-4 print:gap-3">
+                    <div className="bg-white px-3 py-3 sm:px-4 sm:py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-slate-800"><span className="text-slate-400 text-[11px] sm:text-xs font-bold mb-1 text-center">عدد الطلاب</span><span className="text-xl sm:text-2xl font-black">{filteredReportData.length}</span></div>
+                    {visibleColumns.attendance && <div className="bg-white px-3 py-3 sm:px-4 sm:py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-emerald-600"><span className="text-slate-400 text-[11px] sm:text-xs font-bold mb-1 text-center">إجمالي الحضور</span><span className="text-xl sm:text-2xl font-black">{totalPresent}</span></div>}
+                    {visibleColumns.absence && <div className="bg-white px-3 py-3 sm:px-4 sm:py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-rose-500"><span className="text-slate-400 text-[11px] sm:text-xs font-bold mb-1 text-center">إجمالي الغياب</span><span className="text-xl sm:text-2xl font-black">{totalAbsent}</span></div>}
+                    {visibleColumns.late && <div className="bg-white px-3 py-3 sm:px-4 sm:py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-amber-500"><span className="text-slate-400 text-[11px] sm:text-xs font-bold mb-1 text-center">إجمالي التأخر</span><span className="text-xl sm:text-2xl font-black">{totalLate}</span></div>}
+                    {visibleColumns.hifzPages && <div className="bg-white px-3 py-3 sm:px-4 sm:py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-indigo-600"><span className="text-slate-400 text-[11px] sm:text-xs font-bold mb-1 text-center">أوجه الحفظ</span><span className="text-xl sm:text-2xl font-black">{totalHifzPages}</span></div>}
+                    {visibleColumns.reviewPages && <div className="bg-white px-3 py-3 sm:px-4 sm:py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-blue-600"><span className="text-slate-400 text-[11px] sm:text-xs font-bold mb-1 text-center">مراجعة كبرى</span><span className="text-xl sm:text-2xl font-black">{parseFloat(totalReviewPages.toFixed(2))}</span></div>}
+                    {visibleColumns.minorPages && <div className="bg-white px-3 py-3 sm:px-4 sm:py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-sky-500"><span className="text-slate-400 text-[11px] sm:text-xs font-bold mb-1 text-center">مراجعة صغرى</span><span className="text-xl sm:text-2xl font-black">{parseFloat(totalMinorPages.toFixed(2))}</span></div>}
+                    {visibleColumns.sessions && <div className="bg-white px-3 py-3 sm:px-4 sm:py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-cyan-600"><span className="text-slate-400 text-[11px] sm:text-xs font-bold mb-1 text-center">عدد الجلسات</span><span className="text-xl sm:text-2xl font-black">{totalSessions}</span></div>}
                 </div>
 
                 {/* ===== Custom Period Stats ===== */}
-                <div className="no-print mt-6 border-t border-slate-200/60 pt-6">
+                <div className="no-print mt-4 sm:mt-6 mb-5 sm:mb-6 border-t border-slate-200/60 pt-5 sm:pt-6">
                     <div className="flex flex-wrap items-end gap-4 mb-4">
-                        <div>
+                        <div className="w-full sm:w-auto">
                             <label className="block text-xs font-black text-slate-500 mb-1.5">📊 إحصائيات لفترة مخصصة</label>
-                            <div className="flex items-center gap-2">
-                                <div className="flex flex-col gap-1">
+                            <div className="grid grid-cols-2 sm:flex items-center gap-2">
+                                <div className="flex flex-col gap-1 min-w-0">
                                     <span className="text-[10px] text-slate-400 font-bold">من</span>
                                     <input
                                         type="date"
                                         value={statsStartDate}
                                         onChange={e => setStatsStartDate(e.target.value)}
-                                        className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:border-emerald-400 cursor-pointer shadow-sm"
+                                        className="w-full sm:w-auto px-2.5 sm:px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-slate-700 focus:outline-none focus:border-emerald-400 cursor-pointer shadow-sm"
                                     />
                                 </div>
-                                <span className="text-slate-400 font-bold pb-0.5">—</span>
-                                <div className="flex flex-col gap-1">
+                                <span className="hidden sm:inline text-slate-400 font-bold pb-0.5">—</span>
+                                <div className="flex flex-col gap-1 min-w-0">
                                     <span className="text-[10px] text-slate-400 font-bold">إلى</span>
                                     <input
                                         type="date"
                                         value={statsEndDate}
                                         onChange={e => setStatsEndDate(e.target.value)}
-                                        className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:border-emerald-400 cursor-pointer shadow-sm"
+                                        className="w-full sm:w-auto px-2.5 sm:px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-slate-700 focus:outline-none focus:border-emerald-400 cursor-pointer shadow-sm"
                                     />
                                 </div>
                             </div>
@@ -679,21 +724,21 @@ function TeacherWeeklyReportContent() {
                     {statsLoading ? (
                         <div className="text-xs text-slate-400 font-bold animate-pulse py-2">جاري التحميل...</div>
                     ) : statsData ? (
-                        <div className="grid grid-cols-3 gap-3">
-                            <div className="bg-gradient-to-br from-cyan-50 to-sky-50 border border-cyan-100 rounded-2xl px-5 py-4 flex flex-col items-center shadow-sm">
-                                <span className="text-2xl mb-1">🎯</span>
-                                <span className="text-3xl font-black text-cyan-700">{statsData.sessions}</span>
-                                <span className="text-xs font-black text-slate-500 mt-1 text-center">عدد الجلسات</span>
+                        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                            <div className="bg-gradient-to-br from-cyan-50 to-sky-50 border border-cyan-100 rounded-2xl px-2.5 py-3 sm:px-5 sm:py-4 flex flex-col items-center shadow-sm">
+                                <span className="text-lg sm:text-2xl mb-1">🎯</span>
+                                <span className="text-xl sm:text-3xl font-black text-cyan-700">{statsData.sessions}</span>
+                                <span className="text-[10px] sm:text-xs font-black text-slate-500 mt-1 text-center">عدد الجلسات</span>
                             </div>
-                            <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl px-5 py-4 flex flex-col items-center shadow-sm">
-                                <span className="text-2xl mb-1">📖</span>
-                                <span className="text-3xl font-black text-blue-700">{parseFloat(statsData.reviewPages.toFixed(2))}</span>
-                                <span className="text-xs font-black text-slate-500 mt-1 text-center">صفحات المراجعة</span>
+                            <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl px-2.5 py-3 sm:px-5 sm:py-4 flex flex-col items-center shadow-sm">
+                                <span className="text-lg sm:text-2xl mb-1">📖</span>
+                                <span className="text-xl sm:text-3xl font-black text-blue-700">{parseFloat(statsData.reviewPages.toFixed(2))}</span>
+                                <span className="text-[10px] sm:text-xs font-black text-slate-500 mt-1 text-center">صفحات المراجعة</span>
                             </div>
-                            <div className="bg-gradient-to-br from-indigo-50 to-violet-50 border border-indigo-100 rounded-2xl px-5 py-4 flex flex-col items-center shadow-sm">
-                                <span className="text-2xl mb-1">⭐</span>
-                                <span className="text-3xl font-black text-indigo-700">{statsData.hifzPages}</span>
-                                <span className="text-xs font-black text-slate-500 mt-1 text-center">صفحات الحفظ</span>
+                            <div className="bg-gradient-to-br from-indigo-50 to-violet-50 border border-indigo-100 rounded-2xl px-2.5 py-3 sm:px-5 sm:py-4 flex flex-col items-center shadow-sm">
+                                <span className="text-lg sm:text-2xl mb-1">⭐</span>
+                                <span className="text-xl sm:text-3xl font-black text-indigo-700">{statsData.hifzPages}</span>
+                                <span className="text-[10px] sm:text-xs font-black text-slate-500 mt-1 text-center">صفحات الحفظ</span>
                             </div>
                         </div>
                     ) : null}
@@ -724,38 +769,71 @@ function TeacherWeeklyReportContent() {
                                 const groupPresent = students.reduce((sum, s) => sum + getAttendanceStats(s.attendance).present, 0);
                                 const groupSessions = students.reduce((sum, s) => sum + s.sessions.length, 0);
                                 return (
-                                    <div key={planKey} className="mb-8">
-                                        <div className={`flex items-center justify-between ${colors.bg} ${colors.border} border rounded-2xl px-6 py-4 mb-3`}>
-                                            <div className="flex items-center gap-3">
-                                                <span className="text-xl">📋</span>
+                                    <div key={planKey} className="mb-6 sm:mb-8">
+                                        <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 ${colors.bg} ${colors.border} border rounded-2xl px-4 py-3 sm:px-6 sm:py-4 mb-3`}>
+                                            <div className="flex items-center gap-2.5 sm:gap-3">
+                                                <span className="text-lg sm:text-xl">📋</span>
                                                 <div>
-                                                    <h3 className={`text-lg font-black ${colors.text}`}>{label}</h3>
+                                                    <h3 className={`text-base sm:text-lg font-black ${colors.text}`}>{label}</h3>
                                                     <span className="text-xs text-slate-500 font-bold">{students.length} طالب</span>
                                                 </div>
                                             </div>
-                                            <div className="flex gap-4 text-xs font-bold">
-                                                {visibleColumns.attendance && <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>حضور: {groupPresent}</span>}
-                                                {visibleColumns.hifzPages && <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>حفظ: {groupHifzPages}</span>}
-                                                {visibleColumns.reviewPages && <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>مراجعة كبرى: {parseFloat(groupReviewPages.toFixed(2))}</span>}
-                                                {visibleColumns.minorPages && <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>صغرى: {parseFloat(groupMinorPages.toFixed(2))}</span>}
-                                                {visibleColumns.sessions && <span className={`${colors.accent} ${colors.text} px-3 py-1.5 rounded-lg`}>جلسات: {groupSessions}</span>}
+                                            <div className="flex flex-wrap gap-1.5 sm:gap-3 text-[11px] sm:text-xs font-bold">
+                                                {visibleColumns.attendance && <span className={`${colors.accent} ${colors.text} px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg`}>حضور: {groupPresent}</span>}
+                                                {visibleColumns.hifzPages && <span className={`${colors.accent} ${colors.text} px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg`}>حفظ: {groupHifzPages}</span>}
+                                                {visibleColumns.reviewPages && <span className={`${colors.accent} ${colors.text} px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg`}>مراجعة كبرى: {parseFloat(groupReviewPages.toFixed(2))}</span>}
+                                                {visibleColumns.minorPages && <span className={`${colors.accent} ${colors.text} px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg`}>صغرى: {parseFloat(groupMinorPages.toFixed(2))}</span>}
+                                                {visibleColumns.sessions && <span className={`${colors.accent} ${colors.text} px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg`}>جلسات: {groupSessions}</span>}
                                             </div>
                                         </div>
-                                        <div className="bg-white rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100 print:shadow-none print:rounded-none print:border-0 print:bg-transparent">
-                                            <table className="w-full border-collapse text-sm">
+
+                                        {/* Mobile Cards View */}
+                                        <div className={mobileViewMode === 'cards' ? 'md:hidden print:hidden space-y-2.5' : 'hidden'}>
+                                            {students.map((student) => {
+                                                const att = getAttendanceStats(student.attendance);
+                                                const hifzDays = new Set(student.sessions.filter(s => s.hifzSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
+                                                const majorDays = new Set(student.sessions.filter(s => getSessionPagesBreakdown(s).hasMajor).map(s => new Date(s.date).toISOString().split('T')[0])).size;
+                                                const minorDays = new Set(student.sessions.filter(s => getSessionPagesBreakdown(s).hasMinor).map(s => new Date(s.date).toISOString().split('T')[0])).size;
+                                                const studentHifzPages = Number(student.sessions.reduce((sum, s) => sum + getSessionPagesBreakdown(s).hifzPages, 0).toFixed(1));
+                                                const studentReviewPages = Number(student.sessions.reduce((sum, s) => sum + getSessionPagesBreakdown(s).majorPages, 0).toFixed(1));
+                                                const studentMinorPages = Number(student.sessions.reduce((sum, s) => sum + getSessionPagesBreakdown(s).minorPages, 0).toFixed(1));
+                                                return (
+                                                    <ComprehensiveReportCard
+                                                        key={student.id}
+                                                        student={student}
+                                                        att={att}
+                                                        hifzDays={hifzDays}
+                                                        majorDays={majorDays}
+                                                        minorDays={minorDays}
+                                                        studentHifzPages={studentHifzPages}
+                                                        studentReviewPages={studentReviewPages}
+                                                        studentMinorPages={studentMinorPages}
+                                                        visibleColumns={visibleColumns}
+                                                        sortBy={sortBy}
+                                                        latestHifzLabel={getLatestHifzLabel(student)}
+                                                        hifzSessionsCount={student.sessions.filter(s => s.hifzSurah).length}
+                                                        reviewSessionsCount={student.sessions.filter(s => getSessionPagesBreakdown(s).hasReview).length}
+                                                    />
+                                                );
+                                            })}
+                                        </div>
+
+                                        {/* Desktop / Table / Print View */}
+                                        <div className={`${mobileViewMode === 'cards' ? 'hidden md:block print:block' : 'block'} bg-white rounded-2xl sm:rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-x-auto custom-scrollbar border border-slate-100 print:overflow-visible print:shadow-none print:rounded-none print:border-0 print:bg-transparent`}>
+                                            <table className="w-full border-collapse text-xs sm:text-sm">
                                                 <thead>
                                                     <tr className={`${colors.bg} border-b ${colors.border} print:bg-slate-100 print:border-slate-300`}>
-                                                        <th className={`p-4 font-black ${colors.text} text-right min-w-[200px]`}>الطالب</th>
-                                                        {visibleColumns.attendance && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الحضور</th>}
-                                                        {visibleColumns.absence && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الغياب</th>}
-                                                        {visibleColumns.late && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>التأخر</th>}
-                                                        {visibleColumns.hifzDays && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>الحفظ</th>}
-                                                        {visibleColumns.majorDays && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>المراجعة الكبرى</th>}
-                                                        {visibleColumns.minorDays && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>المراجعة الصغرى</th>}
-                                                        {visibleColumns.hifzPages && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>أوجه الحفظ</th>}
-                                                        {visibleColumns.reviewPages && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>أوجه المراجعة الكبرى</th>}
-                                                        {visibleColumns.minorPages && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>أوجه المراجعة الصغرى</th>}
-                                                        {visibleColumns.sessions && <th className={`p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300`}>عدد الجلسات</th>}
+                                                        <th className={`p-3 sm:p-4 font-black ${colors.text} text-right min-w-[155px] sm:min-w-[200px] sticky right-0 z-10 ${colors.bg} print:static print:bg-slate-100`}>الطالب</th>
+                                                        {visibleColumns.attendance && <th className={`p-2.5 sm:p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300 whitespace-nowrap`}>الحضور</th>}
+                                                        {visibleColumns.absence && <th className={`p-2.5 sm:p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300 whitespace-nowrap`}>الغياب</th>}
+                                                        {visibleColumns.late && <th className={`p-2.5 sm:p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300 whitespace-nowrap`}>التأخر</th>}
+                                                        {visibleColumns.hifzDays && <th className={`p-2.5 sm:p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300 whitespace-nowrap`}>الحفظ</th>}
+                                                        {visibleColumns.majorDays && <th className={`p-2.5 sm:p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300 whitespace-nowrap`}>المراجعة الكبرى</th>}
+                                                        {visibleColumns.minorDays && <th className={`p-2.5 sm:p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300 whitespace-nowrap`}>المراجعة الصغرى</th>}
+                                                        {visibleColumns.hifzPages && <th className={`p-2.5 sm:p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300 whitespace-nowrap`}>أوجه الحفظ</th>}
+                                                        {visibleColumns.reviewPages && <th className={`p-2.5 sm:p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300 whitespace-nowrap`}>أوجه المراجعة الكبرى</th>}
+                                                        {visibleColumns.minorPages && <th className={`p-2.5 sm:p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300 whitespace-nowrap`}>أوجه المراجعة الصغرى</th>}
+                                                        {visibleColumns.sessions && <th className={`p-2.5 sm:p-4 font-black ${colors.text} text-center border-r ${colors.border} print:border-slate-300 whitespace-nowrap`}>عدد الجلسات</th>}
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-slate-50 print:divide-slate-200">
@@ -770,37 +848,30 @@ function TeacherWeeklyReportContent() {
                                                         const absTotal = att.absentExcused + att.absentUnexcused;
                                                         return (
                                                             <tr key={student.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}>
-                                                                <td className="p-4 font-bold text-slate-800 border-r border-slate-50 print:border-slate-200">
+                                                                <td className={`p-3 sm:p-4 font-bold text-slate-800 border-r border-slate-50 print:border-slate-200 sticky right-0 z-10 print:static ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'} print:bg-transparent`}>
                                                                     {student.name}
                                                                     <div className="text-[10px] text-slate-400 font-normal mt-0.5">
-                                                                        {(() => {
-                                                                            const latestHifzSession = [...student.sessions]
-                                                                                .sort((a, b) => new Date(b.date) - new Date(a.date))
-                                                                                .find(s => s.hifzSurah);
-                                                                            return latestHifzSession
-                                                                                ? `آخر حفظ: ${latestHifzSession.hifzSurah} ${latestHifzSession.hifzToAyah ? `(إلى آية ${latestHifzSession.hifzToAyah})` : ''}`
-                                                                                : student.hifzProgress || 'لم يُحدَّد بعد';
-                                                                        })()}
+                                                                        {getLatestHifzLabel(student)}
                                                                     </div>
                                                                 </td>
-                                                                {visibleColumns.attendance && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center min-w-[2rem] h-8 px-2 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent">{att.present}</span></td>}
-                                                                {visibleColumns.absence && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${absTotal > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-400'}`}>{absTotal > 0 ? absTotal : '—'}</span></td>}
-                                                                {visibleColumns.late && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${att.late > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-400'}`}>{att.late > 0 ? att.late : '—'}</span></td>}
-                                                                {visibleColumns.hifzDays && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${hifzDays > 0 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-300'}`}>{hifzDays > 0 ? `${hifzDays} أيام` : '—'}</span></td>}
-                                                                {visibleColumns.majorDays && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${majorDays > 0 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-300'}`}>{majorDays > 0 ? `${majorDays} أيام` : '—'}</span></td>}
-                                                                {visibleColumns.minorDays && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${minorDays > 0 ? 'bg-blue-50 text-blue-700' : 'text-slate-300'}`}>{minorDays > 0 ? `${minorDays} أيام` : '—'}</span></td>}
-                                                                {visibleColumns.hifzPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{studentHifzPages}</span></td>}
-                                                                {visibleColumns.reviewPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-indigo-50 text-indigo-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentReviewPages.toFixed(2))}</span></td>}
-                                                                {visibleColumns.minorPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-sky-50 text-sky-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentMinorPages.toFixed(2))}</span></td>}
+                                                                {visibleColumns.attendance && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className="inline-flex items-center justify-center min-w-[2rem] h-8 px-2 bg-emerald-50 text-emerald-700 font-black rounded-lg text-xs sm:text-sm print:bg-transparent">{att.present}</span></td>}
+                                                                {visibleColumns.absence && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-xs sm:text-sm print:bg-transparent ${absTotal > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-400'}`}>{absTotal > 0 ? absTotal : '—'}</span></td>}
+                                                                {visibleColumns.late && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-xs sm:text-sm print:bg-transparent ${att.late > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-400'}`}>{att.late > 0 ? att.late : '—'}</span></td>}
+                                                                {visibleColumns.hifzDays && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-xs sm:text-sm print:bg-transparent ${hifzDays > 0 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-300'}`}>{hifzDays > 0 ? `${hifzDays} أيام` : '—'}</span></td>}
+                                                                {visibleColumns.majorDays && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-xs sm:text-sm print:bg-transparent ${majorDays > 0 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-300'}`}>{majorDays > 0 ? `${majorDays} أيام` : '—'}</span></td>}
+                                                                {visibleColumns.minorDays && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-xs sm:text-sm print:bg-transparent ${minorDays > 0 ? 'bg-blue-50 text-blue-700' : 'text-slate-300'}`}>{minorDays > 0 ? `${minorDays} أيام` : '—'}</span></td>}
+                                                                {visibleColumns.hifzPages && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className="inline-flex items-center justify-center h-8 px-3 bg-emerald-50 text-emerald-700 font-black rounded-lg text-xs sm:text-sm print:bg-transparent print:border print:border-slate-300">{studentHifzPages}</span></td>}
+                                                                {visibleColumns.reviewPages && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className="inline-flex items-center justify-center h-8 px-3 bg-indigo-50 text-indigo-700 font-black rounded-lg text-xs sm:text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentReviewPages.toFixed(2))}</span></td>}
+                                                                {visibleColumns.minorPages && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className="inline-flex items-center justify-center h-8 px-3 bg-sky-50 text-sky-700 font-black rounded-lg text-xs sm:text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentMinorPages.toFixed(2))}</span></td>}
                                                                 {visibleColumns.sessions && (
-                                                                    <td className="p-4 text-center">
+                                                                    <td className="p-2.5 sm:p-4 text-center whitespace-nowrap">
                                                                         {visibleColumns.separateSessions && sortBy === 'plan' ? (
                                                                             <div className="flex flex-col gap-1 items-center justify-center">
                                                                                 <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg whitespace-nowrap">حفظ: {student.sessions.filter(s => s.hifzSurah).length}</span>
                                                                                 <span className="text-[10px] font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg whitespace-nowrap">مراجعة: {student.sessions.filter(s => getSessionPagesBreakdown(s).hasReview).length}</span>
                                                                             </div>
                                                                         ) : (
-                                                                            <span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span>
+                                                                            <span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-xs sm:text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span>
                                                                         )}
                                                                     </td>
                                                                 )}
@@ -815,21 +886,52 @@ function TeacherWeeklyReportContent() {
                             })}
                         </div>
                     ) : (
-                        <div className="bg-white rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100 print:shadow-none print:rounded-none print:border-0 print:bg-transparent">
-                            <table className="w-full border-collapse text-sm">
+                        <>
+                        {/* Mobile Cards View */}
+                        <div className={mobileViewMode === 'cards' ? 'md:hidden print:hidden space-y-2.5' : 'hidden'}>
+                            {sortedData.map((student) => {
+                                const att = getAttendanceStats(student.attendance);
+                                const hifzDays = new Set(student.sessions.filter(s => s.hifzSurah).map(s => new Date(s.date).toISOString().split('T')[0])).size;
+                                const majorDays = new Set(student.sessions.filter(s => getSessionPagesBreakdown(s).hasMajor).map(s => new Date(s.date).toISOString().split('T')[0])).size;
+                                const minorDays = new Set(student.sessions.filter(s => getSessionPagesBreakdown(s).hasMinor).map(s => new Date(s.date).toISOString().split('T')[0])).size;
+                                const studentHifzPages = Number(student.sessions.reduce((sum, s) => sum + getSessionPagesBreakdown(s).hifzPages, 0).toFixed(1));
+                                const studentReviewPages = Number(student.sessions.reduce((sum, s) => sum + getSessionPagesBreakdown(s).majorPages, 0).toFixed(1));
+                                const studentMinorPages = Number(student.sessions.reduce((sum, s) => sum + getSessionPagesBreakdown(s).minorPages, 0).toFixed(1));
+                                return (
+                                    <ComprehensiveReportCard
+                                        key={student.id}
+                                        student={student}
+                                        att={att}
+                                        hifzDays={hifzDays}
+                                        majorDays={majorDays}
+                                        minorDays={minorDays}
+                                        studentHifzPages={studentHifzPages}
+                                        studentReviewPages={studentReviewPages}
+                                        studentMinorPages={studentMinorPages}
+                                        visibleColumns={visibleColumns}
+                                        sortBy={sortBy}
+                                        latestHifzLabel={getLatestHifzLabel(student)}
+                                    />
+                                );
+                            })}
+                        </div>
+
+                        {/* Desktop / Table / Print View */}
+                        <div className={`${mobileViewMode === 'cards' ? 'hidden md:block print:block' : 'block'} bg-white rounded-2xl sm:rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-x-auto custom-scrollbar border border-slate-100 print:overflow-visible print:shadow-none print:rounded-none print:border-0 print:bg-transparent`}>
+                            <table className="w-full border-collapse text-xs sm:text-sm">
                                 <thead>
                                     <tr className="bg-slate-50 border-b border-slate-100 print:bg-slate-100 print:border-slate-300">
-                                        <th className="p-4 font-black text-slate-600 text-right min-w-[200px]">الطالب</th>
-                                        {visibleColumns.attendance && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الحضور</th>}
-                                        {visibleColumns.absence && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الغياب</th>}
-                                        {visibleColumns.late && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">التأخر</th>}
-                                        {visibleColumns.hifzDays && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">الحفظ</th>}
-                                        {visibleColumns.majorDays && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">المراجعة الكبرى</th>}
-                                        {visibleColumns.minorDays && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">المراجعة الصغرى</th>}
-                                        {visibleColumns.hifzPages && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">أوجه الحفظ</th>}
-                                        {visibleColumns.reviewPages && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">أوجه المراجعة الكبرى</th>}
-                                        {visibleColumns.minorPages && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">أوجه المراجعة الصغرى</th>}
-                                        {visibleColumns.sessions && <th className="p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300">عدد الجلسات</th>}
+                                        <th className="p-3 sm:p-4 font-black text-slate-600 text-right min-w-[155px] sm:min-w-[200px] sticky right-0 z-10 bg-slate-50 print:static print:bg-slate-100">الطالب</th>
+                                        {visibleColumns.attendance && <th className="p-2.5 sm:p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300 whitespace-nowrap">الحضور</th>}
+                                        {visibleColumns.absence && <th className="p-2.5 sm:p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300 whitespace-nowrap">الغياب</th>}
+                                        {visibleColumns.late && <th className="p-2.5 sm:p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300 whitespace-nowrap">التأخر</th>}
+                                        {visibleColumns.hifzDays && <th className="p-2.5 sm:p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300 whitespace-nowrap">الحفظ</th>}
+                                        {visibleColumns.majorDays && <th className="p-2.5 sm:p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300 whitespace-nowrap">المراجعة الكبرى</th>}
+                                        {visibleColumns.minorDays && <th className="p-2.5 sm:p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300 whitespace-nowrap">المراجعة الصغرى</th>}
+                                        {visibleColumns.hifzPages && <th className="p-2.5 sm:p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300 whitespace-nowrap">أوجه الحفظ</th>}
+                                        {visibleColumns.reviewPages && <th className="p-2.5 sm:p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300 whitespace-nowrap">أوجه المراجعة الكبرى</th>}
+                                        {visibleColumns.minorPages && <th className="p-2.5 sm:p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300 whitespace-nowrap">أوجه المراجعة الصغرى</th>}
+                                        {visibleColumns.sessions && <th className="p-2.5 sm:p-4 font-black text-slate-600 text-center border-r border-slate-100 print:border-slate-300 whitespace-nowrap">عدد الجلسات</th>}
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-50 print:divide-slate-200">
@@ -844,37 +946,30 @@ function TeacherWeeklyReportContent() {
                                         const absTotal = att.absentExcused + att.absentUnexcused;
                                         return (
                                             <tr key={student.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}>
-                                                <td className="p-4 font-bold text-slate-800 border-r border-slate-50 print:border-slate-200">
+                                                <td className={`p-3 sm:p-4 font-bold text-slate-800 border-r border-slate-50 print:border-slate-200 sticky right-0 z-10 print:static ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'} print:bg-transparent`}>
                                                     {student.name}
                                                     <div className="text-[10px] text-slate-400 font-normal mt-0.5">
-                                                        {(() => {
-                                                            const latestHifzSession = [...student.sessions]
-                                                                .sort((a, b) => new Date(b.date) - new Date(a.date))
-                                                                .find(s => s.hifzSurah);
-                                                            return latestHifzSession
-                                                                ? `آخر حفظ: ${latestHifzSession.hifzSurah} ${latestHifzSession.hifzToAyah ? `(إلى آية ${latestHifzSession.hifzToAyah})` : ''}`
-                                                                : student.hifzProgress || 'لم يُحدَّد بعد';
-                                                        })()}
+                                                        {getLatestHifzLabel(student)}
                                                     </div>
                                                 </td>
-                                                {visibleColumns.attendance && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center min-w-[2rem] h-8 px-2 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent">{att.present}</span></td>}
-                                                {visibleColumns.absence && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${absTotal > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-400'}`}>{absTotal > 0 ? absTotal : '—'}</span></td>}
-                                                {visibleColumns.late && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${att.late > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-400'}`}>{att.late > 0 ? att.late : '—'}</span></td>}
-                                                {visibleColumns.hifzDays && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${hifzDays > 0 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-300'}`}>{hifzDays > 0 ? `${hifzDays} أيام` : '—'}</span></td>}
-                                                {visibleColumns.majorDays && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${majorDays > 0 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-300'}`}>{majorDays > 0 ? `${majorDays} أيام` : '—'}</span></td>}
-                                                {visibleColumns.minorDays && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-sm print:bg-transparent ${minorDays > 0 ? 'bg-blue-50 text-blue-700' : 'text-slate-300'}`}>{minorDays > 0 ? `${minorDays} أيام` : '—'}</span></td>}
-                                                {visibleColumns.hifzPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-emerald-50 text-emerald-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{studentHifzPages}</span></td>}
-                                                {visibleColumns.reviewPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-indigo-50 text-indigo-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentReviewPages.toFixed(2))}</span></td>}
-                                                {visibleColumns.minorPages && <td className="p-4 text-center border-r border-slate-50 print:border-slate-200"><span className="inline-flex items-center justify-center h-8 px-3 bg-sky-50 text-sky-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentMinorPages.toFixed(2))}</span></td>}
+                                                {visibleColumns.attendance && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className="inline-flex items-center justify-center min-w-[2rem] h-8 px-2 bg-emerald-50 text-emerald-700 font-black rounded-lg text-xs sm:text-sm print:bg-transparent">{att.present}</span></td>}
+                                                {visibleColumns.absence && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-xs sm:text-sm print:bg-transparent ${absTotal > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-400'}`}>{absTotal > 0 ? absTotal : '—'}</span></td>}
+                                                {visibleColumns.late && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-xs sm:text-sm print:bg-transparent ${att.late > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-400'}`}>{att.late > 0 ? att.late : '—'}</span></td>}
+                                                {visibleColumns.hifzDays && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-xs sm:text-sm print:bg-transparent ${hifzDays > 0 ? 'bg-emerald-50 text-emerald-700' : 'text-slate-300'}`}>{hifzDays > 0 ? `${hifzDays} أيام` : '—'}</span></td>}
+                                                {visibleColumns.majorDays && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-xs sm:text-sm print:bg-transparent ${majorDays > 0 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-300'}`}>{majorDays > 0 ? `${majorDays} أيام` : '—'}</span></td>}
+                                                {visibleColumns.minorDays && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className={`inline-flex items-center justify-center min-w-[2rem] h-8 px-2 font-black rounded-lg text-xs sm:text-sm print:bg-transparent ${minorDays > 0 ? 'bg-blue-50 text-blue-700' : 'text-slate-300'}`}>{minorDays > 0 ? `${minorDays} أيام` : '—'}</span></td>}
+                                                {visibleColumns.hifzPages && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className="inline-flex items-center justify-center h-8 px-3 bg-emerald-50 text-emerald-700 font-black rounded-lg text-xs sm:text-sm print:bg-transparent print:border print:border-slate-300">{studentHifzPages}</span></td>}
+                                                {visibleColumns.reviewPages && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className="inline-flex items-center justify-center h-8 px-3 bg-indigo-50 text-indigo-700 font-black rounded-lg text-xs sm:text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentReviewPages.toFixed(2))}</span></td>}
+                                                {visibleColumns.minorPages && <td className="p-2.5 sm:p-4 text-center border-r border-slate-50 print:border-slate-200 whitespace-nowrap"><span className="inline-flex items-center justify-center h-8 px-3 bg-sky-50 text-sky-700 font-black rounded-lg text-xs sm:text-sm print:bg-transparent print:border print:border-slate-300">{parseFloat(studentMinorPages.toFixed(2))}</span></td>}
                                                 {visibleColumns.sessions && (
-                                                    <td className="p-4 text-center">
+                                                    <td className="p-2.5 sm:p-4 text-center whitespace-nowrap">
                                                         {visibleColumns.separateSessions && sortBy === 'plan' ? (
                                                             <div className="flex flex-col gap-1 items-center justify-center">
                                                                 <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg whitespace-nowrap">حفظ: {student.sessions.filter(s => s.hifzSurah).length}</span>
                                                                 <span className="text-[10px] font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg whitespace-nowrap">مراجعة: {student.sessions.filter(s => s.murajaahFromSurah || s.minorMurajaahFromSurah).length}</span>
                                                             </div>
                                                         ) : (
-                                                            <span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span>
+                                                            <span className="inline-flex items-center justify-center h-8 px-3 bg-slate-100 text-slate-700 font-black rounded-lg text-xs sm:text-sm print:bg-transparent print:border print:border-slate-300">{student.sessions.length}</span>
                                                         )}
                                                     </td>
                                                 )}
@@ -884,10 +979,11 @@ function TeacherWeeklyReportContent() {
                                 </tbody>
                             </table>
                         </div>
+                        </>
                     )
                 )}
             </div>
-            <div className="mt-4 text-xs text-slate-400 flex justify-between px-2 print:text-black"><span>تم استخراج هذا التقرير بتاريخ {printDate}</span><span>منصة تحفيظ القرآن الكريم</span></div>
+            <div className="mt-4 text-xs text-slate-400 flex flex-col sm:flex-row gap-1 sm:justify-between px-2 print:flex-row print:justify-between print:text-black"><span>تم استخراج هذا التقرير بتاريخ {printDate}</span><span>منصة تحفيظ القرآن الكريم</span></div>
             <style jsx global>{` @media print { @page { size: A4 landscape; margin: 0.8cm; } .no-print { display: none !important; } body { background: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } } `}</style>
         </div>
     );

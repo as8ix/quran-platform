@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import LoadingScreen from '../../../components/LoadingScreen';
+import AttendanceReportCard, { AttendanceLegend } from '../../../components/AttendanceReportCard';
 
 const getHParts = (d) => {
     const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { month: 'numeric', year: 'numeric' }).formatToParts(d);
@@ -76,6 +77,7 @@ function TeacherAttendanceReportContent() {
     const [primaryHalaqaId, setPrimaryHalaqaId] = useState(null);
     const [mergedHalaqas, setMergedHalaqas] = useState([]);
     const [studentScope, setStudentScope] = useState('all'); // 'all' | 'my' | 'other'
+    const [mobileViewMode, setMobileViewMode] = useState('cards'); // 'cards' | 'table'
 
     const [showMonthDropdown, setShowMonthDropdown] = useState(false);
     const [showYearDropdown, setShowYearDropdown] = useState(false);
@@ -361,9 +363,10 @@ function TeacherAttendanceReportContent() {
     if (loading) return <LoadingScreen message="جاري إعداد التقرير..." />;
 
     return (
-        <div className="min-h-screen bg-white font-noto p-4 sm:p-8 text-right" dir="rtl">
-            <div className="no-print flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 sm:gap-6 mb-8 bg-slate-50 rounded-3xl p-4 sm:p-6 border border-slate-100 shadow-sm">
-                <div className="flex flex-wrap items-center gap-4 w-full md:w-auto">
+        <div className="min-h-screen bg-white font-noto p-3 sm:p-6 lg:p-8 text-right overflow-x-hidden print:p-0 print:overflow-visible" dir="rtl">
+            <div className="no-print flex flex-col gap-3 sm:gap-4 mb-5 sm:mb-8 bg-slate-50 rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-slate-100 shadow-sm">
+                <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3 sm:gap-4">
+                <div className="flex flex-wrap items-center gap-3 sm:gap-4 w-full md:w-auto">
                     {type === 'month' ? (
                         <div className="flex flex-col sm:flex-row sm:items-center gap-2 bg-white p-3 sm:py-1.5 sm:px-3 border border-slate-200 rounded-2xl sm:rounded-xl shadow-sm w-full sm:w-auto">
                             <label className="text-sm font-bold text-slate-600 px-2 pb-2 sm:pb-0 sm:pl-3 sm:border-l sm:border-slate-100 text-center sm:text-right">اختر الشهر الهجري</label>
@@ -445,14 +448,14 @@ function TeacherAttendanceReportContent() {
                             </div>
                         </div>
                     ) : (
-                        <div className="custom-calendar-dropdown relative">
+                        <div className="custom-calendar-dropdown relative w-full sm:w-auto">
                             <label className="block text-xs font-black text-slate-500 mb-2 mr-1">اختر تاريخاً ضمن الأسبوع</label>
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     setShowCalendar(!showCalendar);
                                 }}
-                                className="flex items-center gap-3 px-4 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 hover:border-emerald-500 hover:bg-slate-50/50 transition-all shadow-sm outline-none cursor-pointer min-w-[200px]"
+                                className="flex items-center gap-3 px-4 py-2.5 sm:py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 hover:border-emerald-500 hover:bg-slate-50/50 transition-all shadow-sm outline-none cursor-pointer w-full sm:w-auto sm:min-w-[200px]"
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-slate-400">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5m-9-6h.008v.008H12v-.008zM12 15h.008v.008H12V15zm0 2.25h.008v.008H12v-.008zM9.75 15h.008v.008H9.75V15zm0 2.25h.008v.008H9.75v-.008zM7.5 15h.008v.008H7.5V15zm0 2.25h.008v.008H7.5v-.008zm6.75-4.5h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V15zm0 2.25h.008v.008h-.008v-.008zm2.25-4.5h.008v.008H16.5v-.008zm0 2.25h.008v.008H16.5V15z" />
@@ -466,7 +469,7 @@ function TeacherAttendanceReportContent() {
                             </button>
 
                             {showCalendar && (
-                                <div className="absolute right-0 mt-2 w-[320px] bg-white border border-slate-100 rounded-3xl shadow-2xl p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-200 select-none">
+                                <div className="absolute right-0 mt-2 w-[min(320px,calc(100vw-2rem))] max-w-full bg-white border border-slate-100 rounded-3xl shadow-2xl p-3.5 sm:p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-200 select-none">
                                     <div className="flex flex-col gap-3">
                                         {/* Calendar Header */}
                                         <div className="flex justify-between items-center px-1">
@@ -510,7 +513,7 @@ function TeacherAttendanceReportContent() {
                                                         key={idx}
                                                         type="button"
                                                         onClick={() => handleDayClick(d)}
-                                                        className={`h-9 w-9 rounded-xl flex items-center justify-center text-xs font-bold transition-all relative cursor-pointer ${
+                                                        className={`h-8 sm:h-9 w-full rounded-xl flex items-center justify-center text-xs font-bold transition-all relative cursor-pointer ${
                                                             !d.isCurrentMonth
                                                                 ? 'text-slate-300 hover:bg-slate-50/50'
                                                                 : 'text-slate-700 hover:bg-slate-100'
@@ -529,28 +532,29 @@ function TeacherAttendanceReportContent() {
                         </div>
                     )}
                 </div>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full md:w-auto">
+                <div className="grid grid-cols-2 sm:flex items-stretch sm:items-center gap-2.5 sm:gap-4 w-full md:w-auto">
                     <button
                         onClick={() => window.print()}
-                        className="flex items-center justify-center gap-2 bg-slate-900 text-white px-6 py-3 rounded-xl font-bold hover:bg-slate-800 transition-colors shadow-lg w-full sm:w-auto"
+                        className="flex items-center justify-center gap-1.5 sm:gap-2 bg-slate-900 text-white px-3 sm:px-6 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:bg-slate-800 transition-colors shadow-lg w-full sm:w-auto"
                     >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} className="w-5 h-5">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} className="w-4 h-4 sm:w-5 sm:h-5 shrink-0">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
                             <path strokeLinecap="round" strokeLinejoin="round" d="M6 9V3h12v6" />
                             <path strokeLinecap="round" strokeLinejoin="round" d="M6 14h12v6H6z" />
                         </svg>
-                        طباعة / حفظ PDF
+                        <span className="truncate">طباعة / حفظ PDF</span>
                     </button>
                     <button 
                         onClick={() => router.push('/teacher')} 
-                        className="print:hidden px-6 py-3 bg-white border border-slate-200 text-slate-600 rounded-xl font-bold hover:bg-slate-50 transition-colors shadow-sm w-full sm:w-auto text-center"
+                        className="print:hidden px-3 sm:px-6 py-2.5 sm:py-3 bg-white border border-slate-200 text-slate-600 rounded-xl text-xs sm:text-sm font-bold hover:bg-slate-50 transition-colors shadow-sm w-full sm:w-auto text-center truncate"
                     >
                         ← عودة للوحة المعلم
                     </button>
                 </div>
+                </div>
                 {/* Scope selector */}
                 {mergedHalaqas.length > 0 && (
-                    <div className="flex flex-col gap-3 pt-4 border-t border-slate-200/60 no-print">
+                    <div className="flex flex-col gap-2.5 sm:gap-3 pt-3 sm:pt-4 border-t border-slate-200/60 no-print">
                         <label className="text-sm font-bold text-slate-600">عرض الطلاب:</label>
                         <div className="flex bg-slate-100/50 border border-slate-200/40 p-1.5 rounded-2xl w-full max-w-xl gap-1 overflow-x-auto custom-scrollbar">
                             <button 
@@ -580,12 +584,42 @@ function TeacherAttendanceReportContent() {
                         </div>
                     </div>
                 )}
+                {/* Mobile view switcher */}
+                <div className="md:hidden flex items-center justify-between gap-2 pt-3 border-t border-slate-200/60">
+                    <span className="text-xs font-bold text-slate-500">طريقة العرض:</span>
+                    <div className="inline-flex bg-white p-1 rounded-xl border border-slate-200 shadow-sm">
+                        <button
+                            type="button"
+                            onClick={() => setMobileViewMode('cards')}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition-all ${
+                                mobileViewMode === 'cards' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
+                            }`}
+                        >
+                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+                            </svg>
+                            بطاقات
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setMobileViewMode('table')}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition-all ${
+                                mobileViewMode === 'table' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
+                            }`}
+                        >
+                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125M12 10.875v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 10.875c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125M13.125 12h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125M20.625 12c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5M12 14.625v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 14.625c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125m0 1.5v-1.5m0 0c0-.621.504-1.125 1.125-1.125m0 0h7.5" />
+                            </svg>
+                            جدول
+                        </button>
+                    </div>
+                </div>
             </div>
 
-            <div className="bg-slate-50 rounded-[2rem] p-8 mb-8 border border-slate-100 shadow-sm print:shadow-none print:border-none print:bg-transparent print:p-0">
-                <div className="flex justify-between items-start mb-8">
+            <div className="bg-slate-50 rounded-2xl sm:rounded-[2rem] p-4 sm:p-6 lg:p-8 mb-6 sm:mb-8 border border-slate-100 shadow-sm print:shadow-none print:border-none print:bg-transparent print:p-0">
+                <div className="flex flex-col-reverse sm:flex-row justify-between items-start gap-3 sm:gap-4 mb-5 sm:mb-8">
                     <div>
-                        <h1 className="text-3xl font-black text-slate-900 mb-2">
+                        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 mb-1 sm:mb-2 leading-[1.35]">
                             تقرير الحضور والغياب {
                                 studentScope === 'my'
                                     ? (students.find(s => s.halaqaId === primaryHalaqaId)?.halaqa?.name ? `(${(students.find(s => s.halaqaId === primaryHalaqaId).halaqa.name).replace(/^حلقة\s*:?\s*/, '')})` : '')
@@ -594,33 +628,62 @@ function TeacherAttendanceReportContent() {
                                         : '(الكل)'
                             }
                         </h1>
-                        <p className="text-slate-500 font-medium text-lg">{title}</p>
+                        <p className="text-slate-500 font-medium text-sm sm:text-base lg:text-lg">{title}</p>
                     </div>
                     {halaqaLogo ? (
-                        <img src={halaqaLogo} alt="شعار الحلقة" className="w-24 h-24 object-contain shadow-sm rounded-xl" />
+                        <img src={halaqaLogo} alt="شعار الحلقة" className="w-16 h-16 sm:w-24 sm:h-24 object-contain shadow-sm rounded-xl" />
                     ) : (
-                        <img src="/logo-text.png" alt="شعار منصة مُعين" className="h-12 sm:h-14 object-contain" />
+                        <img src="/logo-text.png" alt="شعار منصة مُعين" className="h-10 sm:h-14 object-contain" />
                     )}
                 </div>
 
-                <div className="flex gap-4 mb-8 flex-wrap">
-                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-emerald-600">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 mb-5 sm:mb-8 print:grid-cols-4">
+                    <div className="bg-white px-3 py-3 sm:px-6 sm:py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-emerald-600">
                         <span className="text-slate-400 text-xs font-bold mb-1">حاضر</span>
-                        <span className="text-2xl font-black">{stats.present}</span>
+                        <span className="text-xl sm:text-2xl font-black">{stats.present}</span>
                     </div>
-                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-amber-500">
+                    <div className="bg-white px-3 py-3 sm:px-6 sm:py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-amber-500">
                         <span className="text-slate-400 text-xs font-bold mb-1">متأخر</span>
-                        <span className="text-2xl font-black">{stats.late}</span>
+                        <span className="text-xl sm:text-2xl font-black">{stats.late}</span>
                     </div>
-                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-rose-500">
+                    <div className="bg-white px-3 py-3 sm:px-6 sm:py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-rose-500">
                         <span className="text-slate-400 text-xs font-bold mb-1">غياب بدون عذر</span>
-                        <span className="text-2xl font-black">{stats.absentUnexcused}</span>
+                        <span className="text-xl sm:text-2xl font-black">{stats.absentUnexcused}</span>
                     </div>
-                    <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center min-w-[110px] print:border-slate-300 print:bg-white text-orange-500">
+                    <div className="bg-white px-3 py-3 sm:px-6 sm:py-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center print:border-slate-300 print:bg-white text-orange-500">
                         <span className="text-slate-400 text-xs font-bold mb-1">غياب بعذر</span>
-                        <span className="text-2xl font-black">{stats.absentExcused}</span>
+                        <span className="text-xl sm:text-2xl font-black">{stats.absentExcused}</span>
                     </div>
                 </div>
+                {mobileViewMode === 'cards' && (
+                    <div className="md:hidden print:hidden">
+                        <AttendanceLegend />
+                        {scopedStudents.length === 0 ? (
+                            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 text-center text-sm font-bold text-slate-400">
+                                لا يوجد طلاب لعرضهم في هذا النطاق
+                            </div>
+                        ) : (
+                            <div className="space-y-2.5">
+                                {scopedStudents.map((student) => (
+                                    <AttendanceReportCard
+                                        key={student.id}
+                                        student={student}
+                                        dateRange={dateRange}
+                                        getStatus={getStatus}
+                                        type={type}
+                                    />
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )}
+                <div className={mobileViewMode === 'cards' ? 'hidden md:block print:block' : 'block'}>
+                    <div className="md:hidden print:hidden text-[11px] font-bold text-slate-500 mb-2 flex items-center gap-1.5">
+                        <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+                        </svg>
+                        <span>اسحب الجدول أفقياً لاستعراض جميع الأيام</span>
+                    </div>
 {(() => {
                     const chunkSize = 8;
                     const chunks = [];
@@ -629,12 +692,12 @@ function TeacherAttendanceReportContent() {
                     }
 
                     return chunks.map((chunk, chunkIndex) => (
-                        <div key={chunkIndex} className={`bg-white rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100 mb-8 print:shadow-none print:rounded-none print:border-0 ${chunkIndex > 0 ? 'print:break-before-page' : ''}`}>
+                        <div key={chunkIndex} className={`bg-white rounded-2xl sm:rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100 mb-5 sm:mb-8 print:shadow-none print:rounded-none print:border-0 ${chunkIndex > 0 ? 'print:break-before-page' : ''}`}>
                             <div className="overflow-x-auto">
                                 <table className="w-full border-collapse text-sm">
                                     <thead>
                                         <tr className="bg-slate-50 border-b border-slate-100 print:bg-slate-100 print:border-slate-300">
-                                            <th className="p-4 font-black text-slate-600 text-right min-w-[200px] sticky right-0 bg-slate-50 z-10 print:static">الطالب</th>
+                                            <th className="p-3 sm:p-4 font-black text-slate-600 text-right min-w-[140px] sm:min-w-[200px] sticky right-0 bg-slate-50 z-10 shadow-[-4px_0_8px_-4px_rgba(15,23,42,0.08)] sm:shadow-none print:static print:shadow-none">الطالب</th>
                                             {chunk.map(d => (
                                                 <th key={d.iso} className="p-3 font-bold text-slate-500 text-center border-l border-slate-50 last:border-0 print:border-slate-200">
                                                     <div className="flex flex-col min-w-[3rem]">
@@ -648,7 +711,7 @@ function TeacherAttendanceReportContent() {
                                     <tbody className="divide-y divide-slate-50">
                                         {scopedStudents.map((student, idx) => (
                                             <tr key={student.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/30'}>
-                                                <td className="p-4 font-bold text-slate-800 border-l border-slate-100 sticky right-0 z-10 print:static bg-inherit print:border-slate-200">
+                                                <td className={`p-3 sm:p-4 font-bold text-slate-800 border-l border-slate-100 sticky right-0 z-10 print:static print:bg-transparent print:border-slate-200 shadow-[-4px_0_8px_-4px_rgba(15,23,42,0.08)] sm:shadow-none print:shadow-none ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}`}>
                                                     {student.name}
                                                 </td>
                                                 {chunk.map(d => {
@@ -677,6 +740,7 @@ function TeacherAttendanceReportContent() {
                         </div>
                     ));
                 })()}
+                </div>
             </div>
             <style jsx global>{`
                 @media print {
