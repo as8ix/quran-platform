@@ -27,6 +27,7 @@ import UpgradePromptModal from '../components/UpgradePromptModal';
 import { getPendingEligibleBranches, getAlmostEligibleBranch } from '../utils/khayrukumBranches';
 import { quranData } from '../data/quranData';
 import { getSessionPagesBreakdown, parseSessionStations, calculateRangePages } from '../utils/quranUtils';
+import { formatHijri } from '../utils/dateUtils';
 import { db } from '../lib/firebase';
 import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 
@@ -2922,6 +2923,12 @@ export default function TeacherDashboard() {
                                 const totalErrors = (p.hifzErrors || 0) + (p.errorsCount || 0) + (p.minorErrorsCount || 0) + stList.reduce((sum, st) => sum + (st.errors || 0), 0);
                                 const totalAlerts = (p.hifzAlerts || 0) + (p.alertsCount || 0) + (p.minorAlertsCount || 0) + stList.reduce((sum, st) => sum + (st.alerts || 0), 0);
                                 const isBusy = approvingPendingId === ps.id || approvingPendingId === 'ALL';
+                                const targetDateOnly = p.sessionDateOnly || (p.sessionDate ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date(p.sessionDate)) : null);
+                                const isPastDay = Boolean(targetDateOnly && targetDateOnly < getSaudiTodayKey());
+                                const sessionDayLabel = targetDateOnly
+                                    ? formatHijri(`${targetDateOnly}T12:00:00`, 'noYear')
+                                    : null;
+                                const formatListeners = (list) => (Array.isArray(list) ? list.map(l => l.type === 'TEACHER' ? `أ. ${l.name}` : `الطالب: ${l.name}`).join('، ') : '');
 
                                 return (
                                     <div key={ps.id} className="p-5 rounded-3xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex flex-col justify-between gap-4">
@@ -2933,6 +2940,18 @@ export default function TeacherDashboard() {
                                                     </div>
                                                     {ps.student?.halaqa?.name && (
                                                         <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{ps.student.halaqa.name}</div>
+                                                    )}
+                                                    {sessionDayLabel && (
+                                                        <span className={`mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                                            isPastDay
+                                                                ? 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300'
+                                                                : 'bg-slate-100 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300'
+                                                        }`}>
+                                                            <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                                            </svg>
+                                                            <span>يوم التسميع: {sessionDayLabel}</span>
+                                                        </span>
                                                     )}
                                                 </div>
                                                 <div className="text-left">
@@ -2960,25 +2979,51 @@ export default function TeacherDashboard() {
                                                     </div>
                                                 )}
                                                 {p.murajaahFromSurah && (
-                                                    <div className="text-indigo-700 dark:text-indigo-400">
-                                                        مراجعة كبرى: {p.murajaahFromSurah} ({p.murajaahFromAyah}) ← {p.murajaahToSurah} ({p.murajaahToAyah}) <span className="text-[10px] opacity-80">({primaryMajorP} ص)</span>
+                                                    <div>
+                                                        <div className="text-indigo-700 dark:text-indigo-400">
+                                                            مراجعة كبرى: {p.murajaahFromSurah} ({p.murajaahFromAyah}) ← {p.murajaahToSurah} ({p.murajaahToAyah}) <span className="text-[10px] opacity-80">({primaryMajorP} ص)</span>
+                                                        </div>
+                                                        {Array.isArray(p.majorReviewListeners) && p.majorReviewListeners.length > 0 && (
+                                                            <div className="text-[11px] text-slate-500 dark:text-slate-400 pr-2">
+                                                                سمّع عند: {formatListeners(p.majorReviewListeners)}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 )}
                                                 {p.minorMurajaahFromSurah && (
-                                                    <div className="text-sky-700 dark:text-sky-400">
-                                                        مراجعة صغرى: {p.minorMurajaahFromSurah} ({p.minorMurajaahFromAyah}) ← {p.minorMurajaahToSurah} ({p.minorMurajaahToAyah})
+                                                    <div>
+                                                        <div className="text-sky-700 dark:text-sky-400">
+                                                            مراجعة صغرى: {p.minorMurajaahFromSurah} ({p.minorMurajaahFromAyah}) ← {p.minorMurajaahToSurah} ({p.minorMurajaahToAyah})
+                                                        </div>
+                                                        {Array.isArray(p.minorReviewListeners) && p.minorReviewListeners.length > 0 && (
+                                                            <div className="text-[11px] text-slate-500 dark:text-slate-400 pr-2">
+                                                                سمّع عند: {formatListeners(p.minorReviewListeners)}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 )}
                                                 {stList.length > 0 && (
                                                     <div className="text-teal-700 dark:text-teal-400 space-y-0.5">
                                                         {stList.map((st, idx) => (
-                                                            <div key={idx}>+ محطة إضافية {stList.length > 1 ? idx + 1 : ''}: {st.fromSurahName} ({st.fromAyah}) ← {st.toSurahName} ({st.toAyah}) <span className="text-[10px] opacity-80">({st.pagesCount} ص)</span></div>
+                                                            <div key={idx}>
+                                                                <div>+ محطة إضافية {stList.length > 1 ? idx + 1 : ''}: {st.fromSurahName} ({st.fromAyah}) ← {st.toSurahName} ({st.toAyah}) <span className="text-[10px] opacity-80">({st.pagesCount} ص)</span></div>
+                                                                {Array.isArray(st.reviewListeners) && st.reviewListeners.length > 0 && (
+                                                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 pr-2">
+                                                                        سمّع عند: {formatListeners(st.reviewListeners)}
+                                                                    </div>
+                                                                )}
+                                                            </div>
                                                         ))}
                                                         {((p.murajaahFromSurah && stList.length > 0) || stList.length > 1) && (
                                                             <div className="text-[10px] font-black text-indigo-600 dark:text-indigo-300 pt-0.5">
                                                                 إجمالي المراجعة الكبرى: {combinedMajorP} ص
                                                             </div>
                                                         )}
+                                                    </div>
+                                                )}
+                                                {(!p.majorReviewListeners?.length && !p.minorReviewListeners?.length && !stList.some(s => s.reviewListeners?.length) && Array.isArray(p.reviewListeners) && p.reviewListeners.length > 0) && (
+                                                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                                        سمّع المراجعة عند: {formatListeners(p.reviewListeners)}
                                                     </div>
                                                 )}
                                                 {(totalErrors > 0 || totalAlerts > 0) && (
@@ -3286,6 +3331,12 @@ export default function TeacherDashboard() {
 
                                                             </div>
 
+                                                        )}
+
+                                                        {Array.isArray(session.hifzSurahEvaluations?.reviewListeners) && session.hifzSurahEvaluations.reviewListeners.length > 0 && (
+                                                            <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 pr-3">
+                                                                المراجعة عند: {session.hifzSurahEvaluations.reviewListeners.map(l => l.type === 'TEACHER' ? `أ. ${l.name}` : `الطالب: ${l.name}`).join('، ')}
+                                                            </div>
                                                         )}
 
                                                     </div>

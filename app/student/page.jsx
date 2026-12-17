@@ -48,6 +48,8 @@ export default function StudentDashboard() {
     const [canSelfRecord, setCanSelfRecord] = useState(false);
     const [selfRecordTeacherId, setSelfRecordTeacherId] = useState(null);
     const [halaqaTeachers, setHalaqaTeachers] = useState([]);
+    const [reviewTeachers, setReviewTeachers] = useState([]);
+    const [halaqaStudents, setHalaqaStudents] = useState([]);
     const [pendingSelfSessions, setPendingSelfSessions] = useState([]);
     const [showSelfRecordModal, setShowSelfRecordModal] = useState(false);
     const selfRecSnapInitRef = useRef(false);
@@ -262,6 +264,8 @@ export default function StudentDashboard() {
                 setCanSelfRecord(Boolean(data.canSelfRecord));
                 setSelfRecordTeacherId(data.teacherId || null);
                 setHalaqaTeachers(Array.isArray(data.halaqaTeachers) ? data.halaqaTeachers : []);
+                setReviewTeachers(Array.isArray(data.reviewTeachers) ? data.reviewTeachers : []);
+                setHalaqaStudents(Array.isArray(data.halaqaStudents) ? data.halaqaStudents : []);
                 setPendingSelfSessions(Array.isArray(data.pendingSessions) ? data.pendingSessions : []);
             }
         } catch (err) {
@@ -287,6 +291,8 @@ export default function StudentDashboard() {
                 setCanSelfRecord(Boolean(selfData.canSelfRecord));
                 setSelfRecordTeacherId(selfData.teacherId || null);
                 setHalaqaTeachers(Array.isArray(selfData.halaqaTeachers) ? selfData.halaqaTeachers : []);
+                setReviewTeachers(Array.isArray(selfData.reviewTeachers) ? selfData.reviewTeachers : []);
+                setHalaqaStudents(Array.isArray(selfData.halaqaStudents) ? selfData.halaqaStudents : []);
                 setPendingSelfSessions(Array.isArray(selfData.pendingSessions) ? selfData.pendingSessions : []);
             }
 
@@ -1065,12 +1071,33 @@ export default function StudentDashboard() {
                                         const primaryMajorP = p.murajaahFromSurah
                                             ? calculateRangePages(p.murajaahFromSurah, p.murajaahFromAyah || 1, p.murajaahToSurah || p.murajaahFromSurah, p.murajaahToAyah || 999)
                                             : 0;
+                                        const todayRiyadh = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
+                                        const targetDateOnly = p.sessionDateOnly || (p.sessionDate ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date(p.sessionDate)) : null);
+                                        const isPastDay = Boolean(targetDateOnly && targetDateOnly < todayRiyadh);
+                                        const sessionDayLabel = targetDateOnly
+                                            ? formatHijri(`${targetDateOnly}T12:00:00`, 'noYear')
+                                            : null;
+                                        const formatListeners = (list) => (Array.isArray(list) ? list.map(l => l.type === 'TEACHER' ? `أ. ${l.name}` : `الطالب: ${l.name}`).join('، ') : '');
                                         return (
                                             <div key={ps.id} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 flex flex-col gap-1.5 text-right">
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <span className="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-black">
-                                                        بانتظار الاعتماد
-                                                    </span>
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <span className="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-black">
+                                                            بانتظار الاعتماد
+                                                        </span>
+                                                        {sessionDayLabel && (
+                                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black inline-flex items-center gap-1 ${
+                                                                isPastDay
+                                                                    ? 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300'
+                                                                    : 'bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                                                            }`}>
+                                                                <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                                                </svg>
+                                                                <span>يوم التسميع: {sessionDayLabel}</span>
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
                                                         {p.pagesCount || 0} صفحة • {new Date(ps.createdAt).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' })}
                                                     </span>
@@ -1088,16 +1115,34 @@ export default function StudentDashboard() {
                                                         <div className="text-emerald-700 dark:text-emerald-400">الحفظ: سورة {p.hifzSurah} (آية {p.hifzFromAyah} - {p.hifzToAyah})</div>
                                                     )}
                                                     {p.murajaahFromSurah && (
-                                                        <div className="text-indigo-700 dark:text-indigo-400">المراجعة الكبرى: {p.murajaahFromSurah} ({p.murajaahFromAyah}) ← {p.murajaahToSurah} ({p.murajaahToAyah}) ({primaryMajorP} ص)</div>
+                                                        <div>
+                                                            <div className="text-indigo-700 dark:text-indigo-400">المراجعة الكبرى: {p.murajaahFromSurah} ({p.murajaahFromAyah}) ← {p.murajaahToSurah} ({p.murajaahToAyah}) ({primaryMajorP} ص)</div>
+                                                            {Array.isArray(p.majorReviewListeners) && p.majorReviewListeners.length > 0 && (
+                                                                <div className="text-[11px] text-slate-500 dark:text-slate-400 pr-2">سمّع عند: {formatListeners(p.majorReviewListeners)}</div>
+                                                            )}
+                                                        </div>
                                                     )}
                                                     {p.minorMurajaahFromSurah && (
-                                                        <div className="text-sky-700 dark:text-sky-400">المراجعة الصغرى: {p.minorMurajaahFromSurah} ({p.minorMurajaahFromAyah}) ← {p.minorMurajaahToSurah} ({p.minorMurajaahToAyah})</div>
+                                                        <div>
+                                                            <div className="text-sky-700 dark:text-sky-400">المراجعة الصغرى: {p.minorMurajaahFromSurah} ({p.minorMurajaahFromAyah}) ← {p.minorMurajaahToSurah} ({p.minorMurajaahToAyah})</div>
+                                                            {Array.isArray(p.minorReviewListeners) && p.minorReviewListeners.length > 0 && (
+                                                                <div className="text-[11px] text-slate-500 dark:text-slate-400 pr-2">سمّع عند: {formatListeners(p.minorReviewListeners)}</div>
+                                                            )}
+                                                        </div>
                                                     )}
                                                     {stList.map((st, stIdx) => (
-                                                        <div key={st.id || stIdx} className="text-teal-700 dark:text-teal-400">
-                                                            + محطة إضافية {stList.length > 1 ? stIdx + 1 : ''}: {st.fromSurahName} ({st.fromAyah}) ← {st.toSurahName} ({st.toAyah}) • {st.pagesCount} ص
+                                                        <div key={st.id || stIdx}>
+                                                            <div className="text-teal-700 dark:text-teal-400">
+                                                                + محطة إضافية {stList.length > 1 ? stIdx + 1 : ''}: {st.fromSurahName} ({st.fromAyah}) ← {st.toSurahName} ({st.toAyah}) • {st.pagesCount} ص
+                                                            </div>
+                                                            {Array.isArray(st.reviewListeners) && st.reviewListeners.length > 0 && (
+                                                                <div className="text-[11px] text-slate-500 dark:text-slate-400 pr-2">سمّع عند: {formatListeners(st.reviewListeners)}</div>
+                                                            )}
                                                         </div>
                                                     ))}
+                                                    {(!p.majorReviewListeners?.length && !p.minorReviewListeners?.length && !stList.some(s => s.reviewListeners?.length) && Array.isArray(p.reviewListeners) && p.reviewListeners.length > 0) && (
+                                                        <div className="text-[11px] text-slate-500 dark:text-slate-400">سمّع المراجعة عند: {formatListeners(p.reviewListeners)}</div>
+                                                    )}
                                                 </div>
                                             </div>
                                         );
@@ -1827,6 +1872,8 @@ export default function StudentDashboard() {
                 student={student}
                 teacherId={selfRecordTeacherId || student?.halaqa?.teacherId}
                 halaqaTeachers={halaqaTeachers}
+                reviewTeachers={reviewTeachers}
+                halaqaStudents={halaqaStudents}
                 onSuccess={() => {
                     if (student?.id) fetchSelfRecording(student.id);
                 }}

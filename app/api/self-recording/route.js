@@ -2,8 +2,8 @@ import { prisma } from '@/app/lib/prisma';
 import { NextResponse } from 'next/server';
 import { quranData } from '@/app/data/quranData';
 import { pageAyahMap } from '@/app/data/pageAyahMap';
-import { getExactPosition, normalizeSurahName, normalizeStationsForSave, getSessionPagesBreakdown, resolveSurahObj } from '@/app/utils/quranUtils';
-import { syncQueueAfterSessionSaved } from '@/app/lib/recitationQueue';
+import { getExactPosition, normalizeSurahName, normalizeStationsForSave, normalizeReviewListeners, getSessionPagesBreakdown, resolveSurahObj } from '@/app/utils/quranUtils';
+import { syncQueueAfterSessionSaved, getTodayQueueDateStr } from '@/app/lib/recitationQueue';
 
 export const dynamic = 'force-dynamic';
 
@@ -206,6 +206,140 @@ async function getStudentHalaqaTeachers(studentId) {
     return Array.from(teachersMap.values());
 }
 
+function getRiyadhDateStr(dateInput) {
+    try {
+        const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+        if (isNaN(d.getTime())) return getTodayQueueDateStr();
+        return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(d);
+    } catch {
+        return getTodayQueueDateStr();
+    }
+}
+
+async function getStudentReviewListenersPool(studentId) {
+    const targetStudentId = Number(studentId);
+    const student = await prisma.student.findUnique({
+        where: { id: targetStudentId },
+        select: {
+            id: true,
+            halaqaId: true,
+            halaqa: {
+                select: {
+                    id: true,
+                    name: true,
+                    mergedWithId: true
+                }
+            }
+        }
+    });
+
+    if (!student?.halaqa) {
+        return { reviewTeachers: [], halaqaStudents: [] };
+    }
+
+    const ownHalaqaId = Number(student.halaqa.id);
+    const rootId = student.halaqa.mergedWithId || ownHalaqaId;
+
+    const groupHalaqas = await prisma.halaqa.findMany({
+        where: {
+            OR: [
+                { id: rootId },
+                { mergedWithId: rootId }
+            ]
+        },
+        select: {
+            id: true,
+            name: true,
+            teacher: { select: { id: true, name: true } },
+            assistants: { select: { id: true, name: true } },
+            students: {
+                where: { id: { not: targetStudentId } },
+                orderBy: { name: 'asc' },
+                select: { id: true, name: true, halaqaId: true }
+            }
+        }
+    });
+
+    // Own halaqa first, then merged partner halaqas
+    const orderedHalaqas = [
+        ...groupHalaqas.filter(h => Number(h.id) === ownHalaqaId),
+        ...groupHalaqas.filter(h => Number(h.id) !== ownHalaqaId)
+    ];
+
+    const teachersMap = new Map();
+    const studentsList = [];
+    const seenStudentIds = new Set();
+
+    orderedHalaqas.forEach((h) => {
+        const isSameHalaqa = Number(h.id) === ownHalaqaId;
+        const cleanHalaqaName = (h.name || '').replace(/^حلقة\s*:?\s*/, '').trim();
+
+        const addTeacher = (teacherObj, baseRoleLabel) => {
+            if (!teacherObj?.id || !teacherObj?.name) return;
+            const tId = Number(teacherObj.id);
+            if (!teachersMap.has(tId)) {
+                teachersMap.set(tId, {
+                    id: tId,
+                    name: teacherObj.name,
+                    roleLabel: isSameHalaqa ? baseRoleLabel : `${baseRoleLabel}${cleanHalaqaName ? ` • ${cleanHalaqaName}` : ''}`,
+                    isSameHalaqa
+                });
+            }
+        };
+
+        addTeacher(h.teacher, 'معلم الحلقة');
+        (h.assistants || []).forEach(a => addTeacher(a, 'معلم مساعد'));
+
+        (h.students || []).forEach((s) => {
+            const sId = Number(s.id);
+            if (!sId || !s.name || seenStudentIds.has(sId)) return;
+            seenStudentIds.add(sId);
+            studentsList.push({
+                id: sId,
+                name: s.name,
+                halaqaId: Number(s.halaqaId || h.id),
+                halaqaName: cleanHalaqaName,
+                isSameHalaqa
+            });
+        });
+    });
+
+    return {
+        reviewTeachers: Array.from(teachersMap.values()),
+        halaqaStudents: studentsList
+    };
+}
+
+function sanitizeReviewListeners(rawList, pool) {
+    if (!Array.isArray(rawList) || rawList.length === 0) return [];
+    const teacherMap = new Map((pool?.reviewTeachers || []).map(t => [Number(t.id), t]));
+    const studentMap = new Map((pool?.halaqaStudents || []).map(s => [Number(s.id), s]));
+    const seen = new Set();
+    const out = [];
+
+    for (const item of rawList) {
+        if (!item || typeof item !== 'object') continue;
+        const type = item.type === 'TEACHER' || item.type === 'STUDENT' ? item.type : null;
+        const id = Number(item.id);
+        if (!type || !Number.isFinite(id) || id <= 0) continue;
+        const key = `${type}:${id}`;
+        if (seen.has(key)) continue;
+
+        if (type === 'TEACHER') {
+            const matched = teacherMap.get(id);
+            if (!matched) continue;
+            seen.add(key);
+            out.push({ type: 'TEACHER', id: matched.id, name: matched.name });
+        } else {
+            const matched = studentMap.get(id);
+            if (!matched) continue;
+            seen.add(key);
+            out.push({ type: 'STUDENT', id: matched.id, name: matched.name });
+        }
+    }
+    return out;
+}
+
 const safeParseInt = (val) => {
     if (val === null || val === undefined || val === '') return null;
     const parsed = parseInt(val);
@@ -340,9 +474,26 @@ async function approvePendingSession({ pendingRow, teacherUserId, overridePayloa
         throw new Error('Student not found');
     }
 
-    const sessionDateObj = finalPayload.sessionDate
-        ? new Date(finalPayload.sessionDate)
-        : (pendingRow.createdAt ? new Date(pendingRow.createdAt) : new Date());
+    const todayRiyadh = getTodayQueueDateStr();
+    const hasOverrideDate = Boolean(overridePayload && overridePayload.sessionDate);
+    let sessionDateObj;
+    if (hasOverrideDate) {
+        sessionDateObj = new Date(overridePayload.sessionDate);
+    } else if (
+        typeof finalPayload.sessionDateOnly === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(finalPayload.sessionDateOnly) &&
+        finalPayload.sessionDateOnly < todayRiyadh
+    ) {
+        sessionDateObj = new Date(`${finalPayload.sessionDateOnly}T12:00:00+03:00`);
+    } else if (finalPayload.sessionDate) {
+        sessionDateObj = new Date(finalPayload.sessionDate);
+    } else {
+        sessionDateObj = pendingRow.createdAt ? new Date(pendingRow.createdAt) : new Date();
+    }
+    if (isNaN(sessionDateObj.getTime())) {
+        sessionDateObj = pendingRow.createdAt ? new Date(pendingRow.createdAt) : new Date();
+    }
+    const effectiveSessionDateOnly = getRiyadhDateStr(sessionDateObj);
 
     const hifzSurah = finalPayload.hifzSurah || null;
     const hifzFromPage = safeParseInt(finalPayload.hifzFromPage);
@@ -437,6 +588,18 @@ async function approvePendingSession({ pendingRow, teacherUserId, overridePayloa
         : false;
     const effectiveSessionTeacherId = (isRecitedTeacherValid ? recitedToTeacherId : null) || teacherUserId || student.halaqa?.teacherId || null;
 
+    const majorReviewListeners = normalizeReviewListeners(finalPayload.majorReviewListeners);
+    const minorReviewListeners = normalizeReviewListeners(finalPayload.minorReviewListeners);
+    const stationReviewListeners = Array.isArray(stations)
+        ? stations.flatMap(st => normalizeReviewListeners(st.reviewListeners))
+        : [];
+    const combinedReviewListeners = normalizeReviewListeners([
+        ...majorReviewListeners,
+        ...minorReviewListeners,
+        ...stationReviewListeners,
+        ...(Array.isArray(finalPayload.reviewListeners) ? finalPayload.reviewListeners : [])
+    ]);
+
     // 1. Create official Session record
     const session = await prisma.session.create({
         data: {
@@ -478,8 +641,12 @@ async function approvePendingSession({ pendingRow, teacherUserId, overridePayloa
                 approvedByTeacherId: teacherUserId,
                 approvedAt: new Date().toISOString(),
                 pendingSessionId: pendingRow.id,
+                sessionDateOnly: effectiveSessionDateOnly,
                 recitedToTeacherId: isRecitedTeacherValid ? recitedToTeacherId : null,
-                recitedToTeacherName: finalPayload.recitedToTeacherName || null
+                recitedToTeacherName: finalPayload.recitedToTeacherName || null,
+                ...(majorReviewListeners.length > 0 ? { majorReviewListeners } : {}),
+                ...(minorReviewListeners.length > 0 ? { minorReviewListeners } : {}),
+                ...(combinedReviewListeners.length > 0 ? { reviewListeners: combinedReviewListeners } : {})
             }
         }
     });
@@ -593,7 +760,7 @@ async function approvePendingSession({ pendingRow, teacherUserId, overridePayloa
             if (isMatch) {
                 await prisma.studyPlanEntry.update({
                     where: { id: entry.id },
-                    data: { isCompleted: true, actualDate: new Date(), sessionId: session.id }
+                    data: { isCompleted: true, actualDate: sessionDateObj, sessionId: session.id }
                 });
             }
         }
@@ -601,8 +768,18 @@ async function approvePendingSession({ pendingRow, teacherUserId, overridePayloa
         console.error('Self-recording plan match error:', planError);
     }
 
-    // 3. Update student Hifz position
+    // 3. Update student Hifz position (only if no newer Hifz session exists after this session's date)
     if (!student.isHifzLocked && hifzSurah) {
+        const newerHifzSession = await prisma.session.findFirst({
+            where: {
+                studentId: targetStudentId,
+                id: { not: session.id },
+                hifzSurah: { not: null },
+                date: { gt: sessionDateObj }
+            },
+            select: { id: true }
+        });
+        if (!newerHifzSession) {
         if (isFinishedSurah) {
             const finishedSurahObj = quranData.find(s => normalizeSurahName(s.name) === normalizeSurahName(hifzSurah));
             const currentSurahId = finishedSurahObj?.id || student.currentHifzSurahId;
@@ -655,6 +832,7 @@ async function approvePendingSession({ pendingRow, teacherUserId, overridePayloa
                     currentHifzAyah: nextHifzAyah
                 }
             });
+        }
         }
     }
 
@@ -803,12 +981,14 @@ async function approvePendingSession({ pendingRow, teacherUserId, overridePayloa
         Number(pendingRow.id)
     );
 
-    // 7. Sync Recitation Queue if student is queued today
-    await syncQueueAfterSessionSaved(prisma, {
-        studentId: targetStudentId,
-        hasHifz: Boolean(hifzSurah),
-        hasReview: Boolean(murajaahFromSurah || minorMurajaahFromSurah || (Array.isArray(stations) && stations.length > 0))
-    });
+    // 7. Sync Recitation Queue if student is queued today (skip for past-day backdated sessions)
+    if (effectiveSessionDateOnly === todayRiyadh) {
+        await syncQueueAfterSessionSaved(prisma, {
+            studentId: targetStudentId,
+            hasHifz: Boolean(hifzSurah),
+            hasReview: Boolean(murajaahFromSurah || minorMurajaahFromSurah || (Array.isArray(stations) && stations.length > 0))
+        });
+    }
 
     return session;
 }
@@ -841,6 +1021,8 @@ export async function GET(request) {
                         canSelfRecord: false,
                         teacherId: null,
                         halaqaTeachers: [],
+                        reviewTeachers: [],
+                        halaqaStudents: [],
                         pendingSessions: [],
                         isOwnStudent: false
                     });
@@ -886,12 +1068,17 @@ export async function GET(request) {
                 mistakesPayload: parseJsonVal(r.mistakesPayload, null)
             }));
 
-            const halaqaTeachers = await getStudentHalaqaTeachers(targetStudentId);
+            const [halaqaTeachers, reviewPool] = await Promise.all([
+                getStudentHalaqaTeachers(targetStudentId),
+                getStudentReviewListenersPool(targetStudentId)
+            ]);
 
             return NextResponse.json({
                 canSelfRecord: canStudentSelfRecordFromConfig(config, targetStudentId),
                 teacherId: student.halaqa?.teacherId || null,
                 halaqaTeachers,
+                reviewTeachers: reviewPool.reviewTeachers,
+                halaqaStudents: reviewPool.halaqaStudents,
                 pendingSessions
             });
         }
@@ -1054,6 +1241,70 @@ export async function POST(request) {
 
             if (!hasHifz && !hasMajor && !hasMinor && !hasStations) {
                 return NextResponse.json({ error: 'يرجى تحديد حفظ أو مراجعة واحدة على الأقل' }, { status: 400 });
+            }
+
+            // Validate & normalize day-only date (allow today & past days, reject future dates)
+            const todayRiyadh = getTodayQueueDateStr();
+            if (payload.sessionDateOnly !== undefined && payload.sessionDateOnly !== null && payload.sessionDateOnly !== '') {
+                const dateStr = String(payload.sessionDateOnly).trim();
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+                    return NextResponse.json({ error: 'تاريخ التسميع غير صالح' }, { status: 400 });
+                }
+                const parsedCheck = new Date(`${dateStr}T12:00:00+03:00`);
+                if (isNaN(parsedCheck.getTime())) {
+                    return NextResponse.json({ error: 'تاريخ التسميع غير صالح' }, { status: 400 });
+                }
+                if (dateStr > todayRiyadh) {
+                    return NextResponse.json({ error: 'لا يمكن تسجيل تسميع لتاريخ مستقبلي' }, { status: 400 });
+                }
+                payload.sessionDateOnly = dateStr;
+                if (dateStr < todayRiyadh) {
+                    payload.sessionDate = parsedCheck.toISOString();
+                } else {
+                    const existingDt = payload.sessionDate ? new Date(payload.sessionDate) : null;
+                    payload.sessionDate = (existingDt && !isNaN(existingDt.getTime()) && getRiyadhDateStr(existingDt) === todayRiyadh)
+                        ? existingDt.toISOString()
+                        : new Date().toISOString();
+                }
+            } else if (payload.sessionDate) {
+                const parsedDt = new Date(payload.sessionDate);
+                if (isNaN(parsedDt.getTime())) {
+                    return NextResponse.json({ error: 'تاريخ التسميع غير صالح' }, { status: 400 });
+                }
+                const dtDateStr = getRiyadhDateStr(parsedDt);
+                if (dtDateStr > todayRiyadh) {
+                    return NextResponse.json({ error: 'لا يمكن تسجيل تسميع لتاريخ مستقبلي' }, { status: 400 });
+                }
+                payload.sessionDateOnly = dtDateStr;
+                payload.sessionDate = parsedDt.toISOString();
+            } else {
+                payload.sessionDateOnly = todayRiyadh;
+                payload.sessionDate = new Date().toISOString();
+            }
+
+            // Sanitize review listeners against halaqa/merged group teachers & students
+            if (hasMajor || hasMinor || hasStations) {
+                const pool = await getStudentReviewListenersPool(targetStudentId);
+                payload.majorReviewListeners = hasMajor ? sanitizeReviewListeners(payload.majorReviewListeners, pool) : [];
+                payload.minorReviewListeners = hasMinor ? sanitizeReviewListeners(payload.minorReviewListeners, pool) : [];
+                payload.stations = payload.stations.map(st => {
+                    const sanitizedStListeners = sanitizeReviewListeners(st.reviewListeners, pool);
+                    const rest = { ...st };
+                    delete rest.reviewListeners;
+                    return sanitizedStListeners.length > 0
+                        ? { ...rest, reviewListeners: sanitizedStListeners }
+                        : rest;
+                });
+                const combinedListeners = normalizeReviewListeners([
+                    ...payload.majorReviewListeners,
+                    ...payload.minorReviewListeners,
+                    ...payload.stations.flatMap(st => st.reviewListeners || [])
+                ]);
+                payload.reviewListeners = combinedListeners;
+            } else {
+                payload.majorReviewListeners = [];
+                payload.minorReviewListeners = [];
+                payload.reviewListeners = [];
             }
 
             if (payload.recitedToTeacherId !== undefined && payload.recitedToTeacherId !== null && payload.recitedToTeacherId !== '') {

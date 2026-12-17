@@ -441,6 +441,8 @@ export async function POST(request) {
             );
         }
 
+        const hashedPassword = await bcrypt.hash(password || '123', 10);
+
         const newStudent = await prisma.student.create({
             data: {
                 name,

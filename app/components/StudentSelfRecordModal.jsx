@@ -45,19 +45,51 @@ const SURAH_ACCENTS = {
     },
 };
 
-function computeDropdownPos(el) {
+function getLocalDateStr(offsetDays = 0) {
+    const d = new Date();
+    if (offsetDays !== 0) d.setDate(d.getDate() + offsetDays);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+function formatArabicDayLabel(dateStr) {
+    if (!dateStr) return '';
+    try {
+        const dt = new Date(`${dateStr}T12:00:00`);
+        if (isNaN(dt.getTime())) return dateStr;
+        return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric'
+        }).format(dt);
+    } catch {
+        return dateStr;
+    }
+}
+
+const G_MONTHS_AR = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+];
+
+const WEEKDAYS_AR = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+
+function computeDropdownPos(el, minWidth = 230) {
     if (typeof window === 'undefined') {
-        return { isMobile: false, top: 0, bottom: null, right: 16, width: 260, maxHeight: 280 };
+        return { isMobile: false, top: 0, bottom: null, right: 16, width: Math.max(260, minWidth), maxHeight: 320 };
     }
     if (window.innerWidth < 640 || !el) {
-        return { isMobile: true, top: 0, bottom: null, right: 16, width: 320, maxHeight: 360 };
+        return { isMobile: true, top: 0, bottom: null, right: 16, width: 320, maxHeight: 380 };
     }
     const rect = el.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom - 12;
     const spaceAbove = rect.top - 12;
-    const dropUp = spaceBelow < 260 && spaceAbove > spaceBelow;
+    const dropUp = spaceBelow < 280 && spaceAbove > spaceBelow;
     const available = dropUp ? spaceAbove : spaceBelow;
-    const width = Math.max(rect.width, 230);
+    const width = Math.max(rect.width, minWidth);
     const maxRight = Math.max(16, window.innerWidth - width - 16);
     const rawRight = Math.max(16, window.innerWidth - rect.right);
     return {
@@ -66,11 +98,11 @@ function computeDropdownPos(el) {
         bottom: dropUp ? Math.round(window.innerHeight - rect.top + 6) : null,
         right: Math.min(rawRight, maxRight),
         width: Math.min(width, window.innerWidth - 32),
-        maxHeight: Math.max(180, Math.min(320, Math.floor(available))),
+        maxHeight: Math.max(220, Math.min(360, Math.floor(available))),
     };
 }
 
-function PortalDropdownShell({ open, onClose, pos, onReposition, title, children }) {
+function PortalDropdownShell({ open, onClose, pos, onReposition, title, maxMobileWidthClass = 'max-w-[340px]', children }) {
     useEffect(() => {
         if (!open) return;
         const handleKeyDown = (e) => {
@@ -114,7 +146,7 @@ function PortalDropdownShell({ open, onClose, pos, onReposition, title, children
                           }
                 }
                 className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col ${
-                    pos.isMobile ? 'w-full max-w-[340px] max-h-[68dvh] rounded-3xl' : 'rounded-2xl'
+                    pos.isMobile ? `w-full ${maxMobileWidthClass} max-h-[75dvh] rounded-3xl` : 'rounded-2xl'
                 }`}
             >
                 {pos.isMobile && title && (
@@ -390,13 +422,583 @@ function TeacherDropdown({ value, teachers, onSelect, placeholder = 'اختر ا
     );
 }
 
+const LISTENER_ACCENTS = {
+    indigo: {
+        activeBtn: 'border-indigo-500 bg-indigo-50/80 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
+        hoverBtn: 'hover:border-indigo-400 dark:hover:border-indigo-500/60',
+        badge: 'bg-indigo-600 text-white',
+        check: 'bg-indigo-600 border-indigo-600 text-white',
+        rowHover: 'hover:bg-indigo-50/70 dark:hover:bg-slate-800',
+        chip: 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-500/30',
+        focus: 'focus:border-indigo-500',
+    },
+    sky: {
+        activeBtn: 'border-sky-500 bg-sky-50/80 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300',
+        hoverBtn: 'hover:border-sky-400 dark:hover:border-sky-500/60',
+        badge: 'bg-sky-600 text-white',
+        check: 'bg-sky-600 border-sky-600 text-white',
+        rowHover: 'hover:bg-sky-50/70 dark:hover:bg-slate-800',
+        chip: 'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-200/80 dark:border-sky-500/30',
+        focus: 'focus:border-sky-500',
+    },
+    teal: {
+        activeBtn: 'border-teal-500 bg-teal-50/80 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300',
+        hoverBtn: 'hover:border-teal-400 dark:hover:border-teal-500/60',
+        badge: 'bg-teal-600 text-white',
+        check: 'bg-teal-600 border-teal-600 text-white',
+        rowHover: 'hover:bg-teal-50/70 dark:hover:bg-slate-800',
+        chip: 'bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-200/80 dark:border-teal-500/30',
+        focus: 'focus:border-teal-500',
+    },
+};
+
+function ReviewListenersPicker({ value = [], onChange, teachers = [], students = [], accent = 'indigo' }) {
+    const [openMode, setOpenMode] = useState(null); // 'TEACHER' | 'STUDENT' | null
+    const [search, setSearch] = useState('');
+    const [pos, setPos] = useState(() => computeDropdownPos(null));
+    const teacherTriggerRef = useRef(null);
+    const studentTriggerRef = useRef(null);
+    const palette = LISTENER_ACCENTS[accent] || LISTENER_ACCENTS.indigo;
+
+    const selectedTeachers = useMemo(() => value.filter(v => v.type === 'TEACHER'), [value]);
+    const selectedStudents = useMemo(() => value.filter(v => v.type === 'STUDENT'), [value]);
+
+    const norm = (text) => (text || '').replace(/[أإآ]/g, 'ا').trim().toLowerCase();
+
+    const filteredTeachers = useMemo(() => {
+        const q = norm(search);
+        if (!q) return teachers;
+        return teachers.filter(t => norm(t.name).includes(q));
+    }, [teachers, search]);
+
+    const filteredStudents = useMemo(() => {
+        const q = norm(search);
+        if (!q) return students;
+        return students.filter(s => norm(s.name).includes(q));
+    }, [students, search]);
+
+    const closeDropdown = useCallback(() => {
+        setOpenMode(null);
+        setSearch('');
+    }, []);
+
+    const handleReposition = useCallback(() => {
+        const el = openMode === 'TEACHER' ? teacherTriggerRef.current : studentTriggerRef.current;
+        setPos(computeDropdownPos(el));
+    }, [openMode]);
+
+    const openPicker = (mode, triggerEl) => {
+        if (openMode === mode) {
+            closeDropdown();
+            return;
+        }
+        setSearch('');
+        setPos(computeDropdownPos(triggerEl));
+        setOpenMode(mode);
+    };
+
+    const isSelected = (type, id) => value.some(v => v.type === type && Number(v.id) === Number(id));
+
+    const toggleListener = (type, person) => {
+        const targetId = Number(person.id);
+        const exists = isSelected(type, targetId);
+        if (exists) {
+            onChange(value.filter(v => !(v.type === type && Number(v.id) === targetId)));
+        } else {
+            onChange([...value, { type, id: targetId, name: person.name }]);
+        }
+    };
+
+    const clearType = (type) => {
+        onChange(value.filter(v => v.type !== type));
+    };
+
+    const removeItem = (type, id) => {
+        onChange(value.filter(v => !(v.type === type && Number(v.id) === Number(id))));
+    };
+
+    const activeCountInMode = openMode === 'TEACHER' ? selectedTeachers.length : selectedStudents.length;
+
+    return (
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-700/70 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="text-[11px] font-black text-slate-600 dark:text-slate-300">سمّعت المراجعة مع:</span>
+                <span className="text-[10px] font-semibold text-slate-400">(اختياري • يمكن اختيار أكثر من شخص)</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+                <button
+                    ref={teacherTriggerRef}
+                    type="button"
+                    onClick={() => openPicker('TEACHER', teacherTriggerRef.current)}
+                    className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs font-bold transition-all bg-white dark:bg-slate-900 ${
+                        selectedTeachers.length > 0 || openMode === 'TEACHER'
+                            ? palette.activeBtn
+                            : `border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 ${palette.hoverBtn}`
+                    }`}
+                >
+                    <span className="flex items-center gap-1.5 min-w-0">
+                        <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.1" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                        </svg>
+                        <span className="truncate">المعلمين</span>
+                    </span>
+                    <span className="flex items-center gap-1.5 shrink-0">
+                        {selectedTeachers.length > 0 && (
+                            <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-black leading-none ${palette.badge}`}>
+                                {selectedTeachers.length}
+                            </span>
+                        )}
+                        <svg className={`w-3.5 h-3.5 transition-transform ${openMode === 'TEACHER' ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </span>
+                </button>
+
+                <button
+                    ref={studentTriggerRef}
+                    type="button"
+                    onClick={() => openPicker('STUDENT', studentTriggerRef.current)}
+                    className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs font-bold transition-all bg-white dark:bg-slate-900 ${
+                        selectedStudents.length > 0 || openMode === 'STUDENT'
+                            ? palette.activeBtn
+                            : `border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 ${palette.hoverBtn}`
+                    }`}
+                >
+                    <span className="flex items-center gap-1.5 min-w-0">
+                        <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.1" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <span className="truncate">الطلاب</span>
+                    </span>
+                    <span className="flex items-center gap-1.5 shrink-0">
+                        {selectedStudents.length > 0 && (
+                            <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-black leading-none ${palette.badge}`}>
+                                {selectedStudents.length}
+                            </span>
+                        )}
+                        <svg className={`w-3.5 h-3.5 transition-transform ${openMode === 'STUDENT' ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </span>
+                </button>
+            </div>
+
+            {value.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                    {value.map((item) => (
+                        <span
+                            key={`${item.type}:${item.id}`}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold ${palette.chip}`}
+                        >
+                            <span>{item.type === 'TEACHER' ? `أ. ${item.name}` : `الطالب: ${item.name}`}</span>
+                            <button
+                                type="button"
+                                onClick={() => removeItem(item.type, item.id)}
+                                className="hover:opacity-75 transition-opacity"
+                                aria-label="إزالة"
+                            >
+                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </span>
+                    ))}
+                </div>
+            )}
+
+            <PortalDropdownShell
+                open={Boolean(openMode)}
+                onClose={closeDropdown}
+                pos={pos}
+                onReposition={handleReposition}
+                title={openMode === 'TEACHER' ? 'اختر المعلمين الذين سمّعت معهم' : 'اختر الطلاب الذين سمّعت معهم'}
+            >
+                {(openMode === 'STUDENT' || teachers.length > 4) && (
+                    <div className="p-2.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 shrink-0">
+                        <input
+                            type="text"
+                            placeholder="ابحث بالاسم..."
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            className={`w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl outline-none ${palette.focus} font-bold text-slate-800 dark:text-slate-100 placeholder:text-slate-400`}
+                            autoFocus={!pos.isMobile}
+                        />
+                    </div>
+                )}
+
+                <div className="overflow-y-auto py-1 flex-1 custom-scrollbar">
+                    {openMode === 'TEACHER' && (
+                        <>
+                            {filteredTeachers.map((t) => {
+                                const checked = isSelected('TEACHER', t.id);
+                                return (
+                                    <label
+                                        key={t.id}
+                                        className={`w-full px-3.5 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${palette.rowHover}`}
+                                    >
+                                        <span className="flex items-center gap-2.5 min-w-0">
+                                            <input
+                                                type="checkbox"
+                                                className="sr-only"
+                                                checked={checked}
+                                                onChange={() => toggleListener('TEACHER', t)}
+                                            />
+                                            <span
+                                                className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                                                    checked
+                                                        ? palette.check
+                                                        : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600'
+                                                }`}
+                                            >
+                                                {checked && (
+                                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
+                                                    </svg>
+                                                )}
+                                            </span>
+                                            <span className="truncate text-slate-700 dark:text-slate-200">أ. {t.name}</span>
+                                        </span>
+                                        {t.roleLabel && (
+                                            <span className="text-[10px] font-bold shrink-0 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                                                {t.roleLabel}
+                                            </span>
+                                        )}
+                                    </label>
+                                );
+                            })}
+                            {filteredTeachers.length === 0 && (
+                                <div className="py-5 text-center text-xs font-bold text-slate-400">
+                                    {teachers.length === 0 ? 'لا يوجد معلمون متاحون حالياً' : 'لا توجد نتائج مطابقة'}
+                                </div>
+                            )}
+                        </>
+                    )}
+
+                    {openMode === 'STUDENT' && (
+                        <>
+                            {filteredStudents.map((s) => {
+                                const checked = isSelected('STUDENT', s.id);
+                                return (
+                                    <label
+                                        key={s.id}
+                                        className={`w-full px-3.5 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${palette.rowHover}`}
+                                    >
+                                        <span className="flex items-center gap-2.5 min-w-0">
+                                            <input
+                                                type="checkbox"
+                                                className="sr-only"
+                                                checked={checked}
+                                                onChange={() => toggleListener('STUDENT', s)}
+                                            />
+                                            <span
+                                                className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                                                    checked
+                                                        ? palette.check
+                                                        : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600'
+                                                }`}
+                                            >
+                                                {checked && (
+                                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
+                                                    </svg>
+                                                )}
+                                            </span>
+                                            <span className="truncate text-slate-700 dark:text-slate-200">{s.name}</span>
+                                        </span>
+                                        {!s.isSameHalaqa && s.halaqaName && (
+                                            <span className="text-[10px] font-bold shrink-0 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                                                {s.halaqaName}
+                                            </span>
+                                        )}
+                                    </label>
+                                );
+                            })}
+                            {filteredStudents.length === 0 && (
+                                <div className="py-5 text-center text-xs font-bold text-slate-400">
+                                    {students.length === 0 ? 'لا يوجد طلاب في الحلقة حالياً' : 'لا توجد نتائج مطابقة'}
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
+
+                <div className="p-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 flex items-center justify-between gap-2 shrink-0">
+                    {activeCountInMode > 0 ? (
+                        <button
+                            type="button"
+                            onClick={() => clearType(openMode)}
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+                        >
+                            مسح التحديد ({activeCountInMode})
+                        </button>
+                    ) : (
+                        <span className="text-[11px] font-medium text-slate-400 px-1">اختر من القائمة</span>
+                    )}
+                    <button
+                        type="button"
+                        onClick={closeDropdown}
+                        className={`px-4 py-1.5 rounded-xl text-xs font-black transition-colors ${palette.badge}`}
+                    >
+                        تم
+                    </button>
+                </div>
+            </PortalDropdownShell>
+        </div>
+    );
+}
+
+function DayPickerDropdown({ value, todayStr, yesterdayStr, onSelect }) {
+    const [open, setOpen] = useState(false);
+    const [calYear, setCalYear] = useState(() => Number((value || todayStr).split('-')[0]) || new Date().getFullYear());
+    const [calMonth, setCalMonth] = useState(() => (Number((value || todayStr).split('-')[1]) || (new Date().getMonth() + 1)) - 1);
+    const [pos, setPos] = useState(() => computeDropdownPos(null, 330));
+    const triggerRef = useRef(null);
+
+    const todayParts = useMemo(() => {
+        const [y, m] = todayStr.split('-').map(Number);
+        return { y, m: m - 1 };
+    }, [todayStr]);
+
+    const isViewingCurrentMonth = calYear > todayParts.y || (calYear === todayParts.y && calMonth >= todayParts.m);
+
+    const closeDropdown = useCallback(() => setOpen(false), []);
+    const handleReposition = useCallback(() => {
+        setPos(computeDropdownPos(triggerRef.current, 330));
+    }, []);
+
+    const calendarCells = useMemo(() => {
+        const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+        const startDayOfWeek = new Date(calYear, calMonth, 1).getDay();
+        const daysInPrevMonth = new Date(calYear, calMonth, 0).getDate();
+        const grid = [];
+
+        for (let i = startDayOfWeek - 1; i >= 0; i--) {
+            const m = calMonth === 0 ? 11 : calMonth - 1;
+            const y = calMonth === 0 ? calYear - 1 : calYear;
+            const d = daysInPrevMonth - i;
+            grid.push({ day: d, month: m, year: y, isCurrentMonth: false });
+        }
+        for (let i = 1; i <= daysInMonth; i++) {
+            grid.push({ day: i, month: calMonth, year: calYear, isCurrentMonth: true });
+        }
+        const remaining = 42 - grid.length;
+        for (let i = 1; i <= remaining; i++) {
+            const m = calMonth === 11 ? 0 : calMonth + 1;
+            const y = calMonth === 11 ? calYear + 1 : calYear;
+            grid.push({ day: i, month: m, year: y, isCurrentMonth: false });
+        }
+        return grid;
+    }, [calYear, calMonth]);
+
+    const hijriMonthSubtitle = useMemo(() => {
+        try {
+            return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
+                month: 'long',
+                year: 'numeric'
+            }).format(new Date(calYear, calMonth, 15));
+        } catch {
+            return '';
+        }
+    }, [calYear, calMonth]);
+
+    const prevMonth = () => {
+        if (calMonth === 0) {
+            setCalMonth(11);
+            setCalYear(y => y - 1);
+        } else {
+            setCalMonth(m => m - 1);
+        }
+    };
+
+    const nextMonth = () => {
+        if (isViewingCurrentMonth) return;
+        if (calMonth === 11) {
+            setCalMonth(0);
+            setCalYear(y => y + 1);
+        } else {
+            setCalMonth(m => m + 1);
+        }
+    };
+
+    const compactDisplay = useMemo(() => {
+        try {
+            const dt = new Date(`${value}T12:00:00`);
+            return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
+                day: 'numeric',
+                month: 'long'
+            }).format(dt);
+        } catch {
+            return value;
+        }
+    }, [value]);
+
+    return (
+        <div className="relative flex-1 min-w-[165px]">
+            <button
+                ref={triggerRef}
+                type="button"
+                onClick={() => {
+                    if (!open) {
+                        const base = value || todayStr;
+                        const [y, m] = base.split('-').map(Number);
+                        if (y && m) {
+                            setCalYear(y);
+                            setCalMonth(m - 1);
+                        }
+                        setPos(computeDropdownPos(triggerRef.current, 330));
+                        setOpen(true);
+                    } else {
+                        closeDropdown();
+                    }
+                }}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-400 dark:hover:border-emerald-500/60 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 transition-colors"
+            >
+                <span className="flex items-center gap-2 min-w-0">
+                    <svg className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.1" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span className="truncate">{compactDisplay}</span>
+                    <span className="text-[10px] font-medium text-slate-400 tabular-nums shrink-0" dir="ltr">({value})</span>
+                </span>
+                <svg className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
+                </svg>
+            </button>
+
+            <PortalDropdownShell
+                open={open}
+                onClose={closeDropdown}
+                pos={pos}
+                onReposition={handleReposition}
+                title="اختر يوم التسميع"
+                maxMobileWidthClass="max-w-[360px]"
+            >
+                <div className="p-3.5 space-y-3 select-none overflow-y-auto flex-1">
+                    {/* Month navigation header */}
+                    <div className="flex items-center justify-between gap-2">
+                        <button
+                            type="button"
+                            onClick={prevMonth}
+                            className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors"
+                            title="الشهر السابق"
+                        >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" />
+                            </svg>
+                        </button>
+                        <div className="text-center">
+                            <div className="text-xs sm:text-sm font-black text-slate-800 dark:text-slate-100">
+                                {G_MONTHS_AR[calMonth]} {calYear}
+                            </div>
+                            {hijriMonthSubtitle && (
+                                <div className="text-[10px] font-bold text-slate-400">{hijriMonthSubtitle}</div>
+                            )}
+                        </div>
+                        <button
+                            type="button"
+                            onClick={nextMonth}
+                            disabled={isViewingCurrentMonth}
+                            className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors"
+                            title="الشهر التالي"
+                        >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    {/* Full Arabic weekday names */}
+                    <div className="grid grid-cols-7 gap-1 text-center border-b border-slate-100 dark:border-slate-800 pb-1.5">
+                        {WEEKDAYS_AR.map((wd) => (
+                            <span key={wd} className="text-[10px] font-black text-slate-500 dark:text-slate-400 py-0.5 leading-tight">
+                                {wd}
+                            </span>
+                        ))}
+                    </div>
+
+                    {/* Days grid */}
+                    <div className="grid grid-cols-7 gap-1">
+                        {calendarCells.map((cell, idx) => {
+                            const cellDateStr = `${cell.year}-${String(cell.month + 1).padStart(2, '0')}-${String(cell.day).padStart(2, '0')}`;
+                            const isFuture = cellDateStr > todayStr;
+                            const isSelected = value === cellDateStr;
+                            const isToday = todayStr === cellDateStr;
+
+                            return (
+                                <button
+                                    key={idx}
+                                    type="button"
+                                    disabled={isFuture}
+                                    onClick={() => {
+                                        onSelect(cellDateStr);
+                                        closeDropdown();
+                                    }}
+                                    className={`h-8 sm:h-9 w-full rounded-xl flex items-center justify-center text-xs font-bold transition-all tabular-nums ${
+                                        isFuture
+                                            ? 'opacity-30 cursor-not-allowed text-slate-400'
+                                            : isSelected
+                                                ? 'bg-emerald-600 text-white shadow-sm'
+                                                : cell.isCurrentMonth
+                                                    ? 'text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-slate-800'
+                                                    : 'text-slate-400/70 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                                    } ${isToday && !isSelected ? 'ring-1 ring-emerald-500 text-emerald-700 dark:text-emerald-400' : ''}`}
+                                >
+                                    {cell.day}
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {/* Quick shortcuts */}
+                    <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                onSelect(todayStr);
+                                closeDropdown();
+                            }}
+                            className={`flex-1 py-1.5 rounded-xl text-xs font-black transition-colors ${
+                                value === todayStr
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-slate-700'
+                            }`}
+                        >
+                            اليوم
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                onSelect(yesterdayStr);
+                                closeDropdown();
+                            }}
+                            className={`flex-1 py-1.5 rounded-xl text-xs font-black transition-colors ${
+                                value === yesterdayStr
+                                    ? 'bg-amber-500 text-white'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-amber-50 dark:hover:bg-slate-700'
+                            }`}
+                        >
+                            أمس
+                        </button>
+                    </div>
+                </div>
+            </PortalDropdownShell>
+        </div>
+    );
+}
+
 export default function StudentSelfRecordModal(props) {
     if (!props.isOpen) return null;
     return <StudentSelfRecordModalInner key={props.student?.id || 'modal'} {...props} />;
 }
 
-function StudentSelfRecordModalInner({ isOpen, onClose, student, teacherId, halaqaTeachers = [], onSuccess }) {
+function StudentSelfRecordModalInner({ isOpen, onClose, student, teacherId, halaqaTeachers = [], reviewTeachers = [], halaqaStudents = [], onSuccess }) {
     const isHifzUnavailable = Boolean(student?.isHifzLocked) || (student?.juzCount >= 30);
+    const effectiveReviewTeachers = reviewTeachers.length > 0 ? reviewTeachers : halaqaTeachers;
+
+    const todayStr = useMemo(() => getLocalDateStr(0), []);
+    const yesterdayStr = useMemo(() => getLocalDateStr(-1), []);
+    const [selectedDate, setSelectedDate] = useState(() => getLocalDateStr(0));
 
     useEffect(() => {
         const prevOverflow = document.body.style.overflow;
@@ -438,6 +1040,7 @@ function StudentSelfRecordModalInner({ isOpen, onClose, student, teacherId, hala
     const [errorsCount, setErrorsCount] = useState(0);
     const [alertsCount, setAlertsCount] = useState(0);
     const [majorCleanOverride, setMajorCleanOverride] = useState(null);
+    const [majorReviewListeners, setMajorReviewListeners] = useState([]);
 
     // المراجعة الصغرى (تبدأ فارغة تماماً)
     const [minorMFromSurah, setMinorMFromSurah] = useState('');
@@ -447,6 +1050,7 @@ function StudentSelfRecordModalInner({ isOpen, onClose, student, teacherId, hala
     const [minorErrors, setMinorErrors] = useState(0);
     const [minorAlerts, setMinorAlerts] = useState(0);
     const [minorCleanOverride, setMinorCleanOverride] = useState(null);
+    const [minorReviewListeners, setMinorReviewListeners] = useState([]);
 
     // الجلسات / المحطات الإضافية
     const [extraStations, setExtraStations] = useState([]);
@@ -811,9 +1415,12 @@ function StudentSelfRecordModalInner({ isOpen, onClose, student, teacherId, hala
                 pagesCount: totalPages,
                 resultString: `${totalPages.toFixed(1)} صفحة`,
                 notes: notes.trim() || null,
-                sessionDate: new Date().toISOString(),
+                sessionDateOnly: selectedDate,
+                sessionDate: selectedDate === todayStr ? new Date().toISOString() : new Date(`${selectedDate}T12:00:00+03:00`).toISOString(),
                 recitedToTeacherId: includesHifz && effectiveSelectedTeacher ? Number(effectiveSelectedTeacher.id) : null,
-                recitedToTeacherName: includesHifz && effectiveSelectedTeacher ? effectiveSelectedTeacher.name : null
+                recitedToTeacherName: includesHifz && effectiveSelectedTeacher ? effectiveSelectedTeacher.name : null,
+                majorReviewListeners: hasMajorData ? majorReviewListeners : [],
+                minorReviewListeners: hasMinorData ? minorReviewListeners : []
             };
 
             const res = await fetch('/api/self-recording', {
@@ -873,9 +1480,11 @@ function StudentSelfRecordModalInner({ isOpen, onClose, student, teacherId, hala
                                 </svg>
                             </div>
                             <div className="min-w-0">
-                                <h2 className="text-lg sm:text-2xl font-black text-slate-800 dark:text-slate-100 truncate">تسجيل تسميع اليوم</h2>
+                                <h2 className="text-lg sm:text-2xl font-black text-slate-800 dark:text-slate-100 truncate">
+                                    {selectedDate === todayStr ? 'تسجيل تسميع اليوم' : 'تسجيل تسميع ليوم سابق'}
+                                </h2>
                                 <p className="text-[11px] sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                                    سجّل ما أتممته اليوم ليتم رفعه لاعتماد المعلم
+                                    سجّل ما أتممته ليتم رفعه لاعتماد المعلم
                                 </p>
                             </div>
                         </div>
@@ -901,6 +1510,60 @@ function StudentSelfRecordModalInner({ isOpen, onClose, student, teacherId, hala
                                 </svg>
                                 <span>لن يُعتمد التسميع في سجلك ونقاطك إلا بعد مراجعته واعتماده من المعلم، ولا يمكن تعديل الطلب بعد إرساله.</span>
                             </div>
+
+                        {/* Step 0: Select Day (Date only, no time) */}
+                        <div className="p-4 sm:p-5 bg-slate-50/80 dark:bg-slate-800/45 rounded-3xl border border-slate-200/90 dark:border-slate-700/80 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <svg className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                    </svg>
+                                    <span className="text-sm font-black text-slate-700 dark:text-slate-200">يوم التسميع</span>
+                                </div>
+                                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black ${
+                                    selectedDate === todayStr
+                                        ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                        : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                }`}>
+                                    {selectedDate === todayStr ? 'اليوم' : 'يوم سابق'}
+                                </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedDate(todayStr)}
+                                    className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all ${
+                                        selectedDate === todayStr
+                                            ? 'bg-emerald-600 text-white shadow-sm'
+                                            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-400'
+                                    }`}
+                                >
+                                    اليوم
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedDate(yesterdayStr)}
+                                    className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all ${
+                                        selectedDate === yesterdayStr
+                                            ? 'bg-amber-500 text-white shadow-sm'
+                                            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-amber-400'
+                                    }`}
+                                >
+                                    أمس
+                                </button>
+                                <DayPickerDropdown
+                                    value={selectedDate}
+                                    todayStr={todayStr}
+                                    yesterdayStr={yesterdayStr}
+                                    onSelect={setSelectedDate}
+                                />
+                            </div>
+
+                            <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                                {formatArabicDayLabel(selectedDate)}
+                            </div>
+                        </div>
 
                         {/* Step 1: Select Session Type */}
                         <div>
@@ -1317,6 +1980,14 @@ function StudentSelfRecordModalInner({ isOpen, onClose, student, teacherId, hala
                                                 />
                                             </div>
                                         </div>
+
+                                        <ReviewListenersPicker
+                                            value={majorReviewListeners}
+                                            onChange={setMajorReviewListeners}
+                                            teachers={effectiveReviewTeachers}
+                                            students={halaqaStudents}
+                                            accent="indigo"
+                                        />
                                     </div>
                                 )}
 
@@ -1442,6 +2113,14 @@ function StudentSelfRecordModalInner({ isOpen, onClose, student, teacherId, hala
                                                 />
                                             </div>
                                         </div>
+
+                                        <ReviewListenersPicker
+                                            value={minorReviewListeners}
+                                            onChange={setMinorReviewListeners}
+                                            teachers={effectiveReviewTeachers}
+                                            students={halaqaStudents}
+                                            accent="sky"
+                                        />
                                     </div>
                                 )}
 
@@ -1465,7 +2144,7 @@ function StudentSelfRecordModalInner({ isOpen, onClose, student, teacherId, hala
                                                 type="button"
                                                 onClick={() => setExtraStations(prev => [
                                                     ...prev,
-                                                    { id: Date.now(), fromSurah: '', fromAyah: '', toSurah: '', toAyah: '', errors: 0, alerts: 0, cleanPages: 0 }
+                                                    { id: Date.now(), fromSurah: '', fromAyah: '', toSurah: '', toAyah: '', errors: 0, alerts: 0, cleanPages: 0, reviewListeners: [] }
                                                 ])}
                                                 className="px-3.5 py-2 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 border border-indigo-200/80 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all"
                                             >
@@ -1587,6 +2266,14 @@ function StudentSelfRecordModalInner({ isOpen, onClose, student, teacherId, hala
                                                     className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-center text-slate-800 dark:text-slate-100 placeholder:text-emerald-400/70"
                                                 />
                                             </div>
+
+                                            <ReviewListenersPicker
+                                                value={st.reviewListeners || []}
+                                                onChange={(nextListeners) => setExtraStations(prev => prev.map(s => s.id === st.id ? { ...s, reviewListeners: nextListeners } : s))}
+                                                teachers={effectiveReviewTeachers}
+                                                students={halaqaStudents}
+                                                accent="teal"
+                                            />
                                         </div>
                                     ))}
                                 </div>

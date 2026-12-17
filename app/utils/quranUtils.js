@@ -222,6 +222,24 @@ export const calculateRangePages = (fromSurahNameOrId, fromAyah, toSurahNameOrId
     return Math.ceil(val * 2) / 2;
 };
 
+export const normalizeReviewListeners = (rawList) => {
+    if (!Array.isArray(rawList) || rawList.length === 0) return [];
+    const seen = new Set();
+    const out = [];
+    for (const item of rawList) {
+        if (!item || typeof item !== 'object') continue;
+        const type = item.type === 'TEACHER' || item.type === 'STUDENT' ? item.type : null;
+        const id = Number(item.id);
+        const name = typeof item.name === 'string' ? item.name.trim() : '';
+        if (!type || !Number.isFinite(id) || id <= 0 || !name) continue;
+        const key = `${type}:${id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ type, id, name });
+    }
+    return out;
+};
+
 export const parseSessionStations = (rawStations) => {
     let list = [];
     if (Array.isArray(rawStations)) {
@@ -266,6 +284,7 @@ export const parseSessionStations = (rawStations) => {
             const cleanPages = (st.cleanPages !== undefined && st.cleanPages !== null && st.cleanPages !== '')
                 ? (Number(st.cleanPages) || 0)
                 : Math.max(0, Number((pagesCount - errors - alerts).toFixed(1)));
+            const reviewListeners = normalizeReviewListeners(st.reviewListeners);
 
             return {
                 id: st.id ?? (idx + 1),
@@ -280,7 +299,8 @@ export const parseSessionStations = (rawStations) => {
                 pagesCount,
                 errors,
                 alerts,
-                cleanPages
+                cleanPages,
+                ...(reviewListeners.length > 0 ? { reviewListeners } : {})
             };
         });
 };
@@ -292,6 +312,7 @@ export const normalizeStationsForSave = (rawStations) => {
     return parsed.map((st) => {
         const computedPages = calculateRangePages(st.fromSurah, st.fromAyah, st.toSurah, st.toAyah);
         const finalPages = computedPages > 0 ? computedPages : (Number(st.pagesCount) || 0);
+        const reviewListeners = normalizeReviewListeners(st.reviewListeners);
         return {
             id: st.id,
             type: 'MURAJAAH',
@@ -304,7 +325,8 @@ export const normalizeStationsForSave = (rawStations) => {
             pagesCount: finalPages,
             errors: Number(st.errors) || 0,
             alerts: Number(st.alerts) || 0,
-            cleanPages: Number(st.cleanPages) || 0
+            cleanPages: Number(st.cleanPages) || 0,
+            ...(reviewListeners.length > 0 ? { reviewListeners } : {})
         };
     });
 };
